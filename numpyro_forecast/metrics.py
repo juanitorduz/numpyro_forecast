@@ -243,8 +243,11 @@ def make_mase(
 
     MASE divides the forecast MAE (using the sample median as point estimate) by
     the in-sample MAE of the seasonal-naive forecast on ``train_data``,
-    ``mean(|y_t - y_{t-seasonality}|)``. The scale is computed once at factory
-    time; the returned metric has the standard scalar-array signature (see
+    ``mean(|y_t - y_{t-seasonality}|)``. A pair with a NaN value (a missing
+    observation) is left out of this mean, as in the `accuracy()` function of R's
+    forecast package ([source](https://github.com/robjhyndman/forecast/blob/master/R/errors.R)),
+    so a training window with a gap still gets a scale. The scale is computed once
+    at factory time; the returned metric has the standard scalar-array signature (see
     `~~numpyro_forecast.typing.Metric`). ``train_data`` and the returned
     metric's ``pred``/``truth`` are all moved to device memory first
     (`~~numpyro_forecast.offload.float_view()`), so any of
@@ -274,8 +277,9 @@ def make_mase(
     ValueError
         If ``seasonality < 1``, ``train_data`` is not longer than
         ``seasonality`` along the time axis, the seasonal-naive scale is not finite
-        (``train_data`` contains NaN or inf, or its seasonal differences overflow its
-        dtype), or the scale is zero (a constant series, for which MASE is undefined).
+        (a pair of non-NaN values ``seasonality`` steps apart holds inf, no such pair
+        exists, or the seasonal differences overflow the dtype of ``train_data``), or
+        the scale is zero (a constant series, for which MASE is undefined).
     """
     if seasonality < 1:
         msg = f"seasonality must be >= 1, got {seasonality}"
@@ -288,13 +292,16 @@ def make_mase(
             f"(got length {train_arr.shape[-2]}, seasonality {seasonality})"
         )
         raise ValueError(msg)
-    scale = float(
-        jnp.abs(train_arr[..., seasonality:, :] - train_arr[..., :-seasonality, :]).mean()
-    )
+    diff = train_arr[..., seasonality:, :] - train_arr[..., :-seasonality, :]
+    # A pair with a NaN value is a missing observation: skip it, as R's forecast::accuracy does.
+    observed = ~jnp.isnan(train_arr)
+    pair_observed = observed[..., seasonality:, :] & observed[..., :-seasonality, :]
+    scale = float(jnp.abs(diff[pair_observed]).mean())
     if not math.isfinite(scale):
         msg = (
-            "seasonal-naive scale is not finite: train_data contains NaN or inf, or its "
-            "seasonal differences overflow its dtype"
+            "seasonal-naive scale is not finite: a pair of non-NaN values seasonality steps "
+            "apart in train_data holds inf, no such pair exists, or the seasonal differences "
+            "overflow the dtype of train_data"
         )
         raise ValueError(msg)
     if scale == 0.0:

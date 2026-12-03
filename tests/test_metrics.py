@@ -326,11 +326,46 @@ def test_make_mase_rejects_constant_series() -> None:
         make_mase(jnp.ones((10, 1)), seasonality=1)
 
 
-@pytest.mark.parametrize("value", [jnp.inf, -jnp.inf, jnp.nan])
-def test_make_mase_rejects_nonfinite_scale(value: float) -> None:
-    train = jnp.arange(10.0)[:, None].at[4, 0].set(value)
-    with pytest.raises(ValueError, match="train_data contains NaN or inf"):
+@pytest.mark.parametrize(
+    "train",
+    [
+        pytest.param(jnp.arange(10.0)[:, None].at[4, 0].set(jnp.inf), id="inf"),
+        pytest.param(jnp.arange(10.0)[:, None].at[4, 0].set(-jnp.inf), id="-inf"),
+        pytest.param(jnp.full((10, 1), jnp.nan), id="all-nan"),
+        pytest.param(jnp.full((10, 1), jnp.inf), id="all-inf"),
+        pytest.param(
+            jnp.stack([jnp.arange(10.0)[:, None], jnp.full((10, 1), jnp.inf)]), id="inf-series"
+        ),
+    ],
+)
+def test_make_mase_rejects_nonfinite_scale(train: Array) -> None:
+    with pytest.raises(ValueError, match="seasonal-naive scale is not finite"):
         make_mase(train, seasonality=1)
+
+
+@pytest.mark.parametrize(
+    ("train", "seasonality", "expected"),
+    [
+        pytest.param(jnp.arange(10.0)[:, None].at[4, 0].set(jnp.nan), 1, 1.0, id="gap-s1"),
+        pytest.param(jnp.arange(10.0)[:, None].at[4, 0].set(jnp.nan), 3, 3.0, id="gap-s3"),
+        pytest.param(
+            jnp.stack(
+                [jnp.arange(8.0)[:, None].at[3, 0].set(jnp.nan), 3.0 * jnp.arange(8.0)[:, None]]
+            ),
+            1,
+            26.0 / 12.0,
+            id="batched-gap",
+        ),
+    ],
+)
+def test_make_mase_scale_skips_nan_pairs(train: Array, seasonality: int, expected: float) -> None:
+    assert _mase_scale(make_mase(train, seasonality=seasonality)) == pytest.approx(expected)
+
+
+def test_make_mase_scale_does_not_overflow_float16_sum() -> None:
+    train = jnp.tile(jnp.array([0.0, 100.0], dtype=jnp.float16), 1_001)[:, None]
+    train = train.at[7, 0].set(jnp.nan)
+    assert _mase_scale(make_mase(train)) == pytest.approx(100.0)
 
 
 def test_make_mase_reuses_jit_cache_for_different_scales() -> None:
