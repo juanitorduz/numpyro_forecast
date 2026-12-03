@@ -4,6 +4,7 @@ This module ports `pyro.ops.stats.crps_empirical()` to JAX and adds the
 pinball (quantile) loss, the Winkler interval score, and a MASE metric factory.
 """
 
+import math
 from functools import partial
 from typing import no_type_check
 
@@ -224,12 +225,11 @@ def eval_interval_score(
     return _eval_interval_score(float_view(pred), float_view(truth), alpha=alpha)
 
 
-@partial(jax.jit, static_argnames=("scale",))
+@jax.jit
 def _mase(
     pred: Float[Array, " sample *batch"],
     truth: Float[Array, " *batch"],
-    *,
-    scale: float,
+    scale: Float[Array, ""],
 ) -> Array:
     """Jitted MASE core; the `make_mase()` closure places and casts the operands."""
     mae = jnp.abs(jnp.median(pred, axis=0) - truth).mean()
@@ -243,8 +243,11 @@ def make_mase(
 
     MASE divides the forecast MAE (using the sample median as point estimate) by
     the in-sample MAE of the seasonal-naive forecast on ``train_data``,
-    ``mean(|y_t - y_{t-seasonality}|)``. The scale is computed once at factory
-    time; the returned metric has the standard scalar-array signature (see
+    ``mean(|y_t - y_{t-seasonality}|)``. A pair with a NaN value (a missing
+    observation) is left out of this mean, as R's `forecast::accuracy()` does
+    ([source](https://github.com/robjhyndman/forecast/blob/master/R/errors.R)), so a
+    training window with a gap still gets a scale. The scale is computed once
+    at factory time; the returned metric has the standard scalar-array signature (see
     `~~numpyro_forecast.typing.Metric`). ``train_data`` and the returned
     metric's ``pred``/``truth`` are all moved to device memory first
     (`~~numpyro_forecast.offload.float_view()`), so any of
@@ -273,8 +276,11 @@ def make_mase(
     ------
     ValueError
         If ``seasonality < 1``, ``train_data`` is not longer than
-        ``seasonality`` along the time axis, or the seasonal-naive scale is zero
-        (a constant series, for which MASE is undefined).
+        ``seasonality`` along the time axis, the seasonal-naive scale is not finite
+        (a pair of non-NaN values ``seasonality`` steps apart holds inf, no such pair
+        exists, or the seasonal differences overflow the dtype of ``train_data``), or
+        the scale is zero (every pair of non-NaN values ``seasonality`` steps apart is
+        equal, as in a constant series; MASE is then undefined).
     """
     if seasonality < 1:
         msg = f"seasonality must be >= 1, got {seasonality}"
@@ -287,20 +293,31 @@ def make_mase(
             f"(got length {train_arr.shape[-2]}, seasonality {seasonality})"
         )
         raise ValueError(msg)
-    scale = float(
-        jnp.abs(train_arr[..., seasonality:, :] - train_arr[..., :-seasonality, :]).mean()
-    )
-    if scale == 0.0:
+    diff = train_arr[..., seasonality:, :] - train_arr[..., :-seasonality, :]
+    # A pair with a NaN value is a missing observation: skip it, as R's forecast::accuracy does.
+    observed = ~jnp.isnan(train_arr)
+    pair_observed = observed[..., seasonality:, :] & observed[..., :-seasonality, :]
+    scale = float(jnp.abs(diff).mean(where=pair_observed))
+    if not math.isfinite(scale):
         msg = (
-            "seasonal-naive scale is zero (constant training series); MASE is "
-            "undefined. Use a different metric or seasonality."
+            "seasonal-naive scale is not finite: a pair of non-NaN values seasonality steps "
+            "apart in train_data holds inf, no such pair exists, or the seasonal differences "
+            "overflow the dtype of train_data"
         )
         raise ValueError(msg)
+    if scale == 0.0:
+        msg = (
+            "seasonal-naive scale is zero (every pair of non-NaN values seasonality steps "
+            "apart in train_data is equal, as in a constant series); MASE is undefined. Use a "
+            "different metric or seasonality."
+        )
+        raise ValueError(msg)
+    scale_arr = jnp.asarray(scale)
 
     @no_type_check
     def mase(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " *batch"]) -> Array:
         """MASE for one ``(pred, truth)`` pair, scaled by the enclosing ``train_data``."""
         require_pred_truth_shapes(pred, truth)
-        return _mase(float_view(pred), float_view(truth), scale=scale)
+        return _mase(float_view(pred), float_view(truth), scale_arr)
 
     return mase
