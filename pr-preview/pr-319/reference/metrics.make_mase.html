@@ -81,7 +81,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-060bb7a8a8d4c53fdaf081ccad6b884f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-736fd0d9566549a7a40574017f37cde8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -172,7 +172,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-09-29">v0.4.0</span></span>
+    <span class="navbar-title">numpyro_forecast</span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -188,15 +188,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../changelog.html"> 
-<span class="menu-text">Changelog</span></a>
-  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <span class="nav-link">
-<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast" data-stars="41" data-forks="4"></div>
+<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast"></div>
     </span>
   </li>  
 </ul>
@@ -1014,7 +1010,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L239-L306" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L239-L323" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-Kind.FUNCTION">
 <div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="sig-class">metrics</span><span class="op">.</span><span class="sig-name">make_mase</span>(
@@ -1024,7 +1020,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 )</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>MASE divides the forecast MAE (using the sample median as point estimate) by the in-sample MAE of the seasonal-naive forecast on <code>train_data</code>, <code>mean(|y_t - y_{t-seasonality}|)</code>. The scale is computed once at factory time; the returned metric has the standard scalar-array signature (see <a href="typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>). <code>train_data</code> and the returned metric’s <code>pred</code>/<code>truth</code> are all moved to device memory first (<code>float_view()</code>), so any of them may be host-committed, e.g.&nbsp;draws sampled with <code>device="host"</code>. Integer counts are cast to the default float dtype in the same step, so the seasonal-naive differences of <code>train_data</code> are computed in floating point: in the integer dtype a <code>uint8</code> difference wraps and the <a href="typing.Array.html#numpyro_forecast.typing.Array.__abs__" class="gdls-link gdls-code">abs</a> of the <code>int16</code> minimum stays negative.</p>
+<p>MASE divides the forecast MAE (using the sample median as point estimate) by the in-sample MAE of the seasonal-naive forecast on <code>train_data</code>, <code>mean(|y_t - y_{t-seasonality}|)</code>. A pair with a NaN value (a missing observation) is left out of this mean, as R’s <code>forecast::accuracy()</code> does (<a href="https://github.com/robjhyndman/forecast/blob/master/R/errors.R">source</a>), so a training window with a gap still gets a scale. The scale is computed once at factory time; the returned metric has the standard scalar-array signature (see <a href="typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>). <code>train_data</code> and the returned metric’s <code>pred</code>/<code>truth</code> are all moved to device memory first (<code>float_view()</code>), so any of them may be host-committed, e.g.&nbsp;draws sampled with <code>device="host"</code>. Integer counts are cast to the default float dtype in the same step, so the seasonal-naive differences of <code>train_data</code> are computed in floating point: in the integer dtype a <code>uint8</code> difference wraps and the <a href="typing.Array.html#numpyro_forecast.typing.Array.__abs__" class="gdls-link gdls-code">abs</a> of the <code>int16</code> minimum stays negative.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters">Parameters</h2>
@@ -1058,7 +1054,7 @@ A <code>(pred, truth)</code> callable computing MASE as a scalar array. It raise
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-If <code>seasonality &lt; 1</code>, <code>train_data</code> is not longer than <code>seasonality</code> along the time axis, or the seasonal-naive scale is zero (a constant series, for which MASE is undefined).
+If <code>seasonality &lt; 1</code>, <code>train_data</code> is not longer than <code>seasonality</code> along the time axis, the seasonal-naive scale is not finite (a pair of non-NaN values <code>seasonality</code> steps apart holds inf, no such pair exists, or the seasonal differences overflow the dtype of <code>train_data</code>), or the scale is zero (every pair of non-NaN values <code>seasonality</code> steps apart is equal, as in a constant series; MASE is then undefined).
 </dd>
 </dl>
 </div>
