@@ -98,6 +98,10 @@ packages = ["numpyro_forecast"]
 
 [tool.uv]
 default-groups = []
+# The CUDA wheels have no sdist and can reach PyPI for Windows first (nvidia-cudnn-cu12
+# 9.29.0.40 did), which breaks `uv workspace metadata` in the ty hook on the Linux CI runner:
+# require a Linux x86-64 wheel so that uv picks the newest version that has one.
+required-environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
 
 [tool.ruff]
 extend-include = ["*.ipynb"]
