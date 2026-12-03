@@ -2632,11 +2632,15 @@ device
     compute without per-chunk host transfers, for when the draws fit on
     the accelerator and transfers would dominate runtime).
 coords
-    Optional extra coordinates; these take precedence over the generated
-    ``time`` coordinate. They also propagate to the forecast groups, where
-    the generated forecast ``time`` takes precedence instead (a user
-    ``time`` entry covers the in-sample window; use ``time_coord`` for
-    explicit forecast time values). Each value is a one-dimensional
+    Optional extra coordinates. They also propagate to the forecast
+    groups. A ``time`` entry labels the in-sample window in place of the
+    default integer labels, needs one label per ``data`` row, and cannot
+    be combined with ``time_coord``. With a forecast horizon, an integer
+    ``time`` entry is continued from its last label plus one, as
+    `add_forecast_groups()` does, and a non-integer one (for example
+    ``datetime64``) raises, because the frequency is not guessed: pass
+    ``time_coord`` instead, with labels for the in-sample window and the
+    horizon. Each value is a one-dimensional
     collection of labels (a list, a NumPy array, a pandas index) and is
     stored as ``np.asarray(value)``, so the name of a pandas index is
     dropped.
@@ -2645,7 +2649,8 @@ time_coord
     covers the in-sample window (defaults to ``range(n_time)``); with a
     horizon it must cover the full ``covariates`` length and is split into
     the in-sample and forecast time coordinates (the default is the integer
-    continuation). Any one-dimensional collection is accepted (a list, a
+    continuation). It cannot be combined with a ``time`` entry of
+    ``coords``. Any one-dimensional collection is accepted (a list, a
     NumPy array, a pandas index) and stored as ``np.asarray(time_coord)``.
     A timezone-aware ``pd.DatetimeIndex`` keeps
     its zone and clock time, as an object array of aware ``pd.Timestamp``
@@ -2725,6 +2730,10 @@ ValueError
     ``posterior_dims`` value is not an ordered one-dimensional collection
     (a set, a dict, a single ``str``), if ``time_coord`` is given but its
     length does not match the in-sample window plus the forecast horizon,
+    if ``time_coord`` and a ``time`` entry of ``coords`` are both given,
+    if ``coords["time"]`` does not have one label per ``data`` row, if
+    ``coords["time"]`` is non-integer while ``covariates`` extends beyond
+    ``data`` and ``time_coord`` is omitted,
     if ``num_chains`` is not a positive integer (``bool`` included), if
     ``posterior``'s sample count is not evenly divisible by
     ``num_chains``, if a ``posterior`` value of an
