@@ -640,6 +640,20 @@ def _time_label_type(name: str, times: "np.ndarray") -> str:
     return "other" if zone == "naive" else f"aware ({zone})"
 
 
+def _continue_time(name: str, times: "np.ndarray", steps: int, remedy: str) -> "np.ndarray":
+    """Continue integer time labels by ``steps`` labels from the last label plus one.
+
+    Raises ``ValueError``, naming ``name`` and the dtype and ending with
+    ``remedy``, for any other dtype: continuing a datetime or string label
+    would have to guess the frequency.
+    """
+    if not np.issubdtype(times.dtype, np.integer):
+        msg = f"{name} is non-integer (dtype {times.dtype}); {remedy}"
+        raise ValueError(msg)
+    start = int(times[-1]) + 1
+    return np.arange(start, start + steps)
+
+
 def _dimension_names(argument: str, names: Collection[str]) -> list[str]:
     """Convert user dimension names to a list of Python ``str``.
 
@@ -706,10 +720,12 @@ def _forecast_group_datasets(
     use can carry different labels in each (for example default integer labels
     of different lengths, or the labels `add_forecast_groups()` copies from
     the in-sample counterparts). In both, ``future_time`` always wins over a
-    ``time`` entry: `to_datatree()` passes its user ``coords``, whose ``time``
-    entry covers the in-sample window (the precedence of `_merge_coords()` is
-    inverted here; ``time_coord`` is the sanctioned route for explicit
-    forecast time values). ``covariate_dims`` names the axes of
+    ``time`` entry of the coordinates given here (the precedence of
+    `_merge_coords()` is inverted): `to_datatree()` passes its user
+    ``coords``, whose ``time`` entry labels the in-sample window, and derives
+    ``future_time`` from ``time_coord``, from ``coords["time"]`` (continued
+    as `add_forecast_groups()` continues its in-sample time) or from the
+    default integer range. ``covariate_dims`` names the axes of
     ``covariates_future`` (default ``("time", "covariate_dim")``).
     """
     dims = _resolve_covariate_dims(covariates_future, covariate_dims)
@@ -910,11 +926,15 @@ def to_datatree(
         compute without per-chunk host transfers, for when the draws fit on
         the accelerator and transfers would dominate runtime).
     coords
-        Optional extra coordinates; these take precedence over the generated
-        ``time`` coordinate. They also propagate to the forecast groups, where
-        the generated forecast ``time`` takes precedence instead (a user
-        ``time`` entry covers the in-sample window; use ``time_coord`` for
-        explicit forecast time values). Each value is a one-dimensional
+        Optional extra coordinates. They also propagate to the forecast
+        groups. A ``time`` entry labels the in-sample window in place of the
+        default integer labels, needs one label per ``data`` row, and cannot
+        be combined with ``time_coord``. With a forecast horizon, an integer
+        ``time`` entry is continued from its last label plus one, as
+        `add_forecast_groups()` does, and a non-integer one (for example
+        ``datetime64``) raises, because the frequency is not guessed: pass
+        ``time_coord`` instead, with labels for the in-sample window and the
+        horizon. Each value is a one-dimensional
         collection of labels (a list, a NumPy array, a pandas index) and is
         stored as ``np.asarray(value)``, so the name of a pandas index is
         dropped.
@@ -923,7 +943,8 @@ def to_datatree(
         covers the in-sample window (defaults to ``range(n_time)``); with a
         horizon it must cover the full ``covariates`` length and is split into
         the in-sample and forecast time coordinates (the default is the integer
-        continuation). Any one-dimensional collection is accepted (a list, a
+        continuation). It cannot be combined with a ``time`` entry of
+        ``coords``. Any one-dimensional collection is accepted (a list, a
         NumPy array, a pandas index) and stored as ``np.asarray(time_coord)``.
         A timezone-aware ``pd.DatetimeIndex`` keeps
         its zone and clock time, as an object array of aware ``pd.Timestamp``
@@ -1003,6 +1024,10 @@ def to_datatree(
         ``posterior_dims`` value is not an ordered one-dimensional collection
         (a set, a dict, a single ``str``), if ``time_coord`` is given but its
         length does not match the in-sample window plus the forecast horizon,
+        if ``time_coord`` and a ``time`` entry of ``coords`` are both given,
+        if ``coords["time"]`` does not have one label per ``data`` row, if
+        ``coords["time"]`` is non-integer while ``covariates`` extends beyond
+        ``data`` and ``time_coord`` is omitted,
         if ``num_chains`` is not a positive integer (``bool`` included), if
         ``posterior``'s sample count is not evenly divisible by
         ``num_chains``, if a ``posterior`` value of an
@@ -1073,7 +1098,20 @@ def to_datatree(
     else:
         key_pred, key_forecast = rng_key, None
 
+    user_coords = _normalize_coords(coords)
+    user_time = user_coords.get(Dim.TIME)
+    user_time_name = f"coords[{Dim.TIME!r}]"
+    full_time_coord = (
+        f"pass time_coord with one label per covariates row ({n_time + horizon}: {n_time} "
+        f"in-sample plus {horizon} forecast) instead of {user_time_name}"
+    )
     if time_coord is not None:
+        if user_time is not None:
+            msg = (
+                f"{user_time_name} and time_coord both label the time axis; pass only one "
+                "of them (time_coord when it must also label the forecast steps)"
+            )
+            raise ValueError(msg)
         time_values = _coordinate_values("time_coord", time_coord)
         _time_label_type("time_coord", time_values)
         expected = n_time + horizon
@@ -1088,7 +1126,17 @@ def to_datatree(
     else:
         time = np.arange(n_time)
         future_time = np.arange(n_time, n_time + horizon)
-    user_coords = _normalize_coords(coords)
+        if user_time is not None:
+            if user_time.shape[0] != n_time:
+                msg = (
+                    f"{user_time_name} has length {user_time.shape[0]} but must cover the "
+                    f"{n_time} in-sample steps"
+                )
+                if horizon > 0:
+                    msg += f"; to label the {horizon} forecast steps too, {full_time_coord}"
+                raise ValueError(msg)
+            if horizon > 0:
+                future_time = _continue_time(user_time_name, user_time, horizon, full_time_coord)
     merged_arg = cast("dict[Any, Any]", _merge_coords(time, user_coords))
 
     require_sample_axis(posterior)
@@ -1348,15 +1396,13 @@ def add_forecast_groups(
                 "pass forecast times of the same type and time zone"
             )
             raise ValueError(msg)
-    elif np.issubdtype(in_time.dtype, np.integer):
-        start = int(in_time[-1]) + 1
-        future_time = np.arange(start, start + future_len)
     else:
-        msg = (
-            f"the in-sample time coordinate is non-integer (dtype {in_time.dtype}); "
-            "pass explicit time_coord for the forecast horizon"
+        future_time = _continue_time(
+            "the in-sample time coordinate",
+            in_time,
+            future_len,
+            "pass explicit time_coord for the forecast horizon",
         )
-        raise ValueError(msg)
     num_chains, sample_labels = _tree_sample_layout(tree, forecast_samples_arr.shape[0])
     predictions_ds, predictions_constant_ds = _forecast_group_datasets(
         _reshape_chains(forecast_samples_arr, num_chains),
