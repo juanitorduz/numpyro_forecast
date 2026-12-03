@@ -380,15 +380,17 @@ def test_make_mase_reuses_jit_cache_for_different_scales() -> None:
 
 
 @pytest.mark.parametrize(
-    ("dtype", "x64_enabled"),
-    [(jnp.float16, False), (jnp.float32, False), (jnp.float64, True)],
+    ("train_dtype", "pred_dtype", "x64_enabled"),
+    [(jnp.float32, jnp.float16, False), (jnp.float64, jnp.float32, True)],
 )
-def test_make_mase_preserves_input_dtype(dtype: jnp.dtype, x64_enabled: bool) -> None:
+def test_make_mase_result_has_pred_dtype(
+    train_dtype: jnp.dtype, pred_dtype: jnp.dtype, x64_enabled: bool
+) -> None:
     with jax.enable_x64(x64_enabled):
-        train = jnp.arange(10.0, dtype=dtype)[:, None]
-        pred = jnp.zeros((20, 3, 1), dtype=dtype)
-        truth = jnp.ones((3, 1), dtype=dtype)
-        assert make_mase(train)(pred, truth).dtype == dtype
+        train = jnp.arange(10.0, dtype=train_dtype)[:, None]
+        pred = jnp.zeros((20, 3, 1), dtype=pred_dtype)
+        truth = jnp.ones((3, 1), dtype=pred_dtype)
+        assert make_mase(train)(pred, truth).dtype == pred_dtype
 
 
 def test_make_mase_accepts_host_committed_train_data() -> None:
