@@ -1,0 +1,16 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""Start the job command line. The code is in ``factory/factorylib``."""
+
+import sys
+from pathlib import Path
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True  # no __pycache__ in the project's checkout
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from factorylib.commands import main
+
+    main(sys.argv[1:], Path(__file__))
