@@ -1137,7 +1137,9 @@ take(
     mode=None,
     unique_indices=False,
     indices_are_sorted=False,
-    fill_value=None
+    fill_value=None,
+    *,
+    out_sharding=None
 )
 ```
 
