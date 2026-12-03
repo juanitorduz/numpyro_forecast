@@ -96,6 +96,9 @@ Issues = "https://github.com/juanitorduz/numpyro_forecast/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["numpyro_forecast"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["factory", ".claude", ".omp"]
+
 [tool.uv]
 default-groups = []
 # The CUDA wheels have no sdist and can reach PyPI for Windows first (nvidia-cudnn-cu12
@@ -105,6 +108,8 @@ required-environments = ["sys_platform == 'linux' and platform_machine == 'x86_6
 
 [tool.ruff]
 extend-include = ["*.ipynb"]
+# The software factory (factory/) is vendored GPLv3 code with its own style.
+extend-exclude = ["factory"]
 line-length = 99
 target-version = "py312"
 

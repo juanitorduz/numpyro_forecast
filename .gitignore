@@ -247,3 +247,6 @@ uv.lock
 
 # Local plan-execution scratch (never committed)
 .superpowers/
+
+# Software factory job state (local to the machine)
+/factory/jobs/
