@@ -117,19 +117,19 @@ Optional `(pred, truth) -> (pred, truth)` applied before metrics. It runs before
 Windowing strategy. If `None` (default) it is inferred from `train_window`: `"expanding"` when `train_window` is `None` and `"rolling"` when it is set, matching the historical behavior. Pass `"expanding"` to always train on all history from `t0 = 0`, or `"rolling"` to hold the training length fixed at `train_window` and slide it forward. `"expanding"` and `train_window` are mutually exclusive, and `"rolling"` requires `train_window` (both validated).
 
 `train_window: int | None = None`  
-Training window size; if `None` the window expands from the start. Required for `window_type="rolling"`.
+Training window size (`>= 1`); if `None` the window expands from the start. Required for `window_type="rolling"`.
 
 `min_train_window: int = ``1`  
-Minimum training window size for the expanding strategy (used when `train_window` is `None`).
+Minimum training window size for the expanding strategy (used when `train_window` is `None`). Must be `>= 1`.
 
 `test_window: int | None = None`  
-Test window size; if `None` forecasts to the end of the data.
+Test window size (`>= 1`); if `None` forecasts to the end of the data.
 
 `min_test_window: int = ``1`  
-Minimum test window size when `test_window` is `None`.
+Minimum test window size when `test_window` is `None`. Must be `>= 1`.
 
 `stride: int = ``1`  
-Step between successive train/test splits.
+Step between successive train/test splits (`>= 1`).
 
 `num_samples: int = ``100`  
 Number of forecast samples per window. Must be positive, and at least 2 when `metrics` contains [eval_crps()](evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) (as [DEFAULT_METRICS](evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS) does) or a `functools.partial()` of it. Both rules are checked before the first window is fitted. A CRPS inside another wrapper (a `lambda` or a `jax.jit` function) or added by `per_window_metrics` is not checked up front: it fails only when it runs.
@@ -161,4 +161,4 @@ One result per backtest window.
 If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `eval_train=True` but `in_sample_fn` is `None`, or if `num_samples` is too small (see `num_samples`). Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see [evaluate_forecast()](evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast)): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit.
 
 `BacktestWindowError`  
-If `window_type` and `train_window` disagree (`"rolling"` without a `train_window`, or `"expanding"` with one).
+If `window_type` and `train_window` disagree (`"rolling"` without a `train_window`, or `"expanding"` with one), if a window size or `stride` is below 1, or if there is no room for a single window.

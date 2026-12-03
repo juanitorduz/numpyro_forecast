@@ -1844,17 +1844,17 @@ window_type
     slide it forward. ``"expanding"`` and ``train_window`` are mutually
     exclusive, and ``"rolling"`` requires ``train_window`` (both validated).
 train_window
-    Training window size; if ``None`` the window expands from the start.
-    Required for ``window_type="rolling"``.
+    Training window size (``>= 1``); if ``None`` the window expands from
+    the start. Required for ``window_type="rolling"``.
 min_train_window
     Minimum training window size for the expanding strategy (used when
-    ``train_window`` is ``None``).
+    ``train_window`` is ``None``). Must be ``>= 1``.
 test_window
-    Test window size; if ``None`` forecasts to the end of the data.
+    Test window size (``>= 1``); if ``None`` forecasts to the end of the data.
 min_test_window
-    Minimum test window size when ``test_window`` is ``None``.
+    Minimum test window size when ``test_window`` is ``None``. Must be ``>= 1``.
 stride
-    Step between successive train/test splits.
+    Step between successive train/test splits (``>= 1``).
 num_samples
     Number of forecast samples per window. Must be positive, and at least
     2 when ``metrics`` contains `eval_crps()` (as `DEFAULT_METRICS`
@@ -1904,7 +1904,8 @@ ValueError
     host here and so is not traced before the fit.
 BacktestWindowError
     If ``window_type`` and ``train_window`` disagree (``"rolling"`` without a
-    ``train_window``, or ``"expanding"`` with one).
+    ``train_window``, or ``"expanding"`` with one), if a window size or
+    ``stride`` is below 1, or if there is no room for a single window.
 
 backtest_vectorized(rng_key: jax.Array, model_fn: collections.abc.Callable[[], numpyro_forecast.typing.ForecastModel], data: jax.Array, covariates: jax.Array, *, train_window: int, test_window: int, guide: numpyro_forecast.typing.Guide, optim: '_NumPyroOptim | None' = None, stride: int = 1, num_steps: int = 1001, num_samples: int = 100, metrics: collections.abc.Mapping[str, collections.abc.Callable[[jax.Array, jax.Array], jax.Array]] | None = None, keep_predictions: bool = False) -> numpyro_forecast.evaluate.VectorizedBacktestResult
 
@@ -4405,12 +4406,12 @@ BacktestWindowError(message: str | None = None) -> None
 
 A backtest window configuration is invalid.
 
-Raised by `~~numpyro_forecast.evaluate.backtest()` when ``window_type`` and
-``train_window`` disagree (``"rolling"`` without a ``train_window``, or
-``"expanding"`` with one), and by
-`~~numpyro_forecast.evaluate.backtest_vectorized()` when ``train_window``,
-``test_window``, or ``stride`` is below 1, or when the series has no room
-for a single window.
+Raised by `~~numpyro_forecast.evaluate.backtest()` and
+`~~numpyro_forecast.evaluate.backtest_vectorized()` when a window size or
+stride is below 1, or when the series has no room for a single window.
+`~~numpyro_forecast.evaluate.backtest()` also raises it when ``window_type``
+and ``train_window`` disagree (``"rolling"`` without a ``train_window``, or
+``"expanding"`` with one).
 
 VectorizedMetricError(message: str | None = None) -> None
 
