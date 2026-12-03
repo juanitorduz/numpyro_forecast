@@ -2,510 +2,510 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/skills.html</loc>
-    <lastmod>2026-12-03T18:36:48.175Z</lastmod>
+    <lastmod>2026-12-03T19:10:18.756Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/var.var_mean.html</loc>
-    <lastmod>2026-12-03T18:36:52.015Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.154Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/var.companion_matrix.html</loc>
-    <lastmod>2026-12-03T18:36:52.019Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.159Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.ModelFactory.html</loc>
-    <lastmod>2026-12-03T18:36:52.063Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.221Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.IntScalar.html</loc>
-    <lastmod>2026-12-03T18:36:52.074Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.237Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.Guide.html</loc>
-    <lastmod>2026-12-03T18:36:52.056Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.211Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.ForecastFn.html</loc>
-    <lastmod>2026-12-03T18:36:52.056Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.211Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.BlackjaxBuildFn.html</loc>
-    <lastmod>2026-12-03T18:36:52.081Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.246Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/surgery.slice_time.html</loc>
-    <lastmod>2026-12-03T18:36:52.020Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.162Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/surgery.register_elementwise.html</loc>
-    <lastmod>2026-12-03T18:36:52.021Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.163Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/reparam.time_reparam.html</loc>
-    <lastmod>2026-12-03T18:36:52.022Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.163Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/priors.minnesota_prior.html</loc>
-    <lastmod>2026-12-03T18:36:52.020Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.161Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/predictive.forecast.html</loc>
-    <lastmod>2026-12-03T18:36:52.026Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.169Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/optional.require.html</loc>
-    <lastmod>2026-12-03T18:36:52.092Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.263Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.Var.html</loc>
-    <lastmod>2026-12-03T18:36:52.000Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.135Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.SAMPLE_DIMS.html</loc>
-    <lastmod>2026-12-03T18:36:52.005Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.141Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.Plate.html</loc>
-    <lastmod>2026-12-03T18:36:52.000Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.134Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.FUTURE_SUFFIX.html</loc>
-    <lastmod>2026-12-03T18:36:52.001Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.136Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.DEFAULT_OBS_DIMS.html</loc>
-    <lastmod>2026-12-03T18:36:52.008Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.145Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.ssoe.html</loc>
-    <lastmod>2026-12-03T18:36:51.998Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.131Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.markov_series.html</loc>
-    <lastmod>2026-12-03T18:36:51.997Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.130Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.Transition.html</loc>
-    <lastmod>2026-12-03T18:36:51.992Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.123Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.SSOEResult.html</loc>
-    <lastmod>2026-12-03T18:36:51.999Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.132Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.Horizon.html</loc>
-    <lastmod>2026-12-03T18:36:51.992Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.123Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/metrics.make_mase.html</loc>
-    <lastmod>2026-12-03T18:36:52.043Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.193Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/metrics.eval_interval_score.html</loc>
-    <lastmod>2026-12-03T18:36:52.043Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.193Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/index.html</loc>
-    <lastmod>2026-12-03T18:36:51.990Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.121Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/features.fourier_features.html</loc>
-    <lastmod>2026-12-03T18:36:52.082Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.249Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.NumpyroForecastError.html</loc>
-    <lastmod>2026-12-03T18:36:52.092Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.263Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.KernelConfigError.html</loc>
-    <lastmod>2026-12-03T18:36:52.093Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.264Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.DevicePlatformError.html</loc>
-    <lastmod>2026-12-03T18:36:52.095Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.267Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.CovariateDimsError.html</loc>
-    <lastmod>2026-12-03T18:36:52.094Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.265Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.results_to_dataframe.html</loc>
-    <lastmod>2026-12-03T18:36:52.037Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.184Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.eval_rmse.html</loc>
-    <lastmod>2026-12-03T18:36:52.038Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.186Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.eval_crps.html</loc>
-    <lastmod>2026-12-03T18:36:52.037Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.185Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.backtest_vectorized.html</loc>
-    <lastmod>2026-12-03T18:36:52.028Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.172Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.WindowType.html</loc>
-    <lastmod>2026-12-03T18:36:52.033Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.179Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.DEFAULT_METRICS.html</loc>
-    <lastmod>2026-12-03T18:36:52.036Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.183Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/datasets.load_victoria_electricity.html</loc>
-    <lastmod>2026-12-03T18:36:52.090Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.261Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/datasets.load_bart_weekly.html</loc>
-    <lastmod>2026-12-03T18:36:52.090Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.259Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/datasets.bart_available.html</loc>
-    <lastmod>2026-12-03T18:36:52.091Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.261Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/convert.to_datatree.html</loc>
-    <lastmod>2026-12-03T18:36:52.044Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.194Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/convert.add_forecast_groups.html</loc>
-    <lastmod>2026-12-03T18:36:52.045Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.195Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.dynestyx.start_state.html</loc>
-    <lastmod>2026-12-03T18:36:52.055Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.209Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.dynestyx.StateSpaceResult.html</loc>
-    <lastmod>2026-12-03T18:36:52.054Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.208Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.multipathfinder_samples.html</loc>
-    <lastmod>2026-12-03T18:36:52.053Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.207Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.fit_multipathfinder.html</loc>
-    <lastmod>2026-12-03T18:36:52.052Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.206Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.MultiPathfinderFit.html</loc>
-    <lastmod>2026-12-03T18:36:52.052Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.205Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.BlackjaxMCLMCKernel.html</loc>
-    <lastmod>2026-12-03T18:36:52.049Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.202Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/arrays.zero_data_like.html</loc>
-    <lastmod>2026-12-03T18:36:52.086Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.254Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/arrays.concat_future.html</loc>
-    <lastmod>2026-12-03T18:36:52.089Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.258Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/acf.acf.html</loc>
-    <lastmod>2026-12-03T18:36:52.081Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.247Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/license.html</loc>
-    <lastmod>2026-12-03T18:36:42.940Z</lastmod>
+    <lastmod>2026-12-03T19:10:12.329Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/var.html</loc>
-    <lastmod>2026-12-03T18:36:48.636Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.023Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/m5_hierarchical_state_space.html</loc>
-    <lastmod>2026-12-03T18:36:48.636Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.022Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/inference_methods_comparison.html</loc>
-    <lastmod>2026-12-03T18:36:48.635Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.022Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/hierarchical_forecasting_2.html</loc>
-    <lastmod>2026-12-03T18:36:48.635Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.022Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/fresh_retail_stockout.html</loc>
-    <lastmod>2026-12-03T18:36:48.635Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.021Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/exponential_smoothing_state_space.html</loc>
-    <lastmod>2026-12-03T18:36:48.635Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.021Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/electricity_forecast.html</loc>
-    <lastmod>2026-12-03T18:36:48.634Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.021Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/dynestyx_getting_started.html</loc>
-    <lastmod>2026-12-03T18:36:48.634Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.020Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/censored_demand.html</loc>
-    <lastmod>2026-12-03T18:36:48.634Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.020Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/arma.html</loc>
-    <lastmod>2026-12-03T18:36:48.634Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.019Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/changelog.html</loc>
-    <lastmod>2026-12-03T18:36:48.407Z</lastmod>
+    <lastmod>2026-12-03T19:10:18.972Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/contributing.html</loc>
-    <lastmod>2026-12-03T18:36:43.472Z</lastmod>
+    <lastmod>2026-12-03T19:10:12.874Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/availability_tsb.html</loc>
-    <lastmod>2026-12-03T18:36:48.634Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.020Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/croston.html</loc>
-    <lastmod>2026-12-03T18:36:48.634Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.020Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/dynestyx_integration.html</loc>
-    <lastmod>2026-12-03T18:36:48.634Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.020Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/electricity_forecast_calibration.html</loc>
-    <lastmod>2026-12-03T18:36:48.635Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.021Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/forecasting_univariate.html</loc>
-    <lastmod>2026-12-03T18:36:48.635Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.021Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/hierarchical_forecasting_1.html</loc>
-    <lastmod>2026-12-03T18:36:48.635Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.022Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/index.html</loc>
-    <lastmod>2026-12-03T18:36:48.636Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.023Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/m5_forecasting.html</loc>
-    <lastmod>2026-12-03T18:36:48.635Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.022Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/tsb.html</loc>
-    <lastmod>2026-12-03T18:36:48.636Z</lastmod>
+    <lastmod>2026-12-03T19:10:19.022Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/index.html</loc>
-    <lastmod>2026-12-03T18:36:43.472Z</lastmod>
+    <lastmod>2026-12-03T19:10:12.874Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/package-info.html</loc>
-    <lastmod>2026-12-03T18:36:43.470Z</lastmod>
+    <lastmod>2026-12-03T19:10:12.871Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/acf.pacf.html</loc>
-    <lastmod>2026-12-03T18:36:52.082Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.248Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/arrays.pad_future.html</loc>
-    <lastmod>2026-12-03T18:36:52.089Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.259Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.BlackjaxCustomKernel.html</loc>
-    <lastmod>2026-12-03T18:36:52.050Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.202Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.BlackjaxNUTSKernel.html</loc>
-    <lastmod>2026-12-03T18:36:52.049Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.201Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.PathfinderFit.html</loc>
-    <lastmod>2026-12-03T18:36:52.050Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.203Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.fit_pathfinder.html</loc>
-    <lastmod>2026-12-03T18:36:52.051Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.204Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.blackjax.pathfinder_samples.html</loc>
-    <lastmod>2026-12-03T18:36:52.051Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.204Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.dynestyx.end_state.html</loc>
-    <lastmod>2026-12-03T18:36:52.054Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.209Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/contrib.dynestyx.state_space.html</loc>
-    <lastmod>2026-12-03T18:36:52.053Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.207Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/convert.predictions_to_datatree.html</loc>
-    <lastmod>2026-12-03T18:36:52.048Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.200Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/datasets.M5Data.html</loc>
-    <lastmod>2026-12-03T18:36:52.092Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.262Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/datasets.load_bart_hierarchical.html</loc>
-    <lastmod>2026-12-03T18:36:52.090Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.260Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/datasets.load_m5.html</loc>
-    <lastmod>2026-12-03T18:36:52.091Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.261Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.BacktestResult.html</loc>
-    <lastmod>2026-12-03T18:36:52.029Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.174Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.VectorizedBacktestResult.html</loc>
-    <lastmod>2026-12-03T18:36:52.030Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.174Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.backtest.html</loc>
-    <lastmod>2026-12-03T18:36:52.028Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.172Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.eval_coverage.html</loc>
-    <lastmod>2026-12-03T18:36:52.042Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.191Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.eval_mae.html</loc>
-    <lastmod>2026-12-03T18:36:52.038Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.186Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/evaluate.evaluate_forecast.html</loc>
-    <lastmod>2026-12-03T18:36:52.037Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.184Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.BacktestWindowError.html</loc>
-    <lastmod>2026-12-03T18:36:52.093Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.263Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.DeviceMemoryError.html</loc>
-    <lastmod>2026-12-03T18:36:52.094Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.266Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.HostMemoryKindError.html</loc>
-    <lastmod>2026-12-03T18:36:52.095Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.266Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.MVNLayoutError.html</loc>
-    <lastmod>2026-12-03T18:36:52.094Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.265Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/exceptions.VectorizedMetricError.html</loc>
-    <lastmod>2026-12-03T18:36:52.093Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.264Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/features.periodic_repeat.html</loc>
-    <lastmod>2026-12-03T18:36:52.085Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.253Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/metrics.crps_empirical.html</loc>
-    <lastmod>2026-12-03T18:36:52.042Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.192Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/metrics.eval_pinball.html</loc>
-    <lastmod>2026-12-03T18:36:52.042Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.192Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.Advance.html</loc>
-    <lastmod>2026-12-03T18:36:51.992Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.124Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.SSOEMean.html</loc>
-    <lastmod>2026-12-03T18:36:51.998Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.131Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.SSOEUpdate.html</loc>
-    <lastmod>2026-12-03T18:36:51.998Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.132Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.innovations.html</loc>
-    <lastmod>2026-12-03T18:36:51.993Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.124Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/models.predict.html</loc>
-    <lastmod>2026-12-03T18:36:51.999Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.133Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.DEFAULT_COVARIATE_DIMS.html</loc>
-    <lastmod>2026-12-03T18:36:52.011Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.149Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.Dim.html</loc>
-    <lastmod>2026-12-03T18:36:52.000Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.134Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.Group.html</loc>
-    <lastmod>2026-12-03T18:36:52.001Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.135Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.RESERVED_PREDICTION_GROUPS.html</loc>
-    <lastmod>2026-12-03T18:36:52.014Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.153Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.Site.html</loc>
-    <lastmod>2026-12-03T18:36:51.999Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.133Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/names.future_site.html</loc>
-    <lastmod>2026-12-03T18:36:52.001Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.136Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/predictive.draw_posterior.html</loc>
-    <lastmod>2026-12-03T18:36:52.025Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.169Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/predictive.predict_in_sample.html</loc>
-    <lastmod>2026-12-03T18:36:52.027Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.170Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/reparam.TimeTransform.html</loc>
-    <lastmod>2026-12-03T18:36:52.025Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.168Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/surgery.prefix_condition.html</loc>
-    <lastmod>2026-12-03T18:36:52.021Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.162Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/surgery.shift_loc.html</loc>
-    <lastmod>2026-12-03T18:36:52.020Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.161Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.Array.html</loc>
-    <lastmod>2026-12-03T18:36:52.071Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.233Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.BlackjaxStepFn.html</loc>
-    <lastmod>2026-12-03T18:36:52.081Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.247Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.ForecastModel.html</loc>
-    <lastmod>2026-12-03T18:36:52.055Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.210Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.InSampleFn.html</loc>
-    <lastmod>2026-12-03T18:36:52.057Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.212Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.Metric.html</loc>
-    <lastmod>2026-12-03T18:36:52.060Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.216Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/typing.RealScalar.html</loc>
-    <lastmod>2026-12-03T18:36:52.077Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.242Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/var.impulse_response.html</loc>
-    <lastmod>2026-12-03T18:36:52.019Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.160Z</lastmod>
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/v/dev/reference/var.var_step.html</loc>
-    <lastmod>2026-12-03T18:36:52.018Z</lastmod>
+    <lastmod>2026-12-03T19:10:23.158Z</lastmod>
   </url>
 </urlset>
