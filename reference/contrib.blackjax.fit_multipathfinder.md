@@ -81,7 +81,7 @@ The fitted multipath approximation together with its per-path ELBOs and the fit-
 
 
 `ValueError`  
-If `num_paths` is not positive, or `init_params` is supplied without a leading axis of size `num_paths` on every leaf.
+If `num_paths` is not positive, `init_params` is supplied without a leading axis of size `num_paths` on every leaf, or `covariates` and `data` differ in duration (pass the in-sample covariates, as in [fit_pathfinder()](contrib.blackjax.fit_pathfinder.md#numpyro_forecast.contrib.blackjax.fit_pathfinder)).
 
 
 ## Warns

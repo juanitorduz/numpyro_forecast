@@ -3181,6 +3181,13 @@ Returns
 PathfinderFit
     The fitted variational approximation.
 
+Raises
+------
+ValueError
+    If ``covariates`` and ``data`` differ in duration: pass the in-sample
+    covariates (``covariates[..., : data.shape[-2], :]``) and keep the
+    full-horizon covariates for `~~numpyro_forecast.predictive.forecast()`.
+
 See Also
 --------
 fit_multipathfinder
@@ -3357,8 +3364,10 @@ MultiPathfinderFit
 Raises
 ------
 ValueError
-    If ``num_paths`` is not positive, or ``init_params`` is supplied
-    without a leading axis of size ``num_paths`` on every leaf.
+    If ``num_paths`` is not positive, ``init_params`` is supplied without
+    a leading axis of size ``num_paths`` on every leaf, or ``covariates``
+    and ``data`` differ in duration (pass the in-sample covariates, as in
+    `fit_pathfinder()`).
 
 Warns
 -----
