@@ -5,6 +5,7 @@ from typing import Literal, cast
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import numpyro.distributions as dist
 import pytest
 from jaxtyping import TypeCheckError
@@ -68,6 +69,15 @@ def test_minnesota_prior_accepts_a_traced_tightness() -> None:
     assert jnp.allclose(traced, eager)
 
 
+def test_minnesota_prior_accepts_a_traced_cross_shrinkage() -> None:
+    def scale_of(kappa: jax.Array) -> jax.Array:
+        return minnesota_prior(P, K, tightness=0.2, cross_shrinkage=kappa)[1]
+
+    traced = jax.jit(scale_of)(jnp.asarray(0.3))
+    eager = minnesota_prior(P, K, tightness=0.2, cross_shrinkage=0.3)[1]
+    assert jnp.allclose(traced, eager)
+
+
 def test_minnesota_prior_accepts_integer_own_lag_mean() -> None:
     loc, _ = minnesota_prior(P, K, tightness=0.2, own_lag_mean=0)
     assert jnp.array_equal(loc, jnp.zeros((P, K, K)))
@@ -78,21 +88,67 @@ def test_minnesota_prior_accepts_integer_own_lag_mean() -> None:
     [
         (lambda: minnesota_prior(0, K, tightness=0.2), "n_lags"),
         (lambda: minnesota_prior(P, 0, tightness=0.2), "n_obs"),
-        (lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=1.5), "cross_shrinkage"),
         (lambda: minnesota_prior(P, K, tightness=0.0), "tightness"),
+        (lambda: minnesota_prior(P, K, tightness=-0.5), "tightness"),
+        (lambda: minnesota_prior(P, K, tightness=np.float32(-0.5)), "tightness"),
+        (lambda: minnesota_prior(P, K, tightness=jnp.asarray(-0.5)), "tightness"),
+        (lambda: minnesota_prior(P, K, tightness=float("nan")), "tightness"),
+        (lambda: minnesota_prior(P, K, tightness=np.asarray([0.2, -0.5])), "tightness"),
+        (lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=0.0), "cross_shrinkage"),
+        (lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=1.5), "cross_shrinkage"),
+        (
+            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=jnp.asarray(1.5)),
+            "cross_shrinkage",
+        ),
+        (
+            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=np.float32(0.0)),
+            "cross_shrinkage",
+        ),
+        (
+            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=jnp.asarray(-0.1)),
+            "cross_shrinkage",
+        ),
+        (
+            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=float("nan")),
+            "cross_shrinkage",
+        ),
+        (
+            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=np.asarray([0.5, 1.5])),
+            "cross_shrinkage",
+        ),
     ],
-    ids=["n_lags", "n_obs", "cross_shrinkage", "tightness"],
+    ids=[
+        "n_lags",
+        "n_obs",
+        "tightness_zero",
+        "tightness_python",
+        "tightness_numpy_scalar",
+        "tightness_jax_scalar",
+        "tightness_nan",
+        "tightness_array",
+        "cross_shrinkage_zero",
+        "cross_shrinkage_above_one",
+        "cross_shrinkage_jax_scalar",
+        "cross_shrinkage_numpy_scalar",
+        "cross_shrinkage_negative",
+        "cross_shrinkage_nan",
+        "cross_shrinkage_array",
+    ],
 )
 def test_minnesota_prior_validation(call: Callable[[], object], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         call()
 
 
-def test_minnesota_prior_plugs_into_a_normal_event() -> None:
-    loc, scale = minnesota_prior(P, K, tightness=0.2, own_lag_mean=0.0)
+@pytest.mark.parametrize("cross_shrinkage", [1e-3, 1.0])
+def test_minnesota_prior_plugs_into_a_normal_event(cross_shrinkage: float) -> None:
+    loc, scale = minnesota_prior(
+        P, K, tightness=0.2, cross_shrinkage=cross_shrinkage, own_lag_mean=0.0
+    )
     prior = dist.Normal(loc, scale).to_event(3)
     assert prior.event_shape == (P, K, K)
     assert prior.batch_shape == ()
+    assert jnp.isfinite(prior.log_prob(jnp.zeros_like(loc)))
 
 
 def test_minnesota_prior_rejects_unknown_decay() -> None:
