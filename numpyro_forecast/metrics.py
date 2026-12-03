@@ -4,6 +4,7 @@ This module ports `pyro.ops.stats.crps_empirical()` to JAX and adds the
 pinball (quantile) loss, the Winkler interval score, and a MASE metric factory.
 """
 
+import math
 from functools import partial
 from typing import no_type_check
 
@@ -224,12 +225,11 @@ def eval_interval_score(
     return _eval_interval_score(float_view(pred), float_view(truth), alpha=alpha)
 
 
-@partial(jax.jit, static_argnames=("scale",))
+@jax.jit
 def _mase(
     pred: Float[Array, " sample *batch"],
     truth: Float[Array, " *batch"],
-    *,
-    scale: float,
+    scale: Float[Array, ""],
 ) -> Array:
     """Jitted MASE core; the `make_mase()` closure places and casts the operands."""
     mae = jnp.abs(jnp.median(pred, axis=0) - truth).mean()
@@ -273,8 +273,9 @@ def make_mase(
     ------
     ValueError
         If ``seasonality < 1``, ``train_data`` is not longer than
-        ``seasonality`` along the time axis, or the seasonal-naive scale is zero
-        (a constant series, for which MASE is undefined).
+        ``seasonality`` along the time axis, the seasonal-naive scale is not finite
+        (``train_data`` contains NaN or inf, or its seasonal differences overflow its
+        dtype), or the scale is zero (a constant series, for which MASE is undefined).
     """
     if seasonality < 1:
         msg = f"seasonality must be >= 1, got {seasonality}"
@@ -290,17 +291,24 @@ def make_mase(
     scale = float(
         jnp.abs(train_arr[..., seasonality:, :] - train_arr[..., :-seasonality, :]).mean()
     )
+    if not math.isfinite(scale):
+        msg = (
+            "seasonal-naive scale is not finite: train_data contains NaN or inf, or its "
+            "seasonal differences overflow its dtype"
+        )
+        raise ValueError(msg)
     if scale == 0.0:
         msg = (
             "seasonal-naive scale is zero (constant training series); MASE is "
             "undefined. Use a different metric or seasonality."
         )
         raise ValueError(msg)
+    scale_arr = jnp.asarray(scale)
 
     @no_type_check
     def mase(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " *batch"]) -> Array:
         """MASE for one ``(pred, truth)`` pair, scaled by the enclosing ``train_data``."""
         require_pred_truth_shapes(pred, truth)
-        return _mase(float_view(pred), float_view(truth), scale=scale)
+        return _mase(float_view(pred), float_view(truth), scale_arr)
 
     return mase

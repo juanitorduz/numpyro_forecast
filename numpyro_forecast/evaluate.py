@@ -1011,7 +1011,8 @@ def backtest(
         Optional ``(t0, t1, t2) -> Mapping[str, Metric]`` callable producing
         extra metrics merged over ``metrics`` for each window. Use it for
         window-dependent metrics such as a MASE scaled by that window's training
-        data (`numpyro_forecast.metrics.make_mase()`).
+        data (`numpyro_forecast.metrics.make_mase()`). `make_mase()` raises
+        ``ValueError`` when that training data contains NaN or inf.
     transform
         Optional ``(pred, truth) -> (pred, truth)`` applied before metrics. It
         runs before the metrics and receives the forecast/in-sample closure's

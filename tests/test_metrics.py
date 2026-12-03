@@ -21,6 +21,7 @@ from numpyro_forecast.evaluate import (
     evaluate_forecast,
 )
 from numpyro_forecast.metrics import (
+    _mase,
     crps_empirical,
     eval_interval_score,
     eval_pinball,
@@ -322,6 +323,35 @@ def test_make_mase_rejects_short_train() -> None:
 def test_make_mase_rejects_constant_series() -> None:
     with pytest.raises(ValueError, match="scale is zero"):
         make_mase(jnp.ones((10, 1)), seasonality=1)
+
+
+@pytest.mark.parametrize("value", [jnp.inf, -jnp.inf, jnp.nan])
+def test_make_mase_rejects_nonfinite_scale(value: float) -> None:
+    train = jnp.arange(10.0)[:, None].at[4, 0].set(value)
+    with pytest.raises(ValueError, match="train_data contains NaN or inf"):
+        make_mase(train, seasonality=1)
+
+
+def test_make_mase_reuses_jit_cache_for_different_scales() -> None:
+    pred = jnp.zeros((20, 3, 1))
+    truth = jnp.ones((3, 1))
+    metrics = [make_mase(factor * jnp.arange(10.0)[:, None]) for factor in (1.0, 2.0, 3.0)]
+    cache_size = _mase._cache_size()  # ty: ignore[missing-attribute]
+    for metric in metrics:
+        metric(pred, truth)
+    assert _mase._cache_size() <= cache_size + 1  # ty: ignore[missing-attribute]
+
+
+@pytest.mark.parametrize(
+    ("dtype", "x64_enabled"),
+    [(jnp.float16, False), (jnp.float32, False), (jnp.float64, True)],
+)
+def test_make_mase_preserves_input_dtype(dtype: jnp.dtype, x64_enabled: bool) -> None:
+    with jax.enable_x64(x64_enabled):
+        train = jnp.arange(10.0, dtype=dtype)[:, None]
+        pred = jnp.zeros((20, 3, 1), dtype=dtype)
+        truth = jnp.ones((3, 1), dtype=dtype)
+        assert make_mase(train)(pred, truth).dtype == dtype
 
 
 def test_make_mase_accepts_host_committed_train_data() -> None:
