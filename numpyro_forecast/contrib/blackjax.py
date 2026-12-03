@@ -53,7 +53,7 @@ from numpyro_forecast.exceptions import KernelConfigError
 from numpyro_forecast.offload import WARNING_SKIP_PREFIXES, draw_chunked
 from numpyro_forecast.optional import require
 from numpyro_forecast.typing import Array, BlackjaxBuildFn, BlackjaxStepFn, ForecastModel
-from numpyro_forecast.validation import require_positive_num_samples
+from numpyro_forecast.validation import require_covariates_match_data, require_positive_num_samples
 
 _BJState = namedtuple("_BJState", ["position", "inner", "params", "rng_key"])
 """MCMC state threaded by every `_BlackjaxKernel`.
@@ -818,6 +818,13 @@ def fit_pathfinder(
     PathfinderFit
         The fitted variational approximation.
 
+    Raises
+    ------
+    ValueError
+        If ``covariates`` and ``data`` differ in duration: pass the in-sample
+        covariates (``covariates[..., : data.shape[-2], :]``) and keep the
+        full-horizon covariates for `~~numpyro_forecast.predictive.forecast()`.
+
     See Also
     --------
     fit_multipathfinder
@@ -832,6 +839,7 @@ def fit_pathfinder(
     log-determinant beyond a few hundred parameters, which floors every path ELBO
     at ``-inf`` and makes the returned state garbage.
     """
+    require_covariates_match_data(data, covariates)
     blackjax = require("blackjax", extra="blackjax")
     _ensure_stable_bfgs_sample()
     init_key, approx_key = random.split(rng_key)
@@ -1091,8 +1099,10 @@ def fit_multipathfinder(
     Raises
     ------
     ValueError
-        If ``num_paths`` is not positive, or ``init_params`` is supplied
-        without a leading axis of size ``num_paths`` on every leaf.
+        If ``num_paths`` is not positive, ``init_params`` is supplied without
+        a leading axis of size ``num_paths`` on every leaf, or ``covariates``
+        and ``data`` differ in duration (pass the in-sample covariates, as in
+        `fit_pathfinder()`).
 
     Warns
     -----
@@ -1125,6 +1135,7 @@ def fit_multipathfinder(
                 f"num_paths={num_paths} on every leaf"
             )
             raise ValueError(msg)
+    require_covariates_match_data(data, covariates)
 
     require("blackjax", extra="blackjax")
     _ensure_stable_bfgs_sample()
