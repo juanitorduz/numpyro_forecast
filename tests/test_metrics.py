@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from functools import partial
+from typing import Any
 
 import jax
 import jax.numpy as jnp
@@ -21,6 +22,7 @@ from numpyro_forecast.evaluate import (
     evaluate_forecast,
 )
 from numpyro_forecast.metrics import (
+    _mase,
     crps_empirical,
     eval_interval_score,
     eval_pinball,
@@ -322,6 +324,73 @@ def test_make_mase_rejects_short_train() -> None:
 def test_make_mase_rejects_constant_series() -> None:
     with pytest.raises(ValueError, match="scale is zero"):
         make_mase(jnp.ones((10, 1)), seasonality=1)
+
+
+@pytest.mark.parametrize(
+    "train",
+    [
+        pytest.param(jnp.arange(10.0)[:, None].at[4, 0].set(jnp.inf), id="inf"),
+        pytest.param(jnp.arange(10.0)[:, None].at[4, 0].set(-jnp.inf), id="-inf"),
+        pytest.param(jnp.full((10, 1), jnp.nan), id="all-nan"),
+        pytest.param(jnp.full((10, 1), jnp.inf), id="all-inf"),
+        pytest.param(
+            jnp.stack([jnp.arange(10.0)[:, None], jnp.full((10, 1), jnp.inf)]), id="inf-series"
+        ),
+    ],
+)
+def test_make_mase_rejects_nonfinite_scale(train: Array) -> None:
+    with pytest.raises(ValueError, match="seasonal-naive scale is not finite"):
+        make_mase(train, seasonality=1)
+
+
+@pytest.mark.parametrize(
+    ("train", "seasonality", "expected"),
+    [
+        pytest.param(jnp.arange(10.0)[:, None].at[4, 0].set(jnp.nan), 1, 1.0, id="gap-s1"),
+        pytest.param(jnp.arange(10.0)[:, None].at[4, 0].set(jnp.nan), 3, 3.0, id="gap-s3"),
+        pytest.param(
+            jnp.stack(
+                [jnp.arange(8.0)[:, None].at[3, 0].set(jnp.nan), 3.0 * jnp.arange(8.0)[:, None]]
+            ),
+            1,
+            26.0 / 12.0,
+            id="batched-gap",
+        ),
+    ],
+)
+def test_make_mase_scale_skips_nan_pairs(train: Array, seasonality: int, expected: float) -> None:
+    assert _mase_scale(make_mase(train, seasonality=seasonality)) == pytest.approx(expected)
+
+
+def test_make_mase_scale_does_not_overflow_float16_sum() -> None:
+    train = jnp.tile(jnp.array([0.0, 100.0], dtype=jnp.float16), 1_001)[:, None]
+    train = train.at[7, 0].set(jnp.nan)
+    assert _mase_scale(make_mase(train)) == pytest.approx(100.0)
+
+
+def test_make_mase_reuses_jit_cache_for_different_scales() -> None:
+    pred = jnp.zeros((20, 3, 1))
+    truth = jnp.ones((3, 1))
+    metrics = [make_mase(factor * jnp.arange(10.0)[:, None]) for factor in (1.0, 2.0, 3.0)]
+    jitted: Any = _mase
+    cache_size = jitted._cache_size()
+    for metric in metrics:
+        metric(pred, truth)
+    assert jitted._cache_size() <= cache_size + 1
+
+
+@pytest.mark.parametrize(
+    ("train_dtype", "pred_dtype", "x64_enabled"),
+    [(jnp.float32, jnp.float16, False), (jnp.float64, jnp.float32, True)],
+)
+def test_make_mase_result_has_pred_dtype(
+    train_dtype: jnp.dtype, pred_dtype: jnp.dtype, x64_enabled: bool
+) -> None:
+    with jax.enable_x64(x64_enabled):
+        train = jnp.arange(10.0, dtype=train_dtype)[:, None]
+        pred = jnp.zeros((20, 3, 1), dtype=pred_dtype)
+        truth = jnp.ones((3, 1), dtype=pred_dtype)
+        assert make_mase(train)(pred, truth).dtype == pred_dtype
 
 
 def test_make_mase_accepts_host_committed_train_data() -> None:
