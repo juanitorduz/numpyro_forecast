@@ -141,9 +141,9 @@ def draw_posterior(
 
     The returned dict has the sample axis leading and is ready to pass to
     `forecast()` or NumPyro's ``Predictive``.
-    An ``AutoDelta`` guide is a MAP point estimate: it is drawn once and tiled to
-    ``num_samples`` (`_ensure_sample_axis_for_delta()`), since it carries no
-    posterior spread of its own. Every other ``AutoGuide`` is sampled through a
+    An ``AutoDelta`` guide is a MAP point estimate: its latent MAP point is read and
+    tiled to ``num_samples`` (`_ensure_sample_axis_for_delta()`), since it carries
+    no posterior spread of its own. Every other ``AutoGuide`` is sampled through a
     jitted ``sample_posterior`` (`_jitted_sample_posterior()`) that the call
     compiles once and shares across its chunks; nothing is cached across calls,
     so the draws (deterministic sites included) reflect the model as it is at
@@ -161,8 +161,8 @@ def draw_posterior(
         ``svi.run``'s result. A value may be any pytree of arrays, not only
         an array: the flow weights of ``AutoIAFNormal`` and ``AutoBNAFNormal``
         are lists of per-layer tuples of arrays, with an empty tuple for each
-        parameter-free layer. ``params`` only reaches the guide's
-        ``sample_posterior``; ``device`` and ``batch_size`` act on the draws.
+        parameter-free layer. ``params`` only reaches the guide's posterior
+        summary or sampler; ``device`` and ``batch_size`` act on the draws.
     num_samples
         Number of posterior draws.
     batch_size
@@ -234,6 +234,9 @@ def draw_posterior(
     For an MCMC fit, use its samples directly (``mcmc.get_samples()``); this
     function draws afresh from a variational guide, and chunks drawn from
     independent subkeys remain valid i.i.d. posterior samples.
+    For ``AutoDelta``, deterministic sites are left out of the result; `forecast()` and
+    `predict_in_sample()` compute them internally from the latent sites, and
+    ``numpyro.infer.Predictive`` with ``return_sites`` returns them.
     """
     require_positive_num_samples(num_samples)
     is_delta = isinstance(guide, AutoDelta)
@@ -242,7 +245,7 @@ def draw_posterior(
     @no_type_check
     def draw_fn(key: Array, n: int) -> dict[str, Array]:
         if sample is None:
-            point = guide.sample_posterior(key, params)
+            point = guide.median(params)
             return _ensure_sample_axis_for_delta(point, n)
         return sample(key, params, sample_shape=(n,))
 

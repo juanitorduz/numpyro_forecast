@@ -1616,7 +1616,9 @@ def backtest_vectorized(
         # NumPyro program, sampled by replaying it under its learned params on
         # the window's training data (the same args it was fitted with).
         if isinstance(svi.guide, AutoGuide):
-            posterior = svi.guide.sample_posterior(post_key, params, sample_shape=(num_samples,))
+            posterior = svi.guide.sample_posterior(
+                post_key, params, c, d, sample_shape=(num_samples,)
+            )
         else:
             posterior = Predictive(svi.guide, params=params, num_samples=num_samples)(
                 post_key, c, d
