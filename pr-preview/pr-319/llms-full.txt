@@ -981,8 +981,10 @@ tightness
     lag). A modeling choice, so it has no default; a jax scalar is accepted,
     which lets a model sample it.
 cross_shrinkage
-    Relative shrinkage $\kappa \in [0, 1]$ of cross-variable lags versus own
-    lags (``1.0`` treats them alike, ``0.0`` pins them to the mean).
+    Relative shrinkage $\kappa \in (0, 1]$ of cross-variable lags versus own
+    lags (``1.0`` treats them alike). For nearly zero cross terms, use a small
+    value such as ``1e-3``. For exact zeros, sample only the own-lag coefficients
+    and set the cross terms to zero in the model.
 decay
     Lag decay $d(l)$: ``"harmonic"`` for $1/l$, ``"geometric"`` for $1/l^2$.
 own_lag_mean
@@ -998,9 +1000,11 @@ scale : Float[Array, "lags obs obs"]
 Raises
 ------
 ValueError
-    If ``n_lags`` or ``n_obs`` is below one, or a Python-number ``tightness``
-    is not positive or ``cross_shrinkage`` is outside ``[0, 1]`` (an unknown
+    If ``n_lags`` or ``n_obs`` is below one, or a concrete ``tightness`` is not
+    positive or a concrete ``cross_shrinkage`` is outside ``(0, 1]`` (an unknown
     ``decay`` is a type error under the package's runtime type checking).
+    Traced values, for example a sampled ``tightness`` under ``jax.jit``, are
+    not checked, so a sampled value should come from a prior on the valid range.
 
 Examples
 --------

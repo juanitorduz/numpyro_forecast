@@ -1059,7 +1059,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/priors.py#L20-L125" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/priors.py#L22-L133" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-Kind.FUNCTION">
 <div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="sig-class">priors</span><span class="op">.</span><span class="sig-name">minnesota_prior</span>(</span>
@@ -1099,7 +1099,7 @@ s_{l, ij} = \lambda \, d(l) \, \begin{cases} 1 &amp; i = j \\ \kappa &amp; i \ne
 </dd>
 <dt><code><span class="doc-parameter-name">cross_shrinkage</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">ArrayLike</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="fl">0.5</span></span></code></dt>
 <dd>
-<p>Relative shrinkage <span class="math inline">\kappa \in [0, 1]</span> of cross-variable lags versus own lags (<code>1.0</code> treats them alike, <code>0.0</code> pins them to the mean).</p>
+<p>Relative shrinkage <span class="math inline">\kappa \in (0, 1]</span> of cross-variable lags versus own lags (<code>1.0</code> treats them alike). For nearly zero cross terms, use a small value such as <code>1e-3</code>. For exact zeros, sample only the own-lag coefficients and set the cross terms to zero in the model.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">decay</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Literal[<span class="st">"harmonic"</span>, <span class="st">"geometric"</span>]</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="st">"harmonic"</span></span></code></dt>
 <dd>
@@ -1133,7 +1133,7 @@ Prior standard deviations in the same layout.
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-If <code>n_lags</code> or <code>n_obs</code> is below one, or a Python-number <code>tightness</code> is not positive or <code>cross_shrinkage</code> is outside <code>[0, 1]</code> (an unknown <code>decay</code> is a type error under the package’s runtime type checking).
+If <code>n_lags</code> or <code>n_obs</code> is below one, or a concrete <code>tightness</code> is not positive or a concrete <code>cross_shrinkage</code> is outside <code>(0, 1]</code> (an unknown <code>decay</code> is a type error under the package’s runtime type checking). Traced values, for example a sampled <code>tightness</code> under <code>jax.jit</code>, are not checked, so a sampled value should come from a prior on the valid range.
 </dd>
 </dl>
 </div>
