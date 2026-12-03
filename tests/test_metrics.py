@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from functools import partial
+from typing import Any
 
 import jax
 import jax.numpy as jnp
@@ -336,10 +337,11 @@ def test_make_mase_reuses_jit_cache_for_different_scales() -> None:
     pred = jnp.zeros((20, 3, 1))
     truth = jnp.ones((3, 1))
     metrics = [make_mase(factor * jnp.arange(10.0)[:, None]) for factor in (1.0, 2.0, 3.0)]
-    cache_size = _mase._cache_size()  # ty: ignore[missing-attribute]
+    jitted: Any = _mase
+    cache_size = jitted._cache_size()
     for metric in metrics:
         metric(pred, truth)
-    assert _mase._cache_size() <= cache_size + 1  # ty: ignore[missing-attribute]
+    assert jitted._cache_size() <= cache_size + 1
 
 
 @pytest.mark.parametrize(
