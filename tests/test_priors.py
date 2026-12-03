@@ -8,6 +8,7 @@ import jax.numpy as jnp
 import numpy as np
 import numpyro.distributions as dist
 import pytest
+from jax.typing import ArrayLike
 from jaxtyping import TypeCheckError
 
 from numpyro_forecast.priors import minnesota_prior
@@ -88,56 +89,40 @@ def test_minnesota_prior_accepts_integer_own_lag_mean() -> None:
     [
         (lambda: minnesota_prior(0, K, tightness=0.2), "n_lags"),
         (lambda: minnesota_prior(P, 0, tightness=0.2), "n_obs"),
-        (lambda: minnesota_prior(P, K, tightness=0.0), "tightness"),
-        (lambda: minnesota_prior(P, K, tightness=-0.5), "tightness"),
-        (lambda: minnesota_prior(P, K, tightness=np.float32(-0.5)), "tightness"),
-        (lambda: minnesota_prior(P, K, tightness=jnp.asarray(-0.5)), "tightness"),
-        (lambda: minnesota_prior(P, K, tightness=float("nan")), "tightness"),
-        (lambda: minnesota_prior(P, K, tightness=np.asarray([0.2, -0.5])), "tightness"),
-        (lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=0.0), "cross_shrinkage"),
-        (lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=1.5), "cross_shrinkage"),
-        (
-            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=jnp.asarray(1.5)),
-            "cross_shrinkage",
-        ),
-        (
-            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=np.float32(0.0)),
-            "cross_shrinkage",
-        ),
-        (
-            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=jnp.asarray(-0.1)),
-            "cross_shrinkage",
-        ),
-        (
-            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=float("nan")),
-            "cross_shrinkage",
-        ),
-        (
-            lambda: minnesota_prior(P, K, tightness=0.2, cross_shrinkage=np.asarray([0.5, 1.5])),
-            "cross_shrinkage",
-        ),
     ],
-    ids=[
-        "n_lags",
-        "n_obs",
-        "tightness_zero",
-        "tightness_python",
-        "tightness_numpy_scalar",
-        "tightness_jax_scalar",
-        "tightness_nan",
-        "tightness_array",
-        "cross_shrinkage_zero",
-        "cross_shrinkage_above_one",
-        "cross_shrinkage_jax_scalar",
-        "cross_shrinkage_numpy_scalar",
-        "cross_shrinkage_negative",
-        "cross_shrinkage_nan",
-        "cross_shrinkage_array",
-    ],
+    ids=["n_lags", "n_obs"],
 )
 def test_minnesota_prior_validation(call: Callable[[], object], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         call()
+
+
+@pytest.mark.parametrize(
+    "tightness",
+    [0.0, -0.5, np.float32(-0.5), jnp.asarray(-0.5), float("nan"), np.asarray([0.2, -0.5])],
+    ids=repr,
+)
+def test_minnesota_prior_rejects_bad_tightness(tightness: ArrayLike) -> None:
+    with pytest.raises(ValueError, match="tightness"):
+        minnesota_prior(P, K, tightness=tightness)
+
+
+@pytest.mark.parametrize(
+    "cross_shrinkage",
+    [
+        0.0,
+        1.5,
+        jnp.asarray(1.5),
+        np.float32(0.0),
+        jnp.asarray(-0.1),
+        float("nan"),
+        np.asarray([0.5, 1.5]),
+    ],
+    ids=repr,
+)
+def test_minnesota_prior_rejects_bad_cross_shrinkage(cross_shrinkage: ArrayLike) -> None:
+    with pytest.raises(ValueError, match="cross_shrinkage"):
+        minnesota_prior(P, K, tightness=0.2, cross_shrinkage=cross_shrinkage)
 
 
 @pytest.mark.parametrize("cross_shrinkage", [1e-3, 1.0])

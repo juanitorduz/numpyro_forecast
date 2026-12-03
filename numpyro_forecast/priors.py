@@ -114,25 +114,13 @@ def minnesota_prior(
     if n_obs < 1:
         msg = f"minnesota_prior requires n_obs >= 1, got {n_obs}"
         raise ValueError(msg)
-    if not isinstance(tightness, Tracer):
-        tightness_array = np.asarray(tightness)
-        if not np.all(tightness_array > 0):
-            value = (
-                tightness
-                if tightness_array.ndim == 0
-                else np.array2string(tightness_array, threshold=10)
-            )
-            msg = f"tightness must be positive, got {value}"
-            raise ValueError(msg)
+    if not isinstance(tightness, Tracer) and not np.all(np.asarray(tightness) > 0):
+        msg = f"tightness must be positive, got {tightness}"
+        raise ValueError(msg)
     if not isinstance(cross_shrinkage, Tracer):
-        cross_shrinkage_array = np.asarray(cross_shrinkage)
-        if not np.all((cross_shrinkage_array > 0) & (cross_shrinkage_array <= 1)):
-            value = (
-                cross_shrinkage
-                if cross_shrinkage_array.ndim == 0
-                else np.array2string(cross_shrinkage_array, threshold=10)
-            )
-            msg = f"cross_shrinkage must lie in (0, 1], got {value}"
+        kappa = np.asarray(cross_shrinkage)
+        if not np.all((kappa > 0) & (kappa <= 1)):
+            msg = f"cross_shrinkage must lie in (0, 1], got {cross_shrinkage}"
             raise ValueError(msg)
 
     eye = jnp.eye(n_obs)
