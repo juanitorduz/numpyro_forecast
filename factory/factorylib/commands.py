@@ -10,6 +10,7 @@ prints the reason and sets the exit code.
 
 import os
 import re
+import shutil
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -44,6 +45,7 @@ Usage:
   job reject <job>               any unfinished job → rejected, with your reason (stdin) as rejection.md
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
+  job prune                      delete the worktrees and folders of merged jobs, so the dashboard no longer shows them
 
 <job> is a job id (004-dark-mode) or an issue number (12)."""
 
@@ -424,6 +426,30 @@ def summary(factory: Factory, store: JobStore, args: list[str]) -> None:
     print(f"total ${sum(j['cost_usd'] for j in jobs):.2f} (API-equivalent, factory agents only)")
 
 
+def prune(s: Session) -> None:
+    """Delete the worktree, local branch and folder of every merged job, and print its id.
+
+    The move to ``merged`` already removes the worktree and the branch; prune
+    removes any that are left, then the folder. It makes no ``gh`` call. The
+    next job may reuse a pruned job's number, because `create` numbers from
+    the folders.
+
+    Parameters
+    ----------
+    s : Session
+        Gives the jobs, the main checkout and the function that runs git.
+    """
+    for j in s.store.all():
+        if j["stage"] != "merged":
+            continue
+        if Path(j["worktree"]).exists():
+            s.run(["git", "worktree", "remove", "--force", j["worktree"]], cwd=s.factory.repo)
+        if j["branch"].startswith("factory/"):
+            s.run(["git", "branch", "-D", j["branch"]], cwd=s.factory.repo, check=False)
+        shutil.rmtree(s.store.job_dir(j["id"]))
+        print(f"{j['id']}: pruned")
+
+
 def main(argv: list[str], script: Path, run: Run = shell.run) -> None:
     """Run one ``job`` command.
 
@@ -488,6 +514,8 @@ def main(argv: list[str], script: Path, run: Run = shell.run) -> None:
                 print(f"{job['id']}: {job['stage']} round {job['round']} gate {job['gate'] or '-'} {reviews}".rstrip())
             elif cmd == "summary":
                 summary(factory, store, args)
+            elif cmd == "prune" and not args:
+                prune(s)
             else:
                 die(f"bad arguments: {' '.join(argv)}\n\n{USAGE}")
         except Refused as e:
