@@ -22,6 +22,7 @@ differ, it names both.
 ```
 /factory run          drain the queue: every open queued issue, `concurrency` at a time; also resumes
 /factory run <n>      run one issue now
+/factory prune        delete the worktrees and folders of merged jobs, so the dashboard no longer shows them
 /factory <anything>   talk to the factory: ask about jobs, give feedback, file a feature
 ```
 
@@ -253,6 +254,13 @@ the author has answered shows as `resume`: run
 Run one issue with the same steps. If `factory/bin/job queue` shows a job for
 it, resume that job; otherwise `factory/bin/job create <n>`. Finish with the
 summary line for that job.
+
+## /factory prune
+
+Run `factory/bin/job prune`. For every job in `merged` it removes the job's
+worktree and local branch if they are still there, deletes
+`factory/jobs/<id>/`, and prints one line per job. Report the pruned ids. The
+next job may reuse a pruned job's number.
 
 ## /factory <anything>
 
