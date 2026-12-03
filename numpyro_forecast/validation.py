@@ -44,6 +44,20 @@ def require_covariates_cover_data(data: Array, covariates: Array) -> None:
         raise ValueError(msg)
 
 
+def require_covariates_match_data(data: Array, covariates: Array) -> None:
+    """Raise ``ValueError`` unless ``covariates`` has the same duration as ``data``."""
+    require_time_axis("data", data)
+    require_time_axis("covariates", covariates)
+    if covariates.shape[-2] != data.shape[-2]:
+        msg = (
+            f"covariates cover {covariates.shape[-2]} time steps but data has "
+            f"{data.shape[-2]}; a fit takes covariates with the same duration as data. Pass "
+            f"the in-sample covariates, covariates[..., :{data.shape[-2]}, :], and keep the "
+            "full-horizon covariates for forecast()"
+        )
+        raise ValueError(msg)
+
+
 def require_time_axis(name: str, x: Array | np.ndarray) -> None:
     """Raise ``ValueError`` unless ``x`` has a time axis at ``-2`` and a last axis at ``-1``."""
     if x.ndim >= 2:
