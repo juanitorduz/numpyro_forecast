@@ -1,6 +1,8 @@
 ci:
   autofix_prs: false
 
+exclude: ^(factory/|\.claude/|\.omp/)
+
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.9
