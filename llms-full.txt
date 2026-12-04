@@ -174,8 +174,14 @@ plates
     transition with an ``obs`` event (a ``MultivariateNormal``) needs a
     trailing size-1 batch axis, which the latent keeps:
     ``(2, 3, 1, duration, obs)``; drop it with ``z[..., 0, :, :]`` before
-    `predict()`. NumPyro autoguides do not support ``plates`` yet (issue
-    #294): fit such a model with MCMC or a hand-written guide.
+    `predict()`. Plate names join the model's site namespace, so they must
+    not match a sample, deterministic or parameter site name, including
+    ``name`` itself. Under a trace (as in inference), a plate name that
+    matches an earlier such site raises ``ValueError``. A plate name may
+    repeat a plate of another `markov_series()` call or of the model; give
+    it the same size and dim there: NumPyro autoguides fail on a mismatch,
+    and MCMC does not check it. Autoguides need `markov_series()` at the
+    top level of the model, not inside another ``scan`` body.
 reparam_config
     Site-name -> `numpyro.infer.reparam.Reparam` mapping applied
     **inside** the scan body.
@@ -195,7 +201,8 @@ ValueError
     data), if an ``xs`` leaf lacks the time or observation axis or does
     not span ``h.duration`` rows, if the per-step shape lacks the
     observation dimension, if an enclosing plate is detected, if two
-    ``plates`` pairs share a name, if under ``plates`` a transition with
+    ``plates`` pairs share a name, if under a trace a plate name clashes
+    with an earlier non-plate site, if under ``plates`` a transition with
     an ``obs`` event has a trailing batch axis of a size other than ``1``,
     if the transition's batch shape has a size other than ``1`` or the
     plate size at the dim of a plate of size other than ``1``, or if
