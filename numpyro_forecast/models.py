@@ -984,6 +984,20 @@ def _has_discrete_support(d: dist.Distribution) -> bool:
         return False
 
 
+def _has_boolean_support(d: dist.Distribution) -> bool:
+    """Whether ``d`` has boolean support, including through ``Independent`` constraints.
+
+    `numpyro.distributions.MaskedDistribution` and
+    `numpyro.distributions.ExpandedDistribution` forward the support of their
+    base distribution, while `numpyro.distributions.Independent` wraps it in
+    ``constraints.independent``.
+    """
+    support = d.support
+    while isinstance(support, dist.constraints.independent):
+        support = support.base_constraint
+    return support is dist.constraints.boolean
+
+
 def _require_predictor_axes(h: Horizon, prediction: Array) -> None:
     """Reject a 1-D predictor of ``h.duration`` steps: time without the observation axis.
 
@@ -1232,11 +1246,14 @@ def predict(
         a ``(duration,)`` term added to a ``(duration, 1)`` predictor, a
         ``(duration,)`` noise scale, a second ``[..., None]``, or a predictor
         built from a posterior drawn for a shorter training window); or if the
-        observation distribution has discrete support but ``h.data`` is not
-        integer-dtyped (the usual mistake for count models). The shape checks
-        cannot tell a ``(duration,)`` term from a per-series one when ``h.data``
-        has ``h.duration`` series (a square panel in training), and they reject
-        a model whose discrete latents are enumerated (for example ``NUTS`` with
+        observation distribution has discrete support but ``h.data`` is neither
+        integer-dtyped nor, for a boolean-support distribution such as
+        ``Bernoulli``, boolean-dtyped (the usual mistake is floating data for a
+        count model). Cast accepted boolean data to integer before scoring it
+        with package metrics or evaluation drivers. The shape checks cannot tell
+        a ``(duration,)`` term from a per-series one when ``h.data`` has
+        ``h.duration`` series (a square panel in training), and they reject a
+        model whose discrete latents are enumerated (for example ``NUTS`` with
         funsor installed), because the enumeration axes look like repeated
         observations.
     MVNLayoutError
@@ -1267,12 +1284,28 @@ def predict(
         raise TypeError(msg)
     _require_obs_layout(h, full_dist)
     if h.data is not None and _has_discrete_support(full_dist):
-        if not jnp.issubdtype(h.data.dtype, jnp.integer):
-            msg = (
-                "the observation distribution has discrete support, so data must "
-                f"be integer-dtyped, got dtype {h.data.dtype}. Cast counts with "
-                "e.g. data.astype('int32')."
-            )
+        integer_data = jnp.issubdtype(h.data.dtype, jnp.integer)
+        boolean_data = jnp.issubdtype(h.data.dtype, jnp.bool_)
+        boolean_support = _has_boolean_support(full_dist)
+        if not integer_data and not (boolean_data and boolean_support):
+            if boolean_data:
+                msg = (
+                    "the observation distribution has discrete support, so data must "
+                    f"be integer-dtyped, got dtype {h.data.dtype}. Bool data is accepted "
+                    "only by boolean-support families such as Bernoulli."
+                )
+            elif boolean_support:
+                msg = (
+                    "the observation distribution has discrete support, so data must "
+                    f"be integer-dtyped or bool-dtyped, got dtype {h.data.dtype}. Cast "
+                    "with e.g. data.astype('int32') or data.astype('bool')."
+                )
+            else:
+                msg = (
+                    "the observation distribution has discrete support, so data must "
+                    f"be integer-dtyped, got dtype {h.data.dtype}. Cast counts with "
+                    "e.g. data.astype('int32')."
+                )
             raise ValueError(msg)
     if h.future == 0:
         numpyro.sample(Site.OBS, full_dist, obs=h.data)
