@@ -7,6 +7,7 @@ These are skip-marked when ``blackjax`` is not installed, so the base CI leg
 import dataclasses
 import inspect
 import pickle
+import re
 import warnings
 from collections import namedtuple
 from collections.abc import Callable
@@ -962,7 +963,9 @@ def test_multipathfinder_samples_invalid_resample_raises(
             resample="nope",  # ty: ignore[invalid-argument-type]
         )
     unchecked = inspect.unwrap(multipathfinder_samples)
-    with pytest.raises(ValueError, match="resample must be one of"):
+    with pytest.raises(
+        ValueError, match=re.escape("resample must be one of 'auto', 'psis', 'elbo', got 'nope'")
+    ):
         unchecked(random.PRNGKey(2), multipathfinder_fit, 10, resample="nope")
 
 

@@ -51,10 +51,6 @@ if TYPE_CHECKING:
     from numpyro.optim import _NumPyroOptim
 
 
-_DEFAULT_COVERAGE_ALPHA = 0.9
-"""Default nominal level for the central coverage interval."""
-
-
 @jax.jit
 def _eval_mae(pred: Float[Array, " sample *batch"], truth: Float[Array, " *batch"]) -> Array:
     """Jitted MAE core; `eval_mae()` places and casts the operands."""
@@ -278,7 +274,7 @@ def eval_coverage(
     pred: Real[ArrayLike, " sample *batch"],
     truth: Real[ArrayLike, " *batch"],
     *,
-    alpha: float = _DEFAULT_COVERAGE_ALPHA,
+    alpha: float = 0.9,
     batch_size: int | None = None,
 ) -> Array:
     """Empirical coverage of the central ``alpha`` prediction interval.
