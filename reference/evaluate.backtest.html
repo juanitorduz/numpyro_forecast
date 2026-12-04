@@ -887,7 +887,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L885-L1155" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L885-L1157" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-Kind.FUNCTION">
 <div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="sig-class">evaluate</span><span class="op">.</span><span class="sig-name">backtest</span>(</span>
@@ -947,9 +947,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    svi <span class="op">=</span> SVI(model, guide, numpyro.optim.Adam(<span class="fl">0.01</span>), Trace_ELBO())</span>
 <span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    key_fit, key_post, key_pred <span class="op">=</span> random.split(rng_key, <span class="dv">3</span>)</span>
 <span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    state <span class="op">=</span> svi.run(key_fit, <span class="dv">1_000</span>, train_covariates, train_data, progress_bar<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    posterior <span class="op">=</span> guide.sample_posterior(key_post, state.params, sample_shape<span class="op">=</span>(num_samples,))</span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>    predictive <span class="op">=</span> Predictive(model, posterior_samples<span class="op">=</span>posterior, return_sites<span class="op">=</span>[<span class="st">"forecast"</span>])</span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> predictive(key_pred, full_covariates, train_data)[<span class="st">"forecast"</span>]</span></code></pre></div>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    posterior <span class="op">=</span> guide.sample_posterior(</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>        key_post, state.params, train_covariates, train_data, sample_shape<span class="op">=</span>(num_samples,)</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    predictive <span class="op">=</span> Predictive(model, posterior_samples<span class="op">=</span>posterior, return_sites<span class="op">=</span>[<span class="st">"forecast"</span>])</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> predictive(key_pred, full_covariates, train_data)[<span class="st">"forecast"</span>]</span></code></pre></div>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters">Parameters</h2>

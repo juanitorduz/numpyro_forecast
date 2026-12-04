@@ -1341,8 +1341,10 @@ Notes
   ``subsample_size`` equal to its size are accepted.
 - Posterior dictionaries from `~~numpyro_forecast.predictive.draw_posterior()`
   and ``mcmc.get_samples()`` contain both ``drift`` (deterministic) and
-  ``drift_haar``; ``Predictive`` substitutes only the latter and recomputes
-  the former. ``init_to_value`` must therefore target ``drift_haar``.
+  ``drift_haar`` (an ``AutoDelta`` guide's draws from
+  `~~numpyro_forecast.predictive.draw_posterior()` hold only ``drift_haar``);
+  ``Predictive`` substitutes only the latter and recomputes the former.
+  ``init_to_value`` must therefore target ``drift_haar``.
   `~~numpyro_forecast.convert.to_datatree()` raises ``ValueError`` for a
   posterior key that misses its site (``drift_haar`` without ``drift`` with
   the plain model, or ``a_drift_haar`` with a model still scoped with
@@ -1383,9 +1385,9 @@ Draw ``num_samples`` posterior samples of the latent sites from a fitted guide.
 
 The returned dict has the sample axis leading and is ready to pass to
 `forecast()` or NumPyro's ``Predictive``.
-An ``AutoDelta`` guide is a MAP point estimate: it is drawn once and tiled to
-``num_samples`` (`_ensure_sample_axis_for_delta()`), since it carries no
-posterior spread of its own. Every other ``AutoGuide`` is sampled through a
+An ``AutoDelta`` guide is a MAP point estimate: its latent MAP point is read and
+tiled to ``num_samples`` (`_ensure_sample_axis_for_delta()`), since it carries
+no posterior spread of its own. Every other ``AutoGuide`` is sampled through a
 jitted ``sample_posterior`` (`_jitted_sample_posterior()`) that the call
 compiles once and shares across its chunks; nothing is cached across calls,
 so the draws (deterministic sites included) reflect the model as it is at
@@ -1403,8 +1405,8 @@ params
     ``svi.run``'s result. A value may be any pytree of arrays, not only
     an array: the flow weights of ``AutoIAFNormal`` and ``AutoBNAFNormal``
     are lists of per-layer tuples of arrays, with an empty tuple for each
-    parameter-free layer. ``params`` only reaches the guide's
-    ``sample_posterior``; ``device`` and ``batch_size`` act on the draws.
+    parameter-free layer. ``params`` only reaches the guide's posterior
+    summary or sampler; ``device`` and ``batch_size`` act on the draws.
 num_samples
     Number of posterior draws.
 batch_size
@@ -1476,6 +1478,10 @@ Notes
 For an MCMC fit, use its samples directly (``mcmc.get_samples()``); this
 function draws afresh from a variational guide, and chunks drawn from
 independent subkeys remain valid i.i.d. posterior samples.
+For ``AutoDelta``, deterministic sites are left out of the result; `forecast()` and
+`predict_in_sample()` compute them internally from the latent sites, and
+``numpyro.infer.Predictive(model, posterior, return_sites=[...])``, called with the
+arguments of the fit (the in-sample covariates and ``data``), returns them.
 
 forecast(rng_key: jax.Array, model: numpyro_forecast.typing.ForecastModel, posterior: collections.abc.Mapping[str, jax.Array | numpy.ndarray | numpy.bool | numpy.number | bool | int | float | complex], data: jax.Array, covariates: jax.Array, *, batch_size: int | None = None, parallel: bool = True, device: jaxlib._jax.Device | str | None = None) -> jaxtyping.Num[Array, 'sample *batch future obs'] | jaxtyping.Num[ndarray, 'sample *batch future obs']
 
@@ -1788,7 +1794,9 @@ def forecast_fn(
     svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
     key_fit, key_post, key_pred = random.split(rng_key, 3)
     state = svi.run(key_fit, 1_000, train_covariates, train_data, progress_bar=False)
-    posterior = guide.sample_posterior(key_post, state.params, sample_shape=(num_samples,))
+    posterior = guide.sample_posterior(
+        key_post, state.params, train_covariates, train_data, sample_shape=(num_samples,)
+    )
     predictive = Predictive(model, posterior_samples=posterior, return_sites=["forecast"])
     return predictive(key_pred, full_covariates, train_data)["forecast"]
 ```
@@ -2543,6 +2551,13 @@ posterior
     `~~numpyro_forecast.predictive.draw_posterior()`).
     Host-committed leaves (the output of ``draw_posterior(...,
     device="host")``) and NumPy leaves are accepted directly.
+    The draws of an ``AutoDelta`` guide from
+    `~~numpyro_forecast.predictive.draw_posterior()` hold only the latent
+    sites, so the ``posterior`` group then has no deterministic sites and
+    ignores a ``posterior_dims`` entry for one. To export them, first add
+    to ``posterior`` the output of ``numpyro.infer.Predictive(model,
+    posterior, return_sites=[...])`` called with the arguments of the fit
+    (the in-sample covariates and ``data``).
     Forecast-horizon keys follow the rule of
     `~~numpyro_forecast.predictive.forecast()`: one with values (a key
     that ends in ``"_future"`` or contains ``"_future_"``, or

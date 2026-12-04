@@ -13,7 +13,7 @@ predictive.draw_posterior(
 ```
 
 
-The returned dict has the sample axis leading and is ready to pass to [forecast()](predictive.forecast.md#numpyro_forecast.predictive.forecast) or NumPyro's `Predictive`. An `AutoDelta` guide is a MAP point estimate: it is drawn once and tiled to `num_samples` (`_ensure_sample_axis_for_delta()`), since it carries no posterior spread of its own. Every other `AutoGuide` is sampled through a jitted `sample_posterior` (`_jitted_sample_posterior()`) that the call compiles once and shares across its chunks; nothing is cached across calls, so the draws (deterministic sites included) reflect the model as it is at call time.
+The returned dict has the sample axis leading and is ready to pass to [forecast()](predictive.forecast.md#numpyro_forecast.predictive.forecast) or NumPyro's `Predictive`. An `AutoDelta` guide is a MAP point estimate: its latent MAP point is read and tiled to `num_samples` (`_ensure_sample_axis_for_delta()`), since it carries no posterior spread of its own. Every other `AutoGuide` is sampled through a jitted `sample_posterior` (`_jitted_sample_posterior()`) that the call compiles once and shares across its chunks; nothing is cached across calls, so the draws (deterministic sites included) reflect the model as it is at call time.
 
 
 ## Parameters
@@ -26,7 +26,7 @@ PRNG key.
 The fitted variational guide, e.g. the `AutoGuide` instance passed to `SVI`.
 
 `params: dict[str, PyTree[Array]]`  
-The learned variational parameters, e.g. the trained parameters from `svi.run`'s result. A value may be any pytree of arrays, not only an array: the flow weights of `AutoIAFNormal` and `AutoBNAFNormal` are lists of per-layer tuples of arrays, with an empty tuple for each parameter-free layer. `params` only reaches the guide's `sample_posterior`; `device` and `batch_size` act on the draws.
+The learned variational parameters, e.g. the trained parameters from `svi.run`'s result. A value may be any pytree of arrays, not only an array: the flow weights of `AutoIAFNormal` and `AutoBNAFNormal` are lists of per-layer tuples of arrays, with an empty tuple for each parameter-free layer. `params` only reaches the guide's posterior summary or sampler; `device` and `batch_size` act on the draws.
 
 `num_samples: int`  
 Number of posterior draws.
@@ -67,4 +67,4 @@ If `device="cpu"` is requested and the JAX CPU backend is not initialized, so th
 
 ## Notes
 
-For an MCMC fit, use its samples directly (`mcmc.get_samples()`); this function draws afresh from a variational guide, and chunks drawn from independent subkeys remain valid i.i.d. posterior samples.
+For an MCMC fit, use its samples directly (`mcmc.get_samples()`); this function draws afresh from a variational guide, and chunks drawn from independent subkeys remain valid i.i.d. posterior samples. For `AutoDelta`, deterministic sites are left out of the result; [forecast()](predictive.forecast.md#numpyro_forecast.predictive.forecast) and [predict_in_sample()](predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) compute them internally from the latent sites, and `numpyro.infer.Predictive(model, posterior, return_sites=[...])`, called with the arguments of the fit (the in-sample covariates and `data`), returns them.

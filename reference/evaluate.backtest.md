@@ -77,7 +77,9 @@ def forecast_fn(
     svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
     key_fit, key_post, key_pred = random.split(rng_key, 3)
     state = svi.run(key_fit, 1_000, train_covariates, train_data, progress_bar=False)
-    posterior = guide.sample_posterior(key_post, state.params, sample_shape=(num_samples,))
+    posterior = guide.sample_posterior(
+        key_post, state.params, train_covariates, train_data, sample_shape=(num_samples,)
+    )
     predictive = Predictive(model, posterior_samples=posterior, return_sites=["forecast"])
     return predictive(key_pred, full_covariates, train_data)["forecast"]
 ```
