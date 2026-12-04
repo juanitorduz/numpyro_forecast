@@ -309,11 +309,12 @@ def _slice_batch_value(value: ArrayLike, batch: tuple[int, ...], index: slice) -
     return jnp.broadcast_to(value, batch)[..., index, :]
 
 
-type _Truncated = (
+_Truncated = (
     dist.LeftTruncatedDistribution
     | dist.RightTruncatedDistribution
     | dist.TwoSidedTruncatedDistribution
 )
+"""Truncation wrappers that share time-axis surgery."""
 
 
 def _truncated_base(noise_dist: _Truncated) -> dist.Distribution:
@@ -344,25 +345,6 @@ def _slice_truncated(noise_dist: _Truncated, index: slice) -> dist.Distribution:
     return type(noise_dist)(base, **bounds)
 
 
-def _prefix_truncated(noise_dist: _Truncated, data: Array) -> dist.Distribution:
-    """Condition a truncated distribution's base and slice its broadcast bounds."""
-    t = data.shape[-2]
-    base = prefix_condition(_truncated_base(noise_dist), data)
-    bounds = {
-        name: _slice_batch_value(getattr(noise_dist, name), noise_dist.batch_shape, slice(t, None))
-        for name in type(noise_dist).arg_constraints
-    }
-    return type(noise_dist)(base, **bounds)
-
-
-_TRUNCATED_FAMILIES: tuple[type[dist.Distribution], ...] = (
-    dist.LeftTruncatedDistribution,
-    dist.RightTruncatedDistribution,
-    dist.TwoSidedTruncatedDistribution,
-)
-"""Truncation wrappers that share time-axis surgery."""
-
-
 def _shift_truncated(noise_dist: _Truncated, loc: Array) -> dist.Distribution:
     """Shift a truncated distribution's base and its bounds by ``loc``.
 
@@ -377,9 +359,8 @@ def _shift_truncated(noise_dist: _Truncated, loc: Array) -> dist.Distribution:
     return type(noise_dist)(base, **bounds)
 
 
-for _family in _TRUNCATED_FAMILIES:
-    shift_loc.register(_family, _shift_truncated)
-    slice_time.register(_family, _slice_truncated)
+shift_loc.register(_Truncated, _shift_truncated)
+slice_time.register(_Truncated, _slice_truncated)
 
 
 def _require_masked_time_axis(noise_dist: dist.MaskedDistribution) -> None:
@@ -404,33 +385,24 @@ def _(noise_dist: dist.MaskedDistribution, index: slice) -> dist.Distribution:
 def _expanded_base_has_time_axis(noise_dist: dist.ExpandedDistribution) -> bool:
     """Return whether the left-padded base batch has a non-broadcast time axis.
 
-    Wrappers are unwrapped down to the innermost base, which must have an
-    empty event shape. A base without a time axis is reused unchanged, so its
-    innermost base must also be registered with `register_elementwise()`.
+    The expanded batch must have time at axis ``-2`` and the base an empty
+    event shape (an ``ExpandedDistribution`` has the event shape of its base,
+    through any wrapper). A base without a time axis is reused unchanged, which
+    is valid for any such family: expanding it gives independent copies over
+    time. A base with a time axis is sliced through its own `slice_time()`
+    dispatch.
     """
-    inner: dist.Distribution = noise_dist.base_dist
-    while isinstance(
-        inner,
-        dist.ExpandedDistribution
-        | dist.MaskedDistribution
-        | dist.LeftTruncatedDistribution
-        | dist.RightTruncatedDistribution
-        | dist.TwoSidedTruncatedDistribution,
-    ):
-        inner = inner.base_dist
-    if inner.event_shape != ():
+    if noise_dist.event_shape != () or len(noise_dist.batch_shape) < 2:
         msg = (
-            f"an ExpandedDistribution of {type(inner).__name__} with event shape "
-            f"{inner.event_shape} is not supported; give the base its batch axes instead "
-            "of expanding it."
+            f"an ExpandedDistribution of {type(noise_dist.base_dist).__name__} with batch "
+            f"shape {noise_dist.batch_shape} and event shape {noise_dist.event_shape} is not "
+            "supported: time-axis surgery needs an empty event shape and time at batch axis "
+            "-2; give the base its batch axes instead of expanding it."
         )
         raise NotImplementedError(msg)
     padding = len(noise_dist.batch_shape) - len(noise_dist.base_dist.batch_shape)
     base_batch = (1,) * padding + noise_dist.base_dist.batch_shape
-    if len(base_batch) >= 2 and base_batch[-2] > 1:
-        return True
-    _require_elementwise(inner)
-    return False
+    return base_batch[-2] > 1
 
 
 def _expanded_batch_slice(noise_dist: dist.ExpandedDistribution, index: slice) -> tuple[int, ...]:
@@ -459,14 +431,15 @@ def prefix_condition(noise_dist: dist.Distribution, data: Array) -> dist.Distrib
     registered elementwise families take this path; correlated families (e.g.
     ``MultivariateNormal``) need a dedicated dispatch implementing a genuine
     Gaussian conditional, which is checked here rather than silently reduced to
-    a slice (the R1 fix). ``Independent``, truncated and masked wrappers
-    condition their base distribution and retain their wrapper parameters over
-    the horizon. An ``ExpandedDistribution`` conditions its base only when the
-    base has a non-broadcast time axis, then rebuilds the horizon batch shape.
-    A ``MultivariateNormal`` over
-    time keeps its layout: the event ``(time, 1)`` returned by `shift_loc()`
-    gives a conditional with event ``(f, 1)``, and a bare ``(time,)`` event gives
-    ``(f,)``. Its conditional factors the full covariance once, after adding
+    a slice (the R1 fix). An ``Independent`` wrapper (e.g. from ``.to_event(1)``)
+    conditions its base distribution and keeps its ``reinterpreted_batch_ndims``.
+    Truncated, masked and expanded wrappers accept only a base with an empty
+    event shape (and raise otherwise), so their conditional is the horizon
+    marginal, the ``[t:]`` slice of `slice_time()`.
+    A ``MultivariateNormal`` over time keeps its layout: the event ``(time, 1)``
+    returned by `shift_loc()` gives a conditional with event ``(f, 1)``, and a
+    bare ``(time,)`` event gives ``(f,)``. Its conditional factors the full
+    covariance once, after adding
     $10^{-6}$ (float32) or $10^{-8}$ (float64) times the variance of each time
     step to the diagonal. The jitter is relative, so the result does not depend
     on the scale of the covariance, overall or per time step, but it still
@@ -504,28 +477,19 @@ def _(noise_dist: dist.Independent, data: Array) -> dist.Distribution:
     return dist.Independent(base, noise_dist.reinterpreted_batch_ndims)
 
 
-for _family in _TRUNCATED_FAMILIES:
-    prefix_condition.register(_family, _prefix_truncated)
+def _prefix_by_slice(noise_dist: dist.Distribution, data: Array) -> dist.Distribution:
+    """Condition an empty-event wrapper on a data prefix: the ``[t:]`` slice.
+
+    The `slice_time()` dispatches of these wrappers admit only bases with an
+    empty event shape, whose cells are independent, so the conditional on the
+    prefix is the horizon marginal.
+    """
+    return slice_time(noise_dist, slice(data.shape[-2], None))
 
 
-@prefix_condition.register
-def _(noise_dist: dist.MaskedDistribution, data: Array) -> dist.Distribution:
-    _require_masked_time_axis(noise_dist)
-    t = data.shape[-2]
-    base = prefix_condition(noise_dist.base_dist, data)
-    mask = _slice_batch_value(noise_dist._mask, noise_dist.batch_shape, slice(t, None))
-    return dist.MaskedDistribution(base, mask)
-
-
-@prefix_condition.register
-def _(noise_dist: dist.ExpandedDistribution, data: Array) -> dist.Distribution:
-    index = slice(data.shape[-2], None)
-    base = (
-        prefix_condition(noise_dist.base_dist, data)
-        if _expanded_base_has_time_axis(noise_dist)
-        else noise_dist.base_dist
-    )
-    return base.expand(_expanded_batch_slice(noise_dist, index))
+prefix_condition.register(
+    _Truncated | dist.MaskedDistribution | dist.ExpandedDistribution, _prefix_by_slice
+)
 
 
 def _mvn_time_params(

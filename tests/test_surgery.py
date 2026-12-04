@@ -375,21 +375,23 @@ def test_slice_time_expanded_keeps_broadcast_base_time_axis() -> None:
     assert jnp.allclose(sliced.mean, 0.0)
 
 
-@pytest.mark.parametrize(
-    "base",
-    [
-        pytest.param(dist.Exponential(jnp.ones((1, 3))), id="unregistered"),
-        pytest.param(dist.MultivariateNormal(jnp.zeros(3), jnp.eye(3)), id="multivariate-normal"),
-    ],
-)
-def test_expanded_broadcast_base_must_be_elementwise(base: dist.Distribution) -> None:
-    """A base without a time axis is reused as is, so it must be an elementwise family."""
-    noise = dist.ExpandedDistribution(base, (6, 1) if base.batch_shape == () else (6, 3))
-    match = "not a registered elementwise family|is not supported"
-    with pytest.raises(NotImplementedError, match=match):
+def test_expanded_event_shaped_base_without_time_axis_is_rejected() -> None:
+    noise = dist.ExpandedDistribution(dist.MultivariateNormal(jnp.zeros(3), jnp.eye(3)), (6, 1))
+    with pytest.raises(NotImplementedError, match="is not supported"):
         slice_time(noise, slice(2, 5))
-    with pytest.raises(NotImplementedError, match=match):
+    with pytest.raises(NotImplementedError, match="is not supported"):
         prefix_condition(noise, jnp.zeros((2, 3)))
+
+
+def test_expanded_unregistered_base_without_time_axis_is_reused() -> None:
+    """Expanding a base without a time axis gives independent copies over time."""
+    noise = dist.Exponential(jnp.arange(1.0, 4.0)[None, :]).expand((6, 3))
+    sliced = slice_time(noise, slice(2, 5))
+    future = prefix_condition(noise, jnp.zeros((4, 3)))
+    assert isinstance(sliced, dist.ExpandedDistribution)
+    assert sliced.batch_shape == (3, 3)
+    assert sliced.base_dist is noise.base_dist
+    assert future.batch_shape == (2, 3)
 
 
 @pytest.mark.parametrize("base_time", [1, 6])
@@ -417,35 +419,26 @@ def test_independent_expanded_distribution_slices_recursively() -> None:
     assert jnp.allclose(sliced.base_dist.mean, jnp.arange(3.0, 6.0)[None, :, None])
 
 
-_PREDICT_FAMILIES = [
-    pytest.param(lambda eta: dist.Bernoulli(logits=eta), id="bernoulli-logits"),
-    pytest.param(lambda eta: dist.Bernoulli(probs=jax.nn.sigmoid(eta)), id="bernoulli-probs"),
-    pytest.param(lambda eta: dist.Binomial(3, logits=eta), id="binomial-logits"),
-    pytest.param(lambda eta: dist.Binomial(3, probs=jax.nn.sigmoid(eta)), id="binomial-probs"),
-    pytest.param(lambda eta: dist.GammaPoisson(jnp.exp(eta), 1.0), id="gamma-poisson"),
-    pytest.param(lambda eta: dist.ZeroInflatedPoisson(0.2, jnp.exp(eta)), id="zip"),
-    pytest.param(lambda eta: dist.Gamma(jnp.exp(eta), 1.0), id="gamma"),
-    pytest.param(lambda eta: dist.LogNormal(eta, 1.0), id="log-normal"),
-]
-
-
-@pytest.mark.parametrize("family", _PREDICT_FAMILIES)
-def test_predict_forecasts_registered_elementwise_families(
-    family: Callable[[Array], dist.Distribution],
-) -> None:
-    data = jnp.ones((8, 1), dtype=jnp.int32)
-
-    def model(covariates: Array, data: Array | None = None) -> None:
-        h = Horizon.from_data(covariates, data)
-        predict(h, family, jnp.zeros((h.duration, 1)))
-
-    tr = trace(seed(model, random.PRNGKey(0))).get_trace(jnp.empty((10, 0)), data)
-    assert tr["obs_future"]["value"].shape == (2, 1)
+_COUNTS = jnp.ones((8, 1), dtype=jnp.int32)
 
 
 @pytest.mark.parametrize(
-    ("family", "data"),
+    ("obs_dist", "data"),
     [
+        pytest.param(lambda eta: dist.Bernoulli(logits=eta), _COUNTS, id="bernoulli-logits"),
+        pytest.param(
+            lambda eta: dist.Bernoulli(probs=jax.nn.sigmoid(eta)), _COUNTS, id="bernoulli-probs"
+        ),
+        pytest.param(lambda eta: dist.Binomial(3, logits=eta), _COUNTS, id="binomial-logits"),
+        pytest.param(
+            lambda eta: dist.Binomial(3, probs=jax.nn.sigmoid(eta)), _COUNTS, id="binomial-probs"
+        ),
+        pytest.param(
+            lambda eta: dist.GammaPoisson(jnp.exp(eta), 1.0), _COUNTS, id="gamma-poisson"
+        ),
+        pytest.param(lambda eta: dist.ZeroInflatedPoisson(0.2, jnp.exp(eta)), _COUNTS, id="zip"),
+        pytest.param(lambda eta: dist.Gamma(jnp.exp(eta), 1.0), jnp.ones((8, 1)), id="gamma"),
+        pytest.param(lambda eta: dist.LogNormal(eta, 1.0), jnp.ones((8, 1)), id="log-normal"),
         pytest.param(
             lambda eta: dist.TruncatedNormal(eta, 1.0, low=0.0),
             jnp.ones((8, 1)),
@@ -462,30 +455,31 @@ def test_predict_forecasts_registered_elementwise_families(
             id="two-sided-truncated",
         ),
         pytest.param(
+            lambda mu: dist.TruncatedNormal(0.0, 1.0, low=mu),
+            jnp.ones((8, 1)),
+            id="truncated-scalar-base",
+        ),
+        pytest.param(
             lambda eta: dist.Normal(eta, 1.0).mask(jnp.arange(10)[:, None] != 3),
             jnp.zeros((8, 1)),
             id="masked",
         ),
+        pytest.param(
+            dist.Normal(0.0, 0.5).expand((3,)), jnp.zeros((8, 3)), id="expanded-noise-panel"
+        ),
     ],
 )
-def test_predict_forecasts_wrapped_families(
-    family: Callable[[Array], dist.Distribution], data: Array
+def test_predict_forecasts_supported_observation_distributions(
+    obs_dist: dist.Distribution | Callable[[Array], dist.Distribution], data: Array
 ) -> None:
+    width = data.shape[-1]
+
     def model(covariates: Array, data: Array | None = None) -> None:
         h = Horizon.from_data(covariates, data)
-        predict(h, family, jnp.zeros((h.duration, 1)))
+        predict(h, obs_dist, jnp.zeros((h.duration, width)))
 
     tr = trace(seed(model, random.PRNGKey(0))).get_trace(jnp.empty((10, 0)), data)
-    assert tr["obs_future"]["value"].shape == (2, 1)
-
-
-def test_predict_forecasts_expanded_noise_for_panel() -> None:
-    def model(covariates: Array, data: Array | None = None) -> None:
-        h = Horizon.from_data(covariates, data)
-        predict(h, dist.Normal(0.0, 0.5).expand((3,)), jnp.zeros((h.duration, 3)))
-
-    tr = trace(seed(model, random.PRNGKey(0))).get_trace(jnp.empty((10, 0)), jnp.zeros((8, 3)))
-    assert tr["obs_future"]["value"].shape == (2, 3)
+    assert tr["obs_future"]["value"].shape == (2, width)
 
 
 def test_slice_time_dirichlet_actionable_error() -> None:
@@ -667,15 +661,6 @@ def test_truncated_with_time_varying_bounds_and_scalar_base() -> None:
     values = low[2:5] + 0.5
     expected = dist.TruncatedNormal(jnp.zeros((3, 1)), 1.0, low=low[2:5])
     assert jnp.allclose(sliced.log_prob(values), expected.log_prob(values))
-
-
-def test_predict_forecasts_truncated_link_with_scalar_base() -> None:
-    def model(covariates: Array, data: Array | None = None) -> None:
-        h = Horizon.from_data(covariates, data)
-        predict(h, lambda mu: dist.TruncatedNormal(0.0, 1.0, low=mu), jnp.zeros((h.duration, 1)))
-
-    tr = trace(seed(model, random.PRNGKey(0))).get_trace(jnp.empty((10, 0)), jnp.ones((8, 1)))
-    assert tr["obs_future"]["value"].shape == (2, 1)
 
 
 @pytest.mark.parametrize(
