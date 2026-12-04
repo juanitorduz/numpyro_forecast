@@ -401,6 +401,118 @@ def test_aware_time_coord_keeps_its_zone(route: str) -> None:
     ]
 
 
+_DATES = np.datetime64("2024-01-01") + np.arange(3)
+
+
+def _forecast_with_time_coords(route: str, labels: Collection[Any]) -> xarray.DataTree:
+    """Attach a 2-step forecast to 3 in-sample steps labeled ``coords["time"] = labels``."""
+    if route == "to_datatree":
+        return _two_series_tree(coords={"time": labels})
+    return add_forecast_groups(
+        _two_series_tree(duration=3, coords={"time": labels}),
+        jnp.zeros((4, 2, 2)),
+        empty_covariates(2),
+    )
+
+
+@pytest.mark.parametrize("route", ["to_datatree", "add_forecast_groups"])
+def test_integer_coords_time_continues_into_the_forecast_on_both_routes(route: str) -> None:
+    """Issue #179: the forecast ``time`` continues an integer ``coords["time"]``.
+
+    `to_datatree()` used to restart it at ``n_time`` (``[3, 4]``) while
+    `add_forecast_groups()` continued it.
+    """
+    tree = _forecast_with_time_coords(route, [100, 101, 102])
+    for group in ("posterior_predictive", "observed_data", "constant_data"):
+        np.testing.assert_array_equal(tree[group].coords["time"].values, [100, 101, 102])
+    for group in ("predictions", "predictions_constant_data"):
+        np.testing.assert_array_equal(tree[group].coords["time"].values, [103, 104])
+
+
+@pytest.mark.parametrize(
+    ("route", "match"),
+    [
+        pytest.param(
+            "to_datatree",
+            r"coords\['time'\] is non-integer \(dtype datetime64.*pass time_coord",
+            id="to_datatree",
+        ),
+        pytest.param("add_forecast_groups", "pass explicit time_coord", id="add_forecast_groups"),
+    ],
+)
+def test_datetime_coords_time_with_a_horizon_raises_on_both_routes(route: str, match: str) -> None:
+    """Issue #179: no route guesses the frequency of a datetime ``coords["time"]``.
+
+    `to_datatree()` used to label the forecast with integers next to the
+    datetime in-sample labels.
+    """
+    with pytest.raises(ValueError, match=match):
+        _forecast_with_time_coords(route, _DATES)
+
+
+def _model_that_fails(covariates: Array, data: Array | None = None) -> None:
+    """A model function that raises ``AssertionError`` whenever it runs."""
+    msg = "to_datatree ran the model before it checked coords['time']"
+    raise AssertionError(msg)
+
+
+@pytest.mark.parametrize(
+    ("duration", "kwargs", "match"),
+    [
+        pytest.param(
+            5,
+            {"coords": {"time": _DATES}},
+            r"coords\['time'\] is non-integer \(dtype datetime64.*time_coord",
+            id="datetime-with-horizon",
+        ),
+        pytest.param(
+            5,
+            {"coords": {"time": [100, 101, 102]}, "time_coord": list(range(200, 205))},
+            r"coords\['time'\] and time_coord.*only one",
+            id="both-with-horizon",
+        ),
+        pytest.param(
+            3,
+            {"coords": {"time": [0, 1, 2]}, "time_coord": [0, 1, 2]},
+            r"coords\['time'\] and time_coord.*only one",
+            id="both-identical-without-horizon",
+        ),
+        pytest.param(
+            5,
+            {"coords": {"time": list(range(5))}},
+            r"coords\['time'\] has length 5 .*3 in-sample.*time_coord",
+            id="full-length-with-horizon",
+        ),
+        pytest.param(
+            3,
+            {"coords": {"time": [0, 1]}},
+            r"coords\['time'\] has length 2 .*3 in-sample",
+            id="short-without-horizon",
+        ),
+    ],
+)
+def test_to_datatree_rejects_coords_time_before_running_the_model(
+    duration: int, kwargs: dict[str, Any], match: str
+) -> None:
+    """Issue #179: a ``coords["time"]`` that cannot label the tree raises before any draw."""
+    with pytest.raises(ValueError, match=match):
+        to_datatree(
+            random.PRNGKey(0),
+            _model_that_fails,
+            {"level": jnp.zeros(4)},
+            jnp.ones((3, 2)),
+            empty_covariates(duration),
+            **kwargs,
+        )
+
+
+def test_datetime_coords_time_without_a_horizon_labels_the_in_sample_window() -> None:
+    tree = _two_series_tree(duration=3, coords={"time": _DATES})
+    np.testing.assert_array_equal(tree["observed_data"].coords["time"].values, _DATES)
+    assert tree["observed_data"].coords["time"].dtype.kind == "M"
+    assert "predictions" not in tree.children
+
+
 @pytest.mark.parametrize("kind", ["ndarray", "named-index"])
 def test_to_datatree_coords_accept_array_and_index(kind: str) -> None:
     """Issue #164: array and index labels reach every ``obs`` group.

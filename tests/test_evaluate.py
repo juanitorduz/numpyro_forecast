@@ -1,7 +1,7 @@
 """Tests for backtesting and evaluation metrics."""
 
 from functools import partial
-from typing import Any, cast
+from typing import Any, TypedDict, cast
 
 import jax
 import jax.numpy as jnp
@@ -109,6 +109,19 @@ def _spy_closure(calls: list[dict[str, Any]]) -> ForecastFn:
 def _never_called(*_args: object, **_kwargs: object) -> Array:
     """A closure that fails the test if ``backtest`` ever invokes it."""
     pytest.fail("this closure should never have been called")
+
+
+def _never_model_fn() -> ForecastModel:
+    """A model factory that fails the test if ``backtest`` ever invokes it."""
+    pytest.fail("this model factory should never have been called")
+
+
+class _WindowKwargs(TypedDict, total=False):
+    train_window: int
+    min_train_window: int
+    test_window: int | None
+    min_test_window: int
+    stride: int
 
 
 def test_timed_returns_result_and_nonnegative_time() -> None:
@@ -730,6 +743,87 @@ def test_backtest_expanding_rejects_train_window(rng_key: Array) -> None:
             train_window=12,
             test_window=4,
         )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"test_window": 4, "stride": 0}, "stride must be >= 1"),
+        ({"test_window": 4, "stride": -1}, "stride must be >= 1"),
+        ({"test_window": 0}, "test_window must be >= 1"),
+        ({"test_window": None, "min_test_window": 0}, "min_test_window must be >= 1"),
+        ({"min_train_window": 0, "test_window": 4}, "min_train_window must be >= 1"),
+        ({"train_window": 0, "test_window": 4}, "train_window must be >= 1"),
+        (
+            {"train_window": 25, "test_window": 4},
+            r"train_window \+ test_window.*no window fits",
+        ),
+        (
+            {"min_train_window": 21, "test_window": 4},
+            r"min_train_window \+ test_window.*no window fits",
+        ),
+        (
+            {"min_train_window": 21, "test_window": None, "min_test_window": 4},
+            r"min_train_window \+ min_test_window.*no window fits",
+        ),
+        (
+            {"train_window": 21, "test_window": None, "min_test_window": 4},
+            r"train_window \+ min_test_window.*no window fits",
+        ),
+    ],
+    ids=[
+        "zero_stride",
+        "negative_stride",
+        "zero_test_window",
+        "zero_min_test_window",
+        "zero_min_train_window",
+        "zero_train_window",
+        "rolling_no_window",
+        "expanding_no_window",
+        "expanding_min_test_window_no_window",
+        "rolling_min_test_window_no_window",
+    ],
+)
+def test_backtest_rejects_invalid_windows_before_user_closures(
+    rng_key: Array, kwargs: _WindowKwargs, message: str
+) -> None:
+    with pytest.raises(BacktestWindowError, match=message):
+        backtest(
+            rng_key,
+            _never_model_fn,
+            jnp.zeros((24, 1)),
+            jnp.zeros((24, 0)),
+            forecast_fn=_never_called,
+            in_sample_fn=_never_called,
+            num_samples=2,
+            eval_train=True,
+            **kwargs,
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"min_train_window": 1, "test_window": 1, "min_test_window": 1, "stride": 1},
+        {"train_window": 1, "test_window": 1, "min_train_window": 1},
+        {"min_train_window": 1, "test_window": None, "min_test_window": 1},
+    ],
+    ids=["smallest_expanding", "smallest_rolling", "smallest_to_end"],
+)
+def test_backtest_accepts_window_validation_boundaries(
+    rng_key: Array, kwargs: _WindowKwargs
+) -> None:
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        jnp.zeros((2, 1)),
+        jnp.zeros((2, 0)),
+        forecast_fn=_canned_forecast_fn,
+        metrics={"mae": eval_mae},
+        num_samples=1,
+        **kwargs,
+    )
+    assert [(result.t0, result.t1, result.t2) for result in results] == [(0, 1, 2)]
 
 
 def test_backtest_honors_partial_coverage_metric(rng_key: Array) -> None:

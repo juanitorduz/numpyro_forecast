@@ -9,6 +9,7 @@ import inspect
 import pickle
 import warnings
 from collections import namedtuple
+from collections.abc import Callable
 from typing import cast
 
 import jax
@@ -1247,6 +1248,21 @@ def test_fit_multipathfinder_invalid_num_paths_raises() -> None:
             _empty_covariates(_MULTIPATH_T),
             num_paths=0,
         )
+
+
+@pytest.mark.parametrize(
+    "fit",
+    [
+        pytest.param(fit_pathfinder, id="fit_pathfinder"),
+        pytest.param(fit_multipathfinder, id="fit_multipathfinder"),
+    ],
+)
+def test_fits_reject_full_horizon_covariates(fit: Callable[..., object]) -> None:
+    """Covariates longer than ``data`` raise before the fit traces the model in forecast mode."""
+    data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), (12, 1)), axis=-2)
+    with pytest.raises(ValueError, match="covariates cover 16 time steps but data has 12") as exc:
+        fit(random.PRNGKey(1), rw_model, data, _empty_covariates(16))
+    assert "covariates[..., :12, :]" in str(exc.value)
 
 
 def test_fit_multipathfinder_zero_dim_initial_position_raises() -> None:

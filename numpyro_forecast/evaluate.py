@@ -705,6 +705,35 @@ def _iter_windows(
     )
 
 
+def _require_backtest_windows(
+    duration: int,
+    *,
+    train_window: int | None,
+    min_train_window: int | None,
+    test_window: int | None,
+    min_test_window: int | None,
+    stride: int,
+) -> None:
+    """Validate backtest window sizes and require at least one window."""
+    for name, size in (
+        ("train_window", train_window),
+        ("min_train_window", min_train_window),
+        ("test_window", test_window),
+        ("min_test_window", min_test_window),
+        ("stride", stride),
+    ):
+        if size is not None and size < 1:
+            raise BacktestWindowError(f"{name} must be >= 1")
+
+    train_name = "train_window" if train_window is not None else "min_train_window"
+    test_name = "test_window" if test_window is not None else "min_test_window"
+    train_size = train_window if train_window is not None else min_train_window
+    test_size = test_window if test_window is not None else min_test_window
+    if train_size is not None and test_size is not None and train_size + test_size > duration:
+        msg = f"{train_name} + {test_name} exceeds the series duration; no window fits"
+        raise BacktestWindowError(msg)
+
+
 def _slice_window(
     data: Array, covariates: Array, t0: int, t1: int, t2: int
 ) -> tuple[Array, Array, Array, Array]:
@@ -939,7 +968,9 @@ def backtest(
         svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
         key_fit, key_post, key_pred = random.split(rng_key, 3)
         state = svi.run(key_fit, 1_000, train_covariates, train_data, progress_bar=False)
-        posterior = guide.sample_posterior(key_post, state.params, sample_shape=(num_samples,))
+        posterior = guide.sample_posterior(
+            key_post, state.params, train_covariates, train_data, sample_shape=(num_samples,)
+        )
         predictive = Predictive(model, posterior_samples=posterior, return_sites=["forecast"])
         return predictive(key_pred, full_covariates, train_data)["forecast"]
     ```
@@ -982,7 +1013,11 @@ def backtest(
         Optional ``(t0, t1, t2) -> Mapping[str, Metric]`` callable producing
         extra metrics merged over ``metrics`` for each window. Use it for
         window-dependent metrics such as a MASE scaled by that window's training
-        data (`numpyro_forecast.metrics.make_mase()`).
+        data (`numpyro_forecast.metrics.make_mase()`). `make_mase()` leaves out
+        the pairs with a missing (NaN) value, so a gap from an earlier test window
+        does not stop the backtest. It raises ``ValueError`` when the window gives
+        no finite, nonzero scale, for example when every value is NaN (see its
+        Raises section).
     transform
         Optional ``(pred, truth) -> (pred, truth)`` applied before metrics. It
         runs before the metrics and receives the forecast/in-sample closure's
@@ -999,17 +1034,17 @@ def backtest(
         slide it forward. ``"expanding"`` and ``train_window`` are mutually
         exclusive, and ``"rolling"`` requires ``train_window`` (both validated).
     train_window
-        Training window size; if ``None`` the window expands from the start.
-        Required for ``window_type="rolling"``.
+        Training window size (``>= 1``); if ``None`` the window expands from
+        the start. Required for ``window_type="rolling"``.
     min_train_window
         Minimum training window size for the expanding strategy (used when
-        ``train_window`` is ``None``).
+        ``train_window`` is ``None``). Must be ``>= 1``.
     test_window
-        Test window size; if ``None`` forecasts to the end of the data.
+        Test window size (``>= 1``); if ``None`` forecasts to the end of the data.
     min_test_window
-        Minimum test window size when ``test_window`` is ``None``.
+        Minimum test window size when ``test_window`` is ``None``. Must be ``>= 1``.
     stride
-        Step between successive train/test splits.
+        Step between successive train/test splits (``>= 1``).
     num_samples
         Number of forecast samples per window. Must be positive, and at least
         2 when ``metrics`` contains `eval_crps()` (as `DEFAULT_METRICS`
@@ -1059,7 +1094,8 @@ def backtest(
         host here and so is not traced before the fit.
     BacktestWindowError
         If ``window_type`` and ``train_window`` disagree (``"rolling"`` without a
-        ``train_window``, or ``"expanding"`` with one).
+        ``train_window``, or ``"expanding"`` with one), if a window size or
+        ``stride`` is below 1, or if there is no room for a single window.
     """
     if eval_train and in_sample_fn is None:
         msg = "eval_train=True requires in_sample_fn to be set"
@@ -1070,9 +1106,17 @@ def backtest(
         msg = "data and covariates must share the time axis length"
         raise ValueError(msg)
     window_type = _resolve_window_type(window_type, train_window)
+    duration = data.shape[-2]
+    _require_backtest_windows(
+        duration,
+        train_window=train_window,
+        min_train_window=min_train_window,
+        test_window=test_window,
+        min_test_window=min_test_window,
+        stride=stride,
+    )
     metrics = DEFAULT_METRICS if metrics is None else metrics
     _require_num_samples_for_metrics(num_samples, metrics)
-    duration = data.shape[-2]
 
     shared_model: ForecastModel | None = None
     if reuse_model and window_type == "rolling" and train_window is not None:
@@ -1505,12 +1549,15 @@ def backtest_vectorized(
     if data.shape[-2] != covariates.shape[-2]:
         msg = "data and covariates must share the time axis length"
         raise ValueError(msg)
-    if train_window < 1:
-        raise BacktestWindowError("train_window must be >= 1")
-    if test_window < 1:
-        raise BacktestWindowError("test_window must be >= 1")
-    if stride < 1:
-        raise BacktestWindowError("stride must be >= 1")
+    duration = data.shape[-2]
+    _require_backtest_windows(
+        duration,
+        train_window=train_window,
+        min_train_window=None,
+        test_window=test_window,
+        min_test_window=None,
+        stride=stride,
+    )
     resolved_metrics = DEFAULT_METRICS if metrics is None else metrics
     _require_num_samples_for_metrics(num_samples, resolved_metrics)
     if isinstance(guide, AutoGuide) and any(
@@ -1525,11 +1572,7 @@ def backtest_vectorized(
         )
         raise ValueError(msg)
 
-    duration = data.shape[-2]
     last_start = duration - train_window - test_window
-    if last_start < 0:
-        msg = "train_window + test_window exceeds the series duration; no window fits"
-        raise BacktestWindowError(msg)
     starts = jnp.arange(0, last_start + 1, stride)
 
     @no_type_check
@@ -1575,7 +1618,9 @@ def backtest_vectorized(
         # NumPyro program, sampled by replaying it under its learned params on
         # the window's training data (the same args it was fitted with).
         if isinstance(svi.guide, AutoGuide):
-            posterior = svi.guide.sample_posterior(post_key, params, sample_shape=(num_samples,))
+            posterior = svi.guide.sample_posterior(
+                post_key, params, c, d, sample_shape=(num_samples,)
+            )
         else:
             posterior = Predictive(svi.guide, params=params, num_samples=num_samples)(
                 post_key, c, d

@@ -357,8 +357,10 @@ def time_reparam(model: ForecastModel, transform: TimeTransform) -> ForecastMode
       ``subsample_size`` equal to its size are accepted.
     - Posterior dictionaries from `~~numpyro_forecast.predictive.draw_posterior()`
       and ``mcmc.get_samples()`` contain both ``drift`` (deterministic) and
-      ``drift_haar``; ``Predictive`` substitutes only the latter and recomputes
-      the former. ``init_to_value`` must therefore target ``drift_haar``.
+      ``drift_haar`` (an ``AutoDelta`` guide's draws from
+      `~~numpyro_forecast.predictive.draw_posterior()` hold only ``drift_haar``);
+      ``Predictive`` substitutes only the latter and recomputes the former.
+      ``init_to_value`` must therefore target ``drift_haar``.
       `~~numpyro_forecast.convert.to_datatree()` raises ``ValueError`` for a
       posterior key that misses its site (``drift_haar`` without ``drift`` with
       the plain model, or ``a_drift_haar`` with a model still scoped with

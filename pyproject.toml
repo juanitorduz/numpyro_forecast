@@ -36,7 +36,7 @@ dependencies = [
     "equinox>=0.13",
     # Upper bound: pin the newest jax minor CI has run against; bump it (dependabot
     # does) once the suite is green on the next one.
-    "jax>=0.10.0,<0.12.1",
+    "jax>=0.10.0,<0.12.2",
     "jaxtyping>=0.3.11",
     "numpyro>=0.22.0",
 ]
@@ -64,8 +64,8 @@ dev = [
     "pytest-split>=0.10",
     "pytest-xdist",
     "pytest>=8.0",
-    "ruff==0.17.5",
-    "ty==0.0.104",
+    "ruff==0.17.6",
+    "ty==0.0.115",
     "optax>=0.2",
     "blackjax>=1.6,<2",
     "huggingface-hub>=1.22.0",
@@ -96,11 +96,20 @@ Issues = "https://github.com/juanitorduz/numpyro_forecast/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["numpyro_forecast"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["factory", ".claude", ".omp"]
+
 [tool.uv]
 default-groups = []
+# The CUDA wheels have no sdist and can reach PyPI for Windows first (nvidia-cudnn-cu12
+# 9.29.0.40 did), which breaks `uv workspace metadata` in the ty hook on the Linux CI runner:
+# require a Linux x86-64 wheel so that uv picks the newest version that has one.
+required-environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
 
 [tool.ruff]
 extend-include = ["*.ipynb"]
+# The software factory (factory/) is vendored GPLv3 code with its own style.
+extend-exclude = ["factory"]
 line-length = 99
 target-version = "py312"
 

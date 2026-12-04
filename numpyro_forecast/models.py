@@ -1149,10 +1149,12 @@ def predict(
     (`~~numpyro_forecast.surgery.slice_time()` /
     `~~numpyro_forecast.surgery.prefix_condition()`), i.e. an elementwise
     family or a registered one. This also holds for a distribution wrapped in
-    ``Independent`` (e.g. by ``.to_event(1)``). A ``MultivariateNormal`` across
-    the series of a panel (noise or a link with its event over the observation
-    axis, independent over time) has no time-axis surgery: it trains, but
-    forecasting it raises `~~numpyro_forecast.exceptions.MVNLayoutError`.
+    ``Independent`` (e.g. by ``.to_event(1)``), masked (``.mask(...)``),
+    expanded (``.expand(...)``) or truncated (e.g. ``dist.TruncatedNormal``).
+    A ``MultivariateNormal`` across the series of a panel (noise or a link with
+    its event over the observation axis, independent over time) has no
+    time-axis surgery: it trains, but forecasting it raises
+    `~~numpyro_forecast.exceptions.MVNLayoutError`.
 
     Parameters
     ----------
