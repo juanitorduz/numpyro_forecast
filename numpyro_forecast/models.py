@@ -320,6 +320,38 @@ def _reject_enclosing_plates() -> None:
             raise ValueError(msg_text)
 
 
+def _scoped_site_name(name: str, site_type: str) -> str:
+    """Return ``name`` after the active ``numpyro.handlers.scope`` handlers apply."""
+    for handler in reversed(_PYRO_STACK):
+        if isinstance(handler, numpyro.handlers.scope) and site_type not in handler.hide_types:
+            name = f"{handler.prefix}{handler.divider}{name}"
+    return name
+
+
+def _register_markov_plates(plates: Sequence[tuple[str, int]]) -> None:
+    """Record each scan plate in active traces without replacing another site.
+
+    NumPyro's plate trace message does not store ``dim``; the scan sample sites'
+    conditional-independence frames remain the source of that information.
+    """
+    trace_handlers = [
+        handler for handler in _PYRO_STACK if isinstance(handler, numpyro.handlers.trace)
+    ]
+    for (plate_name, size), dim in zip(plates, _plate_dims(plates), strict=True):
+        site_name = _scoped_site_name(plate_name, "plate")
+        recorded = [handler.trace.get(site_name) for handler in trace_handlers]
+        for existing in recorded:
+            if existing is not None and existing["type"] != "plate":
+                msg = (
+                    f"markov_series plate {plate_name!r} records site {site_name!r}, which "
+                    f"clashes with an existing {existing['type']} site of that name"
+                )
+                raise ValueError(msg)
+        # Leave a recorded plate as it is: it may hold a subsample size that HMCECS reads.
+        if any(existing is None for existing in recorded):
+            numpyro.plate(plate_name, size, dim=dim)
+
+
 def _validate_markov_step_dist(
     dist_t: dist.Distribution, plates: Sequence[tuple[str, int]]
 ) -> None:
@@ -433,8 +465,14 @@ def markov_series[Carry](
         transition with an ``obs`` event (a ``MultivariateNormal``) needs a
         trailing size-1 batch axis, which the latent keeps:
         ``(2, 3, 1, duration, obs)``; drop it with ``z[..., 0, :, :]`` before
-        `predict()`. NumPyro autoguides do not support ``plates`` yet (issue
-        #294): fit such a model with MCMC or a hand-written guide.
+        `predict()`. Plate names join the model's site namespace, so they must
+        not match a sample, deterministic or parameter site name, including
+        ``name`` itself. Under a trace (as in inference), a plate name that
+        matches an earlier such site raises ``ValueError``. A plate name may
+        repeat a plate of another `markov_series()` call or of the model; give
+        it the same size and dim there: NumPyro autoguides fail on a mismatch,
+        and MCMC does not check it. Autoguides need `markov_series()` at the
+        top level of the model, not inside another ``scan`` body.
     reparam_config
         Site-name -> `numpyro.infer.reparam.Reparam` mapping applied
         **inside** the scan body.
@@ -454,7 +492,8 @@ def markov_series[Carry](
         data), if an ``xs`` leaf lacks the time or observation axis or does
         not span ``h.duration`` rows, if the per-step shape lacks the
         observation dimension, if an enclosing plate is detected, if two
-        ``plates`` pairs share a name, if under ``plates`` a transition with
+        ``plates`` pairs share a name, if under a trace a plate name clashes
+        with an earlier non-plate site, if under ``plates`` a transition with
         an ``obs`` event has a trailing batch axis of a size other than ``1``,
         if the transition's batch shape has a size other than ``1`` or the
         plate size at the dim of a plate of size other than ``1``, or if
@@ -469,6 +508,7 @@ def markov_series[Carry](
     if len(set(plate_names)) < len(plate_names):
         msg = f"markov_series plates need distinct names; got {plate_names}"
         raise ValueError(msg)
+    _register_markov_plates(plates)
     _validate_xs_leaves(
         h,
         xs,
