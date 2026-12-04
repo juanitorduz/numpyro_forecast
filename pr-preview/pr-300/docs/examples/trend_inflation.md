@@ -715,13 +715,12 @@ ax.set_title("Trend inflation", **TITLE);
 </figure>
 
 
-The band follows the broad moves of core PCE and leaves out most of its quarterly noise. The 94\\ HDI of the trend is about 1.2 percentage points wide in a typical quarter and 2.5 at its widest, in 1974Q1. Along the sample:
+The trend follows the broad moves of core PCE and leaves out most of its quarterly noise:
 
-- The trend starts at 1.9\\ in 1959Q2 (94\\ HDI 1.1 to 2.5), dips to 0.9\\ in 1961 and climbs to 4.8\\ by 1970Q1.
-- It peaks twice, at 10.7\\ in 1974Q3 and 10.5\\ in 1980Q1. At the second peak core PCE is at 9.7\\ and the trend sits above it, because the two CPI measures, both above 14\\ that quarter, pull the common trend up. The offsets are constant, so the model cannot tell the pre-1983 housing treatment of the CPI from a move of the trend.
-- The disinflation takes it to about 4\\ in 1985Q1 and 2.3\\ in 1995Q1. From 1995 to 2019 the posterior mean stays between 0.8\\, its value in 2008Q4, and 2.5\\.
-- In 2020Q2 the trend dips to 0.9\\ (94\\ HDI -0.4 to 2.1) while core PCE falls to -0.8\\: the common shock takes most of that quarter.
-- The surge takes the trend to 4.6\\ in 2021Q2 and 5.4\\ in 2022Q1, and it comes down to 2.7\\ in 2026Q3 (94\\ HDI 1.9 to 3.5).
+- It peaks twice, at 10.7\\ in 1974Q3 and 10.5\\ in 1980Q1. In 1980Q1 it sits above core PCE (9.7\\), partly because the two CPI measures, which priced housing through mortgage costs before 1983, pull the common trend up.
+- From 1995 to 2019 it stays between 0.8\\ and 2.5\\: the quiet decades.
+- In 2020Q2 it stays at 0.9\\ while core PCE falls to -0.8\\: the common shock takes that quarter.
+- The surge lifts it to 5.4\\ in 2022Q1, and it is back at 2.7\\ in 2026Q3 (94\\ HDI 1.9 to 3.5).
 
 
 # The common transitory shock
@@ -1258,7 +1257,7 @@ Averaged over the 20 windows:
 - M1, core PCE with stochastic volatility, has the lowest score in all four panels: CRPS 0.563 on the quarterly rates and 0.397 on the 4-quarter average, MAE 0.728 and 0.502.
 - M0, with constant variances, is behind it on every score: CRPS 0.602 and 0.447, MAE 0.738 and 0.530.
 - M3, the four-measure model, is last on every score: CRPS 0.610 and 0.451, MAE 0.809 and 0.605.
-- The Atkeson and Ohanian benchmark has an MAE of 0.777 on the quarterly rates and 0.514 on the 4-quarter average. M1 has a lower mean MAE than the benchmark on both, M0 on the quarterly rates only, and M3 on neither. The paired comparison below says how sure we can be about these differences.
+- The Atkeson and Ohanian benchmark has an MAE of 0.777 on the quarterly rates and 0.514 on the 4-quarter average. M1 has a lower mean MAE than the benchmark on both, M0 on the quarterly rates only, and M3 on neither. The paired comparison below looks at these differences window by window.
 
 The next figure shows the CRPS of every window against its origin date, one line per model, so that the periods where one component helps stand out.
 
@@ -1291,12 +1290,14 @@ The per-window scores separate three periods:
 - The 2021Q1 origin dominates every average: M0 scores 2.39, M3 2.78 and M1 2.81. That single window contributes 0.12 to 0.14 to each 20-window mean.
 - The 2023Q1 origin, the disinflation, scores between 1.14 and 1.23 for every model.
 
-A difference of means over 20 windows can be noise. For each comparison we take the paired per-window difference d_i, the score of a model minus the score of the model or benchmark it is compared with, in window i. To say how sure we can be about the sign of the mean difference, we want its posterior distribution, not a point estimate with a standard error. The **Bayesian bootstrap** of [Rubin (1981)](https://doi.org/10.1214/aos/1176345338) gives it without a model for the shape of the differences:
+A difference of means over 20 windows can be noise, and one window can carry it. For each comparison we take the paired per-window difference, the score of a model minus the score of the model or benchmark it is compared with, in the same window. The figure shows all 20 differences of each comparison with their mean, and the label of each row gives the mean and the number of windows in which the first model scores lower.
 
-- It treats the 20 windows as draws from an unknown distribution of differences that puts all its mass on the observed values, with weights w \sim \text{Dirichlet}(1, \dots, 1) on the windows.
-- Every draw of the weights gives one posterior draw of the mean difference, \sum_i w_i d_i.
+We read the differences as they are and do not turn them into a probability:
 
-The forest plot shows the posterior mean and the 50\\ and 94\\ HDIs of each mean difference. The label of each row gives the posterior probability that the mean difference is negative, that is, that the first model has the lower mean score per window, and the number of windows in which the first model scores lower. The windows come in time order, and neighboring windows share a regime (quiet in the 1990s, volatile after 2020), so treating them as exchangeable makes the intervals, if anything, too narrow.
+- The forecast posteriors are already in the scores: the CRPS scores the whole predictive distribution of each window. What is left uncertain is which windows history happened to produce, and the only evidence on that is the 20 realized outcomes.
+- Resampling the windows, as a bootstrap does, assumes that they are exchangeable. In a time series they need not be: neighboring windows can share a regime, quiet in the 1990s and volatile after 2020.
+
+The procedure itself leaks no information: each window fits the model on the quarters before its origin only, and the scores are compared after all the fits. Two known channels remain, the revised data and the design choices made on the full sample (see the fairness notes in the *Discussion*); both affect every model, and the revised data also affect the benchmark.
 
 
 ``` python
@@ -1308,7 +1309,6 @@ PAIRS = {
     "4-quarter MAE: M1 - AO": ("mae_4q", "M1", "AO"),
     "4-quarter MAE: M3 - AO": ("mae_4q", "M3", "AO"),
 }
-NUM_BOOTSTRAP = 4_000
 
 
 def paired_difference(metric: str, rung: str, baseline: str) -> np.ndarray:
@@ -1321,56 +1321,52 @@ def paired_difference(metric: str, rung: str, baseline: str) -> np.ndarray:
     return values - metric_values(backtest_results[baseline], metric)
 
 
-def bayesian_bootstrap(rng_key: Array, values: np.ndarray) -> np.ndarray:
-    # Posterior draws of the mean of `values` over the windows (axis 0) under the Bayesian
-    # bootstrap: Dirichlet(1, ..., 1) weights on the windows. (windows, ...) -> (draws, ...)
-    weights = random.dirichlet(rng_key, jnp.ones(values.shape[0]), shape=(NUM_BOOTSTRAP,))
-    return np.asarray(jnp.tensordot(weights, jnp.asarray(values), axes=1))
-
-
 differences = {name: paired_difference(*pair) for name, pair in PAIRS.items()}
-rng_key, key_bootstrap = random.split(rng_key)
-# (draws, comparisons): every comparison uses the same weights on the windows
-mean_draws = bayesian_bootstrap(key_bootstrap, np.stack(list(differences.values()), axis=-1))
-# Row labels carry the posterior probability of a negative mean and the count of windows with
-# a negative difference
-row_labels = [
-    f"{name}\nP(mean < 0) = {(draws < 0).mean():.2f}, "
-    f"lower in {int((values < 0).sum())} of {len(values)} windows"
-    for (name, values), draws in zip(differences.items(), mean_draws.T, strict=True)
-]
-difference_tree = xr.DataTree.from_dict(
-    {
-        "posterior": xr.Dataset(
-            {
-                label: (("chain", "draw"), draws[None, :])
-                for label, draws in zip(row_labels, mean_draws.T, strict=True)
-            }
-        )
-    }
+origin_2021 = int(np.flatnonzero(origins == np.datetime64("2021-01-01"))[0])
+others = np.arange(len(origins)) != origin_2021  # (windows,): every window but 2021Q1
+fig, ax = plt.subplots(figsize=(12, 6))
+
+for row, values in enumerate(differences.values()):
+    window_points = ax.scatter(
+        values[others], np.full(others.sum(), row), color="C0", alpha=0.6, label="one window"
+    )
+    surge_point = ax.scatter(values[origin_2021], row, color="C3", label="2021Q1 window")
+    mean_marker = ax.scatter(
+        values.mean(), row, color="black", marker="|", s=400, linewidths=3, label="mean"
+    )
+
+ax.axvline(0.0, color="black", linestyle="--")
+ax.set_yticks(
+    range(len(differences)),
+    [
+        f"{name}\nmean {values.mean():+.3f}, lower in {int((values < 0).sum())} of "
+        f"{len(values)} windows"
+        for name, values in differences.items()
+    ],
 )
-pc = az.plot_forest(
-    difference_tree, combined=True, point_estimate="mean", figure_kwargs={"figsize": (14, 6)}
+ax.invert_yaxis()
+ax.legend(
+    handles=[window_points, surge_point, mean_marker], loc="upper left", bbox_to_anchor=(1.01, 1.0)
 )
-pc.viz["plot"].sel(column="forest").item().axvline(0.0, color="black")
-pc.viz["figure"].item().suptitle(
-    r"Posterior of the mean paired difference per window: $50\%$ and $94\%$ HDI", **TITLE
-);
+ax.set(xlabel="score of the first model minus score of the second")
+ax.set_title("Paired differences per window", **TITLE);
 ```
 
 
 <figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-25-output-1.png" class="figure-img" width="1411" height="611" /></p>
+<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-25-output-1.png" class="figure-img" width="1211" height="611" /></p>
 </figure>
 
 
-The figure answers three questions:
+The figure shows how the comparisons split:
 
-- M1 against M0: the posterior probability that M1 has the lower mean CRPS per window is 0.92, and M1 scores lower in 17 of the 20 windows. The 2021Q1 window, where M0 is better by 0.42, pulls the mean toward zero.
-- M3 against M1: the 94\\ HDI of the mean CRPS difference lies above zero, so M1 is ahead of M3 with a posterior probability above 0.99.
-- Against the benchmark: M1 has the lower mean MAE on the quarterly rates with a posterior probability of 0.98, but not on the 4-quarter average (0.62). For M3 the probabilities are 0.18 and 0.05.
+- M1 against M0: M1 scores lower in 17 of the 20 windows, with a mean difference of -0.040. The 2021Q1 window, where M0 is better by 0.42, pulls the mean toward zero.
+- M3 against M1: M3 scores lower in only 6 of the 20 windows, with a mean difference of +0.048.
+- Against the benchmark: M1 has the lower MAE in 12 of the 20 windows on the quarterly rates and in 11 on the 4-quarter average, M3 in 9 on both. Every mean difference against the benchmark is within 0.1 of zero, while single windows differ by up to 0.77.
 
-The scores so far average over the eight horizon steps. The stored forecast draws let us score each step j on its own: the CRPS j quarters ahead and the coverage of the two central intervals j quarters ahead, averaged over the windows. Twenty windows give one realized value per step, so the coverage of a calibrated forecast scatters around the nominal level with a binomial standard deviation of \sqrt{0.94 \times 0.06 / 20} \approx 5.3 percentage points at the 94\\ level and 11.2 at the 50\\ level; the shaded band is two of those standard deviations around the nominal level. The legend gives each model's coverage pooled over the eight steps, with its 94\\ HDI from the Bayesian bootstrap. The eight steps of a window share one forecast path, so the bootstrap weights the coverage of each window over its eight steps, not the 160 steps one by one.
+Twenty windows point to M1 as the best of the three models, but they do not separate any model clearly from the benchmark.
+
+The scores so far average over the eight horizon steps. The stored forecast draws let us score each step j on its own: the CRPS j quarters ahead and the coverage of the two central intervals j quarters ahead, averaged over the windows. Twenty windows give one realized value per step, so the coverage of a calibrated forecast scatters around the nominal level with a binomial standard deviation of \sqrt{0.94 \times 0.06 / 20} \approx 5.3 percentage points at the 94\\ level and 11.2 at the 50\\ level; the shaded band is two of those standard deviations around the nominal level. The band treats the 20 hits of one step as independent, which holds for a calibrated forecast: its errors j quarters ahead are correlated over at most j - 1 quarters, and the origins are eight quarters apart. The legend gives each model's coverage pooled over the eight steps.
 
 
 ``` python
@@ -1384,15 +1380,8 @@ def per_horizon_scores(results: list[BacktestResult]) -> dict[str, np.ndarray]:
         upper = jnp.quantile(draws, (1.0 + prob) / 2.0, axis=1)  # (windows, j)
         inside = (truth >= lower) & (truth <= upper)  # (windows, j)
         scores[f"coverage_{prob:.0%}"] = inside.mean(axis=0)  # per horizon step: (j,)
-        scores[f"window_coverage_{prob:.0%}"] = inside.mean(axis=1)  # per window: (windows,)
 
     return {name: np.asarray(value) for name, value in scores.items()}
-
-
-def pooled_coverage(rng_key: Array, window_coverage: np.ndarray) -> str:
-    # Mean coverage over the windows and its 94% HDI under the Bayesian bootstrap, in LaTeX
-    lower, upper = az.hdi(bayesian_bootstrap(rng_key, window_coverage), prob=CI_PROB)
-    return rf"${window_coverage.mean():.0%}$ [${lower:.0%}$, ${upper:.0%}$]".replace("%", r"\%")
 
 
 horizon_scores = {
@@ -1405,11 +1394,12 @@ fig, axes = plt.subplots(nrows=3, ncols=1, sharex=True, figsize=(12, 12), layout
 ci_percent = rf"${CI_PROB:.0%}$".replace("%", r"\%")  # "$94\%$"
 
 for label, scores in horizon_scores.items():
-    rng_key, key_50, key_ci = random.split(rng_key, 3)
-    coverage_label = (
-        rf"{pooled_coverage(key_50, scores['window_coverage_50%'])} ($50\%$), "
-        rf"{pooled_coverage(key_ci, scores[f'window_coverage_{CI_PROB:.0%}'])} ({ci_percent})"
+    # Coverage pooled over the eight steps, as LaTeX percentages
+    pooled_50, pooled_ci = (
+        rf"${scores[f'coverage_{prob:.0%}'].mean():.0%}$".replace("%", r"\%")
+        for prob in (0.5, CI_PROB)
     )
+    coverage_label = rf"{pooled_50} ($50\%$), {pooled_ci} ({ci_percent})"
     axes[0].plot(
         horizon_steps,
         scores["crps"],
@@ -1441,21 +1431,20 @@ fig.suptitle("Scores by horizon step, core PCE quarterly rates", **TITLE);
 
 
 <figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-26-output-1.png" class="figure-img" width="1419" height="1206" /></p>
+<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-26-output-1.png" class="figure-img" width="1211" height="1206" /></p>
 </figure>
 
 
 The scores change with the horizon step:
 
 - The CRPS rises from 0.41 to 0.44 one quarter ahead to 0.63 (M1), 0.67 (M3) and 0.69 (M0) eight quarters ahead. One quarter ahead M0 is the best of the three (0.407 against 0.426 and 0.440); from two quarters on M1 is the best at every step.
-- The 94\\ intervals cover between 90\\ and 100\\ of the outcomes at every step for all three models, inside the binomial band. Pooled over the steps, the coverage is 95\\ (M0), 94\\ (M1) and 94\\ (M3), and the 94\\ HDIs of the pooled coverage start between 85\\ and 88\\ and end at 100\\.
-- The 50\\ intervals of M3 are on target, with a pooled coverage of 56\\ (94\\ HDI 44\\ to 68\\). Those of M1 cover 62\\ (51\\ to 72\\), slightly too wide, and those of M0 cover 77\\ (66\\ to 88\\) and sit above the binomial band at six of the eight steps: its constant variances are too large for the quiet decades, which also explains its CRPS.
+- The 94\\ intervals cover between 90\\ and 100\\ of the outcomes at every step for all three models, inside the binomial band. Pooled over the steps, the coverage is 95\\ (M0), 94\\ (M1) and 94\\ (M3).
+- The 50\\ intervals of M3 are on target, with a pooled coverage of 56\\ and every step inside the binomial band. Those of M1 cover 62\\, slightly too wide, and those of M0 cover 77\\ and sit above the binomial band at six of the eight steps: its constant variances are too large for the quiet decades, which also explains its CRPS.
 
 The stored draws also let us look at one origin in detail. 2021Q1 is the origin just before the surge: the last observed quarter is 2020Q4, and the next eight quarters are the fastest core inflation since the early 1980s. We plot the forecast of every model from that origin against the realized path.
 
 
 ``` python
-origin_2021 = int(np.flatnonzero(origins == np.datetime64("2021-01-01"))[0])
 window = backtest_results["M3"][origin_2021]
 window_dates = date_num[window.t1 : window.t2]
 realized = rates[window.t1 : window.t2, -1]
@@ -1599,10 +1588,12 @@ fig.suptitle("Trend volatility under three vol-of-vol values", **TITLE);
 The three fits agree on the shape of the trend volatility and disagree on how fast it moves:
 
 - With \gamma = 0.1, the value of this notebook, the path runs from 0.92 in 1975Q1 down to 0.27 in 1999Q1 and ends at 0.54.
-- With \gamma = 0.2 the range is 0.19 to 1.22 and the path ends at 0.51, but the chains agree less: the largest \hat{R} is 1.021.
-- With \gamma = 0.4 the peaks are sharper, up to 1.57 in 1974Q2, and the fit does not converge: the largest \hat{R} is 1.114 and the smallest ESS 25.
+- With \gamma = 0.2 the range is 0.19 to 1.22 and the path ends at 0.51.
+- With \gamma = 0.4 the peaks are sharper, up to 1.55 in 1974Q2, and the path ends at 0.50.
 
-The volatility at the end of the sample, which sets the width of the forecast bands, is about the same under the three values. A larger \gamma lets the volatility move faster and makes the posterior harder to sample, and only \gamma = 0.1 meets the 1.01 guideline for \hat{R}.
+The two larger values make the posterior harder to sample: their largest \hat{R} are 1.045 and 1.047 and their smallest ESS 183 and 57, against 1.006 and 406 for \gamma = 0.1.
+
+The volatility at the end of the sample, which sets the width of the forecast bands, is about the same under the three values. A larger \gamma lets the volatility move faster, and only \gamma = 0.1 meets the 1.01 guideline for \hat{R}.
 
 
 # Cost
@@ -1646,7 +1637,7 @@ fig.suptitle("Wall time", **TITLE);
 </figure>
 
 
-A full fit, four chains with 1{,}000 warmup and 2{,}000 draws, takes 65 to 77 seconds; M2, without the common shock, is the fastest. The backtests take 1.0 minutes (M0), 1.8 (M1) and 4.0 (M3) for 20 windows each, so the fits and backtests take about 12 minutes in total.
+A full fit, four chains with 1{,}000 warmup and 2{,}000 draws, takes 67 to 77 seconds; M2, without the common shock, is the fastest. The backtests take 1.1 minutes (M0), 1.8 (M1) and 3.9 (M3) for 20 windows each, so the fits and backtests take about 12 minutes in total.
 
 
 # Discussion
@@ -1654,7 +1645,7 @@ A full fit, four chains with 1{,}000 warmup and 2{,}000 draws, takes 65 to 77 se
 What the results say about modeling these four measures:
 
 - With independent gaps (M2), the trend of a four-measure model follows core PCE quarter by quarter: since 1995 its quarterly changes have a correlation of 0.96 with those of core PCE, it falls below zero in 2020Q2, and the model implies a lag-1 autocorrelation of quarterly core PCE changes of -0.18 against -0.39 in the data. One white-noise shock with the same loading on every measure lets the four measures share a transitory quarter: the trend of M3 changes by 0.27 points per quarter since 1995 instead of 0.67, and the implied autocorrelation is -0.37.
-- The better trend does not give a better forecast of core PCE in this backtest. M1, core PCE alone with stochastic volatility, has the lowest mean score on every metric. It has a lower CRPS than M0 in 17 of the 20 windows and than M3 in 14, and the posterior probability that its mean CRPS per window is the lower one is 0.92 against M0 and above 0.99 against M3. It also has a lower mean MAE than the benchmark on the quarterly rates (posterior probability 0.98), but not on the 4-quarter average. M1 also has the weakest backtest fits, with a largest \hat{R} above 1.1 at two origins, and M3 does worst at the 1985, 1987 and 1991 origins.
+- The better trend does not give a better forecast of core PCE in this backtest. M1, core PCE alone with stochastic volatility, has the lowest mean score on every metric. It has a lower CRPS than M0 in 17 of the 20 windows and than M3 in 14, and a lower MAE than the benchmark in 12 of the 20 windows on the quarterly rates: a direction that twenty windows do not settle. M1 also has the weakest backtest fits, with a largest \hat{R} above 1.1 at two origins, and M3 does worst at the 1985, 1987 and 1991 origins.
 - The 94\\ intervals of all three models are calibrated. The 50\\ intervals of M3 are on target, those of M1 slightly too wide and those of M0 too wide.
 
 Open weaknesses of the model:
@@ -1677,7 +1668,6 @@ Fairness notes on the evaluation:
 - Atkeson, A., Ohanian, L. E. (2001). [*Are Phillips curves useful for forecasting inflation?*](https://www.minneapolisfed.org/research/quarterly-review/are-phillips-curves-useful-for-forecasting-inflation). Federal Reserve Bank of Minneapolis Quarterly Review, 25(1).
 - Gneiting, T., Raftery, A. E. (2007). [*Strictly proper scoring rules, prediction, and estimation*](https://doi.org/10.1198/016214506000001437). Journal of the American Statistical Association, 102(477).
 - Mertens, E. (2016). [*Measuring the level and uncertainty of trend inflation*](https://doi.org/10.1162/REST_a_00549). Review of Economics and Statistics, 98(5).
-- Rubin, D. B. (1981). [*The Bayesian bootstrap*](https://doi.org/10.1214/aos/1176345338). The Annals of Statistics, 9(1).
 - Stock, J. H., Watson, M. W. (2007). [*Why has U.S. inflation become harder to forecast?*](https://doi.org/10.1111/j.1538-4616.2007.00014.x). Journal of Money, Credit and Banking, 39(s1).
 - Stock, J. H., Watson, M. W. (2016). [*Core inflation and trend inflation*](https://doi.org/10.1162/REST_a_00608). Review of Economics and Statistics, 98(4).
 - Vehtari, A., Gelman, A., Simpson, D., Carpenter, B., Bürkner, P.-C. (2021). [*Rank-normalization, folding, and localization: an improved R-hat for assessing convergence of MCMC*](https://doi.org/10.1214/20-BA1221). Bayesian Analysis, 16(2).
