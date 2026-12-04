@@ -38,7 +38,7 @@ from abc import abstractmethod
 from collections import namedtuple
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, cast, no_type_check
+from typing import Any, Literal, cast, get_args, no_type_check
 
 import jax
 import jax.numpy as jnp
@@ -1222,12 +1222,16 @@ def fit_multipathfinder(
     )
 
 
+Resample = Literal["auto", "psis", "elbo"]
+"""Resampling strategy of `multipathfinder_samples()`: ``"auto"``, ``"psis"`` or ``"elbo"``."""
+
+
 def multipathfinder_samples(
     rng_key: Array,
     fit: MultiPathfinderFit,
     num_samples: int,
     *,
-    resample: Literal["auto", "psis", "elbo"] = "auto",
+    resample: Resample = "auto",
     batch_size: int | None = None,
     device: jax.Device | str | None = None,
 ) -> dict[str, Array | np.ndarray]:
@@ -1347,8 +1351,9 @@ def multipathfinder_samples(
     require_positive_num_samples(num_samples)
     # The `Literal` hint rejects an unknown `resample` first under the package's runtime
     # type checking; this guard only fires when that is disabled (`JAXTYPING_DISABLE=1`).
-    if resample not in ("auto", "psis", "elbo"):
-        msg = f"resample must be one of 'auto', 'psis', 'elbo', got {resample!r}"
+    if resample not in get_args(Resample):
+        options = ", ".join(map(repr, get_args(Resample)))
+        msg = f"resample must be one of {options}, got {resample!r}"
         raise ValueError(msg)
     blackjax = require("blackjax", extra="blackjax")
     _ensure_stable_bfgs_sample()
