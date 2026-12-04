@@ -701,14 +701,14 @@
     "href": "package-info.html#all",
     "title": "Package Info",
     "section": "all",
-    "text": "all\n\n\n\nPackage\nVersion Constraint\nLast Published\nPyPI\n\n\n\n\nnumpyro_forecast\n—\n2026-09-29"
+    "text": "all\n\n\n\nPackage\nVersion Constraint\nLast Published\nPyPI\n\n\n\n\nnumpyro_forecast\n—\n2026-12-04"
   },
   {
     "objectID": "package-info.html#all_cuda",
     "href": "package-info.html#all_cuda",
     "title": "Package Info",
     "section": "all_cuda",
-    "text": "all_cuda\n\n\n\nPackage\nVersion Constraint\nLast Published\nPyPI\n\n\n\n\nnumpyro_forecast\n—\n2026-09-29"
+    "text": "all_cuda\n\n\n\nPackage\nVersion Constraint\nLast Published\nPyPI\n\n\n\n\nnumpyro_forecast\n—\n2026-12-04"
   },
   {
     "objectID": "package-info.html#blackjax",
@@ -743,7 +743,7 @@
     "href": "package-info.html#docs",
     "title": "Package Info",
     "section": "docs",
-    "text": "docs\n\n\n\nPackage\nVersion Constraint\nLast Published\nPyPI\n\n\n\n\ngreat-docs\n==0.17.0\n2026-08-13\n\n\n\nnumpyro_forecast\n—\n2026-09-29"
+    "text": "docs\n\n\n\nPackage\nVersion Constraint\nLast Published\nPyPI\n\n\n\n\ngreat-docs\n==0.17.0\n2026-08-13\n\n\n\nnumpyro_forecast\n—\n2026-12-04"
   },
   {
     "objectID": "package-info.html#dynestyx",
