@@ -1,14 +1,20 @@
 """Tests for the distribution-surgery dispatchers and the elementwise registry."""
 
 import re
+from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 import numpyro.distributions as dist
 import pytest
+from jax import random
+from numpyro.handlers import seed, trace
 
 from numpyro_forecast import surgery
+from numpyro_forecast.models import Horizon, predict
 from numpyro_forecast.surgery import (
     _ELEMENTWISE_FAMILIES,
     prefix_condition,
@@ -16,6 +22,7 @@ from numpyro_forecast.surgery import (
     shift_loc,
     slice_time,
 )
+from numpyro_forecast.typing import Array
 
 
 @pytest.fixture
@@ -170,6 +177,14 @@ _ELEMENTWISE_INSTANCES = [
     dist.Gumbel(loc=jnp.arange(6.0)[:, None], scale=1.0),
     dist.Poisson(rate=jnp.arange(1.0, 7.0)[:, None]),
     dist.NegativeBinomial2(mean=jnp.arange(1.0, 7.0)[:, None], concentration=2.0),
+    dist.Bernoulli(logits=jnp.arange(6.0)[:, None]),
+    dist.Bernoulli(probs=jnp.linspace(0.1, 0.9, 6)[:, None]),
+    dist.Binomial(total_count=3, logits=jnp.arange(6.0)[:, None]),
+    dist.Binomial(total_count=3, probs=jnp.linspace(0.1, 0.9, 6)[:, None]),
+    dist.GammaPoisson(concentration=jnp.arange(1.0, 7.0)[:, None], rate=2.0),
+    dist.ZeroInflatedPoisson(gate=0.2, rate=jnp.arange(1.0, 7.0)[:, None]),
+    dist.Gamma(concentration=jnp.arange(1.0, 7.0)[:, None], rate=2.0),
+    dist.LogNormal(loc=jnp.arange(6.0)[:, None], scale=1.0),
 ]
 
 
@@ -191,6 +206,286 @@ def test_poisson_prefix_condition_is_future_marginal() -> None:
     assert isinstance(future, dist.Poisson)
     assert future.batch_shape == (2, 1)
     assert jnp.allclose(future.rate, rate[4:])
+
+
+@pytest.mark.parametrize(
+    "noise",
+    [
+        pytest.param(
+            dist.TruncatedNormal(
+                jnp.arange(6.0)[:, None],
+                1.0,
+                low=jnp.arange(6.0)[:, None] - 2.0,
+            ),
+            id="left-truncated",
+        ),
+        pytest.param(
+            dist.TruncatedNormal(
+                jnp.arange(6.0)[:, None],
+                1.0,
+                high=jnp.arange(6.0)[:, None] + 2.0,
+            ),
+            id="right-truncated",
+        ),
+        pytest.param(
+            dist.TruncatedNormal(
+                jnp.arange(6.0)[:, None],
+                1.0,
+                low=jnp.arange(6.0)[:, None] - 2.0,
+                high=jnp.arange(6.0)[:, None] + 2.0,
+            ),
+            id="two-sided-truncated",
+        ),
+    ],
+)
+def test_truncated_slice_and_prefix_match_manual_distribution(
+    noise: dist.LeftTruncatedDistribution
+    | dist.RightTruncatedDistribution
+    | dist.TwoSidedTruncatedDistribution,
+) -> None:
+    """Truncation bounds and the base distribution follow the time slice."""
+    sliced = slice_time(noise, slice(2, 5))
+    future = prefix_condition(noise, jnp.zeros((2, 1)))
+    expected_bounds = {
+        name: jnp.broadcast_to(getattr(noise, name), noise.batch_shape)[2:5]
+        for name in type(noise).arg_constraints
+    }
+    expected_loc = jnp.broadcast_to(noise.base_dist.loc, noise.batch_shape)[2:5]
+    expected_scale = jnp.broadcast_to(noise.base_dist.scale, noise.batch_shape)[2:5]
+    expected = type(noise)(
+        dist.Normal(expected_loc, expected_scale),
+        **expected_bounds,
+    )
+    values = jnp.arange(2.0, 5.0)[:, None]
+    assert type(sliced) is type(noise)
+    assert isinstance(
+        sliced,
+        dist.LeftTruncatedDistribution
+        | dist.RightTruncatedDistribution
+        | dist.TwoSidedTruncatedDistribution,
+    )
+    sliced_base = cast("dist.Normal", sliced.base_dist)
+    assert jnp.allclose(sliced_base.loc, expected_loc)
+    for name, bound in expected_bounds.items():
+        assert jnp.allclose(getattr(sliced, name), bound)
+    assert jnp.allclose(sliced.log_prob(values), expected.log_prob(values))
+    expected_future = slice_time(noise, slice(2, None))
+    future_values = jnp.arange(2.0, 6.0)[:, None]
+    assert jnp.allclose(future.log_prob(future_values), expected_future.log_prob(future_values))
+
+
+def test_shift_loc_truncated_shifts_base_and_bounds() -> None:
+    """``data - loc`` follows the truncated noise, so the bounds move with the base."""
+    noise = dist.TruncatedNormal(0.0, 1.0, low=0.0, high=2.0)
+    prediction = jnp.arange(4.0)[:, None]
+    shifted = shift_loc(noise, prediction)
+    assert isinstance(shifted, dist.TwoSidedTruncatedDistribution)
+    assert jnp.allclose(cast("dist.Normal", shifted.base_dist).loc, prediction)
+    assert jnp.allclose(shifted.low, prediction)
+    assert jnp.allclose(shifted.high, prediction + 2.0)
+    data = prediction + 0.5
+    assert jnp.allclose(shifted.log_prob(data), noise.log_prob(data - prediction))
+
+
+@pytest.mark.parametrize("mask", [False, jnp.array(True)], ids=["python-bool", "scalar-array"])
+def test_masked_slice_handles_scalar_masks(mask: bool | Array) -> None:
+    noise = dist.MaskedDistribution(dist.Normal(jnp.arange(6.0)[:, None], 1.0), mask)
+    sliced = slice_time(noise, slice(2, 5))
+    future = prefix_condition(noise, jnp.zeros((2, 1)))
+    values = jnp.arange(2.0, 5.0)[:, None]
+    expected_mask = mask if isinstance(mask, bool) else jnp.broadcast_to(mask, (3, 1))
+    expected = dist.MaskedDistribution(dist.Normal(values, jnp.ones((3, 1))), expected_mask)
+    assert isinstance(sliced, dist.MaskedDistribution)
+    sliced_base = cast("dist.Normal", sliced.base_dist)
+    assert jnp.allclose(sliced_base.loc, values)
+    assert jnp.array_equal(sliced._mask, expected_mask)
+    assert jnp.allclose(sliced.log_prob(values), expected.log_prob(values))
+    future_values = jnp.arange(2.0, 6.0)[:, None]
+    expected_future = slice_time(noise, slice(2, None))
+    assert jnp.allclose(future.log_prob(future_values), expected_future.log_prob(future_values))
+
+
+def test_masked_slice_broadcasts_a_short_mask() -> None:
+    mask = jnp.array([[True], [False], [True], [False], [True], [False]])
+    noise = dist.Normal(jnp.zeros((2, 6, 1)), 1.0).mask(mask)
+    sliced = slice_time(noise, slice(1, 4))
+    assert isinstance(sliced, dist.MaskedDistribution)
+    assert sliced.batch_shape == (2, 3, 1)
+    assert jnp.array_equal(sliced._mask, jnp.broadcast_to(mask, (2, 6, 1))[:, 1:4])
+
+
+def test_shift_loc_masked_shifts_base_and_keeps_mask() -> None:
+    mask = jnp.array([[True], [False], [True]])
+    noise = dist.Normal(jnp.zeros((3, 1)), 1.0).mask(mask)
+    shifted = shift_loc(noise, jnp.arange(3.0)[:, None])
+    assert isinstance(shifted, dist.MaskedDistribution)
+    shifted_base = cast("dist.Normal", shifted.base_dist)
+    assert jnp.allclose(shifted_base.loc, jnp.arange(3.0)[:, None])
+    assert jnp.array_equal(shifted._mask, mask)
+
+
+def test_nested_masked_truncated_distribution_slices_recursively() -> None:
+    bounds = jnp.arange(6.0)[:, None] - 1.0
+    mask = jnp.arange(6)[:, None] % 2 == 0
+    noise = dist.TruncatedNormal(jnp.arange(6.0)[:, None], 1.0, low=bounds).mask(mask)
+    sliced = slice_time(noise, slice(2, 5))
+    assert isinstance(sliced, dist.MaskedDistribution)
+    assert isinstance(sliced.base_dist, dist.LeftTruncatedDistribution)
+    assert jnp.array_equal(sliced._mask, mask[2:5])
+    truncated = sliced.base_dist
+    assert jnp.allclose(truncated.low, bounds[2:5])
+    truncated_base = cast("dist.Normal", truncated.base_dist)
+    assert jnp.allclose(truncated_base.loc, jnp.arange(2.0, 5.0)[:, None])
+
+
+def test_masked_mvn_rejects_event_shaped_time_axis_clearly() -> None:
+    noise = dist.MaskedDistribution(dist.MultivariateNormal(jnp.zeros(4), jnp.eye(4)), True)
+    with pytest.raises(NotImplementedError, match="batch axis -2"):
+        slice_time(noise, slice(2, None))
+
+
+def test_shift_loc_expanded_broadcasts_expanded_and_shifted_shapes() -> None:
+    noise = dist.Normal(0.0, 0.5).expand((3,))
+    prediction = jnp.arange(12.0).reshape(4, 3)
+    shifted = shift_loc(noise, prediction)
+    assert isinstance(shifted, dist.Normal)
+    assert shifted.batch_shape == (4, 3)
+    assert jnp.allclose(shifted.loc, prediction)
+    assert jnp.allclose(shifted.scale, 0.5)
+
+
+def test_slice_time_expanded_slices_nonbroadcast_base_time_axis() -> None:
+    base = dist.Normal(jnp.arange(6.0)[:, None], 1.0)
+    noise = base.expand((2, 6, 1))
+    sliced = slice_time(noise, slice(1, 4))
+    assert isinstance(sliced, dist.ExpandedDistribution)
+    assert sliced.batch_shape == (2, 3, 1)
+    assert sliced.base_dist.batch_shape == (3, 1)
+    sliced_base = cast("dist.Normal", sliced.base_dist)
+    assert jnp.allclose(sliced_base.loc, jnp.arange(6.0)[1:4, None])
+
+
+def test_slice_time_expanded_keeps_broadcast_base_time_axis() -> None:
+    base = dist.Normal(jnp.zeros((1, 3)), 1.0)
+    noise = base.expand((6, 3))
+    sliced = slice_time(noise, slice(2, 5))
+    assert isinstance(sliced, dist.ExpandedDistribution)
+    assert sliced.batch_shape == (3, 3)
+    assert sliced.base_dist.batch_shape == (1, 3)
+    assert jnp.allclose(sliced.mean, 0.0)
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        pytest.param(dist.Exponential(jnp.ones((1, 3))), id="unregistered"),
+        pytest.param(dist.MultivariateNormal(jnp.zeros(3), jnp.eye(3)), id="multivariate-normal"),
+    ],
+)
+def test_expanded_broadcast_base_must_be_elementwise(base: dist.Distribution) -> None:
+    """A base without a time axis is reused as is, so it must be an elementwise family."""
+    noise = dist.ExpandedDistribution(base, (6, 1) if base.batch_shape == () else (6, 3))
+    match = "not a registered elementwise family|is not supported"
+    with pytest.raises(NotImplementedError, match=match):
+        slice_time(noise, slice(2, 5))
+    with pytest.raises(NotImplementedError, match=match):
+        prefix_condition(noise, jnp.zeros((2, 3)))
+
+
+@pytest.mark.parametrize("base_time", [1, 6])
+def test_prefix_condition_expanded_obeys_base_time_axis_guard(base_time: int) -> None:
+    base = dist.Normal(jnp.arange(float(base_time))[:, None], 1.0)
+    noise = dist.ExpandedDistribution(base, (6, 1))
+    future = prefix_condition(noise, jnp.zeros((4, 1)))
+    assert future.batch_shape == (2, 1)
+    if base_time == 1:
+        assert isinstance(future, dist.ExpandedDistribution)
+        assert future.base_dist.batch_shape == (1, 1)
+        assert jnp.allclose(future.mean, 0.0)
+    else:
+        assert isinstance(future, dist.Normal)
+        assert future.batch_shape == (2, 1)
+        assert jnp.allclose(future.mean, jnp.arange(4.0, 6.0)[:, None])
+
+
+def test_independent_expanded_distribution_slices_recursively() -> None:
+    base = dist.Normal(jnp.arange(6.0)[:, None], 1.0).expand((2, 6, 1))
+    noise = dist.Independent(base, 1)
+    sliced = slice_time(noise, slice(3, None))
+    assert isinstance(sliced, dist.Independent)
+    assert sliced.base_dist.batch_shape == (2, 3, 1)
+    assert jnp.allclose(sliced.base_dist.mean, jnp.arange(3.0, 6.0)[None, :, None])
+
+
+_PREDICT_FAMILIES = [
+    pytest.param(lambda eta: dist.Bernoulli(logits=eta), id="bernoulli-logits"),
+    pytest.param(lambda eta: dist.Bernoulli(probs=jax.nn.sigmoid(eta)), id="bernoulli-probs"),
+    pytest.param(lambda eta: dist.Binomial(3, logits=eta), id="binomial-logits"),
+    pytest.param(lambda eta: dist.Binomial(3, probs=jax.nn.sigmoid(eta)), id="binomial-probs"),
+    pytest.param(lambda eta: dist.GammaPoisson(jnp.exp(eta), 1.0), id="gamma-poisson"),
+    pytest.param(lambda eta: dist.ZeroInflatedPoisson(0.2, jnp.exp(eta)), id="zip"),
+    pytest.param(lambda eta: dist.Gamma(jnp.exp(eta), 1.0), id="gamma"),
+    pytest.param(lambda eta: dist.LogNormal(eta, 1.0), id="log-normal"),
+]
+
+
+@pytest.mark.parametrize("family", _PREDICT_FAMILIES)
+def test_predict_forecasts_registered_elementwise_families(
+    family: Callable[[Array], dist.Distribution],
+) -> None:
+    data = jnp.ones((8, 1), dtype=jnp.int32)
+
+    def model(covariates: Array, data: Array | None = None) -> None:
+        h = Horizon.from_data(covariates, data)
+        predict(h, family, jnp.zeros((h.duration, 1)))
+
+    tr = trace(seed(model, random.PRNGKey(0))).get_trace(jnp.empty((10, 0)), data)
+    assert tr["obs_future"]["value"].shape == (2, 1)
+
+
+@pytest.mark.parametrize(
+    ("family", "data"),
+    [
+        pytest.param(
+            lambda eta: dist.TruncatedNormal(eta, 1.0, low=0.0),
+            jnp.ones((8, 1)),
+            id="left-truncated",
+        ),
+        pytest.param(
+            lambda eta: dist.TruncatedNormal(eta, 1.0, high=0.0),
+            -jnp.ones((8, 1)),
+            id="right-truncated",
+        ),
+        pytest.param(
+            lambda eta: dist.TruncatedNormal(eta, 1.0, low=-2.0, high=2.0),
+            jnp.zeros((8, 1)),
+            id="two-sided-truncated",
+        ),
+        pytest.param(
+            lambda eta: dist.Normal(eta, 1.0).mask(jnp.arange(10)[:, None] != 3),
+            jnp.zeros((8, 1)),
+            id="masked",
+        ),
+    ],
+)
+def test_predict_forecasts_wrapped_families(
+    family: Callable[[Array], dist.Distribution], data: Array
+) -> None:
+    def model(covariates: Array, data: Array | None = None) -> None:
+        h = Horizon.from_data(covariates, data)
+        predict(h, family, jnp.zeros((h.duration, 1)))
+
+    tr = trace(seed(model, random.PRNGKey(0))).get_trace(jnp.empty((10, 0)), data)
+    assert tr["obs_future"]["value"].shape == (2, 1)
+
+
+def test_predict_forecasts_expanded_noise_for_panel() -> None:
+    def model(covariates: Array, data: Array | None = None) -> None:
+        h = Horizon.from_data(covariates, data)
+        predict(h, dist.Normal(0.0, 0.5).expand((3,)), jnp.zeros((h.duration, 3)))
+
+    tr = trace(seed(model, random.PRNGKey(0))).get_trace(jnp.empty((10, 0)), jnp.zeros((8, 3)))
+    assert tr["obs_future"]["value"].shape == (2, 3)
 
 
 def test_slice_time_dirichlet_actionable_error() -> None:
@@ -356,3 +651,72 @@ def test_skill_block_states_the_predictor_is_not_always_the_mean() -> None:
     assert len(gotchas) == 1, gotchas
     assert "AsymmetricLaplace" in gotchas[0]
     assert "mode" in gotchas[0]
+
+
+def test_truncated_with_time_varying_bounds_and_scalar_base() -> None:
+    """A scalar base is broadcast to the bounds' batch shape before slicing."""
+    low = jnp.arange(6.0)[:, None]
+    noise = dist.TruncatedNormal(0.0, 1.0, low=low)
+    sliced = slice_time(noise, slice(2, 5))
+    future = prefix_condition(noise, jnp.zeros((4, 1)))
+    assert isinstance(sliced, dist.LeftTruncatedDistribution)
+    assert isinstance(future, dist.LeftTruncatedDistribution)
+    assert sliced.batch_shape == (3, 1)
+    assert jnp.allclose(sliced.low, low[2:5])
+    assert jnp.allclose(future.low, low[4:])
+    values = low[2:5] + 0.5
+    expected = dist.TruncatedNormal(jnp.zeros((3, 1)), 1.0, low=low[2:5])
+    assert jnp.allclose(sliced.log_prob(values), expected.log_prob(values))
+
+
+def test_predict_forecasts_truncated_link_with_scalar_base() -> None:
+    def model(covariates: Array, data: Array | None = None) -> None:
+        h = Horizon.from_data(covariates, data)
+        predict(h, lambda mu: dist.TruncatedNormal(0.0, 1.0, low=mu), jnp.zeros((h.duration, 1)))
+
+    tr = trace(seed(model, random.PRNGKey(0))).get_trace(jnp.empty((10, 0)), jnp.ones((8, 1)))
+    assert tr["obs_future"]["value"].shape == (2, 1)
+
+
+@pytest.mark.parametrize(
+    "noise",
+    [
+        pytest.param(
+            dist.MultivariateNormal(jnp.zeros((2, 6, 3)), jnp.eye(3)).mask(jnp.ones((2, 6), bool)),
+            id="masked-mvn",
+        ),
+        pytest.param(
+            dist.Normal(jnp.zeros((2, 6, 3)), 1.0).to_event(1).mask(jnp.ones((2, 6), bool)),
+            id="masked-independent",
+        ),
+    ],
+)
+def test_masked_event_shaped_base_is_rejected(noise: dist.Distribution) -> None:
+    with pytest.raises(NotImplementedError, match="empty event shape"):
+        slice_time(noise, slice(1, 4))
+    with pytest.raises(NotImplementedError, match="empty event shape"):
+        prefix_condition(noise, jnp.zeros((2, 3, 3)))
+
+
+def test_expanded_mvn_noise_is_rejected_clearly() -> None:
+    noise = dist.MultivariateNormal(jnp.zeros(6), jnp.eye(6)).expand((2,))
+    shifted = shift_loc(noise, jnp.zeros((6, 1)))
+    with pytest.raises(NotImplementedError, match="is not supported"):
+        slice_time(shifted, slice(1, 4))
+
+
+def test_masked_base_without_batch_time_axis_is_rejected() -> None:
+    noise = dist.Normal(jnp.zeros(6), 1.0).mask(jnp.ones(6, bool))
+    with pytest.raises(NotImplementedError, match="time at batch axis -2"):
+        slice_time(noise, slice(1, 4))
+    with pytest.raises(NotImplementedError, match="time at batch axis -2"):
+        prefix_condition(noise, jnp.zeros((2, 1)))
+
+
+def test_expanded_event_shaped_base_with_time_axis_is_rejected() -> None:
+    base = dist.MultivariateNormal(jnp.zeros((6, 1, 3)), jnp.eye(3))
+    noise = dist.ExpandedDistribution(base, (6, 2))
+    with pytest.raises(NotImplementedError, match="is not supported"):
+        slice_time(noise, slice(1, 4))
+    with pytest.raises(NotImplementedError, match="is not supported"):
+        prefix_condition(noise, jnp.zeros((2, 3)))
