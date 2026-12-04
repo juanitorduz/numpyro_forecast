@@ -38,6 +38,46 @@ The means and sampled future values produced by `ssoe()`.
 Register the observation and forecast sites for the model.
 
 
+## Names
+
+
+The site, plate, dimension, variable and group names the package creates in one module and reads in another, as plain `str` constants.
+
+
+[names.Site](names.Site.md#numpyro_forecast.names.Site)  
+NumPyro site names the building blocks register and the drivers read.
+
+[names.Plate](names.Plate.md#numpyro_forecast.names.Plate)  
+Names of the plates the building blocks open.
+
+[names.Dim](names.Dim.md#numpyro_forecast.names.Dim)  
+xarray dimension names of the trees `~~numpyro_forecast.convert.to_datatree()` writes.
+
+[names.Var](names.Var.md#numpyro_forecast.names.Var)  
+Variables of the trees `~~numpyro_forecast.convert.to_datatree()` writes.
+
+[names.Group](names.Group.md#numpyro_forecast.names.Group)  
+DataTree groups that `~~numpyro_forecast.convert.to_datatree()` writes.
+
+[names.future_site()](names.future_site.md#numpyro_forecast.names.future_site)  
+Return the name of the forecast-horizon site of the in-sample site `name`.
+
+[names.FUTURE_SUFFIX](names.FUTURE_SUFFIX.md#numpyro_forecast.names.FUTURE_SUFFIX)  
+Suffix of a forecast-horizon site, see `future_site()`.
+
+[names.SAMPLE_DIMS](names.SAMPLE_DIMS.md#numpyro_forecast.names.SAMPLE_DIMS)  
+The ArviZ sample dimensions shared by the posterior groups (stored in `tree.attrs`).
+
+[names.DEFAULT_OBS_DIMS](names.DEFAULT_OBS_DIMS.md#numpyro_forecast.names.DEFAULT_OBS_DIMS)  
+Default names of the trailing `(time, obs)` axes of every stored `obs` variable.
+
+[names.DEFAULT_COVARIATE_DIMS](names.DEFAULT_COVARIATE_DIMS.md#numpyro_forecast.names.DEFAULT_COVARIATE_DIMS)  
+Default dimension names for the stored covariates (the 2-D layout).
+
+[names.RESERVED_PREDICTION_GROUPS](names.RESERVED_PREDICTION_GROUPS.md#numpyro_forecast.names.RESERVED_PREDICTION_GROUPS)  
+The groups `predictions_to_datatree()` always writes, so its `group` cannot name them.
+
+
 ## Vector autoregression
 
 
@@ -219,6 +259,21 @@ Fit a forecasting model with multi-path BlackJAX Pathfinder and PSIS resampling.
 [contrib.blackjax.multipathfinder_samples()](contrib.blackjax.multipathfinder_samples.md#numpyro_forecast.contrib.blackjax.multipathfinder_samples)  
 Draw `num_samples` posterior samples from a fitted multipath Pathfinder fit.
 
+[contrib.blackjax.Resample](contrib.blackjax.Resample.md#numpyro_forecast.contrib.blackjax.Resample)  
+Resampling strategy of `multipathfinder_samples()`: `"auto"`, `"psis"` or `"elbo"`.
+
+[contrib.dynestyx.state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space)  
+Condition, forecast or predict in-sample a dynestyx model over the horizon.
+
+[contrib.dynestyx.StateSpaceResult](contrib.dynestyx.StateSpaceResult.md#numpyro_forecast.contrib.dynestyx.StateSpaceResult)  
+Latent state draws of one `state_space()` call, `None` outside their mode.
+
+[contrib.dynestyx.end_state()](contrib.dynestyx.end_state.md#numpyro_forecast.contrib.dynestyx.end_state)  
+Take the filtered state at the last step as the start of the next window.
+
+[contrib.dynestyx.start_state()](contrib.dynestyx.start_state.md#numpyro_forecast.contrib.dynestyx.start_state)  
+Read the filtered state at the end of the earlier window inside a model.
+
 
 ## Typing
 
@@ -247,8 +302,17 @@ A zero-argument callable returning a fresh `ForecastModel` instance.
 [typing.Array](typing.Array.md#numpyro_forecast.typing.Array)  
 A JAX array (alias of `jax.Array`).
 
+[typing.IntScalar](typing.IntScalar.md#numpyro_forecast.typing.IntScalar)  
+A concrete integer scalar: a Python `int` or a NumPy integer scalar (`np.int64`, …).
+
+[typing.RealScalar](typing.RealScalar.md#numpyro_forecast.typing.RealScalar)  
+A concrete real scalar: a Python `float` or `int`, or a NumPy integer or floating scalar.
+
 [typing.BlackjaxBuildFn](typing.BlackjaxBuildFn.md#numpyro_forecast.typing.BlackjaxBuildFn)  
 A blackjax sampler build function `(rng_key, logdensity_fn, position, num_warmup)`.
+
+[typing.BlackjaxStepFn](typing.BlackjaxStepFn.md#numpyro_forecast.typing.BlackjaxStepFn)  
+A blackjax step function `(rng_key, inner_state, logdensity_fn, params)`.
 
 
 ## Autocorrelation
@@ -310,6 +374,18 @@ Load hourly Victoria (Australia) electricity demand and temperature.
 
 [datasets.bart_available()](datasets.bart_available.md#numpyro_forecast.datasets.bart_available)  
 Return whether the BART dataset can be loaded (download succeeds).
+
+[datasets.load_m5()](datasets.load_m5.md#numpyro_forecast.datasets.load_m5)  
+Load the M5 competition data (download and cache once, then read the files).
+
+[datasets.M5Data](datasets.M5Data.md#numpyro_forecast.datasets.M5Data)  
+The M5 competition data as dense arrays plus the identifier and calendar tables.
+
+[datasets.load_us_inflation()](datasets.load_us_inflation.md#numpyro_forecast.datasets.load_us_inflation)  
+Load quarterly US inflation for CPI, core CPI, PCE and core PCE.
+
+[datasets.USInflation](datasets.USInflation.md#numpyro_forecast.datasets.USInflation)  
+Quarterly US inflation for four price measures.
 
 
 ## Optional dependencies
