@@ -156,6 +156,8 @@
 - [datasets.bart_available](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.bart_available.html)
 - [datasets.load_m5](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.load_m5.html)
 - [datasets.M5Data](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.M5Data.html)
+- [datasets.load_us_inflation](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.load_us_inflation.html)
+- [datasets.USInflation](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.USInflation.html)
 
 #### Optional dependencies
 > Lazy imports behind pyproject extras.

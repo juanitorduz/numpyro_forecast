@@ -98,6 +98,10 @@
       "dev",
       "0.4.0"
     ],
+    "docs/examples/trend_inflation.html": [
+      "dev",
+      "0.4.0"
+    ],
     "docs/examples/tsb.html": [
       "dev",
       "0.4.0"
@@ -206,6 +210,10 @@
       "dev",
       "0.4.0"
     ],
+    "reference/datasets.USInflation.html": [
+      "dev",
+      "0.4.0"
+    ],
     "reference/datasets.bart_available.html": [
       "dev",
       "0.4.0"
@@ -219,6 +227,10 @@
       "0.4.0"
     ],
     "reference/datasets.load_m5.html": [
+      "dev",
+      "0.4.0"
+    ],
+    "reference/datasets.load_us_inflation.html": [
       "dev",
       "0.4.0"
     ],

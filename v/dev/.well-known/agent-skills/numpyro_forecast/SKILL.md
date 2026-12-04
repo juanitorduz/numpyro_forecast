@@ -203,6 +203,8 @@ Example datasets used in the tutorials.
 - `datasets.bart_available`
 - `datasets.load_m5`
 - `datasets.M5Data`
+- `datasets.load_us_inflation`
+- `datasets.USInflation`
 
 ### Optional dependencies
 

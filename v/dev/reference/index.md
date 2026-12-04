@@ -378,6 +378,12 @@ Load the M5 competition data (download and cache once, then read the files).
 [datasets.M5Data](datasets.M5Data.md#numpyro_forecast.datasets.M5Data)  
 The M5 competition data as dense arrays plus the identifier and calendar tables.
 
+[datasets.load_us_inflation()](datasets.load_us_inflation.md#numpyro_forecast.datasets.load_us_inflation)  
+Load quarterly US inflation for CPI, core CPI, PCE and core PCE.
+
+[datasets.USInflation](datasets.USInflation.md#numpyro_forecast.datasets.USInflation)  
+Quarterly US inflation for four price measures.
+
 
 ## Optional dependencies
 
