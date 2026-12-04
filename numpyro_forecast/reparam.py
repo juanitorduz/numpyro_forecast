@@ -72,9 +72,9 @@ _NO_OP_MSG = (
     "time_reparam model, so the outer transform does nothing; apply time_reparam once, "
     "to the innermost model"
 )
-_TRANSFORMS: dict[str, tuple[Callable[[int], Transform], str]] = {
-    "haar": (lambda dim: HaarTransform(dim=dim), "haar"),
-    "dct": (lambda dim: DiscreteCosineTransform(dim=dim), "dct"),
+_TRANSFORMS: dict[TimeTransform, Callable[[int], Transform]] = {
+    "haar": lambda dim: HaarTransform(dim=dim),
+    "dct": lambda dim: DiscreteCosineTransform(dim=dim),
 }
 
 
@@ -173,8 +173,10 @@ class _TimeReparamConfig:
                 "apply time_reparam to this model"
             )
         dim = cast(int, time_plate.dim) - fn.event_dim
-        make_transform, suffix = _TRANSFORMS[self.transform]
-        return _TimeReparam(make_transform(dim), suffix, frozenset(plate.name for plate in plates))
+        make_transform = _TRANSFORMS[self.transform]
+        return _TimeReparam(
+            make_transform(dim), self.transform, frozenset(plate.name for plate in plates)
+        )
 
 
 def _contains_time_reparam(model: object) -> bool:
