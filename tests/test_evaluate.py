@@ -184,6 +184,14 @@ def test_eval_coverage_returns_scalar_array() -> None:
     assert 0.0 <= float(value) <= 1.0
 
 
+def test_eval_coverage_default_level_matches_the_uniform_closed_form() -> None:
+    """The default level is ``0.9``: ``[0.05, 0.95]`` holds 900 of the 1_000 midpoints."""
+    pred = jnp.broadcast_to(jnp.linspace(0.0, 1.0, 201)[:, None], (201, 1_000))
+    truth = (jnp.arange(1_000) + 0.5) / 1_000
+    assert float(eval_coverage(pred, truth)) == pytest.approx(0.9)
+    assert float(eval_coverage(pred, truth, alpha=0.5)) == pytest.approx(0.5)
+
+
 @pytest.mark.parametrize("alpha", [0.0, 1.0, -0.1, 1.5])
 def test_eval_coverage_rejects_out_of_range_alpha(alpha: float) -> None:
     with pytest.raises(ValueError, match=r"alpha must be in"):
