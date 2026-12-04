@@ -236,7 +236,8 @@ def draw_posterior(
     independent subkeys remain valid i.i.d. posterior samples.
     For ``AutoDelta``, deterministic sites are left out of the result; `forecast()` and
     `predict_in_sample()` compute them internally from the latent sites, and
-    ``numpyro.infer.Predictive`` with ``return_sites`` returns them.
+    ``numpyro.infer.Predictive(model, posterior, return_sites=[...])``, called with the
+    arguments of the fit (the in-sample covariates and ``data``), returns them.
     """
     require_positive_num_samples(num_samples)
     is_delta = isinstance(guide, AutoDelta)

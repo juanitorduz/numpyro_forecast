@@ -837,6 +837,13 @@ def to_datatree(
         `~~numpyro_forecast.predictive.draw_posterior()`).
         Host-committed leaves (the output of ``draw_posterior(...,
         device="host")``) and NumPy leaves are accepted directly.
+        The draws of an ``AutoDelta`` guide from
+        `~~numpyro_forecast.predictive.draw_posterior()` hold only the latent
+        sites, so the ``posterior`` group then has no deterministic sites and
+        ignores a ``posterior_dims`` entry for one. To export them, first add
+        to ``posterior`` the output of ``numpyro.infer.Predictive(model,
+        posterior, return_sites=[...])`` called with the arguments of the fit
+        (the in-sample covariates and ``data``).
         Forecast-horizon keys follow the rule of
         `~~numpyro_forecast.predictive.forecast()`: one with values (a key
         that ends in ``"_future"`` or contains ``"_future_"``, or
