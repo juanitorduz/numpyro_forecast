@@ -50,7 +50,14 @@ from numpyro.infer.util import initialize_model
 from numpyro.util import identity
 
 from numpyro_forecast.exceptions import KernelConfigError
-from numpyro_forecast.offload import WARNING_SKIP_PREFIXES, draw_chunked
+from numpyro_forecast.offload import (
+    WARNING_SKIP_PREFIXES,
+    draw_chunked,
+    oom_advice,
+    resolve_device,
+    stitch_chunks,
+    transfer,
+)
 from numpyro_forecast.optional import require
 from numpyro_forecast.typing import Array, BlackjaxBuildFn, BlackjaxStepFn, ForecastModel
 from numpyro_forecast.validation import require_covariates_match_data, require_positive_num_samples
@@ -1235,18 +1242,21 @@ def multipathfinder_samples(
     `~~numpyro_forecast.predictive.draw_posterior()` and
     `pathfinder_samples()`: `~~numpyro_forecast.predictive.forecast()`
     and NumPyro's ``Predictive`` consume it unchanged. Chunking and device offload
-    are delegated to the shared
-    `~~numpyro_forecast.offload.draw_chunked()` driver, so the same
-    memory-bounding contract applies.
+    follow the contract of `~~numpyro_forecast.offload.draw_chunked()`. Chunked
+    PSIS uses two passes around its one global resampling step, so memory stays
+    bounded by one chunk plus one float per pool draw (see ``batch_size``).
 
     Resampling strategies
     ---------------------
     ``resample="psis"``
-        Pool the ``num_paths * num_samples`` fresh draws, score them under the
+        Pool the fresh draws from every path, score them under the
         model (``logp``) and under their own path's approximation (``logq``),
         Pareto-smooth the importance ratios, and resample ``num_samples`` of them
         with replacement. This is the textbook multipath Pathfinder estimator and
-        the most faithful one *when the importance weights behave*.
+        the most faithful one *when the importance weights behave*. Without
+        chunking the pool has ``num_paths * num_samples`` draws. With chunking it
+        has ``num_paths * num_chunks * batch_size`` draws, including the final
+        chunk's overdraw.
     ``resample="elbo"``
         Pick a whole path per draw, with probability ``softmax(fit.elbos)`` over
         the paths whose ELBO is finite (non-finite paths get zero weight, and an
@@ -1266,9 +1276,17 @@ def multipathfinder_samples(
 
     PRNG: within each chunk (the whole draw, when unchunked), the chunk key is
     split into a model-initialization stream (used only to rebuild the
-    constraining transform), a per-path sampling stream, and a resampling-index
+    constraining transform), a per-path sampling stream, and a path/index-choice
     stream. The split is the same in every mode, so ``resample="auto"`` produces
-    bitwise the same draws as the explicit mode it resolves to.
+    bitwise the same draws as the explicit mode it resolves to. Chunked PSIS uses
+    the same chunk keys as `~~numpyro_forecast.offload.draw_chunked()` in both
+    passes. Its one global index-choice key is ``fold_in(rng_key, num_chunks)``,
+    separate from every chunk key. The PSIS step is global for every
+    ``batch_size``. The chunk size changes the PRNG layout and, through the
+    final chunk's overdraw, the pool size. The resampled indices are sorted
+    before the second pass so the selected rows can be stitched in pool order
+    without a final permutation. Resampled draws are exchangeable, so their
+    order has no meaning.
 
     Parameters
     ----------
@@ -1285,7 +1303,10 @@ def multipathfinder_samples(
         Optional chunk size for the drawing itself; see
         `~~numpyro_forecast.predictive.draw_posterior()` (the same
         memory/reproducibility contract applies). Note that each chunk draws
-        ``num_paths * batch_size`` samples internally.
+        ``num_paths * batch_size`` samples internally. In PSIS mode the global
+        pool includes the final chunk's overdraw. Peak memory holds one chunk
+        of draws, one log-ratio float per pool draw (the PSIS smoothing and
+        index draw run over that vector), and the selected rows.
     device
         Where each chunk of draws is moved as soon as it is drawn; see
         `~~numpyro_forecast.predictive.draw_posterior()`, including
@@ -1317,12 +1338,10 @@ def multipathfinder_samples(
     -----
     UserWarning
         In PSIS mode, once per call, if the ``pareto_k`` recomputed on this
-        call's fresh draws exceeds ``0.7`` (with ``batch_size``, PSIS runs per
-        chunk and the warning reports the largest ``pareto_k`` and how many
-        chunks exceed the threshold). This is a separate diagnostic from
-        ``fit.pareto_k``, which is computed once over the pool stored at fit
-        time. Also if ``device="cpu"`` is requested and the JAX CPU backend is
-        not initialized, so the draws take the NumPy path of ``"host"`` instead.
+        call's fresh draws exceeds ``0.7``. This is a separate diagnostic from
+        ``fit.pareto_k``, which is computed once over the pool stored at fit time.
+        Also if ``device="cpu"`` is requested and the JAX CPU backend is not
+        initialized, so the draws take the NumPy path of ``"host"`` instead.
     """
     require_positive_num_samples(num_samples)
     # The `Literal` hint rejects an unknown `resample` first under the package's runtime
@@ -1349,8 +1368,7 @@ def multipathfinder_samples(
         else jnp.full((num_paths,), 1.0 / num_paths)
     )
 
-    # One fresh-draw ``pareto_k`` per PSIS chunk; read after the draws to warn once per call.
-    chunk_pareto_ks: list[float] = []
+    pareto_ks: list[float] = []
 
     @no_type_check
     def draw_fn(key: Array, n: int) -> dict[str, Array]:
@@ -1384,7 +1402,7 @@ def multipathfinder_samples(
             potential_fn = potential_fn_gen(fit.covariates, fit.data)
             logp = jax.vmap(lambda position: -potential_fn(position))(flat_draws)
             log_w, pareto_k = blackjax.diagnostics.psis_weights(logp - logq.reshape(-1))
-            chunk_pareto_ks.append(float(pareto_k))
+            pareto_ks.append(float(pareto_k))
             indices = jax.random.choice(
                 key_choice,
                 log_w.shape[0],
@@ -1397,40 +1415,136 @@ def multipathfinder_samples(
         transform = postprocess_fn(fit.covariates, fit.data)
         return jax.vmap(transform)(unconstrained)
 
-    samples = draw_chunked(
-        rng_key,
-        draw_fn,
-        num_samples,
-        batch_size=batch_size,
-        device=device,
-        stage="posterior drawing",
-    )
-    _warn_high_chunk_pareto_k(chunk_pareto_ks)
+    if mode == "psis" and batch_size is not None and 0 < batch_size < num_samples:
+        samples, pareto_k = _draw_chunked_psis(
+            rng_key,
+            fit,
+            num_samples,
+            batch_size,
+            device,
+            blackjax,
+        )
+        pareto_ks.append(pareto_k)
+    else:
+        samples = draw_chunked(
+            rng_key,
+            draw_fn,
+            num_samples,
+            batch_size=batch_size,
+            device=device,
+            stage="posterior drawing",
+        )
+    if pareto_ks:
+        _warn_high_pareto_k(pareto_ks[0])
     return samples
 
 
-def _warn_high_chunk_pareto_k(chunk_pareto_ks: list[float]) -> None:
-    """Warn once, at the caller, if any PSIS chunk of a draw has ``pareto_k`` above ``0.7``.
+def _draw_chunked_psis(
+    rng_key: Array,
+    fit: MultiPathfinderFit,
+    num_samples: int,
+    batch_size: int,
+    device: jax.Device | str | None,
+    blackjax: Any,
+) -> tuple[dict[str, Array | np.ndarray], float]:
+    """Draw chunked PSIS samples with one global importance-resampling step."""
+    resolved = resolve_device(device)
+    num_paths = len(fit.elbos)
+    num_chunks = math.ceil(num_samples / batch_size)
+    pool_per_chunk = num_paths * batch_size
+    chunk_keys = random.split(rng_key, num_chunks)
+    choice_key = random.fold_in(rng_key, num_chunks)
 
-    `multipathfinder_samples()` runs PSIS once per chunk of `draw_chunked()`, so
-    the per-chunk values are collected during the draw and reported here in a
-    single warning: the largest value and, when there is more than one chunk,
-    how many chunks exceed the threshold. ``skip_file_prefixes`` attributes it to
-    the caller's line, past the package frames and the type-checking wrappers.
-    """
-    high = [k for k in chunk_pareto_ks if k > _PARETO_K_THRESHOLD]
-    if not high:
+    key_init, _key_paths, _key_choice = random.split(chunk_keys[0], 3)
+    _param_info, potential_fn_gen, postprocess_fn, _ = initialize_model(
+        key_init,
+        fit.model,
+        dynamic_args=True,
+        model_args=(fit.covariates, fit.data),
+    )
+    potential_fn = potential_fn_gen(fit.covariates, fit.data)
+    transform = postprocess_fn(fit.covariates, fit.data)
+
+    @no_type_check
+    def draw_chunk(key: Array) -> tuple[dict[str, Array], Array]:
+        _key_init, key_paths, _key_choice = random.split(key, 3)
+        path_keys = random.split(key_paths, num_paths)
+        draws, logq = jax.vmap(
+            lambda path_key, path_state: blackjax.vi.pathfinder.sample(
+                path_key, path_state, batch_size
+            )
+        )(path_keys, fit.state.path_states)
+        flat_draws = jax.tree.map(lambda x: x.reshape(-1, *x.shape[2:]), draws)
+        return flat_draws, logq.reshape(-1)
+
+    @jax.jit
+    @no_type_check
+    def log_ratio(flat_draws: dict[str, Array], logq: Array) -> Array:
+        logp = jax.vmap(lambda position: -potential_fn(position))(flat_draws)
+        return logp - logq
+
+    @jax.jit
+    @no_type_check
+    def constrain(flat_draws: dict[str, Array]) -> dict[str, Array]:
+        return jax.vmap(transform)(flat_draws)
+
+    with oom_advice("posterior drawing", batch_size):
+        log_ratio_chunks = []
+        for key in chunk_keys:
+            flat_draws, logq = draw_chunk(key)
+            log_ratio_chunks.append(log_ratio(flat_draws, logq))
+            del flat_draws, logq
+
+        log_ratios = jnp.concatenate(log_ratio_chunks)
+        del log_ratio_chunks
+        log_weights, pareto_k = blackjax.diagnostics.psis_weights(log_ratios)
+        del log_ratios
+        indices = jax.random.choice(
+            choice_key,
+            log_weights.shape[0],
+            shape=(num_samples,),
+            replace=True,
+            p=jnp.exp(log_weights),
+        )
+        del log_weights
+        output_indices = np.sort(np.asarray(indices))
+        selected_chunks: list[dict[str, Array | np.ndarray]] = []
+
+        for chunk, key in enumerate(chunk_keys):
+            flat_draws, _logq = draw_chunk(key)
+            start = chunk * pool_per_chunk
+            in_chunk = (output_indices >= start) & (output_indices < start + pool_per_chunk)
+            if not np.any(in_chunk):
+                del flat_draws
+                continue
+            local_indices = jnp.asarray(output_indices[in_chunk] - start)
+            constrained = dict(constrain(flat_draws))
+            del flat_draws
+            selected_chunks.append(
+                {
+                    name: transfer(constrained.pop(name)[local_indices], resolved)
+                    for name in list(constrained)
+                }
+            )
+            del constrained
+
+        names = list(selected_chunks[0])
+        assembled = {
+            name: stitch_chunks(
+                [chunk.pop(name) for chunk in selected_chunks], num_samples, resolved
+            )
+            for name in names
+        }
+        return assembled, float(pareto_k)
+
+
+def _warn_high_pareto_k(pareto_k: float) -> None:
+    """Warn once, at the caller, if a PSIS draw has ``pareto_k`` above ``0.7``."""
+    if not pareto_k > _PARETO_K_THRESHOLD:
         return
     msg = (
-        f"pareto_k={max(high):.2f} > {_PARETO_K_THRESHOLD} on this call's fresh draws: "
+        f"pareto_k={pareto_k:.2f} > {_PARETO_K_THRESHOLD} on this call's fresh draws: "
         'PSIS resampling is unreliable; pass resample="elbo" (or resample="auto") to weight '
         "whole paths by their ELBO instead."
     )
-    if len(chunk_pareto_ks) > 1:
-        msg += (
-            f" This is the largest pareto_k over {len(chunk_pareto_ks)} chunks "
-            f"({len(high)} of {len(chunk_pareto_ks)} chunks above {_PARETO_K_THRESHOLD}): "
-            "PSIS runs once per chunk, so a larger batch_size, or none, gives each PSIS "
-            "step more draws."
-        )
     warnings.warn(msg, UserWarning, skip_file_prefixes=WARNING_SKIP_PREFIXES)
