@@ -459,10 +459,12 @@ distribution must support time-axis surgery
 (`~~numpyro_forecast.surgery.slice_time()` /
 `~~numpyro_forecast.surgery.prefix_condition()`), i.e. an elementwise
 family or a registered one. This also holds for a distribution wrapped in
-``Independent`` (e.g. by ``.to_event(1)``). A ``MultivariateNormal`` across
-the series of a panel (noise or a link with its event over the observation
-axis, independent over time) has no time-axis surgery: it trains, but
-forecasting it raises `~~numpyro_forecast.exceptions.MVNLayoutError`.
+``Independent`` (e.g. by ``.to_event(1)``), masked (``.mask(...)``),
+expanded (``.expand(...)``) or truncated (e.g. ``dist.TruncatedNormal``).
+A ``MultivariateNormal`` across the series of a panel (noise or a link with
+its event over the observation axis, independent over time) has no
+time-axis surgery: it trains, but forecasting it raises
+`~~numpyro_forecast.exceptions.MVNLayoutError`.
 
 Parameters
 ----------
@@ -981,8 +983,10 @@ tightness
     lag). A modeling choice, so it has no default; a jax scalar is accepted,
     which lets a model sample it.
 cross_shrinkage
-    Relative shrinkage $\kappa \in [0, 1]$ of cross-variable lags versus own
-    lags (``1.0`` treats them alike, ``0.0`` pins them to the mean).
+    Relative shrinkage $\kappa \in (0, 1]$ of cross-variable lags versus own
+    lags (``1.0`` treats them alike). For nearly zero cross terms, use a small
+    value such as ``1e-3``. For exact zeros, sample only the own-lag coefficients
+    and set the cross terms to zero in the model.
 decay
     Lag decay $d(l)$: ``"harmonic"`` for $1/l$, ``"geometric"`` for $1/l^2$.
 own_lag_mean
@@ -998,9 +1002,11 @@ scale : Float[Array, "lags obs obs"]
 Raises
 ------
 ValueError
-    If ``n_lags`` or ``n_obs`` is below one, or a Python-number ``tightness``
-    is not positive or ``cross_shrinkage`` is outside ``[0, 1]`` (an unknown
+    If ``n_lags`` or ``n_obs`` is below one, or a concrete ``tightness`` is not
+    positive or a concrete ``cross_shrinkage`` is outside ``(0, 1]`` (an unknown
     ``decay`` is a type error under the package's runtime type checking).
+    Traced values, for example a sampled ``tightness`` under ``jax.jit``, are
+    not checked, so a sampled value should come from a prior on the valid range.
 
 Examples
 --------
@@ -1049,9 +1055,13 @@ location at ``loc``, and that location is not the mean for every family:
   ``loc + scale * (1 / asymmetry - asymmetry)``, which is ``loc`` only for
   ``asymmetry = 1`` (the symmetric case).
 
-An ``Independent`` wrapper follows its base distribution. When the
-predictor must be the mean of a ``Gumbel`` or ``AsymmetricLaplace``
-observation, center the noise yourself, for example
+``Independent``, ``MaskedDistribution`` and ``ExpandedDistribution``
+wrappers follow their base distribution. A truncated wrapper shifts its
+base and its bounds, because ``data - loc`` follows the truncated noise.
+An expanded noise distribution is rebuilt at the broadcast of its expanded
+batch shape and the shifted base batch shape. When the predictor must be
+the mean of a ``Gumbel`` or ``AsymmetricLaplace`` observation, center the
+noise yourself, for example
 ``dist.Gumbel(-np.euler_gamma * scale, scale)`` or
 ``dist.AsymmetricLaplace(scale * (asymmetry - 1 / asymmetry), scale, asymmetry)``.
 
@@ -1112,8 +1122,11 @@ Slice an elementwise distribution along the time axis ``-2``.
 
 The default implementation handles registered elementwise families (empty
 ``event_shape``, ``batch_shape`` ending in ``(time, obs)``; e.g. ``Normal``,
-``StudentT``, ``Poisson``) by slicing each broadcast parameter. Correlated
-families register a dedicated dispatch instead: a ``MultivariateNormal``
+``StudentT``, ``Poisson``) by slicing each broadcast parameter. Truncated
+and masked wrappers slice their base and their broadcast bounds or mask.
+An ``ExpandedDistribution`` slices its base only when the base has a
+non-broadcast time axis, then rebuilds the requested sliced batch shape.
+Correlated families register a dedicated dispatch instead: a ``MultivariateNormal``
 over time slices its time axis and keeps its layout, so the event
 ``(time, 1)`` returned by `shift_loc()` stays ``(steps, 1)`` and a bare
 ``(time,)`` event stays ``(steps,)``. Every ``MultivariateNormal`` event is
@@ -1148,11 +1161,14 @@ registered elementwise families take this path; correlated families (e.g.
 ``MultivariateNormal``) need a dedicated dispatch implementing a genuine
 Gaussian conditional, which is checked here rather than silently reduced to
 a slice (the R1 fix). An ``Independent`` wrapper (e.g. from ``.to_event(1)``)
-conditions its base distribution and keeps its ``reinterpreted_batch_ndims``,
-so wrapping does not change the conditional. A ``MultivariateNormal`` over
-time keeps its layout: the event ``(time, 1)`` returned by `shift_loc()`
-gives a conditional with event ``(f, 1)``, and a bare ``(time,)`` event gives
-``(f,)``. Its conditional factors the full covariance once, after adding
+conditions its base distribution and keeps its ``reinterpreted_batch_ndims``.
+Truncated, masked and expanded wrappers accept only a base with an empty
+event shape (and raise otherwise), so their conditional is the horizon
+marginal, the ``[t:]`` slice of `slice_time()`.
+A ``MultivariateNormal`` over time keeps its layout: the event ``(time, 1)``
+returned by `shift_loc()` gives a conditional with event ``(f, 1)``, and a
+bare ``(time,)`` event gives ``(f,)``. Its conditional factors the full
+covariance once, after adding
 $10^{-6}$ (float32) or $10^{-8}$ (float64) times the variance of each time
 step to the diagonal. The jitter is relative, so the result does not depend
 on the scale of the covariance, overall or per time step, but it still
@@ -1186,8 +1202,11 @@ Declare a distribution family elementwise (usable as a decorator).
 An elementwise family is independent across every batch cell with an empty
 event shape, so `slice_time()` may slice its broadcast parameters along
 the time axis and `prefix_condition()` may reduce to the horizon
-marginal. Membership is by exact type; register each concrete subclass you
-rely on.
+marginal. Common scalar NumPyro families are registered by default,
+including both concrete Bernoulli and Binomial parameterizations,
+``GammaPoisson``, ``ZeroInflatedPoisson``, ``Gamma`` and ``LogNormal``.
+Membership is by exact type; register each additional concrete subclass
+you rely on.
 
 Parameters
 ----------
@@ -1337,8 +1356,10 @@ Notes
   ``subsample_size`` equal to its size are accepted.
 - Posterior dictionaries from `~~numpyro_forecast.predictive.draw_posterior()`
   and ``mcmc.get_samples()`` contain both ``drift`` (deterministic) and
-  ``drift_haar``; ``Predictive`` substitutes only the latter and recomputes
-  the former. ``init_to_value`` must therefore target ``drift_haar``.
+  ``drift_haar`` (an ``AutoDelta`` guide's draws from
+  `~~numpyro_forecast.predictive.draw_posterior()` hold only ``drift_haar``);
+  ``Predictive`` substitutes only the latter and recomputes the former.
+  ``init_to_value`` must therefore target ``drift_haar``.
   `~~numpyro_forecast.convert.to_datatree()` raises ``ValueError`` for a
   posterior key that misses its site (``drift_haar`` without ``drift`` with
   the plain model, or ``a_drift_haar`` with a model still scoped with
@@ -1379,9 +1400,9 @@ Draw ``num_samples`` posterior samples of the latent sites from a fitted guide.
 
 The returned dict has the sample axis leading and is ready to pass to
 `forecast()` or NumPyro's ``Predictive``.
-An ``AutoDelta`` guide is a MAP point estimate: it is drawn once and tiled to
-``num_samples`` (`_ensure_sample_axis_for_delta()`), since it carries no
-posterior spread of its own. Every other ``AutoGuide`` is sampled through a
+An ``AutoDelta`` guide is a MAP point estimate: its latent MAP point is read and
+tiled to ``num_samples`` (`_ensure_sample_axis_for_delta()`), since it carries
+no posterior spread of its own. Every other ``AutoGuide`` is sampled through a
 jitted ``sample_posterior`` (`_jitted_sample_posterior()`) that the call
 compiles once and shares across its chunks; nothing is cached across calls,
 so the draws (deterministic sites included) reflect the model as it is at
@@ -1399,8 +1420,8 @@ params
     ``svi.run``'s result. A value may be any pytree of arrays, not only
     an array: the flow weights of ``AutoIAFNormal`` and ``AutoBNAFNormal``
     are lists of per-layer tuples of arrays, with an empty tuple for each
-    parameter-free layer. ``params`` only reaches the guide's
-    ``sample_posterior``; ``device`` and ``batch_size`` act on the draws.
+    parameter-free layer. ``params`` only reaches the guide's posterior
+    summary or sampler; ``device`` and ``batch_size`` act on the draws.
 num_samples
     Number of posterior draws.
 batch_size
@@ -1472,6 +1493,10 @@ Notes
 For an MCMC fit, use its samples directly (``mcmc.get_samples()``); this
 function draws afresh from a variational guide, and chunks drawn from
 independent subkeys remain valid i.i.d. posterior samples.
+For ``AutoDelta``, deterministic sites are left out of the result; `forecast()` and
+`predict_in_sample()` compute them internally from the latent sites, and
+``numpyro.infer.Predictive(model, posterior, return_sites=[...])``, called with the
+arguments of the fit (the in-sample covariates and ``data``), returns them.
 
 forecast(rng_key: jax.Array, model: numpyro_forecast.typing.ForecastModel, posterior: collections.abc.Mapping[str, jax.Array | numpy.ndarray | numpy.bool | numpy.number | bool | int | float | complex], data: jax.Array, covariates: jax.Array, *, batch_size: int | None = None, parallel: bool = True, device: jaxlib._jax.Device | str | None = None) -> jaxtyping.Num[Array, 'sample *batch future obs'] | jaxtyping.Num[ndarray, 'sample *batch future obs']
 
@@ -1784,7 +1809,9 @@ def forecast_fn(
     svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
     key_fit, key_post, key_pred = random.split(rng_key, 3)
     state = svi.run(key_fit, 1_000, train_covariates, train_data, progress_bar=False)
-    posterior = guide.sample_posterior(key_post, state.params, sample_shape=(num_samples,))
+    posterior = guide.sample_posterior(
+        key_post, state.params, train_covariates, train_data, sample_shape=(num_samples,)
+    )
     predictive = Predictive(model, posterior_samples=posterior, return_sites=["forecast"])
     return predictive(key_pred, full_covariates, train_data)["forecast"]
 ```
@@ -1827,7 +1854,11 @@ per_window_metrics
     Optional ``(t0, t1, t2) -> Mapping[str, Metric]`` callable producing
     extra metrics merged over ``metrics`` for each window. Use it for
     window-dependent metrics such as a MASE scaled by that window's training
-    data (`numpyro_forecast.metrics.make_mase()`).
+    data (`numpyro_forecast.metrics.make_mase()`). `make_mase()` leaves out
+    the pairs with a missing (NaN) value, so a gap from an earlier test window
+    does not stop the backtest. It raises ``ValueError`` when the window gives
+    no finite, nonzero scale, for example when every value is NaN (see its
+    Raises section).
 transform
     Optional ``(pred, truth) -> (pred, truth)`` applied before metrics. It
     runs before the metrics and receives the forecast/in-sample closure's
@@ -1844,17 +1875,17 @@ window_type
     slide it forward. ``"expanding"`` and ``train_window`` are mutually
     exclusive, and ``"rolling"`` requires ``train_window`` (both validated).
 train_window
-    Training window size; if ``None`` the window expands from the start.
-    Required for ``window_type="rolling"``.
+    Training window size (``>= 1``); if ``None`` the window expands from
+    the start. Required for ``window_type="rolling"``.
 min_train_window
     Minimum training window size for the expanding strategy (used when
-    ``train_window`` is ``None``).
+    ``train_window`` is ``None``). Must be ``>= 1``.
 test_window
-    Test window size; if ``None`` forecasts to the end of the data.
+    Test window size (``>= 1``); if ``None`` forecasts to the end of the data.
 min_test_window
-    Minimum test window size when ``test_window`` is ``None``.
+    Minimum test window size when ``test_window`` is ``None``. Must be ``>= 1``.
 stride
-    Step between successive train/test splits.
+    Step between successive train/test splits (``>= 1``).
 num_samples
     Number of forecast samples per window. Must be positive, and at least
     2 when ``metrics`` contains `eval_crps()` (as `DEFAULT_METRICS`
@@ -1904,7 +1935,8 @@ ValueError
     host here and so is not traced before the fit.
 BacktestWindowError
     If ``window_type`` and ``train_window`` disagree (``"rolling"`` without a
-    ``train_window``, or ``"expanding"`` with one).
+    ``train_window``, or ``"expanding"`` with one), if a window size or
+    ``stride`` is below 1, or if there is no room for a single window.
 
 backtest_vectorized(rng_key: jax.Array, model_fn: collections.abc.Callable[[], numpyro_forecast.typing.ForecastModel], data: jax.Array, covariates: jax.Array, *, train_window: int, test_window: int, guide: numpyro_forecast.typing.Guide, optim: '_NumPyroOptim | None' = None, stride: int = 1, num_steps: int = 1001, num_samples: int = 100, metrics: collections.abc.Mapping[str, collections.abc.Callable[[jax.Array, jax.Array], jax.Array]] | None = None, keep_predictions: bool = False) -> numpyro_forecast.evaluate.VectorizedBacktestResult
 
@@ -2465,8 +2497,11 @@ Build a Mean Absolute Scaled Error metric scaled by ``train_data``.
 
 MASE divides the forecast MAE (using the sample median as point estimate) by
 the in-sample MAE of the seasonal-naive forecast on ``train_data``,
-``mean(|y_t - y_{t-seasonality}|)``. The scale is computed once at factory
-time; the returned metric has the standard scalar-array signature (see
+``mean(|y_t - y_{t-seasonality}|)``. A pair with a NaN value (a missing
+observation) is left out of this mean, as R's `forecast::accuracy()` does
+([source](https://github.com/robjhyndman/forecast/blob/master/R/errors.R)), so a
+training window with a gap still gets a scale. The scale is computed once
+at factory time; the returned metric has the standard scalar-array signature (see
 `~~numpyro_forecast.typing.Metric`). ``train_data`` and the returned
 metric's ``pred``/``truth`` are all moved to device memory first
 (`~~numpyro_forecast.offload.float_view()`), so any of
@@ -2495,8 +2530,11 @@ Raises
 ------
 ValueError
     If ``seasonality < 1``, ``train_data`` is not longer than
-    ``seasonality`` along the time axis, or the seasonal-naive scale is zero
-    (a constant series, for which MASE is undefined).
+    ``seasonality`` along the time axis, the seasonal-naive scale is not finite
+    (a pair of non-NaN values ``seasonality`` steps apart holds inf, no such pair
+    exists, or the seasonal differences overflow the dtype of ``train_data``), or
+    the scale is zero (every pair of non-NaN values ``seasonality`` steps apart is
+    equal, as in a constant series; MASE is then undefined).
 
 
 ## ArviZ export
@@ -2528,6 +2566,13 @@ posterior
     `~~numpyro_forecast.predictive.draw_posterior()`).
     Host-committed leaves (the output of ``draw_posterior(...,
     device="host")``) and NumPy leaves are accepted directly.
+    The draws of an ``AutoDelta`` guide from
+    `~~numpyro_forecast.predictive.draw_posterior()` hold only the latent
+    sites, so the ``posterior`` group then has no deterministic sites and
+    ignores a ``posterior_dims`` entry for one. To export them, first add
+    to ``posterior`` the output of ``numpyro.infer.Predictive(model,
+    posterior, return_sites=[...])`` called with the arguments of the fit
+    (the in-sample covariates and ``data``).
     Forecast-horizon keys follow the rule of
     `~~numpyro_forecast.predictive.forecast()`: one with values (a key
     that ends in ``"_future"`` or contains ``"_future_"``, or
@@ -2617,11 +2662,15 @@ device
     compute without per-chunk host transfers, for when the draws fit on
     the accelerator and transfers would dominate runtime).
 coords
-    Optional extra coordinates; these take precedence over the generated
-    ``time`` coordinate. They also propagate to the forecast groups, where
-    the generated forecast ``time`` takes precedence instead (a user
-    ``time`` entry covers the in-sample window; use ``time_coord`` for
-    explicit forecast time values). Each value is a one-dimensional
+    Optional extra coordinates. They also propagate to the forecast
+    groups. A ``time`` entry labels the in-sample window in place of the
+    default integer labels, needs one label per ``data`` row, and cannot
+    be combined with ``time_coord``. With a forecast horizon, an integer
+    ``time`` entry is continued from its last label plus one, as
+    `add_forecast_groups()` does, and a non-integer one (for example
+    ``datetime64``) raises, because the frequency is not guessed: pass
+    ``time_coord`` instead, with labels for the in-sample window and the
+    horizon. Each value is a one-dimensional
     collection of labels (a list, a NumPy array, a pandas index) and is
     stored as ``np.asarray(value)``, so the name of a pandas index is
     dropped.
@@ -2630,7 +2679,8 @@ time_coord
     covers the in-sample window (defaults to ``range(n_time)``); with a
     horizon it must cover the full ``covariates`` length and is split into
     the in-sample and forecast time coordinates (the default is the integer
-    continuation). Any one-dimensional collection is accepted (a list, a
+    continuation). It cannot be combined with a ``time`` entry of
+    ``coords``. Any one-dimensional collection is accepted (a list, a
     NumPy array, a pandas index) and stored as ``np.asarray(time_coord)``.
     A timezone-aware ``pd.DatetimeIndex`` keeps
     its zone and clock time, as an object array of aware ``pd.Timestamp``
@@ -2710,6 +2760,10 @@ ValueError
     ``posterior_dims`` value is not an ordered one-dimensional collection
     (a set, a dict, a single ``str``), if ``time_coord`` is given but its
     length does not match the in-sample window plus the forecast horizon,
+    if ``time_coord`` and a ``time`` entry of ``coords`` are both given,
+    if ``coords["time"]`` does not have one label per ``data`` row, if
+    ``coords["time"]`` is non-integer while ``covariates`` extends beyond
+    ``data`` and ``time_coord`` is omitted,
     if ``num_chains`` is not a positive integer (``bool`` included), if
     ``posterior``'s sample count is not evenly divisible by
     ``num_chains``, if a ``posterior`` value of an
@@ -3157,6 +3211,13 @@ Returns
 PathfinderFit
     The fitted variational approximation.
 
+Raises
+------
+ValueError
+    If ``covariates`` and ``data`` differ in duration: pass the in-sample
+    covariates (``covariates[..., : data.shape[-2], :]``) and keep the
+    full-horizon covariates for `~~numpyro_forecast.predictive.forecast()`.
+
 See Also
 --------
 fit_multipathfinder
@@ -3333,8 +3394,10 @@ MultiPathfinderFit
 Raises
 ------
 ValueError
-    If ``num_paths`` is not positive, or ``init_params`` is supplied
-    without a leading axis of size ``num_paths`` on every leaf.
+    If ``num_paths`` is not positive, ``init_params`` is supplied without
+    a leading axis of size ``num_paths`` on every leaf, or ``covariates``
+    and ``data`` differ in duration (pass the in-sample covariates, as in
+    `fit_pathfinder()`).
 
 Warns
 -----
@@ -4452,12 +4515,12 @@ BacktestWindowError(message: str | None = None) -> None
 
 A backtest window configuration is invalid.
 
-Raised by `~~numpyro_forecast.evaluate.backtest()` when ``window_type`` and
-``train_window`` disagree (``"rolling"`` without a ``train_window``, or
-``"expanding"`` with one), and by
-`~~numpyro_forecast.evaluate.backtest_vectorized()` when ``train_window``,
-``test_window``, or ``stride`` is below 1, or when the series has no room
-for a single window.
+Raised by `~~numpyro_forecast.evaluate.backtest()` and
+`~~numpyro_forecast.evaluate.backtest_vectorized()` when a window size or
+stride is below 1, or when the series has no room for a single window.
+`~~numpyro_forecast.evaluate.backtest()` also raises it when ``window_type``
+and ``train_window`` disagree (``"rolling"`` without a ``train_window``, or
+``"expanding"`` with one).
 
 VectorizedMetricError(message: str | None = None) -> None
 

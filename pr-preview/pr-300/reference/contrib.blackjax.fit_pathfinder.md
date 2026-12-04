@@ -71,6 +71,13 @@ Optional initial unconstrained position, overriding NumPyro's own initialization
 The fitted variational approximation.
 
 
+## Raises
+
+
+`ValueError`  
+If `covariates` and `data` differ in duration: pass the in-sample covariates (`covariates[..., : data.shape[-2], :]`) and keep the full-horizon covariates for [forecast()](predictive.forecast.md#numpyro_forecast.predictive.forecast).
+
+
 ## See Also
 
 [fit_multipathfinder()](contrib.blackjax.fit_multipathfinder.md#numpyro_forecast.contrib.blackjax.fit_multipathfinder) The recommended entry point  
