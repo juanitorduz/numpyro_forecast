@@ -1,6 +1,7 @@
 """Shared argument-validation helpers for the functional API submodules."""
 
 from collections.abc import Mapping
+from typing import Literal
 
 import jax.numpy as jnp
 import numpy as np
@@ -58,7 +59,7 @@ def require_covariates_match_data(data: Array, covariates: Array) -> None:
         raise ValueError(msg)
 
 
-def require_time_axis(name: str, x: Array | np.ndarray) -> None:
+def require_time_axis(name: Literal["data", "covariates"], x: Array | np.ndarray) -> None:
     """Raise ``ValueError`` unless ``x`` has a time axis at ``-2`` and a last axis at ``-1``."""
     if x.ndim >= 2:
         return
