@@ -21,6 +21,14 @@ _REPRESENTATIVES: dict[type, dist.Distribution] = {
     ),
     dist.Poisson: dist.Poisson(rate=jnp.ones((4, 1))),
     dist.NegativeBinomial2: dist.NegativeBinomial2(mean=jnp.ones((4, 1)), concentration=2.0),
+    dist.BernoulliLogits: dist.Bernoulli(logits=jnp.zeros((4, 1))),
+    dist.BernoulliProbs: dist.Bernoulli(probs=jnp.full((4, 1), 0.5)),
+    dist.BinomialLogits: dist.Binomial(total_count=3, logits=jnp.zeros((4, 1))),
+    dist.BinomialProbs: dist.Binomial(total_count=3, probs=jnp.full((4, 1), 0.5)),
+    dist.GammaPoisson: dist.GammaPoisson(concentration=jnp.ones((4, 1)), rate=2.0),
+    dist.ZeroInflatedPoisson: dist.ZeroInflatedPoisson(gate=0.2, rate=jnp.ones((4, 1))),
+    dist.Gamma: dist.Gamma(concentration=jnp.ones((4, 1)), rate=2.0),
+    dist.LogNormal: dist.LogNormal(loc=jnp.zeros((4, 1)), scale=1.0),
 }
 
 
