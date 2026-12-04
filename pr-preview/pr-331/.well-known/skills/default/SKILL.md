@@ -150,6 +150,7 @@ Optional backends behind pyproject extras (the backend library loads only on fir
 - `contrib.blackjax.MultiPathfinderFit`
 - `contrib.blackjax.fit_multipathfinder`
 - `contrib.blackjax.multipathfinder_samples`
+- `contrib.blackjax.Resample`
 - `contrib.dynestyx.state_space`
 - `contrib.dynestyx.StateSpaceResult`
 - `contrib.dynestyx.end_state`

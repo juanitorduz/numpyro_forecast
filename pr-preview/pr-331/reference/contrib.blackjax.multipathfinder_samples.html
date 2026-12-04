@@ -172,7 +172,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-09-29">v0.4.0</span></span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-04">v0.5.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -687,6 +687,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../reference/contrib.blackjax.Resample.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">contrib.blackjax.Resample</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../reference/contrib.dynestyx.state_space.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">contrib.dynestyx.state_space</span></a>
   </div>
@@ -1028,7 +1034,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L1225-L1435" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L1229-L1440" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-Kind.FUNCTION">
 <div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="va">contrib</span><span class="op">.</span><span class="va">blackjax</span><span class="op">.</span><span class="va">multipathfinder_samples</span>(</span>
@@ -1066,7 +1072,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <dd>
 <p>Number of posterior draws.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">resample</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Literal[<span class="st">"auto"</span>, <span class="st">"psis"</span>, <span class="st">"elbo"</span>]</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="st">"auto"</span></span></code></dt>
+<dt><code><span class="doc-parameter-name">resample</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Resample</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="st">"auto"</span></span></code></dt>
 <dd>
 <p>How to combine the per-path draws: <code>"auto"</code> (default), <code>"psis"</code>, or <code>"elbo"</code>; see “Resampling strategies” above.</p>
 </dd>

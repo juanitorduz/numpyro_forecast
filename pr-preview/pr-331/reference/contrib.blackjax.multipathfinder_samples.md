@@ -43,7 +43,7 @@ A fit from [fit_multipathfinder()](contrib.blackjax.fit_multipathfinder.md#numpy
 `num_samples: int`  
 Number of posterior draws.
 
-`resample: Literal[``"auto", `<span class="st">`"psis"``, ``"elbo"``]`</span>` = ``"auto"`  
+`resample: Resample = ``"auto"`  
 How to combine the per-path draws: `"auto"` (default), `"psis"`, or `"elbo"`; see "Resampling strategies" above.
 
 `batch_size: int | None = None`  

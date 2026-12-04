@@ -8,7 +8,11 @@ Usage
 
 ``` python
 evaluate.eval_coverage(
-    pred, truth, *, alpha=_DEFAULT_COVERAGE_ALPHA, batch_size=None
+    pred,
+    truth,
+    *,
+    alpha=0.9,
+    batch_size=None,
 )
 ```
 
@@ -25,7 +29,7 @@ Forecast samples with the sample axis first.
 `truth: Real[ArrayLike, ``" *batch"]`  
 Ground-truth values (matching `pred` without the sample axis).
 
-`alpha: float = _DEFAULT_COVERAGE_ALPHA`  
+`alpha: float = ``0.9`  
 Nominal interval level in `(0, 1)`; defaults to `0.9`.
 
 `batch_size: int | None = None`  
