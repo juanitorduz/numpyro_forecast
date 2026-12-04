@@ -736,12 +736,17 @@ def stitch_chunks(
     chunks: list[Array | np.ndarray],
     num_samples: int,
     device: ResolvedDevice,
+    rows: np.ndarray | None = None,
 ) -> Array | np.ndarray:
     """Concatenate transferred chunks along the sample axis and drop the overdraw.
 
     Fixed-size chunking overdraws in the final chunk when ``num_samples`` is
     not an exact multiple of the chunk size; the trailing rows are discarded by
-    a final slice (skipped when nothing was overdrawn, since slices copy).
+    a final slice (skipped when nothing was overdrawn, since slices copy). With
+    ``rows`` the result is ``stitched[rows]`` instead: the chunked PSIS path of
+    `~~numpyro_forecast.contrib.blackjax.multipathfinder_samples()` gathers its
+    rows chunk by chunk and passes the permutation that restores the order of
+    its index draw.
 
     NumPy chunks (the ``"numpy"`` path) are stitched with
     `numpy.concatenate()` and stay NumPy. On the two jax host paths
@@ -762,20 +767,25 @@ def stitch_chunks(
     the sole reference) is dropped. The host peak is therefore chunks plus one
     stitched copy of a single site (pageable on the NumPy and CPU-device paths;
     pinned, and so counted against the pinned pool's cap, for
-    ``"pinned_host"``).
+    ``"pinned_host"``). With ``rows`` the reordered copy replaces the staging
+    buffer, so the peak does not grow, but it is not aligned and the final
+    `jax.device_put()` copies it instead of aliasing it.
 
     Parameters
     ----------
     chunks
-        Same-shaped chunks with the sample axis leading, already transferred
-        per ``device``. The caller should not keep its own reference to this
-        list (or to the chunks it contains) after the call, since the list is
-        cleared in place to release them as early as possible.
+        Chunks with the same trailing shape and the sample axis leading,
+        already transferred per ``device``. The caller should not keep its own
+        reference to this list (or to the chunks it contains) after the call,
+        since the list is cleared in place to release them as early as possible.
     num_samples
         The requested sample count the stitched result is cut back to.
     device
         The target the chunks were transferred to (selects the concatenation
         backend).
+    rows
+        Optional rows of the concatenated chunks to return, in this order, in
+        place of the first ``num_samples`` rows (``len(rows) == num_samples``).
 
     Returns
     -------
@@ -787,6 +797,8 @@ def stitch_chunks(
     if isinstance(first, np.ndarray):
         stitched_np = np.concatenate(chunks, axis=0)
         chunks.clear()  # drop the per-chunk copies before the caller stitches the next site
+        if rows is not None:
+            return stitched_np[rows]
         return stitched_np if stitched_np.shape[0] == num_samples else stitched_np[:num_samples]
     if device == "pinned_host" or _is_cpu_committed(first):
         sharding = first.sharding
@@ -796,10 +808,15 @@ def stitch_chunks(
         np.concatenate(views, axis=0, out=staged)
         del views
         chunks.clear()  # drop the per-chunk buffers before the final device_put
-        if staged.shape[0] != num_samples:
+        if rows is not None:
+            staged = staged[rows]
+        elif staged.shape[0] != num_samples:
             staged = staged[:num_samples]
         return jax.device_put(staged, sharding).block_until_ready()
     stitched = jnp.concatenate(chunks, axis=0)
+    chunks.clear()
+    if rows is not None:
+        return stitched[rows]
     return stitched if stitched.shape[0] == num_samples else stitched[:num_samples]
 
 

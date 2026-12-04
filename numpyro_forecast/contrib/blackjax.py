@@ -1283,10 +1283,9 @@ def multipathfinder_samples(
     passes. Its one global index-choice key is ``fold_in(rng_key, num_chunks)``,
     separate from every chunk key. The PSIS step is global for every
     ``batch_size``. The chunk size changes the PRNG layout and, through the
-    final chunk's overdraw, the pool size. The resampled indices are sorted
-    before the second pass so the selected rows can be stitched in pool order
-    without a final permutation. Resampled draws are exchangeable, so their
-    order has no meaning.
+    final chunk's overdraw, the pool size. The second pass gathers the selected
+    rows chunk by chunk and returns them in the random order of the index draw,
+    as without chunking, not grouped by pool row.
 
     Parameters
     ----------
@@ -1306,7 +1305,9 @@ def multipathfinder_samples(
         ``num_paths * batch_size`` samples internally. In PSIS mode the global
         pool includes the final chunk's overdraw. Peak memory holds one chunk
         of draws, one log-ratio float per pool draw (the PSIS smoothing and
-        index draw run over that vector), and the selected rows.
+        index draw run over that vector), and the selected rows, plus one more
+        copy of one site while the rows are put back in the order of the index
+        draw.
     device
         Where each chunk of draws is moved as soon as it is drawn; see
         `~~numpyro_forecast.predictive.draw_posterior()`, including
@@ -1381,13 +1382,8 @@ def multipathfinder_samples(
             dynamic_args=True,
             model_args=(fit.covariates, fit.data),
         )
-        # sample() returns (samples_dict, logq) with the draws already unravelled
-        # into the model's site dict; vmapping it over the stacked per-path states
-        # gives leaves of shape (num_paths, n, ...) and logq of shape (num_paths, n).
-        path_keys = random.split(key_paths, num_paths)
-        draws, logq = jax.vmap(
-            lambda path_key, path_state: blackjax.vi.pathfinder.sample(path_key, path_state, n)
-        )(path_keys, fit.state.path_states)
+        # Leaves of shape (num_paths, n, ...) and logq of shape (num_paths, n).
+        draws, logq = _sample_paths(key_paths, fit, n, blackjax)
 
         if mode == "elbo":
             path_index = jax.random.choice(
@@ -1439,6 +1435,21 @@ def multipathfinder_samples(
     return samples
 
 
+def _sample_paths(
+    rng_key: Array, fit: MultiPathfinderFit, n: int, blackjax: Any
+) -> tuple[dict[str, Array], Array]:
+    """Draw ``n`` samples from every path of ``fit``, one key per path.
+
+    ``blackjax.vi.pathfinder.sample`` returns the draws already unravelled into
+    the model's site dict; vmapping it over the stacked per-path states gives
+    leaves of shape ``(num_paths, n, ...)`` and ``logq`` of shape ``(num_paths, n)``.
+    """
+    path_keys = random.split(rng_key, len(fit.elbos))
+    return jax.vmap(
+        lambda path_key, path_state: blackjax.vi.pathfinder.sample(path_key, path_state, n)
+    )(path_keys, fit.state.path_states)
+
+
 def _draw_chunked_psis(
     rng_key: Array,
     fit: MultiPathfinderFit,
@@ -1449,9 +1460,8 @@ def _draw_chunked_psis(
 ) -> tuple[dict[str, Array | np.ndarray], float]:
     """Draw chunked PSIS samples with one global importance-resampling step."""
     resolved = resolve_device(device)
-    num_paths = len(fit.elbos)
     num_chunks = math.ceil(num_samples / batch_size)
-    pool_per_chunk = num_paths * batch_size
+    pool_per_chunk = len(fit.elbos) * batch_size
     chunk_keys = random.split(rng_key, num_chunks)
     choice_key = random.fold_in(rng_key, num_chunks)
 
@@ -1465,15 +1475,11 @@ def _draw_chunked_psis(
     potential_fn = potential_fn_gen(fit.covariates, fit.data)
     transform = postprocess_fn(fit.covariates, fit.data)
 
+    @jax.jit
     @no_type_check
     def draw_chunk(key: Array) -> tuple[dict[str, Array], Array]:
         _key_init, key_paths, _key_choice = random.split(key, 3)
-        path_keys = random.split(key_paths, num_paths)
-        draws, logq = jax.vmap(
-            lambda path_key, path_state: blackjax.vi.pathfinder.sample(
-                path_key, path_state, batch_size
-            )
-        )(path_keys, fit.state.path_states)
+        draws, logq = _sample_paths(key_paths, fit, batch_size, blackjax)
         flat_draws = jax.tree.map(lambda x: x.reshape(-1, *x.shape[2:]), draws)
         return flat_draws, logq.reshape(-1)
 
@@ -1499,25 +1505,29 @@ def _draw_chunked_psis(
         del log_ratio_chunks
         log_weights, pareto_k = blackjax.diagnostics.psis_weights(log_ratios)
         del log_ratios
-        indices = jax.random.choice(
-            choice_key,
-            log_weights.shape[0],
-            shape=(num_samples,),
-            replace=True,
-            p=jnp.exp(log_weights),
+        indices = np.asarray(
+            jax.random.choice(
+                choice_key,
+                log_weights.shape[0],
+                shape=(num_samples,),
+                replace=True,
+                p=jnp.exp(log_weights),
+            )
         )
         del log_weights
-        output_indices = np.sort(np.asarray(indices))
+        # Gather the selected rows chunk by chunk in pool order; `rows` below puts
+        # them back in the order of the index draw.
+        order = np.argsort(indices)
+        pool_indices = indices[order]
+        bounds = np.searchsorted(pool_indices, np.arange(num_chunks + 1) * pool_per_chunk)
         selected_chunks: list[dict[str, Array | np.ndarray]] = []
 
         for chunk, key in enumerate(chunk_keys):
-            flat_draws, _logq = draw_chunk(key)
-            start = chunk * pool_per_chunk
-            in_chunk = (output_indices >= start) & (output_indices < start + pool_per_chunk)
-            if not np.any(in_chunk):
-                del flat_draws
+            start, stop = bounds[chunk], bounds[chunk + 1]
+            if start == stop:
                 continue
-            local_indices = jnp.asarray(output_indices[in_chunk] - start)
+            flat_draws, _logq = draw_chunk(key)
+            local_indices = jnp.asarray(pool_indices[start:stop] - chunk * pool_per_chunk)
             constrained = dict(constrain(flat_draws))
             del flat_draws
             selected_chunks.append(
@@ -1529,9 +1539,10 @@ def _draw_chunked_psis(
             del constrained
 
         names = list(selected_chunks[0])
+        rows = np.argsort(order)
         assembled = {
             name: stitch_chunks(
-                [chunk.pop(name) for chunk in selected_chunks], num_samples, resolved
+                [chunk.pop(name) for chunk in selected_chunks], num_samples, resolved, rows=rows
             )
             for name in names
         }

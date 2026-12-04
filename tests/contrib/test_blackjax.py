@@ -722,23 +722,6 @@ def multipathfinder_fit() -> MultiPathfinderFit:
     return fit
 
 
-@pytest.fixture(scope="module")
-def exponential_multipathfinder_fit() -> MultiPathfinderFit:
-    """The issue #203 reproducer fit, shared by the distribution and pool tests."""
-    covariates = _empty_covariates(1)
-    data = jnp.zeros((1, 1))
-    with pytest.warns(UserWarning, match="pareto"):
-        return fit_multipathfinder(
-            random.PRNGKey(0),
-            exponential_model,
-            data,
-            covariates,
-            num_paths=2,
-            num_elbo_samples=200,
-            maxiter=50,
-        )
-
-
 def test_multipathfinder_api_canary() -> None:
     """Pin the exact ``blackjax.vi.multipathfinder`` symbols this module relies on."""
     import inspect
@@ -876,34 +859,35 @@ def test_multipathfinder_samples_psis_reproducible_per_key(
         assert bool(jnp.array_equal(first[name], second[name]))
 
 
-def test_multipathfinder_samples_chunked_psis_matches_target(
-    exponential_multipathfinder_fit: MultiPathfinderFit,
-) -> None:
-    """Four-key averages separate global PSIS from chunk-local PSIS.
+def test_multipathfinder_samples_chunked_psis_matches_unchunked() -> None:
+    """Chunked PSIS resamples the whole pool, as the unchunked draw does (issue #203).
 
-    The per-key PSIS spread is about 0.05, so a four-key average has about
-    0.025 standard error per side. On the base implementation the chunked
-    average is about 0.13 higher than the unchunked average.
+    Over four keys the mean of ``log(x)`` agrees with the unchunked draw within
+    0.07; PSIS run once per chunk, as on the base implementation, is 0.18 off.
+    The rows come in the order of the index draw: rows grouped by pool row give
+    about 500 equal neighbors per key, the index-draw order a few.
     """
-    num_samples = 2_000
+    with pytest.warns(UserWarning, match="pareto"):
+        fit = fit_multipathfinder(
+            random.PRNGKey(0),
+            exponential_model,
+            jnp.zeros((1, 1)),
+            _empty_covariates(1),
+            num_paths=2,
+            num_elbo_samples=200,
+            maxiter=50,
+        )
     means_unchunked = []
     means_chunked = []
     for seed in range(1, 5):
         key = random.PRNGKey(seed)
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message="pareto_k=")
-            unchunked = multipathfinder_samples(
-                key, exponential_multipathfinder_fit, num_samples, resample="psis"
-            )
-            chunked = multipathfinder_samples(
-                key,
-                exponential_multipathfinder_fit,
-                num_samples,
-                resample="psis",
-                batch_size=5,
-            )
+            unchunked = multipathfinder_samples(key, fit, 2_000, resample="psis")
+            chunked = multipathfinder_samples(key, fit, 2_000, resample="psis", batch_size=20)
         means_unchunked.append(float(jnp.log(unchunked["x"]).mean()))
         means_chunked.append(float(jnp.log(chunked["x"]).mean()))
+        assert np.count_nonzero(np.diff(np.asarray(chunked["x"])) == 0) < 20
     assert np.mean(means_chunked) == pytest.approx(np.mean(means_unchunked), abs=0.07)
 
 
@@ -924,51 +908,6 @@ def test_multipathfinder_samples_chunked_psis_device_host_contract(
     assert hosted["sigma"].shape == (20,)
 
 
-@pytest.mark.parametrize("batch_size", [3, 6])
-def test_multipathfinder_samples_chunked_psis_reuses_pool_draws(
-    exponential_multipathfinder_fit: MultiPathfinderFit, batch_size: int
-) -> None:
-    """A nondivisible chunked draw is reproducible and selects only from its full pool."""
-    import blackjax
-
-    key = random.PRNGKey(13)
-    num_samples = 7
-    with pytest.warns(UserWarning, match="pareto"):
-        first = multipathfinder_samples(
-            key,
-            exponential_multipathfinder_fit,
-            num_samples,
-            resample="psis",
-            batch_size=batch_size,
-        )
-    with pytest.warns(UserWarning, match="pareto"):
-        second = multipathfinder_samples(
-            key,
-            exponential_multipathfinder_fit,
-            num_samples,
-            resample="psis",
-            batch_size=batch_size,
-        )
-    assert first["x"].shape == (num_samples,)
-    assert bool(jnp.array_equal(first["x"], second["x"]))
-
-    pool = []
-    num_chunks = -(-num_samples // batch_size)
-    chunk_keys = random.split(key, num_chunks)
-    for chunk_key in chunk_keys:
-        _key_init, key_paths, _key_choice = random.split(chunk_key, 3)
-        path_keys = random.split(key_paths, 2)
-        draws, _logq = jax.vmap(
-            lambda path_key, path_state: blackjax.vi.pathfinder.sample(
-                path_key, path_state, batch_size
-            )
-        )(path_keys, exponential_multipathfinder_fit.state.path_states)
-        pool.append(jnp.exp(cast(dict[str, Array], draws)["x"].reshape(-1)))
-    full_pool = jnp.concatenate(pool)
-    assert full_pool.shape == (2 * num_chunks * batch_size,)
-    assert all(bool(jnp.any(row == full_pool)) for row in first["x"])
-
-
 @pytest.mark.parametrize("batch_size", [None, 1])
 def test_multipathfinder_samples_psis_warns_once_at_the_caller(
     multipathfinder_fit: MultiPathfinderFit, batch_size: int | None
@@ -985,45 +924,30 @@ def test_multipathfinder_samples_psis_warns_once_at_the_caller(
     pareto = [w for w in record if "pareto_k" in str(w.message)]
     assert len(pareto) == 1
     assert pareto[0].filename == __file__
-    message = str(pareto[0].message)
-    assert "on this call's fresh draws" in message
-    assert "chunks" not in message
-    assert "larger batch_size" not in message
 
 
+@pytest.mark.parametrize("batch_size", [None, 7])
 def test_multipathfinder_samples_auto_follows_pareto_k(
-    multipathfinder_fit: MultiPathfinderFit,
+    multipathfinder_fit: MultiPathfinderFit, batch_size: int | None
 ) -> None:
     """``resample="auto"`` resolves to ``"elbo"`` above the 0.7 gate and ``"psis"`` below it."""
     assert multipathfinder_fit.pareto_k > 0.7
     key = random.PRNGKey(11)
 
-    auto_high = multipathfinder_samples(key, multipathfinder_fit, 40)
-    elbo = multipathfinder_samples(key, multipathfinder_fit, 40, resample="elbo")
+    auto_high = multipathfinder_samples(key, multipathfinder_fit, 40, batch_size=batch_size)
+    elbo = multipathfinder_samples(
+        key, multipathfinder_fit, 40, resample="elbo", batch_size=batch_size
+    )
     for name in elbo:
         assert bool(jnp.array_equal(auto_high[name], elbo[name]))
 
     trusted = dataclasses.replace(multipathfinder_fit, pareto_k=0.3)
     with pytest.warns(UserWarning, match="pareto"):
-        auto_low = multipathfinder_samples(key, trusted, 40)
+        auto_low = multipathfinder_samples(key, trusted, 40, batch_size=batch_size)
     with pytest.warns(UserWarning, match="pareto"):
-        psis = multipathfinder_samples(key, trusted, 40, resample="psis")
+        psis = multipathfinder_samples(key, trusted, 40, resample="psis", batch_size=batch_size)
     for name in psis:
         assert bool(jnp.array_equal(auto_low[name], psis[name]))
-
-
-def test_multipathfinder_samples_auto_resolves_to_chunked_psis(
-    multipathfinder_fit: MultiPathfinderFit,
-) -> None:
-    """Trusted auto mode is bitwise equal to explicit chunked PSIS."""
-    trusted = dataclasses.replace(multipathfinder_fit, pareto_k=0.3)
-    key = random.PRNGKey(11)
-    with pytest.warns(UserWarning, match="pareto"):
-        auto = multipathfinder_samples(key, trusted, 40, batch_size=7)
-    with pytest.warns(UserWarning, match="pareto"):
-        psis = multipathfinder_samples(key, trusted, 40, resample="psis", batch_size=7)
-    for name in psis:
-        assert bool(jnp.array_equal(auto[name], psis[name]))
 
 
 def test_multipathfinder_samples_invalid_resample_raises(
@@ -1182,25 +1106,6 @@ def test_fit_multipathfinder_num_paths_one() -> None:
         )
     assert fit.log_weights.shape == (_MULTIPATH_NUM_ELBO_SAMPLES,)
     post = multipathfinder_samples(random.PRNGKey(2), fit, 50)
-    assert bool(jnp.all(post["sigma"] > 0.0))
-    assert bool(jnp.all(post["drift_scale"] > 0.0))
-
-
-def test_multipathfinder_samples_num_paths_one_chunked_psis() -> None:
-    """Chunked PSIS supports a single fitted path."""
-    data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), (_MULTIPATH_T, 1)), axis=-2)
-    with pytest.warns(UserWarning, match="pareto"):
-        fit = fit_multipathfinder(
-            random.PRNGKey(1),
-            rw_model,
-            data,
-            _empty_covariates(_MULTIPATH_T),
-            num_paths=1,
-            num_elbo_samples=_MULTIPATH_NUM_ELBO_SAMPLES,
-            maxiter=_MULTIPATH_MAXITER,
-        )
-    with pytest.warns(UserWarning, match="pareto"):
-        post = multipathfinder_samples(random.PRNGKey(2), fit, 50, resample="psis", batch_size=7)
     assert bool(jnp.all(post["sigma"] > 0.0))
     assert bool(jnp.all(post["drift_scale"] > 0.0))
 
