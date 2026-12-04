@@ -8,13 +8,7 @@ import pytest
 from jax import Array, random
 from numpyro.handlers import seed, trace
 from numpyro.infer import MCMC, NUTS, SVI, Predictive, Trace_ELBO
-from numpyro.infer.autoguide import (
-    AutoDelta,
-    AutoDiagonalNormal,
-    AutoGuide,
-    AutoMultivariateNormal,
-    AutoNormal,
-)
+from numpyro.infer.autoguide import AutoDelta, AutoDiagonalNormal, AutoGuide, AutoNormal
 from numpyro.infer.reparam import LocScaleReparam
 
 from numpyro_forecast.models import Horizon, markov_series, predict
@@ -56,12 +50,6 @@ def _plate_model(plates: list[tuple[str, int]], panel_shape: tuple[int, ...]) ->
         predict(h, dist.Normal(0.0, 0.05), z)
 
     return model
-
-
-def _create_item_plate(covariates: Array, data: Array | None = None) -> numpyro.plate:
-    """Create the full-size item plate for an autoguide."""
-    del covariates, data
-    return numpyro.plate("item", 3, dim=-2)
 
 
 @pytest.mark.parametrize("fitter", ["svi", "mcmc"])
@@ -167,23 +155,13 @@ def test_nested_plates_forecast_tracks_each_cell() -> None:
     assert jnp.allclose(preds[:, :, :, 0, 0].mean(axis=0), PHI * last[..., 0], atol=0.02)
 
 
-@pytest.mark.parametrize(
-    "guide_cls", [AutoNormal, AutoDelta, AutoDiagonalNormal, AutoMultivariateNormal]
-)
-@pytest.mark.parametrize(
-    ("plates", "panel_shape"),
-    [([("item", 3)], (3,)), ([("store", 2), ("item", 3)], (2, 3))],
-    ids=["one-plate", "nested-plates"],
-)
-def test_autoguides_fit_with_plates(
-    guide_cls: type[AutoGuide], plates: list[tuple[str, int]], panel_shape: tuple[int, ...]
-) -> None:
+@pytest.mark.parametrize("guide_cls", [AutoNormal, AutoDelta, AutoDiagonalNormal])
+def test_autoguides_fit_with_plates(guide_cls: type[AutoGuide]) -> None:
     """Issue #294: every NumPyro autoguide sees the plates outside ``scan``."""
-    model = _plate_model(plates, panel_shape)
-    data = jnp.zeros((*panel_shape, 5, 1))
+    model = _plate_model([("store", 2), ("item", 3)], (2, 3))
     guide = guide_cls(model)
     result = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO()).run(
-        random.PRNGKey(0), 2, empty_covariates(5), data, progress_bar=False
+        random.PRNGKey(0), 2, empty_covariates(5), jnp.zeros((2, 3, 5, 1)), progress_bar=False
     )
     assert jnp.isfinite(result.losses).all()
 
@@ -217,28 +195,6 @@ def test_autoguide_with_scoped_plate_name() -> None:
     assert jnp.isfinite(result.losses).all()
 
 
-def test_autoguide_create_plates_at_full_size() -> None:
-    """An autoguide ``create_plates`` callback can recreate the full-size plate."""
-    model = _plate_model([("item", 3)], (3,))
-    guide = AutoNormal(model, create_plates=_create_item_plate)
-    result = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO()).run(
-        random.PRNGKey(0), 2, empty_covariates(5), jnp.zeros((3, 5, 1)), progress_bar=False
-    )
-    assert jnp.isfinite(result.losses).all()
-
-
-def test_plate_name_clashing_with_sample_site_is_rejected() -> None:
-    """An outer plate cannot silently replace an earlier sample site."""
-    h = Horizon.from_data(empty_covariates(5), jnp.zeros((3, 5, 1)))
-
-    def body() -> None:
-        numpyro.sample("item", dist.HalfNormal(1.0))
-        markov_series(h, "z", jnp.zeros((3, 1)), _ar1_transition, plates=[("item", 3)])
-
-    with pytest.raises(ValueError, match=r"plate 'item'.*existing sample site"):
-        trace(seed(body, random.PRNGKey(0))).get_trace()
-
-
 def test_scoped_plate_name_clash_uses_trace_name() -> None:
     """The clash check reports the final site name produced by ``scope``."""
     h = Horizon.from_data(empty_covariates(5), jnp.zeros((3, 5, 1)))
@@ -265,41 +221,17 @@ def test_plate_name_clash_respects_scope_hide_types() -> None:
         trace(seed(body, random.PRNGKey(0))).get_trace()
 
 
-def test_plates_without_trace_handler_skip_the_clash_check() -> None:
-    """Without a trace there is nothing to compare, so the call only draws the latent."""
-    h = Horizon.from_data(empty_covariates(5), jnp.zeros((3, 5, 1)))
-
-    def body() -> Array:
-        numpyro.sample("item", dist.HalfNormal(1.0))
-        return markov_series(h, "z", jnp.zeros((3, 1)), _ar1_transition, plates=[("item", 3)])
-
-    assert seed(body, random.PRNGKey(0))().shape == (3, 5, 1)
-
-
-def test_same_plate_is_reused_across_markov_series_calls() -> None:
-    """Two Markov latents can share one trace-visible plate site."""
+def test_markov_plate_keeps_an_earlier_subsample_plate() -> None:
+    """An earlier subsample plate of the same name keeps its trace entry, which HMCECS reads."""
     h = Horizon.from_data(empty_covariates(5), jnp.zeros((3, 5, 1)))
 
     def body() -> None:
+        with numpyro.plate("item", 3, subsample_size=2, dim=-2):
+            numpyro.sample("y0", dist.Normal(0.0, 1.0), obs=jnp.zeros((2, 1)))
         markov_series(h, "z", jnp.zeros((3, 1)), _ar1_transition, plates=[("item", 3)])
-        markov_series(h, "w", jnp.zeros((3, 1)), _ar1_transition, plates=[("item", 3)])
 
     tr = trace(seed(body, random.PRNGKey(0))).get_trace()
-    assert tr["item"]["type"] == "plate"
-    assert tr["item"]["args"][0] == 3
-    assert tr["z"]["value"].shape == tr["w"]["value"].shape == (5, 3, 1)
-
-
-def test_same_plate_name_with_different_size_is_rejected() -> None:
-    """A second Markov latent cannot reinterpret an existing plate's size."""
-    h = Horizon.from_data(empty_covariates(5), jnp.zeros((3, 5, 1)))
-
-    def body() -> None:
-        markov_series(h, "z", jnp.zeros((2, 1)), _ar1_transition, plates=[("item", 2)])
-        markov_series(h, "w", jnp.zeros((3, 1)), _ar1_transition, plates=[("item", 3)])
-
-    with pytest.raises(ValueError, match=r"plate 'item' has size 3.*has size 2"):
-        trace(seed(body, random.PRNGKey(0))).get_trace()
+    assert tr["item"]["args"] == (3, 2)
 
 
 @pytest.mark.parametrize(

@@ -331,7 +331,6 @@ def _scoped_site_name(name: str, site_type: str) -> str:
 def _register_markov_plates(plates: Sequence[tuple[str, int]]) -> None:
     """Record each scan plate in active traces without replacing another site.
 
-    A plate already recorded at the same effective name and size is reusable.
     NumPyro's plate trace message does not store ``dim``; the scan sample sites'
     conditional-independence frames remain the source of that information.
     """
@@ -340,26 +339,16 @@ def _register_markov_plates(plates: Sequence[tuple[str, int]]) -> None:
     ]
     for (plate_name, size), dim in zip(plates, _plate_dims(plates), strict=True):
         site_name = _scoped_site_name(plate_name, "plate")
-        already_recorded = bool(trace_handlers)
-        for handler in trace_handlers:
-            existing = handler.trace.get(site_name)
-            if existing is None:
-                already_recorded = False
-                continue
-            if existing["type"] != "plate":
+        recorded = [handler.trace.get(site_name) for handler in trace_handlers]
+        for existing in recorded:
+            if existing is not None and existing["type"] != "plate":
                 msg = (
                     f"markov_series plate {plate_name!r} records site {site_name!r}, which "
                     f"clashes with an existing {existing['type']} site of that name"
                 )
                 raise ValueError(msg)
-            existing_size = existing["args"][0]
-            if existing_size != size:
-                msg = (
-                    f"markov_series plate {plate_name!r} has size {size}, but existing plate "
-                    f"site {site_name!r} has size {existing_size}"
-                )
-                raise ValueError(msg)
-        if not already_recorded:
+        # Leave a recorded plate as it is: it may hold a subsample size that HMCECS reads.
+        if any(existing is None for existing in recorded):
             numpyro.plate(plate_name, size, dim=dim)
 
 
@@ -477,14 +466,13 @@ def markov_series[Carry](
         trailing size-1 batch axis, which the latent keeps:
         ``(2, 3, 1, duration, obs)``; drop it with ``z[..., 0, :, :]`` before
         `predict()`. Plate names join the model's site namespace, so they must
-        not match any other site name in the model, including ``name`` itself.
-        Under a trace (as in inference), a plate name that matches an earlier
-        sample, deterministic or parameter site raises ``ValueError``. A plate
-        already created by another `markov_series()` call with the same name
-        and size is reused, so give a shared plate the same dim in every call;
-        a different size raises ``ValueError``. Autoguides need
-        `markov_series()` at the top level of the model, not inside another
-        ``scan`` body.
+        not match a sample, deterministic or parameter site name, including
+        ``name`` itself. Under a trace (as in inference), a plate name that
+        matches an earlier such site raises ``ValueError``. A plate name may
+        repeat a plate of another `markov_series()` call or of the model; give
+        it the same size and dim there: NumPyro autoguides fail on a mismatch,
+        and MCMC does not check it. Autoguides need `markov_series()` at the
+        top level of the model, not inside another ``scan`` body.
     reparam_config
         Site-name -> `numpyro.infer.reparam.Reparam` mapping applied
         **inside** the scan body.
@@ -505,12 +493,12 @@ def markov_series[Carry](
         not span ``h.duration`` rows, if the per-step shape lacks the
         observation dimension, if an enclosing plate is detected, if two
         ``plates`` pairs share a name, if under a trace a plate name clashes
-        with an earlier non-plate site or a plate of a different size, if
-        under ``plates`` a transition with an ``obs`` event has a trailing
-        batch axis of a size other than ``1``, if the transition's batch shape
-        has a size other than ``1`` or the plate size at the dim of a plate of
-        size other than ``1``, or if ``advance`` is omitted and ``init_carry``
-        is not a single array with the shape and dtype of a draw.
+        with an earlier non-plate site, if under ``plates`` a transition with
+        an ``obs`` event has a trailing batch axis of a size other than ``1``,
+        if the transition's batch shape has a size other than ``1`` or the
+        plate size at the dim of a plate of size other than ``1``, or if
+        ``advance`` is omitted and ``init_carry`` is not a single array with
+        the shape and dtype of a draw.
     """
     if h.future > 0 and h.data is None:
         msg = "markov_series requires observed data when forecasting"
