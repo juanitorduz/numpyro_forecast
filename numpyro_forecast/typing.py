@@ -108,10 +108,11 @@ through without an error. A custom metric should follow the same rule, so that
 a NaN in a backtest table marks a window with missing input for every metric.
 
 ``pred`` and ``truth`` may have any real dtype. A count model (a discrete
-observation family in `~~numpyro_forecast.models.predict()`) needs integer
-data, so its forecast draws are integers. The built-in metrics cast an integer
-operand to the default float dtype (``float32``, or ``float64`` with x64
-enabled) before they compute, and keep a floating operand in its own dtype.
+observation family in `~~numpyro_forecast.models.predict()`) needs integer data
+(a Bernoulli also accepts bool data, which must be cast to an integer dtype
+before scoring), and its forecast draws are integers. The built-in metrics cast
+an integer operand to the default float dtype (``float32``, or ``float64`` with
+x64 enabled) before they compute, and keep a floating operand in its own dtype.
 ``float32`` holds every integer up to $2^{24}$ exactly; larger counts round
 unless x64 is enabled.
 `~~numpyro_forecast.evaluate.evaluate_forecast()` (and with it
