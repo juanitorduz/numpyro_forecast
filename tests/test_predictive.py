@@ -1036,6 +1036,18 @@ def test_stitch_chunks_on_cpu_committed_chunks_is_zero_copy_and_stays_on_cpu(
     assert stitched.unsafe_buffer_pointer() == staged[0].ctypes.data
 
 
+@pytest.mark.parametrize("device", ["numpy", "host", None])
+def test_stitch_chunks_rows_reorders_uneven_chunks(device: str | None) -> None:
+    """``rows`` reorders the rows of uneven chunks on the NumPy, CPU and default paths."""
+    resolved = resolve_device(device)
+    chunks = [transfer(jnp.arange(3.0), resolved), transfer(jnp.arange(3.0, 5.0), resolved)]
+    rows = np.array([4, 0, 3, 1, 2])
+    stitched = stitch_chunks(chunks, 5, resolved, rows=rows)
+    assert isinstance(stitched, np.ndarray) == (device == "numpy")
+    assert np.array_equal(np.asarray(stitched), rows.astype(float))
+    assert chunks == []
+
+
 def test_oom_advice_names_pinned_pool_for_host_memory_errors() -> None:
     """A pinned-pool OOM must not be reported as an accelerator OOM.
 

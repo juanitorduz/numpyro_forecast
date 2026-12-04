@@ -68,6 +68,11 @@ def reparam_model(covariates: Array, data: Array | None = None) -> None:
     predict(h, dist.Normal(0.0, sigma), level)
 
 
+def exponential_model(covariates: Array, data: Array | None = None) -> None:
+    """One positive latent whose target has ``E[log(x)] = -EulerGamma``."""
+    numpyro.sample("x", dist.Exponential(1.0))
+
+
 def _empty_covariates(duration: int) -> Array:
     return jnp.zeros((duration, 0))
 
@@ -854,6 +859,55 @@ def test_multipathfinder_samples_psis_reproducible_per_key(
         assert bool(jnp.array_equal(first[name], second[name]))
 
 
+def test_multipathfinder_samples_chunked_psis_matches_unchunked() -> None:
+    """Chunked PSIS resamples the whole pool, as the unchunked draw does (issue #203).
+
+    Over four keys the mean of ``log(x)`` agrees with the unchunked draw within
+    0.07; PSIS run once per chunk, as on the base implementation, is 0.18 off.
+    The rows come in the order of the index draw: rows grouped by pool row give
+    about 500 equal neighbors per key, the index-draw order a few.
+    """
+    with pytest.warns(UserWarning, match="pareto"):
+        fit = fit_multipathfinder(
+            random.PRNGKey(0),
+            exponential_model,
+            jnp.zeros((1, 1)),
+            _empty_covariates(1),
+            num_paths=2,
+            num_elbo_samples=200,
+            maxiter=50,
+        )
+    means_unchunked = []
+    means_chunked = []
+    for seed in range(1, 5):
+        key = random.PRNGKey(seed)
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="pareto_k=")
+            unchunked = multipathfinder_samples(key, fit, 2_000, resample="psis")
+            chunked = multipathfinder_samples(key, fit, 2_000, resample="psis", batch_size=20)
+        means_unchunked.append(float(jnp.log(unchunked["x"]).mean()))
+        means_chunked.append(float(jnp.log(chunked["x"]).mean()))
+        assert np.count_nonzero(np.diff(np.asarray(chunked["x"])) == 0) < 20
+    assert np.mean(means_chunked) == pytest.approx(np.mean(means_unchunked), abs=0.07)
+
+
+def test_multipathfinder_samples_chunked_psis_device_host_contract(
+    multipathfinder_fit: MultiPathfinderFit,
+) -> None:
+    """Chunked PSIS honors host placement while assembling selected rows."""
+    with pytest.warns(UserWarning, match="pareto"):
+        hosted = multipathfinder_samples(
+            random.PRNGKey(2),
+            multipathfinder_fit,
+            20,
+            resample="psis",
+            batch_size=7,
+            device="host",
+        )
+    assert_host_resident(hosted)
+    assert hosted["sigma"].shape == (20,)
+
+
 @pytest.mark.parametrize("batch_size", [None, 1])
 def test_multipathfinder_samples_psis_warns_once_at_the_caller(
     multipathfinder_fit: MultiPathfinderFit, batch_size: int | None
@@ -870,29 +924,28 @@ def test_multipathfinder_samples_psis_warns_once_at_the_caller(
     pareto = [w for w in record if "pareto_k" in str(w.message)]
     assert len(pareto) == 1
     assert pareto[0].filename == __file__
-    if batch_size is not None:
-        message = str(pareto[0].message)
-        assert "of 4 chunks" in message
-        assert "larger batch_size" in message
 
 
+@pytest.mark.parametrize("batch_size", [None, 7])
 def test_multipathfinder_samples_auto_follows_pareto_k(
-    multipathfinder_fit: MultiPathfinderFit,
+    multipathfinder_fit: MultiPathfinderFit, batch_size: int | None
 ) -> None:
     """``resample="auto"`` resolves to ``"elbo"`` above the 0.7 gate and ``"psis"`` below it."""
     assert multipathfinder_fit.pareto_k > 0.7
     key = random.PRNGKey(11)
 
-    auto_high = multipathfinder_samples(key, multipathfinder_fit, 40)
-    elbo = multipathfinder_samples(key, multipathfinder_fit, 40, resample="elbo")
+    auto_high = multipathfinder_samples(key, multipathfinder_fit, 40, batch_size=batch_size)
+    elbo = multipathfinder_samples(
+        key, multipathfinder_fit, 40, resample="elbo", batch_size=batch_size
+    )
     for name in elbo:
         assert bool(jnp.array_equal(auto_high[name], elbo[name]))
 
     trusted = dataclasses.replace(multipathfinder_fit, pareto_k=0.3)
     with pytest.warns(UserWarning, match="pareto"):
-        auto_low = multipathfinder_samples(key, trusted, 40)
+        auto_low = multipathfinder_samples(key, trusted, 40, batch_size=batch_size)
     with pytest.warns(UserWarning, match="pareto"):
-        psis = multipathfinder_samples(key, trusted, 40, resample="psis")
+        psis = multipathfinder_samples(key, trusted, 40, resample="psis", batch_size=batch_size)
     for name in psis:
         assert bool(jnp.array_equal(auto_low[name], psis[name]))
 
