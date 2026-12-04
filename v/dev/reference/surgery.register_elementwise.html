@@ -1014,13 +1014,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L40-L60" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L40-L63" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-Kind.FUNCTION">
 <div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="sig-class">surgery</span><span class="op">.</span><span class="sig-name">register_elementwise</span>(<span class="bu">cls</span>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>An elementwise family is independent across every batch cell with an empty event shape, so <a href="surgery.slice_time.html#numpyro_forecast.surgery.slice_time" class="gdls-link gdls-code">slice_time()</a> may slice its broadcast parameters along the time axis and <a href="surgery.prefix_condition.html#numpyro_forecast.surgery.prefix_condition" class="gdls-link gdls-code">prefix_condition()</a> may reduce to the horizon marginal. Membership is by exact type; register each concrete subclass you rely on.</p>
+<p>An elementwise family is independent across every batch cell with an empty event shape, so <a href="surgery.slice_time.html#numpyro_forecast.surgery.slice_time" class="gdls-link gdls-code">slice_time()</a> may slice its broadcast parameters along the time axis and <a href="surgery.prefix_condition.html#numpyro_forecast.surgery.prefix_condition" class="gdls-link gdls-code">prefix_condition()</a> may reduce to the horizon marginal. Common scalar NumPyro families are registered by default, including both concrete Bernoulli and Binomial parameterizations, <code>GammaPoisson</code>, <code>ZeroInflatedPoisson</code>, <code>Gamma</code> and <code>LogNormal</code>. Membership is by exact type; register each additional concrete subclass you rely on.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters">Parameters</h2>

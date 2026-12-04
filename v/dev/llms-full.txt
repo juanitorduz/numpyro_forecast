@@ -459,10 +459,12 @@ distribution must support time-axis surgery
 (`~~numpyro_forecast.surgery.slice_time()` /
 `~~numpyro_forecast.surgery.prefix_condition()`), i.e. an elementwise
 family or a registered one. This also holds for a distribution wrapped in
-``Independent`` (e.g. by ``.to_event(1)``). A ``MultivariateNormal`` across
-the series of a panel (noise or a link with its event over the observation
-axis, independent over time) has no time-axis surgery: it trains, but
-forecasting it raises `~~numpyro_forecast.exceptions.MVNLayoutError`.
+``Independent`` (e.g. by ``.to_event(1)``), masked (``.mask(...)``),
+expanded (``.expand(...)``) or truncated (e.g. ``dist.TruncatedNormal``).
+A ``MultivariateNormal`` across the series of a panel (noise or a link with
+its event over the observation axis, independent over time) has no
+time-axis surgery: it trains, but forecasting it raises
+`~~numpyro_forecast.exceptions.MVNLayoutError`.
 
 Parameters
 ----------
@@ -1053,9 +1055,13 @@ location at ``loc``, and that location is not the mean for every family:
   ``loc + scale * (1 / asymmetry - asymmetry)``, which is ``loc`` only for
   ``asymmetry = 1`` (the symmetric case).
 
-An ``Independent`` wrapper follows its base distribution. When the
-predictor must be the mean of a ``Gumbel`` or ``AsymmetricLaplace``
-observation, center the noise yourself, for example
+``Independent``, ``MaskedDistribution`` and ``ExpandedDistribution``
+wrappers follow their base distribution. A truncated wrapper shifts its
+base and its bounds, because ``data - loc`` follows the truncated noise.
+An expanded noise distribution is rebuilt at the broadcast of its expanded
+batch shape and the shifted base batch shape. When the predictor must be
+the mean of a ``Gumbel`` or ``AsymmetricLaplace`` observation, center the
+noise yourself, for example
 ``dist.Gumbel(-np.euler_gamma * scale, scale)`` or
 ``dist.AsymmetricLaplace(scale * (asymmetry - 1 / asymmetry), scale, asymmetry)``.
 
@@ -1116,8 +1122,11 @@ Slice an elementwise distribution along the time axis ``-2``.
 
 The default implementation handles registered elementwise families (empty
 ``event_shape``, ``batch_shape`` ending in ``(time, obs)``; e.g. ``Normal``,
-``StudentT``, ``Poisson``) by slicing each broadcast parameter. Correlated
-families register a dedicated dispatch instead: a ``MultivariateNormal``
+``StudentT``, ``Poisson``) by slicing each broadcast parameter. Truncated
+and masked wrappers slice their base and their broadcast bounds or mask.
+An ``ExpandedDistribution`` slices its base only when the base has a
+non-broadcast time axis, then rebuilds the requested sliced batch shape.
+Correlated families register a dedicated dispatch instead: a ``MultivariateNormal``
 over time slices its time axis and keeps its layout, so the event
 ``(time, 1)`` returned by `shift_loc()` stays ``(steps, 1)`` and a bare
 ``(time,)`` event stays ``(steps,)``. Every ``MultivariateNormal`` event is
@@ -1152,11 +1161,14 @@ registered elementwise families take this path; correlated families (e.g.
 ``MultivariateNormal``) need a dedicated dispatch implementing a genuine
 Gaussian conditional, which is checked here rather than silently reduced to
 a slice (the R1 fix). An ``Independent`` wrapper (e.g. from ``.to_event(1)``)
-conditions its base distribution and keeps its ``reinterpreted_batch_ndims``,
-so wrapping does not change the conditional. A ``MultivariateNormal`` over
-time keeps its layout: the event ``(time, 1)`` returned by `shift_loc()`
-gives a conditional with event ``(f, 1)``, and a bare ``(time,)`` event gives
-``(f,)``. Its conditional factors the full covariance once, after adding
+conditions its base distribution and keeps its ``reinterpreted_batch_ndims``.
+Truncated, masked and expanded wrappers accept only a base with an empty
+event shape (and raise otherwise), so their conditional is the horizon
+marginal, the ``[t:]`` slice of `slice_time()`.
+A ``MultivariateNormal`` over time keeps its layout: the event ``(time, 1)``
+returned by `shift_loc()` gives a conditional with event ``(f, 1)``, and a
+bare ``(time,)`` event gives ``(f,)``. Its conditional factors the full
+covariance once, after adding
 $10^{-6}$ (float32) or $10^{-8}$ (float64) times the variance of each time
 step to the diagonal. The jitter is relative, so the result does not depend
 on the scale of the covariance, overall or per time step, but it still
@@ -1190,8 +1202,11 @@ Declare a distribution family elementwise (usable as a decorator).
 An elementwise family is independent across every batch cell with an empty
 event shape, so `slice_time()` may slice its broadcast parameters along
 the time axis and `prefix_condition()` may reduce to the horizon
-marginal. Membership is by exact type; register each concrete subclass you
-rely on.
+marginal. Common scalar NumPyro families are registered by default,
+including both concrete Bernoulli and Binomial parameterizations,
+``GammaPoisson``, ``ZeroInflatedPoisson``, ``Gamma`` and ``LogNormal``.
+Membership is by exact type; register each additional concrete subclass
+you rely on.
 
 Parameters
 ----------
