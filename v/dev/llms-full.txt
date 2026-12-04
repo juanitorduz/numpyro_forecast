@@ -3541,6 +3541,8 @@ UserWarning
     Also if ``device="cpu"`` is requested and the JAX CPU backend is not
     initialized, so the draws take the NumPy path of ``"host"`` instead.
 
+Literal(*args, **kwargs)
+
 state_space(h: numpyro_forecast.models.Horizon, name: str, y: jaxtyping.Float[Array, 'time obs'], dynamics: Any, *, controls: jaxtyping.Float[Array, 'duration control'] | None = None) -> numpyro_forecast.contrib.dynestyx.StateSpaceResult
 
 Condition, forecast or predict in-sample a dynestyx model over the horizon.

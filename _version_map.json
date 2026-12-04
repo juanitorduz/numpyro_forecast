@@ -162,6 +162,10 @@
       "dev",
       "0.4.0"
     ],
+    "reference/contrib.blackjax.Resample.html": [
+      "dev",
+      "0.4.0"
+    ],
     "reference/contrib.blackjax.fit_multipathfinder.html": [
       "dev",
       "0.4.0"

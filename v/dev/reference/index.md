@@ -259,6 +259,9 @@ Fit a forecasting model with multi-path BlackJAX Pathfinder and PSIS resampling.
 [contrib.blackjax.multipathfinder_samples()](contrib.blackjax.multipathfinder_samples.md#numpyro_forecast.contrib.blackjax.multipathfinder_samples)  
 Draw `num_samples` posterior samples from a fitted multipath Pathfinder fit.
 
+[contrib.blackjax.Resample](contrib.blackjax.Resample.md#numpyro_forecast.contrib.blackjax.Resample)  
+Resampling strategy of `multipathfinder_samples()`: `"auto"`, `"psis"` or `"elbo"`.
+
 [contrib.dynestyx.state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space)  
 Condition, forecast or predict in-sample a dynestyx model over the horizon.
 
