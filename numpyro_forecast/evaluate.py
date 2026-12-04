@@ -968,7 +968,9 @@ def backtest(
         svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
         key_fit, key_post, key_pred = random.split(rng_key, 3)
         state = svi.run(key_fit, 1_000, train_covariates, train_data, progress_bar=False)
-        posterior = guide.sample_posterior(key_post, state.params, sample_shape=(num_samples,))
+        posterior = guide.sample_posterior(
+            key_post, state.params, train_covariates, train_data, sample_shape=(num_samples,)
+        )
         predictive = Predictive(model, posterior_samples=posterior, return_sites=["forecast"])
         return predictive(key_pred, full_covariates, train_data)["forecast"]
     ```
@@ -1616,7 +1618,9 @@ def backtest_vectorized(
         # NumPyro program, sampled by replaying it under its learned params on
         # the window's training data (the same args it was fitted with).
         if isinstance(svi.guide, AutoGuide):
-            posterior = svi.guide.sample_posterior(post_key, params, sample_shape=(num_samples,))
+            posterior = svi.guide.sample_posterior(
+                post_key, params, c, d, sample_shape=(num_samples,)
+            )
         else:
             posterior = Predictive(svi.guide, params=params, num_samples=num_samples)(
                 post_key, c, d

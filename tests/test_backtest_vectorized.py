@@ -19,12 +19,13 @@ import numpy as np
 import numpyro
 import numpyro.distributions as dist
 import pytest
-from conftest import poisson_counts, poisson_model, rw_model, svi_forecast_fn
+from conftest import level_model, poisson_counts, poisson_model, rw_model, svi_forecast_fn
 from jax import Array, random
 from jax.core import Tracer
 from numpyro import handlers
 from numpyro.infer import SVI, Trace_ELBO
 from numpyro.infer.autoguide import (
+    AutoDelta,
     AutoGuide,
     AutoGuideList,
     AutoIAFNormal,
@@ -49,7 +50,8 @@ from numpyro_forecast.evaluate import (
 from numpyro_forecast.exceptions import BacktestWindowError, VectorizedMetricError
 from numpyro_forecast.metrics import crps_empirical
 from numpyro_forecast.predictive import draw_posterior, forecast
-from numpyro_forecast.typing import Guide
+from numpyro_forecast.reparam import time_reparam
+from numpyro_forecast.typing import ForecastModel, Guide
 
 TRAIN, TEST = 30, 5
 
@@ -59,6 +61,34 @@ def _series(duration: int) -> tuple[Array, Array]:
     t = jnp.linspace(0.0, 6.0, duration)
     y = (jnp.sin(t) + 0.05 * random.normal(random.PRNGKey(0), (duration,)))[:, None]
     return y, jnp.zeros((duration, 0))
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        pytest.param(time_reparam(rw_model, "haar"), id="time-reparam"),
+        pytest.param(level_model, id="deterministic-site"),
+    ],
+)
+def test_autodelta_with_deterministic_sites(model: ForecastModel) -> None:
+    """AutoDelta backtests models whose posterior includes deterministic sites."""
+    data, covariates = _series(18)
+    result = backtest_vectorized(
+        random.PRNGKey(0),
+        lambda: model,
+        data,
+        covariates,
+        train_window=12,
+        test_window=3,
+        stride=3,
+        guide=AutoDelta(model),
+        num_steps=5,
+        num_samples=4,
+    )
+    assert result.t0.shape == (2,)
+    for values in result.metrics.values():
+        assert values.shape == (2,)
+        assert bool(jnp.all(jnp.isfinite(values)))
 
 
 def test_window_indices_match_loop_backtest() -> None:

@@ -217,6 +217,16 @@ def rw_model(covariates: Array, data: Array | None = None) -> None:
     rw_body(Horizon.from_data(covariates, data), covariates)
 
 
+def level_model(covariates: Array, data: Array | None = None) -> None:
+    """Random walk with an explicit deterministic level."""
+    h = Horizon.from_data(covariates, data)
+    scale = numpyro.sample("scale", dist.LogNormal(-1.0, 1.0))
+    drift = innovations(h, "drift", dist.Normal(0.0, scale))
+    level = jnp.cumsum(drift, axis=-2)
+    numpyro.deterministic("level", level)
+    predict(h, dist.Normal(0.0, 0.1), level)
+
+
 def rw_model_factory() -> ForecastModel:
     """A `~~numpyro_forecast.typing.ModelFactory` returning a fresh ``rw_model`` wrapper.
 
