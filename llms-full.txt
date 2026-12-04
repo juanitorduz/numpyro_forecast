@@ -3439,18 +3439,21 @@ duplication. The output contract is identical to
 `~~numpyro_forecast.predictive.draw_posterior()` and
 `pathfinder_samples()`: `~~numpyro_forecast.predictive.forecast()`
 and NumPyro's ``Predictive`` consume it unchanged. Chunking and device offload
-are delegated to the shared
-`~~numpyro_forecast.offload.draw_chunked()` driver, so the same
-memory-bounding contract applies.
+follow the contract of `~~numpyro_forecast.offload.draw_chunked()`. Chunked
+PSIS uses two passes around its one global resampling step, so memory stays
+bounded by one chunk plus one float per pool draw (see ``batch_size``).
 
 Resampling strategies
 ---------------------
 ``resample="psis"``
-    Pool the ``num_paths * num_samples`` fresh draws, score them under the
+    Pool the fresh draws from every path, score them under the
     model (``logp``) and under their own path's approximation (``logq``),
     Pareto-smooth the importance ratios, and resample ``num_samples`` of them
     with replacement. This is the textbook multipath Pathfinder estimator and
-    the most faithful one *when the importance weights behave*.
+    the most faithful one *when the importance weights behave*. Without
+    chunking the pool has ``num_paths * num_samples`` draws. With chunking it
+    has ``num_paths * num_chunks * batch_size`` draws, including the final
+    chunk's overdraw.
 ``resample="elbo"``
     Pick a whole path per draw, with probability ``softmax(fit.elbos)`` over
     the paths whose ELBO is finite (non-finite paths get zero weight, and an
@@ -3470,9 +3473,16 @@ of well-separated numbers) rather than individual draws.
 
 PRNG: within each chunk (the whole draw, when unchunked), the chunk key is
 split into a model-initialization stream (used only to rebuild the
-constraining transform), a per-path sampling stream, and a resampling-index
+constraining transform), a per-path sampling stream, and a path/index-choice
 stream. The split is the same in every mode, so ``resample="auto"`` produces
-bitwise the same draws as the explicit mode it resolves to.
+bitwise the same draws as the explicit mode it resolves to. Chunked PSIS uses
+the same chunk keys as `~~numpyro_forecast.offload.draw_chunked()` in both
+passes. Its one global index-choice key is ``fold_in(rng_key, num_chunks)``,
+separate from every chunk key. The PSIS step is global for every
+``batch_size``. The chunk size changes the PRNG layout and, through the
+final chunk's overdraw, the pool size. The second pass gathers the selected
+rows chunk by chunk and returns them in the random order of the index draw,
+as without chunking, not grouped by pool row.
 
 Parameters
 ----------
@@ -3489,7 +3499,12 @@ batch_size
     Optional chunk size for the drawing itself; see
     `~~numpyro_forecast.predictive.draw_posterior()` (the same
     memory/reproducibility contract applies). Note that each chunk draws
-    ``num_paths * batch_size`` samples internally.
+    ``num_paths * batch_size`` samples internally. In PSIS mode the global
+    pool includes the final chunk's overdraw. Peak memory holds one chunk
+    of draws, one log-ratio float per pool draw (the PSIS smoothing and
+    index draw run over that vector), and the selected rows, plus one more
+    copy of one site while the rows are put back in the order of the index
+    draw.
 device
     Where each chunk of draws is moved as soon as it is drawn; see
     `~~numpyro_forecast.predictive.draw_posterior()`, including
@@ -3521,12 +3536,10 @@ Warns
 -----
 UserWarning
     In PSIS mode, once per call, if the ``pareto_k`` recomputed on this
-    call's fresh draws exceeds ``0.7`` (with ``batch_size``, PSIS runs per
-    chunk and the warning reports the largest ``pareto_k`` and how many
-    chunks exceed the threshold). This is a separate diagnostic from
-    ``fit.pareto_k``, which is computed once over the pool stored at fit
-    time. Also if ``device="cpu"`` is requested and the JAX CPU backend is
-    not initialized, so the draws take the NumPy path of ``"host"`` instead.
+    call's fresh draws exceeds ``0.7``. This is a separate diagnostic from
+    ``fit.pareto_k``, which is computed once over the pool stored at fit time.
+    Also if ``device="cpu"`` is requested and the JAX CPU backend is not
+    initialized, so the draws take the NumPy path of ``"host"`` instead.
 
 state_space(h: numpyro_forecast.models.Horizon, name: str, y: jaxtyping.Float[Array, 'time obs'], dynamics: Any, *, controls: jaxtyping.Float[Array, 'duration control'] | None = None) -> numpyro_forecast.contrib.dynestyx.StateSpaceResult
 
