@@ -11,7 +11,7 @@ import re
 import warnings
 from collections import namedtuple
 from collections.abc import Callable
-from typing import cast
+from typing import Any, cast
 
 import jax
 import jax.numpy as jnp
@@ -304,6 +304,184 @@ _BUILTIN_KERNELS = {
     "nuts": lambda: BlackjaxNUTSKernel(mean_scale_model, num_adaptation_steps=50),
     "mclmc": lambda: BlackjaxMCLMCKernel(mean_scale_model, num_tuning_steps=100),
 }
+
+
+def _count_builds(kernel: Any, monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Record each call to a kernel's build method.
+
+    Parameters
+    ----------
+    kernel
+        BlackJAX kernel whose build calls to record.
+    monkeypatch
+        Pytest fixture used to install the counting wrapper.
+
+    Returns
+    -------
+    list[int]
+        One entry for each build call.
+    """
+    builds: list[int] = []
+    original_build = kernel._build
+
+    def counting_build(
+        rng_key: Array,
+        logdensity_fn: Any,
+        position: dict[str, Array],
+        num_warmup: int,
+    ) -> tuple[Any, Any]:
+        builds.append(1)
+        return original_build(rng_key, logdensity_fn, position, num_warmup)
+
+    monkeypatch.setattr(kernel, "_build", counting_build)
+    return builds
+
+
+@pytest.mark.parametrize("kernel_name", sorted(_BUILTIN_KERNELS))
+def test_blackjax_continuation_skips_builtin_build(
+    kernel_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A carried post-warmup state skips built-in adaptation and gives finite draws."""
+    kernel = _BUILTIN_KERNELS[kernel_name]()
+    builds = _count_builds(kernel, monkeypatch)
+    data = random.normal(random.PRNGKey(0), (20, 1))
+    mcmc = MCMC(kernel, num_warmup=0, num_samples=5, progress_bar=False)
+    mcmc.run(random.PRNGKey(1), _empty_covariates(20), data)
+    assert len(builds) == 1
+
+    mcmc.post_warmup_state = mcmc.last_state
+    mcmc.run(random.PRNGKey(2), _empty_covariates(20), data)
+    assert len(builds) == 1
+    for sample in mcmc.get_samples().values():
+        assert sample.shape == (5,)
+        assert bool(jnp.all(jnp.isfinite(sample)))
+
+
+def test_blackjax_continuation_skips_custom_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A carried post-warmup state skips the custom build function."""
+
+    def build_fn(
+        rng_key: Array,
+        logdensity_fn: Any,
+        position: dict[str, Array],
+        num_warmup: int,
+    ) -> tuple[_State, None]:
+        return _State(position=position), None
+
+    data = random.normal(random.PRNGKey(0), (20, 1))
+    kernel = BlackjaxCustomKernel(mean_model, build_fn=build_fn, step_fn=_identity_step_fn)
+    builds = _count_builds(kernel, monkeypatch)
+    mcmc = MCMC(
+        kernel,
+        num_warmup=0,
+        num_samples=5,
+        progress_bar=False,
+    )
+    mcmc.run(random.PRNGKey(1), _empty_covariates(20), data)
+    assert len(builds) == 1
+
+    mcmc.post_warmup_state = mcmc.last_state
+    mcmc.run(random.PRNGKey(2), _empty_covariates(20), data)
+    assert len(builds) == 1
+    samples = mcmc.get_samples()["mu"]
+    assert samples.shape == (5,)
+    assert bool(jnp.all(jnp.isfinite(samples)))
+
+
+@pytest.mark.parametrize("kernel_name", sorted(_BUILTIN_KERNELS))
+def test_blackjax_sequential_chain_continuation_skips_builds(
+    kernel_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A two-chain continuation keeps both carried states without new adaptation."""
+    kernel = _BUILTIN_KERNELS[kernel_name]()
+    builds = _count_builds(kernel, monkeypatch)
+    data = random.normal(random.PRNGKey(0), (20, 1))
+    mcmc = MCMC(
+        kernel,
+        num_warmup=0,
+        num_samples=5,
+        num_chains=2,
+        chain_method="sequential",
+        progress_bar=False,
+    )
+    mcmc.run(random.PRNGKey(1), _empty_covariates(20), data)
+    assert len(builds) == 2
+
+    mcmc.post_warmup_state = mcmc.last_state
+    mcmc.run(random.PRNGKey(2), _empty_covariates(20), data)
+    assert len(builds) == 2
+    samples = mcmc.get_samples(group_by_chain=True)["mu"]
+    assert samples.shape == (2, 5)
+    assert bool(jnp.all(jnp.isfinite(samples)))
+
+
+def test_blackjax_run_without_post_warmup_state_rebuilds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A new run without a carried state still performs adaptation again."""
+    kernel = _BUILTIN_KERNELS["nuts"]()
+    builds = _count_builds(kernel, monkeypatch)
+    data = random.normal(random.PRNGKey(0), (20, 1))
+    mcmc = MCMC(kernel, num_warmup=0, num_samples=5, progress_bar=False)
+    mcmc.run(random.PRNGKey(1), _empty_covariates(20), data)
+    mcmc.run(random.PRNGKey(2), _empty_covariates(20), data)
+    assert len(builds) == 2
+
+
+def test_blackjax_failed_init_leaves_sample_fn_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failed custom initialization remains eligible for initialization on retry."""
+    kernel = BlackjaxCustomKernel(
+        mean_model, build_fn=_malformed_build_fn, step_fn=_identity_step_fn
+    )
+    builds = _count_builds(kernel, monkeypatch)
+    data = random.normal(random.PRNGKey(0), (20, 1))
+    mcmc = MCMC(kernel, num_warmup=0, num_samples=5, progress_bar=False)
+    for expected_count, key in enumerate((random.PRNGKey(1), random.PRNGKey(2)), start=1):
+        with pytest.raises(TypeError, match="differ from the model"):
+            mcmc.run(key, _empty_covariates(20), data)
+        assert kernel._sample_fn is None
+        assert len(builds) == expected_count
+
+
+def test_blackjax_new_kernel_with_carried_state_builds_then_matches_continuation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A new kernel builds once but NumPyro continues from the carried state."""
+    data = random.normal(random.PRNGKey(0), (20, 1))
+    covariates = _empty_covariates(20)
+    kernel = _BUILTIN_KERNELS["nuts"]()
+    builds = _count_builds(kernel, monkeypatch)
+    mcmc = MCMC(
+        kernel,
+        num_warmup=0,
+        num_samples=5,
+        progress_bar=False,
+    )
+    mcmc.run(random.PRNGKey(1), covariates, data)
+    assert len(builds) == 1
+    carried_state = mcmc.last_state
+    mcmc.post_warmup_state = carried_state
+    mcmc.run(random.PRNGKey(2), covariates, data)
+    continued_samples = mcmc.get_samples()
+    assert len(builds) == 1
+
+    new_kernel = _BUILTIN_KERNELS["nuts"]()
+    new_builds = _count_builds(new_kernel, monkeypatch)
+    new_mcmc = MCMC(
+        new_kernel,
+        num_warmup=0,
+        num_samples=5,
+        progress_bar=False,
+    )
+    new_mcmc.post_warmup_state = carried_state
+    new_mcmc.run(random.PRNGKey(2), covariates, data)
+    assert len(new_builds) == 1
+    for name, draws in continued_samples.items():
+        np.testing.assert_allclose(draws, new_mcmc.get_samples()[name], rtol=1e-5)
 
 
 @pytest.mark.parametrize("kernel_name", sorted(_BUILTIN_KERNELS))

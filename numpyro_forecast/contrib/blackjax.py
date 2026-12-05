@@ -8,9 +8,13 @@ BlackJAX is an optional dependency (``pip install numpyro_forecast[blackjax]``,
 requiring ``blackjax>=1.6`` whose MCLMC tuning API this module targets) and is
 never imported at package import time: it is pulled in lazily, via
 `numpyro_forecast.optional.require()`, the first time a kernel is initialized. All three
-kernels run one blackjax step per NumPyro sampling step. Every ``mcmc.run`` calls
-`_BlackjaxKernel.init()` once per chain, which runs the adaptation, and the tuned
-parameters travel in the sampler state, so every run against one of these kernels must use
+kernels run one blackjax step per NumPyro sampling step. Every ``mcmc.run`` without
+a carried state calls `_BlackjaxKernel.init()` once per chain, which runs the
+adaptation. On a continuation from a carried state, the adaptation is skipped when the
+same kernel instance already ran `_BlackjaxKernel.init()`, for example in an earlier run
+or warmup of the same MCMC; a new kernel instance given a carried state still runs it
+once per chain, and NumPyro discards its result. The tuned parameters travel in the
+sampler state, so every run against one of these kernels must use
 ``chain_method="sequential"`` and ``num_warmup=0``: see the "Run configuration"
 section on `BlackjaxNUTSKernel`, `BlackjaxMCLMCKernel`, and
 `BlackjaxCustomKernel` for why, and `~~numpyro_forecast.exceptions.KernelConfigError`
@@ -144,6 +148,7 @@ class _BlackjaxKernel(MCMCKernel):
 
     def __init__(self, model: ForecastModel | None = None) -> None:
         self._model = model
+        self._sample_fn: Any = None
         self._postprocess_fn: Any = None
         self._potential_fn_gen: Any = None
 
@@ -299,6 +304,9 @@ class _BlackjaxKernel(MCMCKernel):
                 "closure over static configuration is fine)."
             )
             raise TypeError(msg)
+        # Without `_sample_fn`, MCMC calls init() again on every continuation from a
+        # carried state, reruns the adaptation, and discards its result.
+        self._sample_fn = self.sample
         return _BJState(position=built_position, inner=inner_state, params=params, rng_key=rng_key)
 
     def _logdensity_fn(
@@ -388,16 +396,20 @@ class BlackjaxNUTSKernel(_BlackjaxKernel):
     rejects a non-scalar key with a ``ValueError`` (pinned by the test suite).
     ``chain_method="parallel"`` is likewise unsupported: it is not exercised by this
     package and shares the same single-key assumption.
-    Each chain of a sequential run calls `_BlackjaxKernel.init()` and runs its own
-    adaptation. The tuned parameters are part of the sampler state and
+    Each chain of a sequential run without a carried state calls
+    `_BlackjaxKernel.init()` and runs its own adaptation. The tuned parameters are
+    part of the sampler state and
     `_BlackjaxKernel.sample()` builds the log density from the model arguments of
     the current run, so the chains are independent runs and a second ``mcmc.run``
-    on new data (also with ``jit_model_args=True``) samples the new posterior. A run
-    that continues from ``mcmc.post_warmup_state`` runs the adaptation again and
-    discards the result, and starts from the blackjax state of the earlier data,
-    which holds the log density of that data: on new data every proposal then loses
-    against that stale value and the chain freezes on one point, with no warning.
-    Leave ``post_warmup_state`` unset for a run on new data.
+    on new data (also with ``jit_model_args=True``) samples the new posterior. On
+    a continuation from a carried state, the adaptation is skipped when the same kernel
+    instance already ran ``init()``, for example in an earlier run or warmup of the same
+    MCMC. A continuation keeps the tuned parameters in the carried state. A new kernel
+    instance given a carried state still runs adaptation once per chain, and NumPyro
+    discards its result. The carried
+    blackjax state holds the log density of the earlier data: on new data every proposal
+    then loses against that stale value and the chain freezes on one point, with no
+    warning. Leave ``post_warmup_state`` unset for a run on new data.
     Also pass **``num_warmup=0``**: adaptation runs once inside `_BlackjaxKernel.init()`
     (via ``blackjax.window_adaptation``), so any NumPyro-driven warmup steps on top
     of that are simply discarded work, not additional tuning.
@@ -467,16 +479,20 @@ class BlackjaxMCLMCKernel(_BlackjaxKernel):
     rejects a non-scalar key with a ``ValueError`` (pinned by the test suite).
     ``chain_method="parallel"`` is likewise unsupported: it is not exercised by this
     package and shares the same single-key assumption.
-    Each chain of a sequential run calls `_BlackjaxKernel.init()` and runs its own
-    tuning. The tuned parameters are part of the sampler state and
+    Each chain of a sequential run without a carried state calls
+    `_BlackjaxKernel.init()` and runs its own tuning. The tuned parameters are part
+    of the sampler state and
     `_BlackjaxKernel.sample()` builds the log density from the model arguments of
     the current run, so the chains are independent runs and a second ``mcmc.run``
-    on new data (also with ``jit_model_args=True``) samples the new posterior. A run
-    that continues from ``mcmc.post_warmup_state`` runs the tuning again and discards
-    the result, and keeps the tuned parameters of the earlier run: on new data the
-    chain samples the new posterior with the step size, ``L`` and mass matrix tuned
-    on the old data, with no warning. Leave ``post_warmup_state`` unset for a run on
-    new data.
+    on new data (also with ``jit_model_args=True``) samples the new posterior. On a
+    continuation from a carried state, tuning is skipped when the same kernel instance
+    already ran ``init()``, for example in an earlier run or warmup of the same MCMC. A
+    continuation keeps the tuned parameters in the carried state. A new kernel instance
+    given a carried state still runs tuning once per chain, and NumPyro discards its
+    result. On new data the chain starts from
+    the blackjax state of the earlier data and samples the new posterior with the step
+    size, ``L`` and mass matrix tuned on the old data, with no warning. Leave
+    ``post_warmup_state`` unset for a run on new data.
     Also pass **``num_warmup=0``**: tuning runs once inside `_BlackjaxKernel.init()`
     (via ``blackjax.mclmc_find_L_and_step_size``), so any NumPyro-driven warmup steps
     on top of that are simply discarded work, not additional tuning.
@@ -604,16 +620,20 @@ class BlackjaxCustomKernel(_BlackjaxKernel):
     rejects a non-scalar key with a ``ValueError`` (pinned by the test suite).
     ``chain_method="parallel"`` is likewise unsupported: it is not exercised by this
     package and shares the same single-key assumption.
-    Each chain of a sequential run calls `_BlackjaxKernel.init()` and so ``build_fn``.
-    The ``params`` it returns are part of the sampler state and
+    Each chain of a sequential run without a carried state calls
+    `_BlackjaxKernel.init()` and so ``build_fn``. The ``params`` it returns are part
+    of the sampler state and
     `_BlackjaxKernel.sample()` builds the log density from the model arguments of
     the current run, so the chains are independent runs and a second ``mcmc.run`` on
-    new data (also with ``jit_model_args=True``) samples the new posterior. A run
-    that continues from ``mcmc.post_warmup_state`` calls ``build_fn`` again and
-    discards the result, and starts from the blackjax state and the ``params`` of the
-    earlier run, with no warning: on new data a sampler whose state holds the log
-    density of the old data (NUTS, for example) can freeze on one point. Leave
-    ``post_warmup_state`` unset for a run on new data.
+    new data (also with ``jit_model_args=True``) samples the new posterior. On a
+    continuation from a carried state, ``build_fn`` is skipped when the same kernel
+    instance already ran ``init()``, for example in an earlier run or warmup of the same
+    MCMC. A continuation keeps the ``params`` in the carried state. A new kernel instance
+    given a carried state still calls ``build_fn`` once per chain, and NumPyro discards
+    its result. The continuation starts from the
+    blackjax state of the earlier data, with no warning. On new data a sampler whose
+    state holds the log density of the old data (NUTS, for example) can freeze on one
+    point. Leave ``post_warmup_state`` unset for a run on new data.
     Also pass **``num_warmup=0``**: whatever adaptation ``build_fn`` performs runs
     once inside `_BlackjaxKernel.init()`, so any NumPyro-driven warmup steps
     on top of that are simply discarded work, not additional tuning.
