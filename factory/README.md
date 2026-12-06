@@ -6,9 +6,10 @@ The license text is in `factory/LICENSE`.
 
 - `factory/`
 - `.claude/skills/factory/`
-- the six factory agent files under each of `.claude/agents/` and
+- the nine factory agent files under each of `.claude/agents/` and
   `.omp/agents/`: `intake.md`, `spec-writer.md`, `builder.md`,
-  `reviewer-code.md`, `reviewer-modeling.md`, `reviewer-security.md`
+  `reviewer-code.md`, `reviewer-modeling.md`, `reviewer-security.md`,
+  `groomer.md`, `groom-reviewer.md`, `groom-consolidator.md`
 
 The rest of this repository keeps its own license.
 

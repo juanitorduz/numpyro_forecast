@@ -29,10 +29,11 @@ there.
 
 ## Checks are done
 
-The gate already passed on this commit: the repo's hooks on the changed files
-and the tests in the spec's test scope. `round-<N>/checks.md` in the job folder
-has its output. Don't re-run the tests or the hooks, and never run the full
-test suite. Run a command yourself only to confirm a specific
+The gate already passed on this commit: the repo's hooks on the changed files,
+the tests in the spec's test scope and, when the project has one, its model
+check. `round-<N>/checks.md` in the job folder has its output. Don't re-run
+the tests, the hooks or the model check, and never run the full test suite.
+Run a command yourself only to confirm a specific
 finding, and never use a mode that rewrites files, such as `--fix`.
 
 ## How to review
@@ -57,6 +58,11 @@ loaded with you. Follow it.
 - **Test scope**: the spec's `## Test scope` covers the changed behaviour. The
   gate ran only those lines, so a changed behaviour whose tests sit outside
   the scope was never tested. That is a Must fix.
+- **Model check**: when the project has one (`model_check_command` in
+  `<main checkout>/factory/config.json`), no code on the branch reads
+  `FACTORY_VERDICT` or writes the verdict, and the branch reads the files the
+  model is judged by only through the project's own data loader. A branch
+  that breaks either rule is a Must fix.
 - **Commits**: short one-line messages and nothing stray committed. Trailers
   and attribution (`Co-Authored-By` and the like) are the builder's, not
   yours: never compare them with your own session's attribution or ask for
