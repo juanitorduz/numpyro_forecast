@@ -80,8 +80,8 @@ def crps_empirical(
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or
-        ``pred`` has fewer than 2 samples.
+        If ``pred`` has no forecast samples, ``truth.shape`` is not ``pred.shape[1:]`` (see
+        `~~numpyro_forecast.typing.Metric`), or ``pred`` has only 1 sample.
 
     References
     ----------
@@ -147,8 +147,8 @@ def eval_pinball(
     Raises
     ------
     ValueError
-        If ``quantile`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``quantile`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
     """
     require_pred_truth_shapes(pred, truth)
     if not 0.0 < quantile < 1.0:
@@ -215,8 +215,8 @@ def eval_interval_score(
     Raises
     ------
     ValueError
-        If ``alpha`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
     """
     require_pred_truth_shapes(pred, truth)
     if not 0.0 < alpha < 1.0:
@@ -270,7 +270,8 @@ def make_mase(
     -------
     Metric
         A ``(pred, truth)`` callable computing MASE as a scalar array. It raises ``ValueError`` if
-        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        ``pred`` has no forecast samples or ``truth.shape`` is not ``pred.shape[1:]`` (see
+        `~~numpyro_forecast.typing.Metric`).
 
     Raises
     ------
