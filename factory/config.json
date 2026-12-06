@@ -15,6 +15,8 @@
   "code_patterns": ["*.py", "*.ipynb"],
   "python": "uv run python",
   "package": "numpyro_forecast",
+  "model_check_command": null,
+  "model_check_skip": [],
   "checks_timeout_seconds": 1200,
   "protected_paths": ["factory/*", ".claude/*", ".omp/*", ".github/*", ".pre-commit-config.yaml"],
   "prices_usd_per_mtok": {
