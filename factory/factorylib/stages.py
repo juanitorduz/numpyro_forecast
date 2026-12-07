@@ -34,6 +34,8 @@ TERMINAL = {"merged", "rejected"}
 # Any unfinished job can move to merged once a person has merged its PR on
 # GitHub, also mid-round, and to rejected through `job reject`.
 WAITING = {"needs-info", "needs-human"}
+# How many model checks a pull request body shows. A body has a size limit on GitHub.
+PR_CHECKS = 50
 
 type Note = tuple[str, int, str]  # a comment to post: "issue" or "pr", its number, the text
 
@@ -320,6 +322,10 @@ def role_reviewers(roles: Path, surfaces: list[str]) -> list[str]:
 def open_pr(s: Session, job: Job, changes: list[str]) -> None:
     """End the review rounds: write the decision, push the branch, open or update the draft PR.
 
+    The body of the pull request is ``pr.md``. When the project has a model
+    check, the checks the gate read in this round follow it, at most
+    `PR_CHECKS` of them, so the numbers a person reads come from the gate.
+
     Parameters
     ----------
     s : Session
@@ -345,6 +351,15 @@ def open_pr(s: Session, job: Job, changes: list[str]) -> None:
     git(s.run, job, "push", config["push_remote"], job["branch"])
     body = (f"{'Part of' if job['intake']['rescoped'] else 'Closes'} #{job['issue']}\n\n"
             f"{(d / 'pr.md').read_text().strip()}\n")
+    # Only with a command: without one the gate writes no such section, and the same heading
+    # in the log part of checks.md would be text that the branch printed.
+    if config.get("model_check_command"):
+        checks_md = s.store.round_dir(job) / "checks.md"
+        checks = (section(checks_md, "Model checks") or "").splitlines()
+        more = [f"- and {len(checks) - PR_CHECKS} more"] if len(checks) > PR_CHECKS else []
+        if checks:
+            body += (f"\n## Model checks (gate, commit {header(checks_md)['COMMIT'][:7]})\n\n"
+                     + "\n".join(checks[:PR_CHECKS] + more) + "\n")
     # Look before creating: a crash after `gh pr create` leaves a PR that job.json doesn't know.
     prs = s.github.open_prs(job["branch"])
     if prs:

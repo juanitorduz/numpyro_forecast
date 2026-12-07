@@ -75,8 +75,9 @@ gate in check mode:
 ```
 
 It runs the protected path check, the repo's hooks on the files you changed,
-and the project's test command on the spec's test scope. It prints
-`GATE: PASS` or `GATE: FAIL` and the last 40 log lines. It can run for
+the project's test command on the spec's test scope and, when the project has
+one, its model check. It prints `GATE: PASS` or `GATE: FAIL`, the last 40 log
+lines and one line per model check. It can run for
 minutes, so run it in the foreground, with
 the shell tool's `timeout` set to `checks_timeout_seconds` (in
 `<main checkout>/factory/config.json`) plus 120 seconds: milliseconds on Claude
@@ -87,6 +88,13 @@ Run it until it passes: the factory runs exactly this after you finish, and
 reviewers only start once it passes. When it fails because the tree is not
 clean, a hook rewrote the files it names. Read the changes, commit them, and
 run it again.
+
+A failed model check judges the model. Do not treat it as a bug to fix.
+Change the model for a reason you can state, never by trying variants until
+one passes. List every variant you scored in the Log of build.md, each with
+its checks. When the model the spec asks for fails a required check and no
+change you can give a reason for makes it pass, write `STATUS: BLOCKED` and
+give the checks under `## Blocked`. A person decides what comes next.
 
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result.
@@ -154,6 +162,9 @@ the pull request, so write it for the human who reads the PR.
   `## How it was tested`. Use the `pr` skill as the guide for evidence: the
   commands you ran and what they showed. Don't use its other headings.
 - No `Closes` line: the factory adds the issue link.
+- No model check numbers and no `## Model checks` heading: when the project
+  has a model check, the factory appends the gate's own checks to the pull
+  request.
 - Never write an @mention (an `@` followed by a user or team name). On GitHub
   it pings a person or starts a workflow.
 - No local paths: nothing under the job folder or the worktree's own path.

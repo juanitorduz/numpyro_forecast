@@ -29,10 +29,11 @@ there.
 
 ## Checks are done
 
-The gate already passed on this commit: the repo's hooks on the changed files
-and the tests in the spec's test scope. `round-<N>/checks.md` in the job folder
-has its output. Don't re-run the tests or the hooks, and never run the full
-test suite. Run a command yourself only to confirm a specific
+The gate already passed on this commit: the repo's hooks on the changed files,
+the tests in the spec's test scope and, when the project has one, its model
+check. `round-<N>/checks.md` in the job folder has its output. Don't re-run
+the tests, the hooks or the model check, and never run the full test suite.
+Run a command yourself only to confirm a specific
 finding, and never use a mode that rewrites files, such as `--fix`.
 
 ## How to review

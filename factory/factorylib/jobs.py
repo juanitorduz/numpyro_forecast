@@ -82,7 +82,8 @@ class JobStore:
         Raises
         ------
         Refused
-            If the job has no ``job.json``.
+            If the job has no ``job.json``, or its ``job.json`` does not carry
+            the folder's name as its id.
         """
         path = self.job_dir(job_id) / "job.json"
         if not path.exists():
@@ -90,7 +91,11 @@ class JobStore:
         if job_id not in self._locks:
             self._locks[job_id] = open(self.job_dir(job_id) / ".lock", "w")
             fcntl.flock(self._locks[job_id], fcntl.LOCK_EX)
-        return json.loads(path.read_text())
+        job = json.loads(path.read_text())
+        # Every command finds a job's folder by this id, and `prune` deletes it.
+        if job.get("id") != job_id:
+            raise Refused(f"{job_id}: job.json names the job {job.get('id')!r}")
+        return job
 
     def save(self, job: Job) -> None:
         """Write a job's ``job.json`` in one step.

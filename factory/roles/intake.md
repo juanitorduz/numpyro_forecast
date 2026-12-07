@@ -30,8 +30,11 @@ that, scoped so it can land as one small pull request.
   that is useful on its own, and say what you left out. If it is vague but the
   code makes the sensible reading obvious, accept that reading and say so.
   Accept only a scope whose tests run in minutes: the gate runs the tests the
-  spec names, never the full suite. Cut a scope that needs hours of sampling
-  down to a slice that a few test files cover.
+  spec names, never the full suite. Cut a scope that needs hours of model
+  fitting down to a slice that a few test files cover. When the project has a
+  model check (`model_check_command` in
+  `<main checkout>/factory/config.json`), it runs on every round under the
+  gate's one deadline, so it must finish in minutes too.
 - **NEEDS-INFO** when a decision only the author can make blocks the work, and
   the code doesn't answer it. Ask the fewest questions that unblock it, each
   answerable in a line.
@@ -46,11 +49,12 @@ For ACCEPT, rate:
 - **Risk**: `low` (contained change, easy to verify, nothing sensitive),
   `medium` (several files or behaviours, or shared code), `high` (data,
   money, auth, migrations, concurrency, or anything hard to undo).
-- **Surfaces**: `modeling` if the change touches a likelihood, prior,
-  transform, estimator, inference algorithm, diagnostic, causal claim or
-  identification argument, or the prose or notebook that explains one.
-  `security` if it touches auth, permissions, outside input reaching queries,
-  shells, file paths or deserialization, secrets, or payments. Both, or `none`.
+- **Surfaces**: `modeling` if the change touches a model's definition, a
+  transform, an estimator, the way a model is fitted, a diagnostic, a metric,
+  a causal claim or an identification argument, or the prose or notebook that
+  explains one. `security` if it touches auth, permissions, outside input
+  reaching queries, shells, file paths or deserialization, secrets, or
+  payments. Both, or `none`.
 
 ## Write intake.md
 
