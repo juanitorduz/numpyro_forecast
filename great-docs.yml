@@ -183,6 +183,9 @@ reference:
     contents:
       - typing.ForecastModel
       - typing.ForecastFn
+      - typing.FitFn
+      - typing.FitForecastFn
+      - typing.FitInSampleFn
       - typing.Guide
       - typing.InSampleFn
       - typing.Metric
@@ -302,7 +305,7 @@ skill:
     - need: "ArviZ DataTree with posterior, in-sample predictive, forecasts and observed data"
       use: "to_datatree(rng_key, model, posterior, data, covariates)"
     - need: "Rolling or expanding window backtest with scores per window"
-      use: "backtest(rng_key, model_fn, data, covariates, forecast_fn=...); backtest_vectorized for one vmapped SVI fit"
+      use: "backtest(rng_key, model_fn, data, covariates, forecast_fn=...); pass fit_fn=... and fit-taking predictive closures to share one fit between test and train scores; backtest_vectorized for one vmapped SVI fit"
     - need: "Better SVI or NUTS geometry for a random-walk level"
       use: "time_reparam(model, \"dct\") or time_reparam(model, \"haar\"), created once and reused"
     - need: "BlackJAX samplers or Pathfinder"

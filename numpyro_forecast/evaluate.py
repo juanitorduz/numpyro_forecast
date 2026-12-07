@@ -2,7 +2,7 @@
 
 This is the JAX/NumPyro port of ``pyro.contrib.forecast.evaluate``. Unlike Pyro
 there is no global parameter store, so each backtest window is a pure call into
-a user-supplied fit/forecast closure (see `~~numpyro_forecast.typing.ForecastFn`).
+user-supplied fitting and predictive closures (see `~~numpyro_forecast.typing.ForecastFn`).
 `backtest()` supports two windowing strategies, an
 ``"expanding"`` window (always trains from ``t0 = 0``) and a fixed-size
 ``"rolling"`` window (see `WindowType`), selected via ``window_type``.
@@ -32,6 +32,9 @@ from numpyro_forecast.offload import chunk_indices, float_view, leaf_view, oom_a
 from numpyro_forecast.optional import require
 from numpyro_forecast.typing import (
     Array,
+    FitFn,
+    FitForecastFn,
+    FitInSampleFn,
     ForecastFn,
     ForecastModel,
     Guide,
@@ -461,7 +464,10 @@ class BacktestResult:
     num_samples
         Number of forecast samples drawn.
     walltime
-        Wall-clock seconds for the window's timed ``forecast_fn`` call.
+        Wall-clock seconds for the window's timed ``forecast_fn`` call. When
+        ``backtest`` receives ``fit_fn``, this includes both ``fit_fn`` and
+        ``forecast_fn``. It never includes ``in_sample_fn``, transforms, or
+        metric scoring.
     metrics
         Mapping of metric name to value for the window.
     train_metrics
@@ -779,9 +785,13 @@ def _require_num_samples_for_metrics(num_samples: int, metrics: Mapping[str, Met
         raise ValueError(msg)
 
 
+_NO_SHARED_FIT = object()
+"""Sentinel for the legacy in-sample closure path, where no ``fit`` keyword is passed."""
+
+
 def _eval_train_window(
     rng_key: Array,
-    in_sample_fn: InSampleFn,
+    in_sample_fn: InSampleFn | FitInSampleFn,
     model: ForecastModel,
     train_data: Array,
     train_covariates: Array,
@@ -790,15 +800,27 @@ def _eval_train_window(
     batch_size: int | None,
     metrics: Mapping[str, Metric],
     transform: Callable[[Array, Array], tuple[Array, Array]] | None,
+    fit: Any = _NO_SHARED_FIT,
 ) -> dict[str, float]:
     """Score the in-sample posterior predictive over one training window.
 
-    A thin call into the user-supplied `~~numpyro_forecast.typing.InSampleFn`
-    closure, which owns fitting the model and drawing its in-sample predictive.
+    A thin call into the user-supplied in-sample closure, which either owns the
+    fit or receives the shared fitted state from `~~numpyro_forecast.typing.FitFn`.
     """
-    train_pred = in_sample_fn(
-        rng_key, model, train_data, train_covariates, num_samples, batch_size=batch_size
-    )
+    if fit is _NO_SHARED_FIT:
+        train_pred = cast("InSampleFn", in_sample_fn)(
+            rng_key, model, train_data, train_covariates, num_samples, batch_size=batch_size
+        )
+    else:
+        train_pred = cast("FitInSampleFn", in_sample_fn)(
+            rng_key,
+            model,
+            train_data,
+            train_covariates,
+            num_samples,
+            fit=fit,
+            batch_size=batch_size,
+        )
     train_truth = train_data
     if transform is not None:
         # A host forecast closure may return NumPy (no CPU backend); a transform
@@ -817,8 +839,8 @@ def _run_window(
     covariates: Array,
     model_fn: ModelFactory,
     shared_model: ForecastModel | None,
-    forecast_fn: ForecastFn,
-    in_sample_fn: InSampleFn | None,
+    forecast_fn: ForecastFn | FitForecastFn,
+    in_sample_fn: InSampleFn | FitInSampleFn | None,
     num_samples: int,
     batch_size: int | None,
     metrics: Mapping[str, Metric],
@@ -826,6 +848,7 @@ def _run_window(
     transform: Callable[[Array, Array], tuple[Array, Array]] | None,
     eval_train: bool,
     keep_predictions: bool,
+    fit_fn: FitFn | None = None,
 ) -> BacktestResult:
     """Fit, forecast, and score a single backtest window into a `BacktestResult`."""
     train_data, train_covariates, full_covariates, truth = _slice_window(
@@ -840,17 +863,37 @@ def _run_window(
     # train_key, and the split does not depend on eval_train, so enabling in-sample
     # scoring never changes the out-of-sample draws.
     forecast_key, train_key = random.split(rng_key)
-    pred, walltime = _timed(
-        lambda: forecast_fn(
+    if fit_fn is None:
+        pred, walltime = _timed(
+            lambda: cast("ForecastFn", forecast_fn)(
+                forecast_key,
+                model,
+                train_data,
+                train_covariates,
+                full_covariates,
+                num_samples,
+                batch_size=batch_size,
+            )
+        )
+        fit: Any = _NO_SHARED_FIT
+    else:
+        # Keep the two legacy split keys unchanged; fold in a new stream for fitting.
+        fit_key = random.fold_in(rng_key, 2)
+        start = perf_counter()
+        fit = fit_fn(fit_key, model, train_data, train_covariates)
+        jax.block_until_ready(fit)
+        pred = cast("FitForecastFn", forecast_fn)(
             forecast_key,
             model,
             train_data,
             train_covariates,
             full_covariates,
             num_samples,
+            fit=fit,
             batch_size=batch_size,
         )
-    )
+        jax.block_until_ready(pred)
+        walltime = perf_counter() - start
 
     if transform is not None:
         pred, truth = transform(cast("Array", pred), truth)
@@ -861,7 +904,7 @@ def _run_window(
         # before any window runs when eval_train=True and in_sample_fn is None.
         train_metrics = _eval_train_window(
             train_key,
-            cast("InSampleFn", in_sample_fn),
+            cast("InSampleFn | FitInSampleFn", in_sample_fn),
             model,
             train_data,
             train_covariates,
@@ -869,6 +912,7 @@ def _run_window(
             batch_size=batch_size,
             metrics=metrics,
             transform=transform,
+            fit=fit,
         )
 
     return BacktestResult(
@@ -889,8 +933,9 @@ def backtest(
     data: Array,
     covariates: Array,
     *,
-    forecast_fn: ForecastFn,
-    in_sample_fn: InSampleFn | None = None,
+    forecast_fn: ForecastFn | FitForecastFn,
+    in_sample_fn: InSampleFn | FitInSampleFn | None = None,
+    fit_fn: FitFn | None = None,
     metrics: Mapping[str, Metric] | None = None,
     per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None = None,
     transform: Callable[[Array, Array], tuple[Array, Array]] | None = None,
@@ -909,11 +954,14 @@ def backtest(
     """Backtest a forecasting model on a moving window of ``(train, test)`` data.
 
     Fitting and forecasting are delegated entirely to user-supplied closures
-    rather than an OOP forecaster: ``forecast_fn`` fits ``model`` on the
-    training window and forecasts the test horizon, and the optional
-    ``in_sample_fn`` fits and scores the in-sample fit. Both closures own their
-    own inference backend (SVI, MCMC, or anything else), so ``backtest`` itself
-    has no dependency on how a model is fit.
+    rather than an OOP forecaster. By default, ``forecast_fn`` and the optional
+    ``in_sample_fn`` may each fit ``model`` themselves, preserving the original
+    API. When ``fit_fn`` is set, it runs once per window and its return value is
+    passed unchanged to both predictive closures as the keyword-only ``fit``
+    argument. The shared-fit mode gives both scores the same fitted state and
+    avoids a second fit when ``eval_train=True``. The closures own their
+    inference backend (SVI, MCMC, or anything else), so ``backtest`` itself has
+    no dependency on how a model is fit.
 
     ``forecast_fn`` has the call signature (see
     `~~numpyro_forecast.typing.ForecastFn`):
@@ -934,6 +982,31 @@ def backtest(
     in_sample_fn(
         rng_key, model, train_data, train_covariates, num_samples, *, batch_size=None,
     ) -> draws  # shape (num_samples, *batch, t1 - t0, obs)
+    ```
+
+    With a shared fit, the closures instead have these signatures (see
+    `~~numpyro_forecast.typing.FitFn`, `~~numpyro_forecast.typing.FitForecastFn`,
+    and `~~numpyro_forecast.typing.FitInSampleFn`):
+
+    ```python
+    fit_fn(rng_key, model, train_data, train_covariates) -> fit
+    forecast_fn(..., num_samples, *, fit, batch_size=None) -> draws
+    in_sample_fn(..., num_samples, *, fit, batch_size=None) -> draws
+    ```
+
+    For example, a posterior dictionary can be fitted once and reused:
+
+    ```python
+    results = backtest(
+        rng_key,
+        model_fn,
+        data,
+        covariates,
+        fit_fn=fit_fn,
+        forecast_fn=forecast_from_fit,
+        in_sample_fn=in_sample_from_fit,
+        eval_train=True,
+    )
     ```
 
     ``batch_size`` is forwarded unchanged into both closures so a chunked
@@ -983,7 +1056,10 @@ def backtest(
         splits it once, ``forecast_key, train_key = random.split(rng_key)``:
         ``forecast_fn`` receives ``forecast_key`` and ``in_sample_fn`` receives
         ``train_key``. The split does not depend on ``eval_train``, so turning
-        in-sample scoring on does not change the out-of-sample draws.
+        in-sample scoring on does not change the out-of-sample draws. In
+        shared-fit mode, ``fit_fn`` receives ``random.fold_in(rng_key, 2)``;
+        deriving this key separately leaves both existing closure keys
+        bit-identical to the original path.
     model_fn
         Factory returning a fresh `~~numpyro_forecast.typing.ForecastModel` per window.
     data
@@ -991,15 +1067,23 @@ def backtest(
     covariates
         Covariates with time at axis ``-2`` (same duration as ``data``).
     forecast_fn
-        Closure that fits ``model`` on the training window and forecasts the
-        test horizon (see `~~numpyro_forecast.typing.ForecastFn` and the
-        contract above).
+        Closure that forecasts the test horizon and may fit ``model`` on the
+        training window (see `~~numpyro_forecast.typing.ForecastFn` and the
+        contract above). When ``fit_fn`` is set, it must instead follow
+        `~~numpyro_forecast.typing.FitForecastFn` and accept ``fit``.
     in_sample_fn
-        Optional closure that fits ``model`` on the training window and scores
-        its in-sample fit (see `~~numpyro_forecast.typing.InSampleFn` and
-        the contract above). Required when ``eval_train=True``. It receives
-        its own child of ``rng_key`` (see ``rng_key``), never a key that
+        Optional closure that draws the in-sample predictive and may fit
+        ``model`` (see `~~numpyro_forecast.typing.InSampleFn` and the contract
+        above). Required when ``eval_train=True``. When ``fit_fn`` is set, it
+        must instead follow `~~numpyro_forecast.typing.FitInSampleFn` and
+        accept the same ``fit`` object as ``forecast_fn``. It receives its own
+        child of ``rng_key`` (see ``rng_key``), never a key that
         ``forecast_fn`` can derive from its own.
+    fit_fn
+        Optional closure that fits ``model`` once per training window and
+        returns any fitted state (see `~~numpyro_forecast.typing.FitFn`). Its
+        result is passed by identity to ``forecast_fn`` and, when
+        ``eval_train=True``, ``in_sample_fn``.
     metrics
         Mapping of metric name to function; defaults to `DEFAULT_METRICS`.
         Each function takes ``(pred, truth)`` and returns a scalar array (see
@@ -1076,6 +1160,11 @@ def backtest(
         so does an SVI fit; for a single fused fit and forecast over all
         windows use `backtest_vectorized()`. Kept for API stability: it only
         matters for a ``model_fn`` that is expensive or stateful.
+
+    ``BacktestResult.walltime`` covers only ``forecast_fn`` in the original
+    two-closure mode. In shared-fit mode it covers ``fit_fn`` plus
+    ``forecast_fn``. It excludes ``in_sample_fn``, transforms, and metric
+    scoring in both modes.
 
     Returns
     -------
@@ -1155,6 +1244,7 @@ def backtest(
                 shared_model=shared_model,
                 forecast_fn=forecast_fn,
                 in_sample_fn=in_sample_fn,
+                fit_fn=fit_fn,
                 num_samples=num_samples,
                 batch_size=batch_size,
                 metrics=metrics,

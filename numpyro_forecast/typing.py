@@ -5,7 +5,7 @@ Keeping these in a dependency-free module avoids import cycles between
 """
 
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import jax
 import numpy as np
@@ -181,7 +181,7 @@ class Guide(Protocol):
 
 @runtime_checkable
 class ForecastFn(Protocol):
-    """A closure that fits a model on a training window and forecasts its test horizon.
+    """A closure that forecasts a model's test horizon and may fit the model first.
 
     Called by `~~numpyro_forecast.evaluate.backtest()` positionally, with
     ``full_covariates`` spanning the *full* window (train followed by test, i.e.
@@ -213,12 +213,64 @@ class ForecastFn(Protocol):
         *,
         batch_size: int | None = None,
     ) -> Array | np.ndarray:
-        """Fit on the training window and return forecast draws for the test window."""
+        """Return forecast draws for the test window, fitting the model if needed."""
+
+
+@runtime_checkable
+class FitFn(Protocol):
+    """A closure that fits a model on one backtest training window.
+
+    Called once per window by `~~numpyro_forecast.evaluate.backtest()` when its
+    ``fit_fn`` argument is set. The returned object is passed unchanged as the
+    keyword-only ``fit`` argument of `FitForecastFn` and, when
+    ``eval_train=True``, `FitInSampleFn`. It may be any fitted state, such as a
+    posterior sample dictionary, an SVI result, or an MCMC object. The
+    parameters are positional-only so a closure keeps its own parameter names.
+    At runtime the beartype hook only checks that the value is callable
+    (Python protocols never inspect signatures); ``ty`` checks the signature
+    structurally at the ``backtest`` call site.
+    """
+
+    def __call__(
+        self,
+        rng_key: Array,
+        model: ForecastModel,
+        train_data: Array,
+        train_covariates: Array,
+        /,
+    ) -> Any:
+        """Fit on the training window and return the fitted state."""
+
+
+@runtime_checkable
+class FitForecastFn(Protocol):
+    """A closure that forecasts a test horizon from a shared fitted state.
+
+    This is the shared-fit counterpart of `ForecastFn`. It receives the object
+    returned by `FitFn` as the keyword-only ``fit`` argument; all other
+    arguments, return shapes, host-offload behavior, and ``batch_size``
+    forwarding follow the `ForecastFn` contract.
+    """
+
+    def __call__(
+        self,
+        rng_key: Array,
+        model: ForecastModel,
+        train_data: Array,
+        train_covariates: Array,
+        full_covariates: Array,
+        num_samples: int,
+        /,
+        *,
+        fit: Any,
+        batch_size: int | None = None,
+    ) -> Array | np.ndarray:
+        """Return forecast draws for the test window from ``fit``."""
 
 
 @runtime_checkable
 class InSampleFn(Protocol):
-    """A closure that fits a model on a training window and scores its in-sample fit.
+    """A closure that draws in-sample predictions and may fit the model first.
 
     Called by `~~numpyro_forecast.evaluate.backtest()` (only when
     ``eval_train=True``) positionally. Returns in-sample posterior-predictive
@@ -238,4 +290,29 @@ class InSampleFn(Protocol):
         *,
         batch_size: int | None = None,
     ) -> Array | np.ndarray:
-        """Fit on the training window and return in-sample predictive draws."""
+        """Return in-sample predictive draws, fitting the model if needed."""
+
+
+@runtime_checkable
+class FitInSampleFn(Protocol):
+    """A closure that draws in-sample predictions from a shared fitted state.
+
+    This is the shared-fit counterpart of `InSampleFn`. It receives the same
+    object as `FitForecastFn` through the keyword-only ``fit`` argument; all
+    other arguments, return shapes, host-offload behavior, and ``batch_size``
+    forwarding follow the `InSampleFn` contract.
+    """
+
+    def __call__(
+        self,
+        rng_key: Array,
+        model: ForecastModel,
+        train_data: Array,
+        train_covariates: Array,
+        num_samples: int,
+        /,
+        *,
+        fit: Any,
+        batch_size: int | None = None,
+    ) -> Array | np.ndarray:
+        """Return in-sample predictive draws from ``fit``."""
