@@ -69,7 +69,7 @@ dev = [
     "scikit-learn>=1.6",
 ]
 docs = [
-    "great-docs==0.17.0",
+    "great-docs==0.18.0",
     "numpyro_forecast[dynestyx]",
 ]
 # dynestyx is pre-1.0 and changes its handler semantics between minor releases (0.8.0
