@@ -1,20 +1,17 @@
 # API Reference
 
-
 ## Model building blocks
 
-
 Plain model functions that register the train/forecast sites for you.
-
 
 [models.Horizon](models.Horizon.md#numpyro_forecast.models.Horizon)  
 The train/forecast split for a single model call.
 
 [models.Transition](models.Transition.md#numpyro_forecast.models.Transition)  
-`(carry, x_t) -> dist_t`: the distribution of the next latent given the carry.
+`(carry, x_t) -> dist_t`: the distribution of the next latent given the carry. The wrapper owns the sample statement; see [Advance](../reference/models.Advance.md#numpyro_forecast.models.Advance) for the carry update.
 
 [models.Advance](models.Advance.md#numpyro_forecast.models.Advance)  
-`(carry, z_t, x_t) -> carry`: the next carry from the current carry, the
+`(carry, z_t, x_t) -> carry`: the next carry from the current carry, the *sampled* latent `z_t` and the exogenous row. Omit it when the carry is the latent itself (the AR(1) case); a lag window keeps the last `p` samples.
 
 [models.innovations()](models.innovations.md#numpyro_forecast.models.innovations)  
 Sample conditionally iid per-step innovations over the full horizon.
@@ -26,23 +23,20 @@ Sample a Markov (state-space) latent over the full horizon.
 Run a single-source-of-error recursion over the full horizon.
 
 [models.SSOEMean](models.SSOEMean.md#numpyro_forecast.models.SSOEMean)  
-`(carry, x_t) -> mu_t`: the one-step-ahead mean of the current row, shape
+`(carry, x_t) -> mu_t`: the one-step-ahead mean of the current row, shape `(*batch, obs)` (a scalar state emits `mu[None]`). [ssoe()](../reference/models.ssoe.md#numpyro_forecast.models.ssoe) owns the error site: [mean](../reference/numpyro_forecast.typing.Array.mean.md) must not call `numpyro.sample` (that is [markov_series()](../reference/models.markov_series.md#numpyro_forecast.models.markov_series)).
 
 [models.SSOEUpdate](models.SSOEUpdate.md#numpyro_forecast.models.SSOEUpdate)  
-`(carry, y_t, eps_t, x_t) -> carry`: the next carry from the row's value and
+`(carry, y_t, eps_t, x_t) -> carry`: the next carry from the row's value and error. In-sample `eps_t = y_t - mu_t`; over the horizon `eps_t` is the drawn error and `y_t = mu_t + eps_t`. An update that needs the mean calls `mean(carry, x_t)` again (bit-identical, computed once by XLA) rather than reconstructing it as `y_t - eps_t`, which can differ by an ulp. Must preserve the carry's tree structure, shapes and dtypes. Like [mean](../reference/numpyro_forecast.typing.Array.mean.md), it must not call `numpyro.sample`.
 
 [models.SSOEResult](models.SSOEResult.md#numpyro_forecast.models.SSOEResult)  
-The means and sampled future values produced by `ssoe()`.
+The means and sampled future values produced by [ssoe()](../reference/models.ssoe.md#numpyro_forecast.models.ssoe).
 
 [models.predict()](models.predict.md#numpyro_forecast.models.predict)  
 Register the observation and forecast sites for the model.
 
-
 ## Names
 
-
 The site, plate, dimension, variable and group names the package creates in one module and reads in another, as plain `str` constants.
-
 
 [names.Site](names.Site.md#numpyro_forecast.names.Site)  
 NumPyro site names the building blocks register and the drivers read.
@@ -51,19 +45,19 @@ NumPyro site names the building blocks register and the drivers read.
 Names of the plates the building blocks open.
 
 [names.Dim](names.Dim.md#numpyro_forecast.names.Dim)  
-xarray dimension names of the trees `~~numpyro_forecast.convert.to_datatree()` writes.
+xarray dimension names of the trees [to_datatree()](../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) writes.
 
 [names.Var](names.Var.md#numpyro_forecast.names.Var)  
-Variables of the trees `~~numpyro_forecast.convert.to_datatree()` writes.
+Variables of the trees [to_datatree()](../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) writes.
 
 [names.Group](names.Group.md#numpyro_forecast.names.Group)  
-DataTree groups that `~~numpyro_forecast.convert.to_datatree()` writes.
+DataTree groups that [to_datatree()](../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) writes.
 
 [names.future_site()](names.future_site.md#numpyro_forecast.names.future_site)  
 Return the name of the forecast-horizon site of the in-sample site `name`.
 
 [names.FUTURE_SUFFIX](names.FUTURE_SUFFIX.md#numpyro_forecast.names.FUTURE_SUFFIX)  
-Suffix of a forecast-horizon site, see `future_site()`.
+Suffix of a forecast-horizon site, see [future_site()](../reference/names.future_site.md#numpyro_forecast.names.future_site).
 
 [names.SAMPLE_DIMS](names.SAMPLE_DIMS.md#numpyro_forecast.names.SAMPLE_DIMS)  
 The ArviZ sample dimensions shared by the posterior groups (stored in `tree.attrs`).
@@ -75,20 +69,17 @@ Default names of the trailing `(time, obs)` axes of every stored `obs` variable.
 Default dimension names for the stored covariates (the 2-D layout).
 
 [names.RESERVED_PREDICTION_GROUPS](names.RESERVED_PREDICTION_GROUPS.md#numpyro_forecast.names.RESERVED_PREDICTION_GROUPS)  
-The groups `predictions_to_datatree()` always writes, so its `group` cannot name them.
-
+The groups [predictions_to_datatree()](../reference/convert.predictions_to_datatree.md#numpyro_forecast.convert.predictions_to_datatree) always writes, so its `group` cannot name them.
 
 ## Vector autoregression
 
-
-VAR components that compose with `ssoe` and `markov_series`: conditional mean, step factory, companion matrix, impulse responses.
-
+VAR components that compose with [ssoe](../reference/models.ssoe.md#numpyro_forecast.models.ssoe) and [markov_series](../reference/models.markov_series.md#numpyro_forecast.models.markov_series): conditional mean, step factory, companion matrix, impulse responses.
 
 [var.var_mean()](var.var_mean.md#numpyro_forecast.var.var_mean)  
 Compute the VAR conditional mean of the next row from a lag window.
 
 [var.var_step()](var.var_step.md#numpyro_forecast.var.var_step)  
-Build the `~~numpyro_forecast.models.ssoe()` mean and update of a VAR.
+Build the [ssoe()](../reference/models.ssoe.md#numpyro_forecast.models.ssoe) mean and update of a VAR.
 
 [var.companion_matrix()](var.companion_matrix.md#numpyro_forecast.var.companion_matrix)  
 Stack the VAR coefficients into the companion form of a VAR(1).
@@ -96,22 +87,16 @@ Stack the VAR coefficients into the companion form of a VAR(1).
 [var.impulse_response()](var.impulse_response.md#numpyro_forecast.var.impulse_response)  
 Compute the impulse responses (moving-average coefficients) of a VAR.
 
-
 ## Priors
 
-
 Shrinkage prior moments for coefficient arrays.
-
 
 [priors.minnesota_prior()](priors.minnesota_prior.md#numpyro_forecast.priors.minnesota_prior)  
 Return the Minnesota (Litterman) prior moments for VAR coefficients.
 
-
 ## Distribution surgery
 
-
 Time-axis operations on observation distributions, extensible via singledispatch.
-
 
 [surgery.shift_loc()](surgery.shift_loc.md#numpyro_forecast.surgery.shift_loc)  
 Shift the location parameter of a noise distribution by `loc`.
@@ -125,25 +110,19 @@ Condition a `(t+f)`-length distribution on a `t`-length data prefix.
 [surgery.register_elementwise()](surgery.register_elementwise.md#numpyro_forecast.surgery.register_elementwise)  
 Declare a distribution family elementwise (usable as a decorator).
 
-
 ## Reparameterization
 
-
-Time-axis reparameterization of in-sample latents (Haar / DCT), after Pyro's `time_reparam`.
-
+Time-axis reparameterization of in-sample latents (Haar / DCT), after Pyro's [time_reparam](../reference/reparam.time_reparam.md#numpyro_forecast.reparam.time_reparam).
 
 [reparam.time_reparam()](reparam.time_reparam.md#numpyro_forecast.reparam.time_reparam)  
 Reparameterize every in-sample time latent of `model` along the time axis.
 
 [reparam.TimeTransform](reparam.TimeTransform.md#numpyro_forecast.reparam.TimeTransform)  
-The time-axis transform applied by `time_reparam()`: `"haar"` or `"dct"`.
-
+The time-axis transform applied by [time_reparam()](../reference/reparam.time_reparam.md#numpyro_forecast.reparam.time_reparam): `"haar"` or `"dct"`.
 
 ## Producing draws
 
-
 Drawing posterior samples and generating forecasts and in-sample predictions.
-
 
 [predictive.draw_posterior()](predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior)  
 Draw `num_samples` posterior samples of the latent sites from a fitted guide.
@@ -154,12 +133,9 @@ Sample forecasts for the steps in `[t, duration)` from a posterior.
 [predictive.predict_in_sample()](predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample)  
 Sample the in-sample posterior predictive of the `obs` site.
 
-
 ## Backtesting & evaluation
 
-
 Rolling-window backtesting and forecast metrics.
-
 
 [evaluate.backtest()](evaluate.backtest.md#numpyro_forecast.evaluate.backtest)  
 Backtest a forecasting model on a moving window of `(train, test)` data.
@@ -168,16 +144,16 @@ Backtest a forecasting model on a moving window of `(train, test)` data.
 Rolling-window backtest with all windows fitted in one vmapped SVI run.
 
 [evaluate.BacktestResult](evaluate.BacktestResult.md#numpyro_forecast.evaluate.BacktestResult)  
-Per-window result of a `backtest()` run.
+Per-window result of a [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) run.
 
 [evaluate.VectorizedBacktestResult](evaluate.VectorizedBacktestResult.md#numpyro_forecast.evaluate.VectorizedBacktestResult)  
-Result of a `backtest_vectorized()` run (all windows at once).
+Result of a [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized) run (all windows at once).
 
 [evaluate.WindowType](evaluate.WindowType.md#numpyro_forecast.evaluate.WindowType)  
 Backtest windowing strategy: an expanding (`t0=0`) or fixed-size rolling window.
 
 [evaluate.DEFAULT_METRICS](evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS)  
-Default metrics used by `backtest()` and `backtest_vectorized()`.
+Default metrics used by [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) and [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized).
 
 [evaluate.evaluate_forecast()](evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast)  
 Evaluate forecast samples against ground truth for several metrics at once.
@@ -209,12 +185,9 @@ Mean Winkler interval score for the central `alpha` prediction interval.
 [metrics.make_mase()](metrics.make_mase.md#numpyro_forecast.metrics.make_mase)  
 Build a Mean Absolute Scaled Error metric scaled by `train_data`.
 
-
 ## ArviZ export
 
-
 Convert posteriors into ArviZ-schema xarray DataTrees for diagnostics and plotting.
-
 
 [convert.to_datatree()](convert.to_datatree.md#numpyro_forecast.convert.to_datatree)  
 Convert an already-drawn posterior into an ArviZ-schema `xarray.DataTree`.
@@ -225,12 +198,9 @@ Attach out-of-sample forecast groups to a copy of `tree`.
 [convert.predictions_to_datatree()](convert.predictions_to_datatree.md#numpyro_forecast.convert.predictions_to_datatree)  
 Pack prediction draws into a DataTree laid out for per-series `plot_lm` faceting.
 
-
 ## Extensions (contrib)
 
-
 Optional backends behind pyproject extras (the backend library loads only on first use).
-
 
 [contrib.blackjax.BlackjaxNUTSKernel](contrib.blackjax.BlackjaxNUTSKernel.md#numpyro_forecast.contrib.blackjax.BlackjaxNUTSKernel)  
 BlackJAX NUTS with Stan-style window adaptation.
@@ -260,13 +230,13 @@ Fit a forecasting model with multi-path BlackJAX Pathfinder and PSIS resampling.
 Draw `num_samples` posterior samples from a fitted multipath Pathfinder fit.
 
 [contrib.blackjax.Resample](contrib.blackjax.Resample.md#numpyro_forecast.contrib.blackjax.Resample)  
-Resampling strategy of `multipathfinder_samples()`: `"auto"`, `"psis"` or `"elbo"`.
+Resampling strategy of [multipathfinder_samples()](../reference/contrib.blackjax.multipathfinder_samples.md#numpyro_forecast.contrib.blackjax.multipathfinder_samples): `"auto"`, `"psis"` or `"elbo"`.
 
 [contrib.dynestyx.state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space)  
 Condition, forecast or predict in-sample a dynestyx model over the horizon.
 
 [contrib.dynestyx.StateSpaceResult](contrib.dynestyx.StateSpaceResult.md#numpyro_forecast.contrib.dynestyx.StateSpaceResult)  
-Latent state draws of one `state_space()` call, `None` outside their mode.
+Latent state draws of one [state_space()](../reference/contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) call, `None` outside their mode.
 
 [contrib.dynestyx.end_state()](contrib.dynestyx.end_state.md#numpyro_forecast.contrib.dynestyx.end_state)  
 Take the filtered state at the last step as the start of the next window.
@@ -274,12 +244,9 @@ Take the filtered state at the last step as the start of the next window.
 [contrib.dynestyx.start_state()](contrib.dynestyx.start_state.md#numpyro_forecast.contrib.dynestyx.start_state)  
 Read the filtered state at the end of the earlier window inside a model.
 
-
 ## Typing
 
-
 Public type contracts.
-
 
 [typing.ForecastModel](typing.ForecastModel.md#numpyro_forecast.typing.ForecastModel)  
 A NumPyro forecasting model: a callable `(covariates, data=None) -> None`.
@@ -288,7 +255,7 @@ A NumPyro forecasting model: a callable `(covariates, data=None) -> None`.
 A closure that fits a model on a training window and forecasts its test horizon.
 
 [typing.Guide](typing.Guide.md#numpyro_forecast.typing.Guide)  
-A NumPyro guide for a `ForecastModel`: a callable with the model's signature.
+A NumPyro guide for a [ForecastModel](../reference/typing.ForecastModel.md#numpyro_forecast.typing.ForecastModel): a callable with the model's signature.
 
 [typing.InSampleFn](typing.InSampleFn.md#numpyro_forecast.typing.InSampleFn)  
 A closure that fits a model on a training window and scores its in-sample fit.
@@ -297,7 +264,7 @@ A closure that fits a model on a training window and scores its in-sample fit.
 A metric maps `(pred, truth)` forecast samples and ground truth to a scalar array.
 
 [typing.ModelFactory](typing.ModelFactory.md#numpyro_forecast.typing.ModelFactory)  
-A zero-argument callable returning a fresh `ForecastModel` instance.
+A zero-argument callable returning a fresh [ForecastModel](../reference/typing.ForecastModel.md#numpyro_forecast.typing.ForecastModel) instance.
 
 [typing.Array](typing.Array.md#numpyro_forecast.typing.Array)  
 A JAX array (alias of `jax.Array`).
@@ -314,12 +281,9 @@ A blackjax sampler build function `(rng_key, logdensity_fn, position, num_warmup
 [typing.BlackjaxStepFn](typing.BlackjaxStepFn.md#numpyro_forecast.typing.BlackjaxStepFn)  
 A blackjax step function `(rng_key, inner_state, logdensity_fn, params)`.
 
-
 ## Autocorrelation
 
-
 Batched autocorrelation and partial autocorrelation diagnostics.
-
 
 [acf.acf()](acf.acf.md#numpyro_forecast.acf.acf)  
 Compute the empirical autocorrelation function up to `max_lag`.
@@ -327,12 +291,9 @@ Compute the empirical autocorrelation function up to `max_lag`.
 [acf.pacf()](acf.pacf.md#numpyro_forecast.acf.pacf)  
 Compute the empirical partial autocorrelation function up to `max_lag`.
 
-
 ## Seasonal features
 
-
 Fourier design matrices and seasonal tiling.
-
 
 [features.fourier_features()](features.fourier_features.md#numpyro_forecast.features.fourier_features)  
 Build a Fourier seasonality design matrix.
@@ -340,12 +301,9 @@ Build a Fourier seasonality design matrix.
 [features.periodic_repeat()](features.periodic_repeat.md#numpyro_forecast.features.periodic_repeat)  
 Tile a seasonal pattern to cover `duration` time steps.
 
-
 ## Array helpers
 
-
 Time-axis array shaping for the train/forecast split.
-
 
 [arrays.zero_data_like()](arrays.zero_data_like.md#numpyro_forecast.arrays.zero_data_like)  
 Return zeros shaped like `data` but extended to the covariate duration.
@@ -356,12 +314,9 @@ Concatenate in-sample and forecast-horizon arrays along the time axis.
 [arrays.pad_future()](arrays.pad_future.md#numpyro_forecast.arrays.pad_future)  
 Append `future` rows filled with `value` along the time axis.
 
-
 ## Datasets
 
-
 Example datasets used in the tutorials.
-
 
 [datasets.load_bart_weekly()](datasets.load_bart_weekly.md#numpyro_forecast.datasets.load_bart_weekly)  
 Load total weekly BART ridership (log scale) for the univariate example.
@@ -387,22 +342,16 @@ Load quarterly US inflation for CPI, core CPI, PCE and core PCE.
 [datasets.USInflation](datasets.USInflation.md#numpyro_forecast.datasets.USInflation)  
 Quarterly US inflation for four price measures.
 
-
 ## Optional dependencies
 
-
 Lazy imports behind pyproject extras.
-
 
 [optional.require()](optional.require.md#numpyro_forecast.optional.require)  
 Import an optional dependency, or raise a targeted `ImportError`.
 
-
 ## Exceptions
 
-
 Package exception hierarchy raised at validation boundaries.
-
 
 [exceptions.NumpyroForecastError](exceptions.NumpyroForecastError.md#numpyro_forecast.exceptions.NumpyroForecastError)  
 Base class for all deliberate `numpyro_forecast` errors.

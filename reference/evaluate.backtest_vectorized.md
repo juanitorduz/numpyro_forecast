@@ -1,10 +1,10 @@
-## evaluate.backtest_vectorized()
-
+# evaluate.backtest_vectorized()
 
 Rolling-window backtest with all windows fitted in one vmapped SVI run.
 
-
 Usage
+
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1382-L1674)
 
 ``` python
 evaluate.backtest_vectorized(
@@ -21,26 +21,23 @@ evaluate.backtest_vectorized(
     num_steps=1001,
     num_samples=100,
     metrics=None,
-    keep_predictions=False
+    keep_predictions=False,
 )
 ```
 
+Estimator-equivalent to [backtest()](../reference/evaluate.backtest.md) with rolling windows and a fresh guide fitted on each window; it differs only in PRNG stream layout and float reduction order, so the equivalence is statistical, not bitwise. Model, guide, and SVI compile once regardless of the number of windows, giving order-of-magnitude wall-clock wins for tens of windows on small models.
 
-Estimator-equivalent to [backtest()](evaluate.backtest.md#numpyro_forecast.evaluate.backtest) with rolling windows and a fresh guide fitted on each window; it differs only in PRNG stream layout and float reduction order, so the equivalence is statistical, not bitwise. Model, guide, and SVI compile once regardless of the number of windows, giving order-of-magnitude wall-clock wins for tens of windows on small models.
-
-Each window fits its own copy of `guide`. An autoguide sets itself up at its first init and keeps state that depends on the data of that init: the support transform of every latent site, the deterministic sites, and for `AutoLaplaceApproximation` the loss whose Hessian gives the covariance. The copy of each window sets up on that window's training data, so all of this state comes from the window, as with a fresh guide per window in [backtest()](evaluate.backtest.md#numpyro_forecast.evaluate.backtest).
+Each window fits its own copy of `guide`. An autoguide sets itself up at its first init and keeps state that depends on the data of that init: the support transform of every latent site, the deterministic sites, and for `AutoLaplaceApproximation` the loss whose Hessian gives the covariance. The copy of each window sets up on that window's training data, so all of this state comes from the window, as with a fresh guide per window in [backtest()](../reference/evaluate.backtest.md).
 
 PRNG: `fold_in(rng_key, i)` is the window-`i` parent, split into SVI-init, posterior-draw, and forecast subkeys (the parent itself is never consumed; see `_window_key_streams()`). The SVI-init subkey keys the setup of the window's guide copy, so a random `init_loc_fn` (such as the default `init_to_uniform`) starts each window from its own point, and so does a callable initializer in a hand-written guide, such as `numpyro.param("loc", lambda key: random.normal(key))`. It also seeds the Monte Carlo ELBO estimate of every SVI step of the window (`svi.init` keeps a key split from it in the SVI state).
 
-
 ## Parameters
-
 
 `rng_key: Array`  
 Base PRNG key.
 
 `model_fn: ModelFactory`  
-Factory returning a fresh model; called exactly once (per-window model variation is unsupported here, use [backtest()](evaluate.backtest.md#numpyro_forecast.evaluate.backtest)). Must return the same model object `guide` was built on (see `guide` below).
+Factory returning a fresh model; called exactly once (per-window model variation is unsupported here, use [backtest()](../reference/evaluate.backtest.md)). Must return the same model object `guide` was built on (see `guide` below).
 
 `data: Array`  
 Dataset with time at axis `-2`.
@@ -55,7 +52,7 @@ Fixed training-window length (`>= 1`).
 Fixed test-window length (`>= 1`).
 
 `guide: Guide`  
-Any guide for the model object `model_fn` returns (see [Guide](typing.Guide.md#numpyro_forecast.typing.Guide)): an autoguide instance built on that same object, sampled through its `sample_posterior`, or a hand-written guide function with the model's signature, sampled through `numpyro.infer.Predictive(guide, params=...)` on each window's training data:
+Any guide for the model object `model_fn` returns (see [Guide](../reference/typing.Guide.md)): an autoguide instance built on that same object, sampled through its `sample_posterior`, or a hand-written guide function with the model's signature, sampled through `numpyro.infer.Predictive(guide, params=...)` on each window's training data:
 
 ``` python
 model = make_model()
@@ -68,31 +65,27 @@ An autoguide must be a fresh instance that was never run or fitted: each window 
 `optim: _NumPyroOptim | None = None`  
 NumPyro optimizer; `None` uses `numpyro.optim.Adam(0.01)`. For an optax optimizer, wrap it with `numpyro.optim.optax_to_numpyro` first.
 
-`stride: int = ``1`  
+`stride: int = 1`  
 Step between successive windows (`>= 1`).
 
-`num_steps: int = ``1001`  
+`num_steps: int = 1001`  
 Number of SVI steps per window.
 
-`num_samples: int = ``100`  
-Number of forecast samples drawn per window. Must be positive, and at least 2 when `metrics` contains [eval_crps()](evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) (as [DEFAULT_METRICS](evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS) does) or a `functools.partial()` of it. Both rules are checked before the fit. A CRPS inside another wrapper (a `lambda` or a `jax.jit` function) raises the error of [crps_empirical()](metrics.crps_empirical.md#numpyro_forecast.metrics.crps_empirical) instead, also before the fit (see `metrics`).
+`num_samples: int = 100`  
+Number of forecast samples drawn per window. Must be positive, and at least 2 when `metrics` contains [eval_crps()](../reference/evaluate.eval_crps.md) (as [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md) does) or a `functools.partial()` of it. Both rules are checked before the fit. A CRPS inside another wrapper (a `lambda` or a `jax.jit` function) raises the error of [crps_empirical()](../reference/metrics.crps_empirical.md) instead, also before the fit (see `metrics`).
 
 `metrics: Mapping[str, Metric] | None = None`  
-Mapping of metric name to function; defaults to [DEFAULT_METRICS](evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS). Each metric is vmapped over the window axis, so any pure-JAX mapping, including partial-bound variants such as `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.5)}`, is scored inside the single fused computation. Host-side metrics are unsupported here; use [backtest()](evaluate.backtest.md#numpyro_forecast.evaluate.backtest), or `keep_predictions=True` and score on the host. The integer draws of a count model need no cast: the forecasts and the truth windows are cast to the default float dtype once before scoring, so every metric (a custom one included) receives floating arrays, while `predictions` keeps the dtype of the draws. A custom metric that needs the integer draws must read them from `predictions` (`keep_predictions=True`) or cast back inside the metric. Before the fit, the scoring is traced with `jax.eval_shape` on the shapes of the windows (no computation), so a metric that breaks the [Metric](typing.Metric.md#numpyro_forecast.typing.Metric) contract fails before any window is fitted; that trace calls each metric once more, on tracers. It is a `jit`-style trace, so a metric must be `jit`-compatible as [Metric](typing.Metric.md#numpyro_forecast.typing.Metric) says: a host conversion of a `jnp` value, even one computed from shapes or constants (`int(jnp.ceil(p.shape[0] * 0.1))`), raises [VectorizedMetricError](exceptions.VectorizedMetricError.md#numpyro_forecast.exceptions.VectorizedMetricError); compute static values with Python or `math` instead. A bool, integer, `float8` or `float4` metric result is cast to float (a `float6` one keeps its dtype: XLA on CPU cannot convert it), so every entry of `VectorizedBacktestResult.metrics` has a floating dtype.
+Mapping of metric name to function; defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md). Each metric is vmapped over the window axis, so any pure-JAX mapping, including partial-bound variants such as `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.5)}`, is scored inside the single fused computation. Host-side metrics are unsupported here; use [backtest()](../reference/evaluate.backtest.md), or `keep_predictions=True` and score on the host. The integer draws of a count model need no cast: the forecasts and the truth windows are cast to the default float dtype once before scoring, so every metric (a custom one included) receives floating arrays, while `predictions` keeps the dtype of the draws. A custom metric that needs the integer draws must read them from `predictions` (`keep_predictions=True`) or cast back inside the metric. Before the fit, the scoring is traced with `jax.eval_shape` on the shapes of the windows (no computation), so a metric that breaks the [Metric](../reference/typing.Metric.md) contract fails before any window is fitted; that trace calls each metric once more, on tracers. It is a `jit`-style trace, so a metric must be `jit`-compatible as [Metric](../reference/typing.Metric.md) says: a host conversion of a `jnp` value, even one computed from shapes or constants (`int(jnp.ceil(p.shape[0] * 0.1))`), raises [VectorizedMetricError](../reference/exceptions.VectorizedMetricError.md); compute static values with Python or `math` instead. A bool, integer, `float8` or `float4` metric result is cast to float (a `float6` one keeps its dtype: XLA on CPU cannot convert it), so every entry of `VectorizedBacktestResult.metrics` has a floating dtype.
 
-`keep_predictions: bool = ``False`  
+`keep_predictions: bool = False`  
 If `True`, retain the stacked forecast samples on the result.
 
-
 ## Returns
-
 
 `VectorizedBacktestResult`  
 The stacked per-window losses, metrics, and window indices.
 
-
 ## Raises
-
 
 `ValueError`  
 If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `num_samples` is too small (see `num_samples`), if `guide` is an autoguide that is already set up (see `guide`), or if `metrics` is not empty and the model's `"forecast"` site does not have the shape of `data` over the test window. Also, before the fit, if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype for one window: the message names the metric and gives the shape and dtype it returned for one window.

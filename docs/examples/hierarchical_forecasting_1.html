@@ -2,13 +2,16 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
 <meta name="generator" content="quarto-1.11.9">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="description" content="Forecast hourly BART arrivals across 50 origin stations to a fixed destination with a hierarchical model that pools information across series, fit with SVI.">
 
-<title>Hierarchical forecasting I – numpyro_forecast | numpyro_forecast</title>
+<title>Hierarchical forecasting I | numpyro_forecast</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -72,8 +75,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
-<link href="../../docs/examples/hierarchical_forecasting_2.html" rel="next">
-<link href="../../docs/examples/fresh_retail_stockout.html" rel="prev">
+<link href="../../docs/examples/hierarchical_forecasting_2.ipynb" rel="next">
+<link href="../../docs/examples/hierarchical_forecasting_1.ipynb" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -84,7 +87,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-060bb7a8a8d4c53fdaf081ccad6b884f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -116,15 +119,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 .cell-output-display img { max-width: 100%; height: auto; }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-compare.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-compare.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-annotate.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-annotate.js';s.defer=true;document.head.appendChild(s);})();</script>
+<link rel="stylesheet" href="../../gd-lightbox.css">
+<script defer="" src="../../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-compare.css">
+<script defer="" src="../../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-annotate.css">
+<script defer="" src="../../gd-lightbox-annotate.js"></script>
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
 <meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_1.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_1.html">
+<link rel="alternate" type="text/markdown" href="hierarchical_forecasting_1.md">
 
   <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () {
@@ -170,16 +178,16 @@ window.Quarto = {
 };
 </script>
 
-  <link rel="alternate" type="text/markdown" href="hierarchical_forecasting_1.md">
-  <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_1.html">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Hierarchical forecasting I – numpyro_forecast | numpyro_forecast">
-  <meta property="og:description" content="Forecast hourly BART arrivals across 50 origin stations to a fixed destination with a hierarchical model that pools information across series, fit with SVI.">
-  <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_1.html">
-  <meta property="og:site_name" content="numpyro_forecast">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Hierarchical forecasting I – numpyro_forecast | numpyro_forecast">
-  <meta name="twitter:description" content="Forecast hourly BART arrivals across 50 origin stations to a fixed destination with a hierarchical model that pools information across series, fit with SVI.">
+<meta property="og:title" content="Hierarchical forecasting I | numpyro_forecast">
+<meta property="og:description" content="Forecast hourly BART arrivals across 50 origin stations to a fixed destination with a hierarchical model that pools information across series, fit with SVI.">
+<meta property="og:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/hierarchical_forecasting_1.png">
+<meta property="og:site_name" content="numpyro_forecast">
+<meta property="og:image:height" content="1423">
+<meta property="og:image:width" content="2423">
+<meta name="twitter:title" content="Hierarchical forecasting I | numpyro_forecast">
+<meta name="twitter:description" content="Forecast hourly BART arrivals across 50 origin stations to a fixed destination with a hierarchical model that pools information across series, fit with SVI.">
+<meta name="twitter:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/hierarchical_forecasting_1.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -213,15 +221,14 @@ window.Quarto = {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast" data-stars="41" data-forks="4"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="41" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -249,8 +256,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/arma.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ARMA(1,1) Model with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/arma.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">ARMA(1,1) Model</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/availability_tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB with Availability Constraints for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -261,8 +280,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/censored_demand.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand Forecasting with Censored Likelihood with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/censored_demand.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Demand Forecasting with Censored Likelihood</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/croston.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Croston’s Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -273,8 +304,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_getting_started.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/dynestyx_getting_started.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_integration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">State Space Models with <code>dynestyx</code> and <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -285,8 +328,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/electricity_forecast.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Electricity demand forecasting</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast_calibration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting: prior calibration with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -297,8 +352,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/exponential_smoothing_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Exponential Smoothing in State Space Form with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/exponential_smoothing_state_space.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Exponential Smoothing in State Space Form</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/forecasting_univariate.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Univariate forecasting with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -309,8 +376,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/fresh_retail_stockout.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/fresh_retail_stockout.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_1.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting I with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -321,8 +400,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_2.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting II with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/hierarchical_forecasting_2.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Hierarchical forecasting II</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/inference_methods_comparison.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -333,8 +424,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_forecasting.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/m5_forecasting.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_hierarchical_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting II: a hierarchical count state space model with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -345,14 +448,32 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/trend_inflation.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/trend_inflation.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/tsb.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TSB Method for Intermittent Demand</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/var.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Vector Autoregression (VAR) with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -396,7 +517,7 @@ window.Quarto = {
 </header>
 
 
-<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/_great_docs_build/_root/docs/examples/_src/hierarchical_forecasting_1.ipynb" data-notebook-title="Hierarchical forecasting I with `numpyro_forecast`" data-notebook-cellid="ab3ec806">
+<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs/docs/examples/_src/hierarchical_forecasting_1.ipynb" data-notebook-title="Hierarchical forecasting I with `numpyro_forecast`" data-notebook-cellid="ab3ec806">
 <p>Hierarchical forecasting I with <code>numpyro_forecast</code></p>
 <p>This notebook ports the blog post <a href="https://juanitorduz.github.io/numpyro_hierarchical_forecasting_1/"><strong>Hierarchical forecasting with NumPyro (part I)</strong></a> to the <a href="https://github.com/juanitorduz/numpyro_forecast"><code>numpyro_forecast</code></a> package. This example is by itself a port of the first part of the original Pyro example: <a href="https://pyro.ai/examples/forecasting_iii.html"><strong>Forecasting III: hierarchical models</strong></a>. It generalizes the <a href="forecasting_univariate.html">univariate notebook</a> from a single series to many: we forecast hourly <strong>BART arrivals to one destination</strong> (<code>EMBR</code>, Embarcadero) from all <code>50</code> origin stations at once. Each origin keeps its own random-walk level and weekly seasonality, but they share global hyperparameters and a single observation scale, which lets information pool across the series.</p>
 <blockquote class="blockquote">
@@ -514,7 +635,7 @@ christmas index: 2328</code></pre>
 \delta_{t,s} &amp; \sim \text{Normal}(0, \sigma_\text{drift}) \\
 y_{t,s} &amp; \sim \text{Normal}(\mu_{t,s}, \sigma).
 \end{align*}</span></p>
-<p>The hierarchy is expressed with <code>numpyro.plate</code>. We call the <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> building block inside an <code>n_series</code> plate (it opens its own <code>time</code> plate at axis <code>-2</code>), so the drift and its forecast companion <code>drift_future</code> are sampled per series. The weekly seasonal lives under the <code>n_series</code> and <code>hour_of_week</code> plates, so it is estimated once per hour-of-week per series, then tiled across the full horizon with <a href="../../reference/features.periodic_repeat.html#numpyro_forecast.features.periodic_repeat" class="gdls-link gdls-code">periodic_repeat</a>. Sharing the global hyperparameters across the plate is what couples the series together. The model is a plain NumPyro model function <code>(covariates, data=None)</code>; because the seasonal period is a modeling choice, a small factory closes over it and returns the function.</p>
+<p>The hierarchy is expressed with <code>numpyro.plate</code>. We call the <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> building block inside an <code>n_series</code> plate (it opens its own <code>time</code> plate at axis <code>-2</code>), so the drift and its forecast companion <code>drift_future</code> are sampled per series. The weekly seasonal lives under the <code>n_series</code> and <code>hour_of_week</code> plates, so it is estimated once per hour-of-week per series, then tiled across the full horizon with <a href="../../reference/features.periodic_repeat.html" class="gdls-link gdls-code">periodic_repeat</a>. Sharing the global hyperparameters across the plate is what couples the series together. The model is a plain NumPyro model function <code>(covariates, data=None)</code>; because the seasonal period is a modeling choice, a small factory closes over it and returns the function.</p>
 <div id="ead28a93" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-09-29T18:35:27.977994Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-09-29T18:35:27.977876Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-09-29T18:35:28.002998Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-09-29T18:35:28.001534Z&quot;}}" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> make_multi_series_model(period: <span class="bu">int</span> <span class="op">=</span> <span class="dv">24</span> <span class="op">*</span> <span class="dv">7</span>) <span class="op">-&gt;</span> ForecastModel:</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Build the per-series local level + weekly seasonality model with a shared Normal scale."""</span></span>
@@ -680,7 +801,7 @@ y_{t,s} &amp; \sim \text{Normal}(\mu_{t,s}, \sigma).
 </section>
 <section id="posterior-predictive-check" class="level1">
 <h1>Posterior predictive check</h1>
-<p>We draw <code>1_500</code> posterior samples from the fitted guide with <a href="../../reference/predictive.draw_posterior.html#numpyro_forecast.predictive.draw_posterior" class="gdls-link gdls-code">draw_posterior</a>, push them through the model over the train window with <a href="../../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample</a> and over the test horizon with <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>, then score both with CRPS. Since the data live on the <code>log1p</code> scale, which is non-negative, we clip the predictions at zero before scoring.</p>
+<p>We draw <code>1_500</code> posterior samples from the fitted guide with <a href="../../reference/predictive.draw_posterior.html" class="gdls-link gdls-code">draw_posterior</a>, push them through the model over the train window with <a href="../../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample</a> and over the test horizon with <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a>, then score both with CRPS. Since the data live on the <code>log1p</code> scale, which is non-negative, we clip the predictions at zero before scoring.</p>
 <div id="278e34e3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-09-29T18:36:44.387721Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-09-29T18:36:44.387521Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-09-29T18:37:17.676566Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-09-29T18:37:17.675261Z&quot;}}" data-execution_count="8">
 <div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>rng_key, key_post, key_pp, key_fc <span class="op">=</span> random.split(rng_key, <span class="dv">4</span>)</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -1247,41 +1368,49 @@ Test CRPS:  0.3675</code></pre>
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../../docs/examples/fresh_retail_stockout.html" class="pagination-link" aria-label="Forecasting retail demand under stockouts">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Forecasting retail demand under stockouts</span>
+      <a href="../../docs/examples/hierarchical_forecasting_1.ipynb" class="pagination-link" aria-label="Hierarchical forecasting I with `numpyro_forecast`">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Hierarchical forecasting I with <code>numpyro_forecast</code></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../../docs/examples/hierarchical_forecasting_2.html" class="pagination-link" aria-label="Hierarchical forecasting II">
-        <span class="nav-page-text">Hierarchical forecasting II</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../../docs/examples/hierarchical_forecasting_2.ipynb" class="pagination-link" aria-label="Hierarchical forecasting II with `numpyro_forecast`">
+        <span class="nav-page-text">Hierarchical forecasting II with <code>numpyro_forecast</code></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <strong>Juan&nbsp;Orduz</strong>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../../github-widget.js"></script>
+<script src="../../repository-widget.js"></script>
 <script src="../../copy-page.js"></script>
 <script src="../../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../../sidebar-float.js"></script>
+<script src="../../sticky-sidebars.js"></script>
 <script src="../../sidebar-filter.js"></script>
 <script src="../../dark-mode-toggle.js"></script>
 <script src="../../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../../on-this-page.js"></script>
+<script src="../../wide-layout.js"></script>
 <script src="../../keyboard-nav.js"></script>
 <script src="../../copy-code.js"></script>
+<script src="../../heading-anchors.js"></script>
 <script src="../../details.js"></script>
 <script src="../../mermaid-renderer.js"></script>
 <script src="../../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'color-swatch.js';document.body.appendChild(s);})();</script>
+<script src="../../color-swatch.js"></script>
 <script src="../../responsive-tables.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'video-embed.js';document.body.appendChild(s);})();</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../../video-embed.js"></script>
 <script src="../../version-selector.js"></script>
 <script src="../../navbar-widgets.js"></script>
 

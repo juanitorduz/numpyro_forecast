@@ -1,21 +1,18 @@
-## names.Group
+# names.Group
 
-
-DataTree groups that [to_datatree()](convert.to_datatree.md#numpyro_forecast.convert.to_datatree) writes.
-
+DataTree groups that [to_datatree()](../reference/convert.to_datatree.md) writes.
 
 Usage
+
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L121-L149)
 
 ``` python
 names.Group()
 ```
 
-
-[add_forecast_groups()](convert.add_forecast_groups.md#numpyro_forecast.convert.add_forecast_groups) adds the two forecast groups to an existing tree.
-
+[add_forecast_groups()](../reference/convert.add_forecast_groups.md) adds the two forecast groups to an existing tree.
 
 ## Attributes
-
 
 `POSTERIOR: Final`  
 `"posterior"`, the posterior draws.

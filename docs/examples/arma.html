@@ -2,13 +2,16 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
 <meta name="generator" content="quarto-1.11.9">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="description" content="Simulate an ARMA(1,1) process, recover its parameters with NUTS, and evaluate the forecasts with expanding-window cross-validation.">
 
-<title>ARMA(1,1) Model – numpyro_forecast | numpyro_forecast</title>
+<title>ARMA(1,1) Model | numpyro_forecast</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -72,8 +75,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
-<link href="../../docs/examples/availability_tsb.html" rel="next">
-<link href="../../docs/examples/index.html" rel="prev">
+<link href="../../docs/examples/availability_tsb.ipynb" rel="next">
+<link href="../../docs/examples/arma.ipynb" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -84,7 +87,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-060bb7a8a8d4c53fdaf081ccad6b884f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -119,15 +122,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 .cell-output-display img { max-width: 100%; height: auto; }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-compare.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-compare.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-annotate.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-annotate.js';s.defer=true;document.head.appendChild(s);})();</script>
+<link rel="stylesheet" href="../../gd-lightbox.css">
+<script defer="" src="../../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-compare.css">
+<script defer="" src="../../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-annotate.css">
+<script defer="" src="../../gd-lightbox-annotate.js"></script>
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
 <meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/arma.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/arma.html">
+<link rel="alternate" type="text/markdown" href="arma.md">
 
   <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () {
@@ -173,16 +181,16 @@ window.Quarto = {
 };
 </script>
 
-  <link rel="alternate" type="text/markdown" href="arma.md">
-  <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/arma.html">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="ARMA(1,1) Model – numpyro_forecast | numpyro_forecast">
-  <meta property="og:description" content="Simulate an ARMA(1,1) process, recover its parameters with NUTS, and evaluate the forecasts with expanding-window cross-validation.">
-  <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/arma.html">
-  <meta property="og:site_name" content="numpyro_forecast">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="ARMA(1,1) Model – numpyro_forecast | numpyro_forecast">
-  <meta name="twitter:description" content="Simulate an ARMA(1,1) process, recover its parameters with NUTS, and evaluate the forecasts with expanding-window cross-validation.">
+<meta property="og:title" content="ARMA(1,1) Model | numpyro_forecast">
+<meta property="og:description" content="Simulate an ARMA(1,1) process, recover its parameters with NUTS, and evaluate the forecasts with expanding-window cross-validation.">
+<meta property="og:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/arma.png">
+<meta property="og:site_name" content="numpyro_forecast">
+<meta property="og:image:height" content="1223">
+<meta property="og:image:width" content="2423">
+<meta name="twitter:title" content="ARMA(1,1) Model | numpyro_forecast">
+<meta name="twitter:description" content="Simulate an ARMA(1,1) process, recover its parameters with NUTS, and evaluate the forecasts with expanding-window cross-validation.">
+<meta name="twitter:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/arma.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -216,15 +224,14 @@ window.Quarto = {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast" data-stars="41" data-forks="4"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="41" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -252,8 +259,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/arma.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ARMA(1,1) Model with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/arma.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">ARMA(1,1) Model</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/availability_tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB with Availability Constraints for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -264,8 +283,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/censored_demand.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand Forecasting with Censored Likelihood with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/censored_demand.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Demand Forecasting with Censored Likelihood</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/croston.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Croston’s Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -276,8 +307,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_getting_started.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/dynestyx_getting_started.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_integration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">State Space Models with <code>dynestyx</code> and <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -288,8 +331,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/electricity_forecast.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Electricity demand forecasting</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast_calibration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting: prior calibration with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -300,8 +355,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/exponential_smoothing_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Exponential Smoothing in State Space Form with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/exponential_smoothing_state_space.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Exponential Smoothing in State Space Form</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/forecasting_univariate.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Univariate forecasting with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -312,8 +379,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/fresh_retail_stockout.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/fresh_retail_stockout.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_1.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting I with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -324,8 +403,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_2.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting II with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/hierarchical_forecasting_2.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Hierarchical forecasting II</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/inference_methods_comparison.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -336,8 +427,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_forecasting.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/m5_forecasting.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_hierarchical_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting II: a hierarchical count state space model with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -348,14 +451,32 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/trend_inflation.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/trend_inflation.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/tsb.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TSB Method for Intermittent Demand</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/var.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Vector Autoregression (VAR) with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -399,15 +520,15 @@ window.Quarto = {
 </header>
 
 
-<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/_great_docs_build/_root/docs/examples/_src/arma.ipynb" data-notebook-title="ARMA(1,1) Model with `numpyro_forecast`" data-notebook-cellid="3ed59a64">
+<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs/docs/examples/_src/arma.ipynb" data-notebook-title="ARMA(1,1) Model with `numpyro_forecast`" data-notebook-cellid="3ed59a64">
 <p>ARMA(1,1) Model with <code>numpyro_forecast</code></p>
 <p>This notebook ports the blog post <a href="https://juanitorduz.github.io/arma_numpyro/"><strong>Notes on an ARMA(1,1) Model with NumPyro</strong></a> to the <a href="https://github.com/juanitorduz/numpyro_forecast"><code>numpyro_forecast</code></a> package. Autoregressive moving average (ARMA) models are the workhorse of classical time series analysis, and the <span class="math inline">(1,1)</span> member is the smallest one that combines both mechanisms: an autoregressive term that feeds the previous <em>observation</em> back into the mean, and a moving average term that feeds the previous <em>forecast error</em> back. We simulate data from an ARMA(1,1) process, so we own the data generating process and can verify that the model recovers the true parameters, and we fit it with MCMC (the NUTS sampler) through plain NumPyro.</p>
 <p>Two deliberate changes from the blog post are worth calling out:</p>
 <ul>
-<li>Instead of a single train-test split, we evaluate with <strong>expanding-window time-slice cross-validation</strong> via <code>numpyro_forecast.backtest</code>, scoring every fold with the continuous ranked probability score (CRPS) and the empirical coverage of the central <span class="math inline">50\%</span> and <span class="math inline">94\%</span> intervals, both in-sample and out-of-sample, exactly as in the <a href="forecasting_univariate.html">univariate forecasting example</a>.</li>
+<li>Instead of a single train-test split, we evaluate with <strong>expanding-window time-slice cross-validation</strong> via <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">numpyro_forecast.backtest</a>, scoring every fold with the continuous ranked probability score (CRPS) and the empirical coverage of the central <span class="math inline">50\%</span> and <span class="math inline">94\%</span> intervals, both in-sample and out-of-sample, exactly as in the <a href="forecasting_univariate.html">univariate forecasting example</a>.</li>
 <li>The forecast path is fully <strong>generative</strong>: over the horizon we sample future innovations and feed them back into the ARMA recursion, so the forecast uncertainty compounds correctly step by step. The blog post instead zeroed the future errors inside its prediction loop, which understates the multi-step uncertainty.</li>
 </ul>
-<p>A practical note on the design, in the same spirit as the <a href="exponential_smoothing_state_space.html">exponential smoothing example</a>: the <a href="../../reference/models.innovations.html"><code>innovations</code></a> and <a href="../../reference/models.predict.html"><code>predict</code></a> building blocks assume a deterministic mean plus independent per-step noise, which cannot express ARMA’s recursive dependence on past observations and errors. The package’s <a href="../../reference/models.ssoe.html"><code>ssoe</code></a> building block (single source of error) is made for exactly this shape of model: it runs the in-sample error-feedback filter and the generative forecast recursion, and we register the <code>"obs"</code> and <code>"forecast"</code> sites ourselves while reusing everything downstream: <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a>, <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>, <a href="../../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample</a>, and <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a>. And since an ARMA model is, at heart, a regression on the <em>lagged series itself</em>, the observed series plays the role of the covariates: <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> takes the driving series as an argument, and the package’s <a href="../../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample</a> and <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> call the model with <code>data=None</code>, so the history has to travel through <code>covariates</code>, which spans the full horizon and is available at prediction time. The model only ever reads the first <code>t_obs</code> rows (the block checks this), so no future information leaks into a forecast.</p>
+<p>A practical note on the design, in the same spirit as the <a href="exponential_smoothing_state_space.html">exponential smoothing example</a>: the <a href="../../reference/models.innovations.html"><code>innovations</code></a> and <a href="../../reference/models.predict.html"><code>predict</code></a> building blocks assume a deterministic mean plus independent per-step noise, which cannot express ARMA’s recursive dependence on past observations and errors. The package’s <a href="../../reference/models.ssoe.html"><code>ssoe</code></a> building block (single source of error) is made for exactly this shape of model: it runs the in-sample error-feedback filter and the generative forecast recursion, and we register the <code>"obs"</code> and <code>"forecast"</code> sites ourselves while reusing everything downstream: <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a>, <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a>, <a href="../../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample</a>, and <a href="../../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a>. And since an ARMA model is, at heart, a regression on the <em>lagged series itself</em>, the observed series plays the role of the covariates: <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> takes the driving series as an argument, and the package’s <a href="../../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample</a> and <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> call the model with <code>data=None</code>, so the history has to travel through <code>covariates</code>, which spans the full horizon and is available at prediction time. The model only ever reads the first <code>t_obs</code> rows (the block checks this), so no future information leaks into a forecast.</p>
 <section id="prepare-notebook" class="level1">
 <h1>Prepare notebook</h1>
 <div id="ce150aea" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-07T19:33:51.795990Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-07T19:33:51.795901Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-07T19:33:53.899003Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-07T19:33:53.898072Z&quot;}}" data-execution_count="1">
@@ -467,7 +588,7 @@ window.Quarto = {
 <h1>Generate data</h1>
 <p>The ARMA(1,1) process is defined by the recursion</p>
 <p><span class="math display">y_t = \phi \, y_{t-1} + \theta \, \varepsilon_{t-1} + \varepsilon_t, \qquad \varepsilon_t \sim \text{Normal}(0, \sigma),</span></p>
-<p>where <span class="math inline">\phi</span> is the autoregressive coefficient, <span class="math inline">\theta</span> the moving average coefficient, and <span class="math inline">\sigma</span> the innovation scale. We simulate <span class="math inline">T = 100</span> observations with <span class="math inline">\phi = 0.4</span>, <span class="math inline">\theta = 0.7</span>, and <span class="math inline">\sigma = 0.5</span> (one extra step initializes the recursion and is dropped). As in the blog post, we write the simulation twice: first as a transparent Python loop, then with <a href="https://docs.jax.dev/en/latest/_autosummary/jax.lax.scan.html"><code>jax.lax.scan</code></a>, which compiles the recursion into a single efficient operation and is the idiom the <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> block uses inside the model. Compared to the blog we tighten the type hints: the key takes the package-wide <a href="../../reference/typing.Array.html#numpyro_forecast.typing.Array" class="gdls-link gdls-code">Array</a> type and the return shape is spelled out with a <a href="https://docs.kidger.site/jaxtyping/">jaxtyping</a> annotation.</p>
+<p>where <span class="math inline">\phi</span> is the autoregressive coefficient, <span class="math inline">\theta</span> the moving average coefficient, and <span class="math inline">\sigma</span> the innovation scale. We simulate <span class="math inline">T = 100</span> observations with <span class="math inline">\phi = 0.4</span>, <span class="math inline">\theta = 0.7</span>, and <span class="math inline">\sigma = 0.5</span> (one extra step initializes the recursion and is dropped). As in the blog post, we write the simulation twice: first as a transparent Python loop, then with <a href="https://docs.jax.dev/en/latest/_autosummary/jax.lax.scan.html"><code>jax.lax.scan</code></a>, which compiles the recursion into a single efficient operation and is the idiom the <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> block uses inside the model. Compared to the blog we tighten the type hints: the key takes the package-wide <a href="../../reference/typing.Array.html" class="gdls-link gdls-code">Array</a> type and the return shape is spelled out with a <a href="https://docs.kidger.site/jaxtyping/">jaxtyping</a> annotation.</p>
 <div id="adec4803" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-07T19:33:53.900990Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-07T19:33:53.900798Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-07T19:33:54.130382Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-07T19:33:54.129772Z&quot;}}" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>phi_true <span class="op">=</span> <span class="fl">0.4</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>theta_true <span class="op">=</span> <span class="fl">0.7</span></span>
@@ -627,10 +748,10 @@ realized innovation sd: 0.43 (population value: 0.5)</code></pre>
 \sigma &amp; \sim \text{HalfNormal}(1).
 \end{align*}</span></p>
 <p>The key insight (from the blog post, and the same one behind the innovations state space form of exponential smoothing) is that <em>in sample the errors are deterministic</em> given the parameters and the observed data: running the recursion forward, the one-step-ahead prediction at time <span class="math inline">t</span> is <span class="math inline">\hat{y}_t = \mu + \phi \, y_{t-1} + \theta \, \varepsilon_{t-1}</span> and the error is simply <span class="math inline">\varepsilon_t = y_t - \hat{y}_t</span>, initialized with <span class="math inline">y_{-1} = \mu</span> and <span class="math inline">\varepsilon_{-1} = 0</span>. The whole in-sample likelihood is then a single Gaussian observation site: conditioning <span class="math inline">y_t \sim \text{Normal}(\hat{y}_t, \sigma)</span> is exactly the blog post’s “condition on the errors” trick, <span class="math inline">\varepsilon_t \sim \text{Normal}(0, \sigma)</span>, since the two differ only by a location shift.</p>
-<p>The model is a plain NumPyro function <code>(covariates, data=None)</code>: its first line derives the train/forecast split from the shapes with <a href="../../reference/models.Horizon.html"><code>Horizon.from_data</code></a>, and the recursion is one <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> call. The block takes the driving series <code>y</code>, the initial carry <span class="math inline">(y_{-1}, \varepsilon_{-1})</span>, a <a href="../../reference/typing.Array.html#numpyro_forecast.typing.Array.mean" class="gdls-link gdls-code">mean</a> function, an <code>update</code> function, and the innovation distribution; <code>mean(carry, x_t)</code> returns the one-step-ahead mean and <code>update(carry, y_t, eps_t, x_t)</code> builds the next carry, here simply the day’s value and error. Rows carry the observation axis, so the carry is <code>(mu[None], zeros((1,)))</code> and the mean has shape <code>(1,)</code>; the block checks these shapes. It then owns the two scans:</p>
+<p>The model is a plain NumPyro function <code>(covariates, data=None)</code>: its first line derives the train/forecast split from the shapes with <a href="../../reference/models.Horizon.html"><code>Horizon.from_data</code></a>, and the recursion is one <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> call. The block takes the driving series <code>y</code>, the initial carry <span class="math inline">(y_{-1}, \varepsilon_{-1})</span>, a <code>mean</code> function, an <code>update</code> function, and the innovation distribution; <code>mean(carry, x_t)</code> returns the one-step-ahead mean and <code>update(carry, y_t, eps_t, x_t)</code> builds the next carry, here simply the day’s value and error. Rows carry the observation axis, so the carry is <code>(mu[None], zeros((1,)))</code> and the mean has shape <code>(1,)</code>; the block checks these shapes. It then owns the two scans:</p>
 <ol type="1">
 <li><strong>In sample.</strong> A deterministic <code>jax.lax.scan</code> filters the observed series into one-step-ahead means <span class="math inline">\hat{y}_t</span>, returned as <code>r.mu</code> (exposed as the deterministic site <code>"mu_t"</code>), and the <code>"obs"</code> site conditions the data on them.</li>
-<li><strong>Out of sample.</strong> When <code>h.future &gt; 0</code> the block draws the horizon innovations from the prior at a separate <code>"eps_future"</code> site (under its own <code>time_future</code> plate), then rolls the recursion forward feeding the <em>sampled</em> observation and innovation back into the carry, and returns the trajectory as <code>r.y_future</code>, which we register as the deterministic <code>"forecast"</code> site the package’s <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a> driver reads. Because <code>"eps_future"</code> does not exist while training, <code>Predictive</code> draws it from the prior at forecast time, so the forecast uncertainty compounds over the horizon exactly as the generative process says it should.</li>
+<li><strong>Out of sample.</strong> When <code>h.future &gt; 0</code> the block draws the horizon innovations from the prior at a separate <code>"eps_future"</code> site (under its own <code>time_future</code> plate), then rolls the recursion forward feeding the <em>sampled</em> observation and innovation back into the carry, and returns the trajectory as <code>r.y_future</code>, which we register as the deterministic <code>"forecast"</code> site the package’s <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a> driver reads. Because <code>"eps_future"</code> does not exist while training, <code>Predictive</code> draws it from the prior at forecast time, so the forecast uncertainty compounds over the horizon exactly as the generative process says it should.</li>
 </ol>
 <p>Neither scan body contains a sample site, which is why the block can run plain <code>jax.lax.scan</code>.</p>
 <div id="52b99832" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-07T19:33:54.704896Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-07T19:33:54.704773Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-07T19:33:54.721639Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-07T19:33:54.720885Z&quot;}}" data-execution_count="6">
@@ -1430,7 +1551,7 @@ Group: /
 </section>
 <section id="in-sample-fit" class="level1">
 <h1>In-sample fit</h1>
-<p>Next we look at the one-step-ahead posterior predictive over the training window, which <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> already sampled into the tree’s <code>posterior_predictive</code> group: at each time step the predicted mean uses the observed history up to the previous step, and the <code>"obs"</code> site adds the observation noise. We only need to stack the chains back into a single sample dimension to get the draws-first layout the plotting and scoring helpers expect. We plot the posterior mean prediction together with the <span class="math inline">50\%</span> and <span class="math inline">94\%</span> HDI bands (inner band darker, outer band lighter) against the observed series with ArviZ <code>plot_lm</code>, packing the draws with the package’s <a href="../../reference/convert.predictions_to_datatree.html#numpyro_forecast.convert.predictions_to_datatree" class="gdls-link gdls-code">predictions_to_datatree</a>, and score the fit with the CRPS, a proper scoring rule that compares each observation to the whole predictive distribution (lower is better).</p>
+<p>Next we look at the one-step-ahead posterior predictive over the training window, which <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> already sampled into the tree’s <code>posterior_predictive</code> group: at each time step the predicted mean uses the observed history up to the previous step, and the <code>"obs"</code> site adds the observation noise. We only need to stack the chains back into a single sample dimension to get the draws-first layout the plotting and scoring helpers expect. We plot the posterior mean prediction together with the <span class="math inline">50\%</span> and <span class="math inline">94\%</span> HDI bands (inner band darker, outer band lighter) against the observed series with ArviZ <code>plot_lm</code>, packing the draws with the package’s <a href="../../reference/convert.predictions_to_datatree.html" class="gdls-link gdls-code">predictions_to_datatree</a>, and score the fit with the CRPS, a proper scoring rule that compares each observation to the whole predictive distribution (lower is better).</p>
 <div id="380782c1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-07T19:34:00.638648Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-07T19:34:00.638572Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-07T19:34:00.856030Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-07T19:34:00.855676Z&quot;}}" data-execution_count="10">
 <div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hdi_label(prob: <span class="bu">float</span>, prefix: <span class="bu">str</span> <span class="op">=</span> <span class="st">""</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">r"""Legend label for an HDI band, e.g. ``$94</span><span class="er">\</span><span class="co">%$ HDI``."""</span></span>
@@ -1499,7 +1620,7 @@ Group: /
 </section>
 <section id="expanding-window-cross-validation" class="level1">
 <h1>Expanding-window cross-validation</h1>
-<p>A single split tells us how the model does on one held-out window. A more honest picture comes from <em>expanding-window</em> time-slice cross-validation: we repeatedly move the train/test boundary forward, refit from scratch, and forecast the next window, so every later part of the series is scored out-of-sample exactly once. <code>numpyro_forecast.backtest</code> runs this loop for us; the fitting and forecasting inside each fold are delegated to two closures we write, <code>forecast_fn</code> and <code>in_sample_fn</code>, so <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> itself has no opinion about the inference engine. Both closures call <code>fit_nuts</code> on the fold’s training window and then hand the draws to the package’s <a href="../../reference/predictive.forecast.html"><code>forecast</code></a> and <a href="../../reference/predictive.predict_in_sample.html"><code>predict_in_sample</code></a> drivers. Because <code>eval_train=True</code> scores the in-sample fit too, each fold fits the sampler twice (once per closure).</p>
+<p>A single split tells us how the model does on one held-out window. A more honest picture comes from <em>expanding-window</em> time-slice cross-validation: we repeatedly move the train/test boundary forward, refit from scratch, and forecast the next window, so every later part of the series is scored out-of-sample exactly once. <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">numpyro_forecast.backtest</a> runs this loop for us; the fitting and forecasting inside each fold are delegated to two closures we write, <code>forecast_fn</code> and <code>in_sample_fn</code>, so <a href="../../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> itself has no opinion about the inference engine. Both closures call <code>fit_nuts</code> on the fold’s training window and then hand the draws to the package’s <a href="../../reference/predictive.forecast.html"><code>forecast</code></a> and <a href="../../reference/predictive.predict_in_sample.html"><code>predict_in_sample</code></a> drivers. Because <code>eval_train=True</code> scores the in-sample fit too, each fold fits the sampler twice (once per closure).</p>
 <p>We size the folds at roughly <span class="math inline">10\%</span> of the series: each fold forecasts the next <code>10</code> steps (<code>test_window=10</code>), stepping forward <code>10</code> steps at a time (<code>stride=10</code>) so the folds do not overlap, and the first <code>50</code> observations (half the series) seed the initial training window (<code>min_train_window=50</code>). That yields five folds with split points at <span class="math inline">t = 50, 60, 70, 80, 90</span>. With <code>eval_train=True</code> each fold also scores its in-sample one-step-ahead posterior predictive with the same metrics (this is what the series-as-covariates design buys us), and <code>keep_predictions=True</code> retains the out-of-sample forecast samples so we can plot them. <code>num_samples</code> records the ensemble size the closures return: <span class="math inline">4</span> chains of <span class="math inline">1{,}000</span> draws, so <code>4_000</code> forecast paths per fold. Alongside the CRPS we track the empirical <strong>coverage</strong> of the central <span class="math inline">50\%</span> and <span class="math inline">94\%</span> intervals: a well-calibrated forecast covers close to its nominal level.</p>
 <div id="a25886c0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-07T19:34:00.857364Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-07T19:34:00.857255Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-07T19:34:44.946454Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-07T19:34:44.945968Z&quot;}}" data-execution_count="11">
 <div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forecast_fn(</span>
@@ -1688,7 +1809,7 @@ Group: /
 <section id="forecast-calibration" class="level2">
 <h2 class="anchored" data-anchor-id="forecast-calibration">Forecast calibration</h2>
 <p>Finally we check the coverage: the fraction of held-out observations that fall inside the central <span class="math inline">50\%</span> and <span class="math inline">94\%</span> prediction intervals of their fold’s forecast. Well-calibrated forecasts should track the dashed nominal levels; points above mean the bands are too wide (under-confident), points below that they are too narrow (over-confident). With only <span class="math inline">10</span> observations per fold the empirical coverage is grainy: each observation moves it by <span class="math inline">0.1</span>, and the <span class="math inline">94\%</span> interval can only show <span class="math inline">0.9</span> or <span class="math inline">1.0</span> around its nominal level.</p>
-<p>A small caveat: <a href="../../reference/evaluate.eval_coverage.html#numpyro_forecast.evaluate.eval_coverage" class="gdls-link gdls-code">eval_coverage</a> measures coverage of the central quantile interval, while the plotted bands are ArviZ HDIs. For the near-symmetric Gaussian predictive here the two nearly coincide, so this is a faithful check of the bands shown above.</p>
+<p>A small caveat: <a href="../../reference/evaluate.eval_coverage.html" class="gdls-link gdls-code">eval_coverage</a> measures coverage of the central quantile interval, while the plotted bands are ArviZ HDIs. For the near-symmetric Gaussian predictive here the two nearly coincide, so this is a faithful check of the bands shown above.</p>
 <div id="dd98b504" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-07T19:34:45.372539Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-07T19:34:45.372436Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-07T19:34:45.551946Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-07T19:34:45.550945Z&quot;}}" data-execution_count="14">
 <div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots()</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -1737,8 +1858,8 @@ Group: /
 <li>Brockwell, P. J., &amp; Davis, R. A. (2016). <a href="https://doi.org/10.1007/978-3-319-29854-2"><em>Introduction to Time Series and Forecasting</em></a>, 3rd edition. Springer. Chapter 3: ARMA models and their forecasts.</li>
 <li>Gneiting, T., &amp; Raftery, A. E. (2007). <a href="https://doi.org/10.1198/016214506000001437"><em>Strictly proper scoring rules, prediction, and estimation</em></a>. Journal of the American Statistical Association, 102(477), 359-378. The CRPS and its closed form for the Gaussian.</li>
 <li>NumPyro documentation: <a href="https://num.pyro.ai/en/stable/examples/ar2.html">Example: AR(2) process</a>.</li>
-<li>The <a href="exponential_smoothing_state_space.html">exponential smoothing example</a> in this documentation, which uses the same <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> building block for an error-feedback model.</li>
-<li>The <a href="forecasting_univariate.html">univariate forecasting example</a> in this documentation, which introduces <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> and the per-fold evaluation workflow.</li>
+<li>The <a href="exponential_smoothing_state_space.html">exponential smoothing example</a> in this documentation, which uses the same <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> building block for an error-feedback model.</li>
+<li>The <a href="forecasting_univariate.html">univariate forecasting example</a> in this documentation, which introduces <a href="../../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> and the per-fold evaluation workflow.</li>
 </ul>
 </section>
 </div>
@@ -2162,41 +2283,49 @@ Group: /
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../../docs/examples/index.html" class="pagination-link" aria-label="Examples">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Examples</span>
+      <a href="../../docs/examples/arma.ipynb" class="pagination-link" aria-label="ARMA(1,1) Model with `numpyro_forecast`">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">ARMA(1,1) Model with <code>numpyro_forecast</code></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../../docs/examples/availability_tsb.html" class="pagination-link" aria-label="TSB with Availability Constraints for Intermittent Demand">
-        <span class="nav-page-text">TSB with Availability Constraints for Intermittent Demand</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../../docs/examples/availability_tsb.ipynb" class="pagination-link" aria-label="TSB with Availability Constraints for Intermittent Demand with `numpyro_forecast`">
+        <span class="nav-page-text">TSB with Availability Constraints for Intermittent Demand with <code>numpyro_forecast</code></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <strong>Juan&nbsp;Orduz</strong>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../../github-widget.js"></script>
+<script src="../../repository-widget.js"></script>
 <script src="../../copy-page.js"></script>
 <script src="../../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../../sidebar-float.js"></script>
+<script src="../../sticky-sidebars.js"></script>
 <script src="../../sidebar-filter.js"></script>
 <script src="../../dark-mode-toggle.js"></script>
 <script src="../../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../../on-this-page.js"></script>
+<script src="../../wide-layout.js"></script>
 <script src="../../keyboard-nav.js"></script>
 <script src="../../copy-code.js"></script>
+<script src="../../heading-anchors.js"></script>
 <script src="../../details.js"></script>
 <script src="../../mermaid-renderer.js"></script>
 <script src="../../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'color-swatch.js';document.body.appendChild(s);})();</script>
+<script src="../../color-swatch.js"></script>
 <script src="../../responsive-tables.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'video-embed.js';document.body.appendChild(s);})();</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../../video-embed.js"></script>
 <script src="../../version-selector.js"></script>
 <script src="../../navbar-widgets.js"></script>
 

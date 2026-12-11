@@ -1,8 +1,5 @@
 # Trend inflation from four US price measures with stochastic volatility
 
-
-Trend inflation from four US price measures with stochastic volatility
-
 Inflation has a persistent part and a transitory part. The persistent part, **trend inflation**, is the rate that inflation returns to once the transitory shocks (an energy price spike, a pandemic quarter) have passed, and it is the number that a central bank and a bond investor care about. No price index measures it directly: each index measures the same underlying inflation with its own basket, formula and noise. In this notebook we estimate US trend inflation from four quarterly price measures, CPI, core CPI, PCE and core PCE, with one common random-walk trend, one transitory shock that moves all four measures at once, one transitory gap per measure, and **stochastic volatility**: the size of each of these shocks is itself a random walk, so the model can be quiet in the 1990s and loud in the 1970s and in 2021 to 2023.
 
 The model is a multi-measure version of the unobserved components stochastic volatility (UCSV) model of [Stock and Watson (2007)](https://doi.org/10.1111/j.1538-4616.2007.00014.x), close in spirit to [Stock and Watson (2016)](https://doi.org/10.1162/REST_a_00608) and [Mertens (2016)](https://doi.org/10.1162/REST_a_00549). It fits in the building blocks of `numpyro_forecast` without new code: [`innovations`](../../reference/models.innovations.md) samples the standardized steps of every random walk, [`predict`](../../reference/models.predict.md) takes an observation noise whose scale changes over time, and [`backtest`](../../reference/evaluate.backtest.md) runs the rolling-origin evaluation. The data ship with the package as [`load_us_inflation`](../../reference/datasets.load_us_inflation.md).
@@ -15,9 +12,7 @@ The notebook has three parts:
 
 The [VAR example](var.md) fits the same kind of quarterly US data with a vector autoregression; here the series share latent components instead of lagged cross effects.
 
-
-# Prepare notebook
-
+## Prepare notebook
 
 ``` python
 import warnings
@@ -87,22 +82,22 @@ rng_key = random.PRNGKey(seed=42)
 %config InlineBackend.figure_format = "retina"
 ```
 
-
-# Read data
+## Read data
 
 The four series are the monthly, seasonally adjusted price indexes `CPIAUCSL`, `CPILFESL`, `PCEPI` and `PCEPILFE` from [FRED](https://fred.stlouisfed.org/), averaged over each quarter and turned into **annualized quarterly log inflation** in percent,
 
- \pi\_{t, m} = 400 \\ (\log P\_{t, m} - \log P\_{t-1, m}), 
+``` math
+\pi_{t, m} = 400 \, (\log P_{t, m} - \log P_{t-1, m}),
+```
 
-where P\_{t, m} is the quarterly average level of measure m in quarter t. The sample runs from 1959Q2 to 2026Q3, and the values are the revised data as published on 2026-11-08, not the real-time vintages a forecaster had at each date.
+where $`P_{t, m}`$ is the quarterly average level of measure $`m`$ in quarter $`t`$. The sample runs from 1959Q2 to 2026Q3, and the values are the revised data as published on 2026-11-08, not the real-time vintages a forecaster had at each date.
 
 The 2025 federal government shutdown left two marks on the data. The BLS published no CPI for October 2025, so that month of the two CPI series is the geometric mean of September and November 2025, the approximation the BLS uses for that month in its seasonal adjustment. The BLS also carried the October rents forward, so the rent and owners' equivalent rent indexes count no rent change for October until the April 2026 index catches up ([BLS shutdown FAQ](https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm), questions 2, 8 and 12). The PCE price indexes are built from CPI components: for October 2025 the BEA used the same geometric mean of the September and November CPIs ([BEA release of January 22, 2026](https://www.bea.gov/news/2026/personal-income-and-outlays-october-and-november-2025)), and the housing prices of PCE come from the CPI rent indexes, so PCE and core PCE carry both marks too.
 
 Two conventions of the loader matter below:
 
 - Core PCE is the last column. It is the measure the Federal Reserve targets, it is the reference measure of the model (its offset is zero, so the trend is on the core PCE scale) and it is the series we score in the evaluation.
-- Time is at axis -2 and the measures at axis -1, the package layout, so the `(quarters, measures)` array is the `data` of every model call.
-
+- Time is at axis $`-2`$ and the measures at axis $`-1`$, the package layout, so the `(quarters, measures)` array is the `data` of every model call.
 
 ``` python
 inflation = load_us_inflation()
@@ -114,7 +109,6 @@ measure_labels = ("CPI", "core CPI", "PCE", "core PCE")
 assert inflation.names == ("cpi", "core_cpi", "pce", "core_pce")
 assert rates.shape == (270, 4)
 ```
-
 
 ``` python
 TITLE = {"fontsize": 18, "fontweight": "bold"}
@@ -134,67 +128,68 @@ axes[-1].xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
 fig.suptitle("Annualized quarterly inflation, 1959Q2 to 2026Q3", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-4-output-1.png" class="figure-img" width="1211" height="1011" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-4-output-1.png)
 
 The four series move together, with different amplitudes:
 
-- The 1970s have two peaks, around 1974 and 1980, where every measure reaches 10\\ at least once: CPI peaks at 15.5\\ in 1980Q1 and core PCE at 11.3\\ in 1974Q3.
-- The Great Moderation, from 1985 to 2007, keeps the four measures at an average of 2.5\\ to 3.0\\, and the core measures are visibly smoother than the headline ones.
-- 2008Q4 is the quarter where the headline measures fall far below zero as oil prices collapse, CPI to -9.3\\ and PCE to -6.4\\, while the core measures stay near zero.
-- 2021 to 2023 is the surge after the pandemic, with CPI at 9.3\\ in 2022Q2 and core PCE at 5.9\\ in 2022Q1. Before it, in 2020Q2, all four measures fell in the same quarter, CPI to -3.9\\, core CPI to -2.1\\, PCE to -1.6\\ and core PCE to -0.8\\, and all four rebounded in 2020Q3.
+- The 1970s have two peaks, around 1974 and 1980, where every measure reaches $`10\%`$ at least once: CPI peaks at $`15.5\%`$ in 1980Q1 and core PCE at $`11.3\%`$ in 1974Q3.
+- The Great Moderation, from 1985 to 2007, keeps the four measures at an average of $`2.5\%`$ to $`3.0\%`$, and the core measures are visibly smoother than the headline ones.
+- 2008Q4 is the quarter where the headline measures fall far below zero as oil prices collapse, CPI to $`-9.3\%`$ and PCE to $`-6.4\%`$, while the core measures stay near zero.
+- 2021 to 2023 is the surge after the pandemic, with CPI at $`9.3\%`$ in 2022Q2 and core PCE at $`5.9\%`$ in 2022Q1. Before it, in 2020Q2, all four measures fell in the same quarter, CPI to $`-3.9\%`$, core CPI to $`-2.1\%`$, PCE to $`-1.6\%`$ and core PCE to $`-0.8\%`$, and all four rebounded in 2020Q3.
 
-From the mid 1980s on, the headline measures (CPI, PCE) swing more from quarter to quarter than their core counterparts, because food and energy prices are in their baskets, and CPI runs above PCE on average, because of the formula and weight differences between the two indexes. The wedge has not been constant: before 1983 both CPI measures priced owner-occupied housing through mortgage interest costs, which is one reason core CPI reached 14.5\\ in 1980Q1 while core PCE reached 9.7\\. The model below has one parameter for the average wedge of each measure (the offset), one time-varying scale per measure for its noise, and one shock for quarters like 2020Q2 that move all four measures at once.
+From the mid 1980s on, the headline measures (CPI, PCE) swing more from quarter to quarter than their core counterparts, because food and energy prices are in their baskets, and CPI runs above PCE on average, because of the formula and weight differences between the two indexes. The wedge has not been constant: before 1983 both CPI measures priced owner-occupied housing through mortgage interest costs, which is one reason core CPI reached $`14.5\%`$ in 1980Q1 while core PCE reached $`9.7\%`$. The model below has one parameter for the average wedge of each measure (the offset), one time-varying scale per measure for its noise, and one shock for quarters like 2020Q2 that move all four measures at once.
 
+## Evaluation metrics and the benchmark
 
-# Evaluation metrics and the benchmark
-
-The evaluation scores forecasts of core PCE inflation at horizons of one to eight quarters, in two forms: the eight quarterly rates themselves and the **4-quarter average**, the mean of the first four quarterly rates of the horizon, which is the quantity policy discussions use. The mean of four annualized quarterly log rates is exactly the annual log change, 100 \\ (\log P\_{t+4} - \log P_t), so the second form is the one-year inflation rate from the forecast origin.
+The evaluation scores forecasts of core PCE inflation at horizons of one to eight quarters, in two forms: the eight quarterly rates themselves and the **4-quarter average**, the mean of the first four quarterly rates of the horizon, which is the quantity policy discussions use. The mean of four annualized quarterly log rates is exactly the annual log change, $`100 \, (\log P_{t+4} - \log P_t)`$, so the second form is the one-year inflation rate from the forecast origin.
 
 We use three metrics:
 
-- The **continuous ranked probability score** (CRPS) of [Gneiting and Raftery (2007)](https://doi.org/10.1198/016214506000001437) scores the whole forecast distribution. For a forecast with draws X, X' and a realized value y it is \text{E}\|X - y\| - \tfrac{1}{2} \text{E}\|X - X'\|, in percentage points: the first term is the mean distance of the draws from the outcome, the second subtracts half the mean distance between two draws, and a point forecast with no spread scores its absolute error. Lower is better.
-- The **coverage** of the central 50\\ and 94\\ intervals is the share of realized quarters inside the interval; a calibrated forecast lands at the nominal level.
+- The **continuous ranked probability score** (CRPS) of [Gneiting and Raftery (2007)](https://doi.org/10.1198/016214506000001437) scores the whole forecast distribution. For a forecast with draws $`X, X'`$ and a realized value $`y`$ it is $`\text{E}|X - y| - \tfrac{1}{2} \text{E}|X - X'|`$, in percentage points: the first term is the mean distance of the draws from the outcome, the second subtracts half the mean distance between two draws, and a point forecast with no spread scores its absolute error. Lower is better.
+- The **coverage** of the central $`50\%`$ and $`94\%`$ intervals is the share of realized quarters inside the interval; a calibrated forecast lands at the nominal level.
 - The **mean absolute error** (MAE) of the forecast median is the point-forecast score we can compare with a benchmark that has no distribution.
 
 The benchmark is the random-walk forecast of [Atkeson and Ohanian (2001)](https://www.minneapolisfed.org/research/quarterly-review/are-phillips-curves-useful-for-forecasting-inflation): the average inflation of the last four quarters before the origin, held flat over the horizon. It is a point forecast with no model, and it is the standard hard benchmark in the inflation forecasting literature because few models beat it on the 4-quarter average. We score it with the MAE on both forms of the target.
 
+## Model specification
 
-# Model specification
+For quarter $`t = 1, \dots, T`$ and measure $`m = 1, \dots, M`$ with $`M = 4`$, the model is
 
-For quarter t = 1, \dots, T and measure m = 1, \dots, M with M = 4, the model is
-
- \begin{align\*} \pi\_{t, m} &= \alpha_m + \tau_t + c_t + \varepsilon\_{t, m}, & \varepsilon\_{t, m} &\sim \text{Normal}\left(0, \sigma\_{\min} + \exp(g\_{t, m} / 2)\right), \\ \tau_t &= \tau\_{t-1} + \exp(h_t / 2) \\ z_t, & z_t &\sim \text{Normal}(0, 1), \\ c_t &= \exp(q_t / 2) \\ w_t, & w_t &\sim \text{Normal}(0, 1), \\ h_t &= h\_{t-1} + \gamma \\ u_t, & u_t &\sim \text{Normal}(0, 1), \\ q_t &= q\_{t-1} + \gamma \\ r_t, & r_t &\sim \text{Normal}(0, 1), \\ g\_{t, m} &= g\_{t-1, m} + \gamma \\ v\_{t, m}, & v\_{t, m} &\sim \text{Normal}(0, 1), \end{align\*} 
+``` math
+\begin{align*}
+\pi_{t, m} &= \alpha_m + \tau_t + c_t + \varepsilon_{t, m}, & \varepsilon_{t, m} &\sim \text{Normal}\left(0, \sigma_{\min} + \exp(g_{t, m} / 2)\right), \\
+\tau_t &= \tau_{t-1} + \exp(h_t / 2) \, z_t, & z_t &\sim \text{Normal}(0, 1), \\
+c_t &= \exp(q_t / 2) \, w_t, & w_t &\sim \text{Normal}(0, 1), \\
+h_t &= h_{t-1} + \gamma \, u_t, & u_t &\sim \text{Normal}(0, 1), \\
+q_t &= q_{t-1} + \gamma \, r_t, & r_t &\sim \text{Normal}(0, 1), \\
+g_{t, m} &= g_{t-1, m} + \gamma \, v_{t, m}, & v_{t, m} &\sim \text{Normal}(0, 1),
+\end{align*}
+```
 
 where
 
-- \pi\_{t, m} is the annualized quarterly inflation of measure m,
-- \tau_t is **trend inflation**, a random walk common to all measures,
-- c_t is the **common transitory shock**, white noise that moves all four measures by the same amount in quarter t and is gone the next quarter,
-- \alpha_m is the **offset** of measure m relative to core PCE, with \alpha_M = 0 for core PCE, which identifies the level of the trend (without it, a constant could move between the trend and the offsets),
-- \varepsilon\_{t, m} is the transitory **gap** of measure m, independent across measures and over time given its scale,
-- \sigma\_{\min} = 0.1 percentage points is a fixed **floor** under every gap volatility,
-- h_t, q_t and g\_{t, m} are the **log-variances** of the trend shock, of the common transitory shock and of each gap, random walks with the common **vol-of-vol** \gamma, the standard deviation of their steps.
+- $`\pi_{t, m}`$ is the annualized quarterly inflation of measure $`m`$,
+- $`\tau_t`$ is **trend inflation**, a random walk common to all measures,
+- $`c_t`$ is the **common transitory shock**, white noise that moves all four measures by the same amount in quarter $`t`$ and is gone the next quarter,
+- $`\alpha_m`$ is the **offset** of measure $`m`$ relative to core PCE, with $`\alpha_M = 0`$ for core PCE, which identifies the level of the trend (without it, a constant could move between the trend and the offsets),
+- $`\varepsilon_{t, m}`$ is the transitory **gap** of measure $`m`$, independent across measures and over time given its scale,
+- $`\sigma_{\min} = 0.1`$ percentage points is a fixed **floor** under every gap volatility,
+- $`h_t`$, $`q_t`$ and $`g_{t, m}`$ are the **log-variances** of the trend shock, of the common transitory shock and of each gap, random walks with the common **vol-of-vol** $`\gamma`$, the standard deviation of their steps.
 
-The common transitory shock is there because the transitory parts of the four measures move together: in 2020Q2 all four fell at once and rebounded the next quarter. Without c_t, independent gaps cannot produce such a quarter, so the model has to put it into the trend; the section *The common transitory shock* shows what that does. The shock has the same loading, one, on every measure. The floor \sigma\_{\min} keeps every gap volatility away from zero: near zero, the likelihood would pin the trend to one measure and the posterior would narrow into a funnel, a shape in which NUTS reports divergent transitions.
+The common transitory shock is there because the transitory parts of the four measures move together: in 2020Q2 all four fell at once and rebounded the next quarter. Without $`c_t`$, independent gaps cannot produce such a quarter, so the model has to put it into the trend; the section *The common transitory shock* shows what that does. The shock has the same loading, one, on every measure. The floor $`\sigma_{\min}`$ keeps every gap volatility away from zero: near zero, the likelihood would pin the trend to one measure and the posterior would narrow into a funnel, a shape in which NUTS reports divergent transitions.
 
-The random walks are written in non-centered form: the model samples the standardized steps z_t, u_t, r_t and v\_{t, m} and builds the paths with a cumulative sum, and it builds the common shock as \exp(q_t / 2) \\ w_t from the unit normals w_t. Every latent path is a deterministic function of unit normals.
+The random walks are written in non-centered form: the model samples the standardized steps $`z_t`$, $`u_t`$, $`r_t`$ and $`v_{t, m}`$ and builds the paths with a cumulative sum, and it builds the common shock as $`\exp(q_t / 2) \, w_t`$ from the unit normals $`w_t`$. Every latent path is a deterministic function of unit normals.
 
+## Prior elicitation
 
-# Prior elicitation
+The model has priors on the initial values $`\tau_0`$, $`h_0`$, $`q_0`$ and $`g_{0, m}`$ and on the offsets $`\alpha_m`$. We do not take them from a paper. For each one we state a range on the scale of the data, where a typical quarter of core inflation sits between $`1\%`$ and $`5\%`$, and use [PreliZ](https://preliz.readthedocs.io/) to turn the statement into a distribution: `pz.maxent` returns the Normal that puts $`94\%`$ of its mass between the two bounds (the distribution with maximum entropy under that constraint, so it adds nothing beyond the statement). The statements are:
 
-The model has priors on the initial values \tau_0, h_0, q_0 and g\_{0, m} and on the offsets \alpha_m. We do not take them from a paper. For each one we state a range on the scale of the data, where a typical quarter of core inflation sits between 1\\ and 5\\, and use [PreliZ](https://preliz.readthedocs.io/) to turn the statement into a distribution: `pz.maxent` returns the Normal that puts 94\\ of its mass between the two bounds (the distribution with maximum entropy under that constraint, so it adds nothing beyond the statement). The statements are:
+- **Initial trend** $`\tau_0`$: trend inflation in 1959Q2 lies between $`-1\%`$ and $`7\%`$, a wide range around the $`1\%`$ to $`3\%`$ of the late 1950s.
+- **Initial trend volatility** $`\exp(h_0 / 2)`$: the standard deviation of a quarterly trend shock in 1959 lies between $`0.2`$ and $`1.2`$ percentage points. The model samples the log-variance $`h_0`$, so the bounds on $`h_0`$ are $`2 \log 0.2`$ and $`2 \log 1.2`$.
+- **Initial transitory volatilities** $`\exp(q_0 / 2)`$ and $`\exp(g_{0, m} / 2)`$: the standard deviation of the common shock, and of each gap above the floor $`\sigma_{\min}`$, lies between $`0.4`$ and $`2.5`$ percentage points in 1959, the right order for the core measures; the headline measures can move up from there through $`g_{t, m}`$. The bounds are $`2 \log 0.4`$ and $`2 \log 2.5`$, and the common shock and the four gaps share this prior.
+- **Offsets** $`\alpha_m`$: the wedge of each measure over core PCE lies between $`-2`$ and $`2`$ percentage points, wide for a CPI to PCE wedge of a few tenths.
 
-- **Initial trend** \tau_0: trend inflation in 1959Q2 lies between -1\\ and 7\\, a wide range around the 1\\ to 3\\ of the late 1950s.
-- **Initial trend volatility** \exp(h_0 / 2): the standard deviation of a quarterly trend shock in 1959 lies between 0.2 and 1.2 percentage points. The model samples the log-variance h_0, so the bounds on h_0 are 2 \log 0.2 and 2 \log 1.2.
-- **Initial transitory volatilities** \exp(q_0 / 2) and \exp(g\_{0, m} / 2): the standard deviation of the common shock, and of each gap above the floor \sigma\_{\min}, lies between 0.4 and 2.5 percentage points in 1959, the right order for the core measures; the headline measures can move up from there through g\_{t, m}. The bounds are 2 \log 0.4 and 2 \log 2.5, and the common shock and the four gaps share this prior.
-- **Offsets** \alpha_m: the wedge of each measure over core PCE lies between -2 and 2 percentage points, wide for a CPI to PCE wedge of a few tenths.
-
-A Normal prior on a log-variance is a LogNormal prior on the volatility: if h_0 \sim \text{Normal}(\mu, \sigma), then \exp(h_0 / 2) \sim \text{LogNormal}(\mu / 2, \sigma / 2). The figure plots every prior on the scale of the data, the two volatilities as these LogNormals, with the elicited bounds as dashed lines. The model below builds its priors from the elicited distributions in `PRIORS`.
-
+A Normal prior on a log-variance is a LogNormal prior on the volatility: if $`h_0 \sim \text{Normal}(\mu, \sigma)`$, then $`\exp(h_0 / 2) \sim \text{LogNormal}(\mu / 2, \sigma / 2)`$. The figure plots every prior on the scale of the data, the two volatilities as these LogNormals, with the elicited bounds as dashed lines. The model below builds its priors from the elicited distributions in `PRIORS`.
 
 ``` python
 ELICITATION_MASS = 0.94
@@ -248,27 +243,29 @@ fig.legend(handles=[bound_line], loc="outside lower center")
 fig.suptitle("Elicited priors on the scale of the data", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-5-output-1.png" class="figure-img" width="1411" height="806" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-5-output-1.png)
 
 The elicited priors are
 
- \begin{align\*} \tau_0 &\sim \text{Normal}(3, 2.13), \\ h_0 &\sim \text{Normal}(-1.43, 0.95), \\ q_0, \\ g\_{0, m} &\sim \text{Normal}(0, 0.97), \\ \alpha_m &\sim \text{Normal}(0, 1.06), \quad m \< M. \end{align\*} 
+``` math
+\begin{align*}
+\tau_0 &\sim \text{Normal}(3, 2.13), \\
+h_0 &\sim \text{Normal}(-1.43, 0.95), \\
+q_0, \, g_{0, m} &\sim \text{Normal}(0, 0.97), \\
+\alpha_m &\sim \text{Normal}(0, 1.06), \quad m < M.
+\end{align*}
+```
 
-On the scale of the data, each panel has 94\\ of its mass between the dashed lines by construction:
+On the scale of the data, each panel has $`94\%`$ of its mass between the dashed lines by construction:
 
-- The initial trend is centered at 3\\.
-- The initial trend volatility is a \text{LogNormal}(-0.71, 0.48), with its median at \exp(-0.71) \approx 0.49 percentage points per quarter and a long right tail.
-- The initial volatility of the common shock and of each gap is a \text{LogNormal}(0, 0.49), with its median at 1 percentage point (the floor adds 0.1 to the gap).
+- The initial trend is centered at $`3\%`$.
+- The initial trend volatility is a $`\text{LogNormal}(-0.71, 0.48)`$, with its median at $`\exp(-0.71) \approx 0.49`$ percentage points per quarter and a long right tail.
+- The initial volatility of the common shock and of each gap is a $`\text{LogNormal}(0, 0.49)`$, with its median at $`1`$ percentage point (the floor adds $`0.1`$ to the gap).
 - The offsets are centered at zero, so the prior does not favor a wedge in either direction.
 
 The priors are weak on purpose: the posterior has to decide where the trend starts, how volatile each component is and how large each wedge is.
 
-The vol-of-vol \gamma is not elicited: it is fixed at \gamma = 0.1, as in Stock and Watson (2007), but at a smaller value. They write the variance of the log-variance steps as \gamma and set it to 0.2, a standard deviation of about 0.45; here \gamma is the standard deviation itself, and 0.1 is a value chosen so that the sampler converges, not an estimate. After t quarters the log-variance h_t has prior standard deviation \sqrt{\sigma^2 + \gamma^2 t}, where \sigma is the prior standard deviation of h_0, so the volatility can drift further from its start the longer the sample. The figure plots the 94\\ prior band of the trend volatility for three values of \gamma; the section *Sensitivity to the vol-of-vol* refits the model with the two larger ones.
-
+The vol-of-vol $`\gamma`$ is not elicited: it is fixed at $`\gamma = 0.1`$, as in Stock and Watson (2007), but at a smaller value. They write the variance of the log-variance steps as $`\gamma`$ and set it to $`0.2`$, a standard deviation of about $`0.45`$; here $`\gamma`$ is the standard deviation itself, and $`0.1`$ is a value chosen so that the sampler converges, not an estimate. After $`t`$ quarters the log-variance $`h_t`$ has prior standard deviation $`\sqrt{\sigma^2 + \gamma^2 t}`$, where $`\sigma`$ is the prior standard deviation of $`h_0`$, so the volatility can drift further from its start the longer the sample. The figure plots the $`94\%`$ prior band of the trend volatility for three values of $`\gamma`$; the section *Sensitivity to the vol-of-vol* refits the model with the two larger ones.
 
 ``` python
 # Prior 94% band of the trend volatility exp(h_t / 2) after t quarters, for three vol-of-vol
@@ -294,33 +291,27 @@ ax.set_title(
 );
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-6-output-1.png)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-6-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
+With $`\gamma = 0.1`$ the $`94\%`$ prior band of the trend volatility widens from $`0.20`$ to $`1.2`$ percentage points per quarter in 1959 to $`0.08`$ to $`2.9`$ in 2026: over the sample its upper edge rises by a factor of about $`2.4`$ and its lower edge falls by about the same factor, and the prior says nothing about when the volatility moves. With $`\gamma = 0.2`$ the band ends at $`0.02`$ to $`12`$, and with $`\gamma = 0.4`$ at $`0.001`$ to $`250`$, where the prior no longer constrains the path.
 
-
-With \gamma = 0.1 the 94\\ prior band of the trend volatility widens from 0.20 to 1.2 percentage points per quarter in 1959 to 0.08 to 2.9 in 2026: over the sample its upper edge rises by a factor of about 2.4 and its lower edge falls by about the same factor, and the prior says nothing about when the volatility moves. With \gamma = 0.2 the band ends at 0.02 to 12, and with \gamma = 0.4 at 0.001 to 250, where the prior no longer constrains the path.
-
-
-# The model function
+## The model function
 
 The model is split into small functions, one per component:
 
-- `log_volatility` turns standardized steps from [innovations](../../reference/models.innovations.md#numpyro_forecast.models.innovations) into the volatility path \exp(\cdot / 2) of a log-variance random walk.
-- `measure_offsets` samples \alpha_m and appends the zero offset of core PCE.
-- `trend_component` builds \tau_t and its volatility.
-- `gap_volatility` builds \sigma\_{\min} + \exp(g\_{t, m} / 2) under a `measure` plate.
-- `common_transitory_shock` builds c_t and its volatility.
+- `log_volatility` turns standardized steps from [innovations](../../reference/models.innovations.md) into the volatility path $`\exp(\cdot / 2)`$ of a log-variance random walk.
+- `measure_offsets` samples $`\alpha_m`$ and appends the zero offset of core PCE.
+- `trend_component` builds $`\tau_t`$ and its volatility.
+- `gap_volatility` builds $`\sigma_{\min} + \exp(g_{t, m} / 2)`$ under a `measure` plate.
+- `common_transitory_shock` builds $`c_t`$ and its volatility.
 
 `make_trend_inflation_model` composes them and has three switches, so that the ladder of the evaluation changes no code:
 
-- `num_measures` is M; with `num_measures=1` there is no offset and the model is a univariate UCSV model in the style of Stock and Watson (2007), with the floor and the \gamma of this notebook.
-- `stochastic_volatility=False` freezes h_t = h_0 and g\_{t, m} = g\_{0, m}: constant variances.
-- `common_transitory=True` adds c_t.
+- `num_measures` is $`M`$; with `num_measures=1` there is no offset and the model is a univariate UCSV model in the style of Stock and Watson (2007), with the floor and the $`\gamma`$ of this notebook.
+- `stochastic_volatility=False` freezes $`h_t = h_0`$ and $`g_{t, m} = g_{0, m}`$: constant variances.
+- `common_transitory=True` adds $`c_t`$.
 
-The model reads no covariates. [`Horizon.from_data`](../../reference/models.Horizon.md) takes the duration from the `covariates` array, so the training call passes `jnp.zeros((num_quarters, 0))` and a forecast call passes an array with eight more rows. [innovations](../../reference/models.innovations.md#numpyro_forecast.models.innovations) samples the in-sample steps under the `time` plate and, when the covariates are longer than the data, the horizon steps at a separate `_future` site. The gap volatility `gap_vol` has a time axis, and [predict](../../reference/models.predict.md#numpyro_forecast.models.predict) accepts a noise distribution whose scale varies over the full horizon, so the stochastic volatility propagates into the forecast without any extra code.
-
+The model reads no covariates. [`Horizon.from_data`](../../reference/models.Horizon.md) takes the duration from the `covariates` array, so the training call passes `jnp.zeros((num_quarters, 0))` and a forecast call passes an array with eight more rows. [innovations](../../reference/models.innovations.md) samples the in-sample steps under the `time` plate and, when the covariates are longer than the data, the horizon steps at a separate `_future` site. The gap volatility `gap_vol` has a time axis, and [predict](../../reference/models.predict.md) accepts a noise distribution whose scale varies over the full horizon, so the stochastic volatility propagates into the forecast without any extra code.
 
 ``` python
 GAP_FLOOR = 0.1  # sigma_min, percentage points
@@ -408,16 +399,11 @@ model = make_trend_inflation_model(num_measures, common_transitory=True)
 numpyro.render_model(model, model_args=(covariates_train, rates), render_distributions=True)
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-7-output-1.svg)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-7-output-1.svg" class="img-fluid figure-img" /></p>
-</figure>
-
-
-# Prior predictive check
+## Prior predictive check
 
 Before the data, we draw core PCE inflation from the priors over the whole sample and compare its band with the observed series. The band should contain the data with room to spare, and it should not contain values that no price index has ever produced.
-
 
 ``` python
 HDI_PROBS = (CI_PROB, 0.5)
@@ -477,21 +463,15 @@ ax.set(ylabel="percent")
 ax.set_title("Prior predictive check: core PCE inflation", **TITLE);
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-8-output-1.png)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-8-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
+The prior band widens with time, because the random walks of the trend and of the log-variances accumulate variance. In 1959Q2 the $`94\%`$ band of core PCE inflation runs from $`-2.5\%`$ to $`8.2\%`$; in 1980Q1 from $`-8.8\%`$ to $`16.5\%`$; in 2026Q3 from $`-29.5\%`$ to $`27.5\%`$, and the $`50\%`$ band spans $`-4.9\%`$ to $`8.6\%`$ there. The first criterion holds: the data stay inside the $`94\%`$ band in every quarter. The second fails in the last decades, since no US price index has produced an annualized quarterly rate of $`-30\%`$, and we accept that: the priors are weak on purpose, and the posterior has to decide how volatile the trend, the common shock and the gaps are at each date.
 
+## Inference with NUTS
 
-The prior band widens with time, because the random walks of the trend and of the log-variances accumulate variance. In 1959Q2 the 94\\ band of core PCE inflation runs from -2.5\\ to 8.2\\; in 1980Q1 from -8.8\\ to 16.5\\; in 2026Q3 from -29.5\\ to 27.5\\, and the 50\\ band spans -4.9\\ to 8.6\\ there. The first criterion holds: the data stay inside the 94\\ band in every quarter. The second fails in the last decades, since no US price index has produced an annualized quarterly rate of -30\\, and we accept that: the priors are weak on purpose, and the posterior has to decide how volatile the trend, the common shock and the gaps are at each date.
-
-
-# Inference with NUTS
-
-We sample the posterior with four NUTS chains of 1{,}000 warmup and 2{,}000 draws each, with `target_accept_prob` at 0.95 instead of its default of 0.8, which shortens the leapfrog steps. The model has about 2{,}170 latent dimensions, all continuous: 270 standardized steps for each of seven random walks (the trend and the log-variances of the trend, of the common shock and of the four gaps), 270 unit normals for the common shock, the initial values and the offsets.
+We sample the posterior with four NUTS chains of $`1{,}000`$ warmup and $`2{,}000`$ draws each, with `target_accept_prob` at $`0.95`$ instead of its default of $`0.8`$, which shortens the leapfrog steps. The model has about $`2{,}170`$ latent dimensions, all continuous: 270 standardized steps for each of seven random walks (the trend and the log-variances of the trend, of the common shock and of the four gaps), 270 unit normals for the common shock, the initial values and the offsets.
 
 `fit_nuts` returns the `MCMC` object and the wall time.
-
 
 ``` python
 NUM_CHAINS = 4
@@ -520,9 +500,7 @@ rng_key, key_fit = random.split(rng_key)
 mcmc, seconds = fit_nuts(key_fit, model, rates, num_warmup=FULL_WARMUP, num_samples=FULL_SAMPLES)
 ```
 
-
 `export` turns the posterior into an ArviZ `DataTree` with [`to_datatree`](../../reference/convert.to_datatree.md): the four chains, the in-sample posterior predictive, the eight-quarter forecast (because `covariates_full` extends past the data) and the quarter dates as the `time` coordinate, with the measure names on every site that has a measure axis.
-
 
 ``` python
 HORIZON = 8
@@ -564,9 +542,7 @@ tree = export(key_tree, model, mcmc)
 posterior = tree["posterior"].dataset
 ```
 
-
-To check the fit, `fit_diagnostics` stores the traces of the four chains and their sampler statistics in a second `DataTree` with `az.from_numpyro`, and returns three numbers: the count of divergent transitions, the largest \hat{R} (`az.rhat`, rank-normalized) and the smallest bulk effective sample size (ESS, `az.ess`). \hat{R} and ESS cover the global parameters and every path the notebook plots (the trend, the trend volatility, the volatility of the common shock and the gap volatilities). `fit_title` writes the three numbers and the wall time into the title of a figure, starting with the trace plot of the global parameters.
-
+To check the fit, `fit_diagnostics` stores the traces of the four chains and their sampler statistics in a second `DataTree` with `az.from_numpyro`, and returns three numbers: the count of divergent transitions, the largest $`\hat{R}`$ (`az.rhat`, rank-normalized) and the smallest bulk effective sample size (ESS, `az.ess`). $`\hat{R}`$ and ESS cover the global parameters and every path the notebook plots (the trend, the trend volatility, the volatility of the common shock and the gap volatilities). `fit_title` writes the three numbers and the wall time into the title of a figure, starting with the trace plot of the global parameters.
 
 ``` python
 DIAGNOSTIC_SITES = (
@@ -615,19 +591,13 @@ pc.viz["figure"].item().suptitle(
 );
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-11-output-1.png)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-11-output-1.png" class="figure-img" width="1211" height="1111" /></p>
-</figure>
+The fit has no divergent transitions, and the four chains overlap for every global parameter. Over the parameters and the paths, the largest $`\hat{R}`$ is $`1.006`$, below the guideline of $`1.01`$, and the smallest bulk ESS is $`406`$, above the guideline of $`100`$ per chain of [Vehtari et al. (2021)](https://doi.org/10.1214/20-BA1221).
 
-
-The fit has no divergent transitions, and the four chains overlap for every global parameter. Over the parameters and the paths, the largest \hat{R} is 1.006, below the guideline of 1.01, and the smallest bulk ESS is 406, above the guideline of 100 per chain of [Vehtari et al. (2021)](https://doi.org/10.1214/20-BA1221).
-
-
-# Trend inflation
+## Trend inflation
 
 The trend is the persistent part of inflation that all four measures share. We plot its posterior with core PCE inflation, the reference measure, on top: the distance between the line and the band is the transitory part of core PCE, the common shock plus its own gap.
-
 
 ``` python
 def stack_draws(variable: xr.DataArray) -> np.ndarray:
@@ -698,7 +668,6 @@ def plot_bands(
     return pc, handles
 ```
 
-
 ``` python
 trend_draws = stack_draws(posterior["trend"])  # (samples, quarters, 1)
 pc, band_handles = plot_bands(trend_draws, date_num, ["trend"])
@@ -709,24 +678,18 @@ ax.set(ylabel="percent")
 ax.set_title("Trend inflation", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-13-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-13-output-1.png)
 
 The trend follows the broad moves of core PCE and leaves out most of its quarterly noise:
 
-- It peaks twice, at 10.7\\ in 1974Q3 and 10.5\\ in 1980Q1. In 1980Q1 it sits above core PCE (9.7\\), partly because the two CPI measures, which priced housing through mortgage costs before 1983, pull the common trend up.
-- From 1995 to 2019 it stays between 0.8\\ and 2.5\\: the quiet decades.
-- In 2020Q2 it stays at 0.9\\ while core PCE falls to -0.8\\: the common shock takes that quarter.
-- The surge lifts it to 5.4\\ in 2022Q1, and it is back at 2.7\\ in 2026Q3 (94\\ HDI 1.9 to 3.5).
+- It peaks twice, at $`10.7\%`$ in 1974Q3 and $`10.5\%`$ in 1980Q1. In 1980Q1 it sits above core PCE ($`9.7\%`$), partly because the two CPI measures, which priced housing through mortgage costs before 1983, pull the common trend up.
+- From 1995 to 2019 it stays between $`0.8\%`$ and $`2.5\%`$: the quiet decades.
+- In 2020Q2 it stays at $`0.9\%`$ while core PCE falls to $`-0.8\%`$: the common shock takes that quarter.
+- The surge lifts it to $`5.4\%`$ in 2022Q1, and it is back at $`2.7\%`$ in 2026Q3 ($`94\%`$ HDI $`1.9`$ to $`3.5`$).
 
+## The common transitory shock
 
-# The common transitory shock
-
-To see what c_t does, we fit the same model without it, so that the transitory part of each measure is its own independent gap. We call the model without the common shock **M2** and the model of this notebook **M3**, the names they have in the backtest below.
-
+To see what $`c_t`$ does, we fit the same model without it, so that the transitory part of each measure is its own independent gap. We call the model without the common shock **M2** and the model of this notebook **M3**, the names they have in the backtest below.
 
 ``` python
 rng_key, key_fit_m2 = random.split(rng_key)
@@ -780,20 +743,17 @@ fig.legend(handles=[*band_handles, core_line], loc="outside lower center", ncols
 fig.suptitle("Trend inflation with and without the common transitory shock", **TITLE);
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-14-output-1.png)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-14-output-1.png" class="figure-img" width="1211" height="906" /></p>
-</figure>
+The third line of each panel title summarizes the trend since 1995. The trend of M2 changes by $`0.67`$ percentage points per quarter, close to the $`0.81`$ of core PCE, and its changes have a correlation of $`0.96`$ with those of core PCE: without the common shock, the trend is core PCE quarter by quarter, and in 2020Q2 it falls below zero together with core PCE. The trend of M3 changes by $`0.27`$ points per quarter, with a correlation of $`0.83`$, and stays near $`1\%`$ in 2020Q2. The data figure shows why: in 2020Q2 all four measures fell together and rebounded the next quarter, and smaller quarterly moves are shared too. Independent gaps cannot produce a move that all four measures share, so M2 puts every such move into the trend.
 
+The quarterly changes of core PCE give a check of the two decompositions that does not depend on the plot. If the trend is a random walk with shock variance $`\sigma^2_{\tau}`$ and the transitory part of core PCE is white noise with variance $`\sigma^2_{\varepsilon}`$, the quarterly change is $`\Delta \pi_t = \sigma_{\tau} z_t + \varepsilon_t - \varepsilon_{t-1}`$. Its lag-1 autocorrelation is
 
-The third line of each panel title summarizes the trend since 1995. The trend of M2 changes by 0.67 percentage points per quarter, close to the 0.81 of core PCE, and its changes have a correlation of 0.96 with those of core PCE: without the common shock, the trend is core PCE quarter by quarter, and in 2020Q2 it falls below zero together with core PCE. The trend of M3 changes by 0.27 points per quarter, with a correlation of 0.83, and stays near 1\\ in 2020Q2. The data figure shows why: in 2020Q2 all four measures fell together and rebounded the next quarter, and smaller quarterly moves are shared too. Independent gaps cannot produce a move that all four measures share, so M2 puts every such move into the trend.
+``` math
+\rho_1 = \frac{\text{Cov}(\Delta \pi_t, \Delta \pi_{t-1})}{\text{Var}(\Delta \pi_t)} = -\frac{\sigma^2_{\varepsilon}}{\sigma^2_{\tau} + 2 \sigma^2_{\varepsilon}},
+```
 
-The quarterly changes of core PCE give a check of the two decompositions that does not depend on the plot. If the trend is a random walk with shock variance \sigma^2\_{\tau} and the transitory part of core PCE is white noise with variance \sigma^2\_{\varepsilon}, the quarterly change is \Delta \pi_t = \sigma\_{\tau} z_t + \varepsilon_t - \varepsilon\_{t-1}. Its lag-1 autocorrelation is
-
- \rho_1 = \frac{\text{Cov}(\Delta \pi_t, \Delta \pi\_{t-1})}{\text{Var}(\Delta \pi_t)} = -\frac{\sigma^2\_{\varepsilon}}{\sigma^2\_{\tau} + 2 \sigma^2\_{\varepsilon}}, 
-
-close to 0 when the trend carries the quarterly moves and close to -0.5 when the transitory part does. With stochastic volatility the variances change every quarter, so instead of plugging them into the formula we simulate: for every posterior draw we draw one path of quarterly changes since 1985 from that draw's volatilities (for M3 the transitory part of core PCE is the common shock plus its gap) and compute its lag-1 autocorrelation, the same statistic we compute for the data. The densities are the distribution of that statistic under each model, with its mean (dot) and 94\\ HDI (bar) below, and the vertical line is the observed value.
-
+close to $`0`$ when the trend carries the quarterly moves and close to $`-0.5`$ when the transitory part does. With stochastic volatility the variances change every quarter, so instead of plugging them into the formula we simulate: for every posterior draw we draw one path of quarterly changes since 1985 from that draw's volatilities (for M3 the transitory part of core PCE is the common shock plus its gap) and compute its lag-1 autocorrelation, the same statistic we compute for the data. The densities are the distribution of that statistic under each model, with its mean (dot) and $`94\%`$ HDI (bar) below, and the vertical line is the observed value.
 
 ``` python
 since_1985 = dates >= np.datetime64("1985-01-01")  # (quarters,)
@@ -869,24 +829,18 @@ ax.set(xlabel=r"lag-1 autocorrelation $\rho_1$")
 ax.set_title("Lag-1 autocorrelation of core PCE changes since 1985", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-15-output-1.png" class="figure-img" width="1411" height="511" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-15-output-1.png)
 
 The lag-1 autocorrelation separates the two models:
 
-- In the data it is -0.39: a quarter of fast core inflation tends to be followed by a slower one, the mark of a large transitory part.
-- M3 puts it at -0.37 on average, and the observed value sits near the center of its density.
-- M2 puts it at -0.18, and the observed value sits outside the 94\\ HDI of M2, in the far left tail of its density.
+- In the data it is $`-0.39`$: a quarter of fast core inflation tends to be followed by a slower one, the mark of a large transitory part.
+- M3 puts it at $`-0.37`$ on average, and the observed value sits near the center of its density.
+- M2 puts it at $`-0.18`$, and the observed value sits outside the $`94\%`$ HDI of M2, in the far left tail of its density.
 - A trend that follows every quarter, as the trend of M2 does, leaves too little transitory noise to produce the negative autocorrelation of the data.
 
-
-# Volatilities
+## Volatilities
 
 The model has six volatility paths: one for the trend shock, one for the common transitory shock and one per measure for the gap. The trend volatility says how fast the persistent part of inflation can move in a quarter; the other two say how noisy inflation is around the trend at each date.
-
 
 ``` python
 scale_draws = np.concatenate(
@@ -908,17 +862,12 @@ fig.legend(handles=band_handles, loc="outside lower center", ncols=2)
 fig.suptitle("Volatility of the trend and of the common transitory shock", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-16-output-1.png" class="figure-img" width="1211" height="806" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-16-output-1.png)
 
 The two volatilities move at different times:
 
-- The trend volatility, the standard deviation of the quarterly change of the trend, rises from 0.45 percentage points in 1959 to its maximum of 0.92 in 1975Q1, falls through the 1980s to 0.30 in 1995Q1 and to its minimum of 0.27 in 1999Q1, and climbs again over the next two decades to 0.58 in 2021Q2. It ends at 0.54 (94\\ HDI 0.25 to 0.82).
-- The volatility of the common transitory shock starts at 0.37 in 1959, stays near 0.3 until the late 1990s, with its minimum of 0.24 in 1994Q4, and rises after 2000 to 0.43 in 2008Q4 and to its maximum of 0.58 in 2020Q2, the quarters with the largest falls of the sample. It ends at 0.52.
-
+- The trend volatility, the standard deviation of the quarterly change of the trend, rises from $`0.45`$ percentage points in 1959 to its maximum of $`0.92`$ in 1975Q1, falls through the 1980s to $`0.30`$ in 1995Q1 and to its minimum of $`0.27`$ in 1999Q1, and climbs again over the next two decades to $`0.58`$ in 2021Q2. It ends at $`0.54`$ ($`94\%`$ HDI $`0.25`$ to $`0.82`$).
+- The volatility of the common transitory shock starts at $`0.37`$ in 1959, stays near $`0.3`$ until the late 1990s, with its minimum of $`0.24`$ in 1994Q4, and rises after 2000 to $`0.43`$ in 2008Q4 and to its maximum of $`0.58`$ in 2020Q2, the quarters with the largest falls of the sample. It ends at $`0.52`$.
 
 ``` python
 gap_vol_draws = stack_draws(posterior["gap_vol"])  # (samples, quarters, measures)
@@ -937,51 +886,39 @@ fig.legend(handles=[*band_handles, floor_line], loc="outside lower center", ncol
 fig.suptitle(r"Gap volatility $\sigma_{\min} + \exp(g_{t, m} / 2)$ per measure", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-17-output-1.png" class="figure-img" width="1211" height="1206" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-17-output-1.png)
 
 The gap volatilities measure what is left of each measure after the trend and the common shock:
 
-- CPI has the largest and most variable gap: 0.8 percentage points in 1959, 1.9 in 1980, 0.95 in 1995 and 2.2 at its peak in 2008Q4, the quarter of the oil price collapse; it ends at 1.3.
-- Core CPI peaks at 1.6 in 1980Q3, falls to its minimum of 0.5 in 1999 and ends at 0.6.
-- PCE follows CPI with a smaller amplitude: 0.55 in 1959, 1.5 at the 2008Q4 peak, 0.8 at the end.
-- Core PCE is the quietest measure: 0.5 in 1959, 0.8 at its peak in 1979Q3, and about 0.2 to 0.3 from the mid 1990s on, above the floor of 0.1.
+- CPI has the largest and most variable gap: $`0.8`$ percentage points in 1959, $`1.9`$ in 1980, $`0.95`$ in 1995 and $`2.2`$ at its peak in 2008Q4, the quarter of the oil price collapse; it ends at $`1.3`$.
+- Core CPI peaks at $`1.6`$ in 1980Q3, falls to its minimum of $`0.5`$ in 1999 and ends at $`0.6`$.
+- PCE follows CPI with a smaller amplitude: $`0.55`$ in 1959, $`1.5`$ at the 2008Q4 peak, $`0.8`$ at the end.
+- Core PCE is the quietest measure: $`0.5`$ in 1959, $`0.8`$ at its peak in 1979Q3, and about $`0.2`$ to $`0.3`$ from the mid 1990s on, above the floor of $`0.1`$.
 
 The 2008Q4 peak stays in the two headline gaps with the common shock in the model: the energy collapse moved CPI and PCE far more than the core measures, and a shock with the same loading on every measure can take only the part they share.
 
-
-# Measure offsets
+## Measure offsets
 
 The offsets are the average wedge of each measure over core PCE in percentage points, the level difference that the trend does not carry.
-
 
 ``` python
 pc = az.plot_forest(tree, var_names=["alpha"], combined=True, figure_kwargs={"figsize": (10, 4)})
 pc.viz["figure"].item().suptitle("Measure offsets over core PCE", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-18-output-1.png" class="figure-img" width="1011" height="411" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-18-output-1.png)
 
 The posterior puts the offsets at:
 
-- CPI runs 0.37 points above core PCE (94\\ HDI 0.22 to 0.52).
-- Core CPI runs 0.39 points above core PCE (94\\ HDI 0.30 to 0.48), with the tightest interval, because core CPI has the second smallest gap.
-- PCE runs 0.01 points below core PCE (94\\ HDI -0.12 to 0.09): no wedge.
+- CPI runs $`0.37`$ points above core PCE ($`94\%`$ HDI $`0.22`$ to $`0.52`$).
+- Core CPI runs $`0.39`$ points above core PCE ($`94\%`$ HDI $`0.30`$ to $`0.48`$), with the tightest interval, because core CPI has the second smallest gap.
+- PCE runs $`0.01`$ points below core PCE ($`94\%`$ HDI $`-0.12`$ to $`0.09`$): no wedge.
 
-The wedge of about 0.4 points separates the two CPI measures from the two PCE measures, so it comes from the index formulas and weights and not from food and energy. These are averages over 1959 to 2026; the data figure showed that the CPI wedge was larger before 1983, and a constant offset puts that difference into the trend and the CPI gaps.
+The wedge of about $`0.4`$ points separates the two CPI measures from the two PCE measures, so it comes from the index formulas and weights and not from food and energy. These are averages over 1959 to 2026; the data figure showed that the CPI wedge was larger before 1983, and a constant offset puts that difference into the trend and the CPI gaps.
 
-
-# Forecast
+## Forecast
 
 The forecast draws the eight future steps of every random walk from the prior of the steps (unit normals) and pushes them through the posterior of the paths at the last observation. The trend continues from its last level, and every log-variance, of the trend, of the common shock and of each gap, keeps moving as a random walk from its last value, so the forecast bands widen with the horizon for two reasons: the trend steps accumulate and the volatilities themselves can drift. `export` already drew the forecast, because `covariates_full` has eight rows more than the data; the `predictions` group of the tree holds it. We plot the last forty quarters of core PCE: the in-sample band is the **smoothed fit**, the posterior predictive given the whole sample, and the forecast band is the predictive from the last observation onward, with its posterior mean.
-
 
 ``` python
 in_sample_draws = stack_draws(tree["posterior_predictive"]["obs"].sel(measure="core PCE"))
@@ -1019,16 +956,11 @@ ax.set_title(
 );
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-19-output-1.png)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-19-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
-
-
-The in-sample band is the smoothed fit: given the whole sample, the model knows the trend and the common shock at each date up to their posterior uncertainty, and the 94\\ band is about 1.1 percentage points wide in 2026Q3. The forecast band is 3.4 points wide one quarter ahead, in 2026Q4 (94\\ HDI 0.9 to 4.4), and 6.6 points wide eight quarters ahead, in 2028Q3 (-0.8 to 5.9). The posterior mean stays at 2.7\\, the last level of the trend: a random walk forecasts its last value, and the transitory parts have mean zero. The 4-quarter average over 2026Q4 to 2027Q3, in the title, has a mean of 2.7\\ and a 94\\ HDI of 0.9 to 4.4.
+The in-sample band is the smoothed fit: given the whole sample, the model knows the trend and the common shock at each date up to their posterior uncertainty, and the $`94\%`$ band is about $`1.1`$ percentage points wide in 2026Q3. The forecast band is $`3.4`$ points wide one quarter ahead, in 2026Q4 ($`94\%`$ HDI $`0.9`$ to $`4.4`$), and $`6.6`$ points wide eight quarters ahead, in 2028Q3 ($`-0.8`$ to $`5.9`$). The posterior mean stays at $`2.7\%`$, the last level of the trend: a random walk forecasts its last value, and the transitory parts have mean zero. The 4-quarter average over 2026Q4 to 2027Q3, in the title, has a mean of $`2.7\%`$ and a $`94\%`$ HDI of $`0.9`$ to $`4.4`$.
 
 The forecast of core PCE is the forecast of the trend plus the transitory noise. A `Predictive` call with its own key returns the `trend` site over the full horizon, and its band says how much of the forecast width is the trend itself; the vertical line marks the last observation.
-
 
 ``` python
 rng_key, key_trend = random.split(rng_key)
@@ -1058,16 +990,11 @@ ax.set(ylabel="percent")
 ax.set_title("Trend inflation: posterior and eight-quarter forecast", **TITLE);
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-20-output-1.png)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-20-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
+In sample the trend band is $`1.6`$ points wide in 2026Q3, wider than the $`1.1`$ of the smoothed fit of core PCE: the data pin down the sum of the trend and the common shock better than the split between them. Over the horizon the trend band is $`2.7`$ points wide after one quarter ($`1.4`$ to $`4.1`$) and $`6.3`$ after eight ($`-0.7`$ to $`5.6`$). Eight quarters ahead almost all of the forecast width of core PCE, $`6.6`$ points, is the trend; one quarter ahead the transitory part adds about $`0.7`$ points.
 
-
-In sample the trend band is 1.6 points wide in 2026Q3, wider than the 1.1 of the smoothed fit of core PCE: the data pin down the sum of the trend and the common shock better than the split between them. Over the horizon the trend band is 2.7 points wide after one quarter (1.4 to 4.1) and 6.3 after eight (-0.7 to 5.6). Eight quarters ahead almost all of the forecast width of core PCE, 6.6 points, is the trend; one quarter ahead the transitory part adds about 0.7 points.
-
-
-# Backtest
+## Backtest
 
 The forecast from the last observation cannot be scored before 2028. To score the model now we run a rolling-origin evaluation with [`backtest`](../../reference/evaluate.backtest.md): the first forecast origin is 1985Q1, every eighth quarter after it is another origin, the training window expands from the start of the sample to the origin (so each fit uses all the revised data up to that date), and the horizon is eight quarters. That is 20 windows, the last one with origin 2023Q1. With a stride equal to the horizon the windows do not overlap, so every quarter from 1985 to 2024 is scored once.
 
@@ -1080,8 +1007,7 @@ The ladder has three models and the benchmark:
 
 M2 is not in the backtest: the section *The common transitory shock* showed that its trend follows core PCE, and leaving it out keeps the notebook short. The step from M1 to M3 therefore adds two things at once, the three other measures and the common shock, and the backtest cannot tell their contributions apart.
 
-Every window fits the model with four NUTS chains of 500 warmup and 250 draws, so that a window takes a fraction of the full fit while the metrics still see 1{,}000 forecast draws. `forecast_fn` records the divergences, the largest \hat{R} and the smallest ESS of every window, the diagnostics of `fit_title`, so that the scores can be checked against the fits that produced them. The CRPS and the MAE of *Evaluation metrics and the benchmark* are scored per window, on the core PCE column: `on_core_pce` and `four_quarter_average` turn a package metric into one on that column and on the 4-quarter average, and `atkeson_ohanian` is a per-window metric that reads the last four quarters of the training window through the `per_window_metrics` hook of [backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest). The coverage comes later, per horizon step, from the stored forecast draws.
-
+Every window fits the model with four NUTS chains of $`500`$ warmup and $`250`$ draws, so that a window takes a fraction of the full fit while the metrics still see $`1{,}000`$ forecast draws. `forecast_fn` records the divergences, the largest $`\hat{R}`$ and the smallest ESS of every window, the diagnostics of `fit_title`, so that the scores can be checked against the fits that produced them. The CRPS and the MAE of *Evaluation metrics and the benchmark* are scored per window, on the core PCE column: `on_core_pce` and `four_quarter_average` turn a package metric into one on that column and on the 4-quarter average, and `atkeson_ohanian` is a per-window metric that reads the last four quarters of the training window through the `per_window_metrics` hook of [backtest](../../reference/evaluate.backtest.md). The coverage comes later, per horizon step, from the stored forecast draws.
 
 ``` python
 BACKTEST_WARMUP = 500
@@ -1187,7 +1113,6 @@ def run_backtest(
     )
 ```
 
-
 ``` python
 core_pce = rates[:, -1:]  # (quarters, 1): the univariate rungs see core PCE only
 LADDER: dict[str, tuple[ModelFactory, Array]] = {
@@ -1207,9 +1132,7 @@ origins = np.array([dates[result.t1] for result in backtest_results["M3"]])
 assert len(origins) == 20
 ```
 
-
 The first figure is the summary: every metric averaged over the 20 windows, one bar per model, with the Atkeson and Ohanian benchmark as a line in the MAE panels.
-
 
 ``` python
 def metric_values(results: list[BacktestResult], metric: str) -> np.ndarray:
@@ -1246,21 +1169,16 @@ fig.legend(handles=[ao_quarterly, ao_annual], loc="outside lower center", ncols=
 fig.suptitle("Backtest: mean scores over 20 windows, core PCE", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-23-output-1.png" class="figure-img" width="1411" height="906" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-23-output-1.png)
 
 Averaged over the 20 windows:
 
-- M1, core PCE with stochastic volatility, has the lowest score in all four panels: CRPS 0.563 on the quarterly rates and 0.397 on the 4-quarter average, MAE 0.728 and 0.502.
-- M0, with constant variances, is behind it on every score: CRPS 0.602 and 0.447, MAE 0.738 and 0.530.
-- M3, the four-measure model, is last on every score: CRPS 0.610 and 0.451, MAE 0.809 and 0.605.
-- The Atkeson and Ohanian benchmark has an MAE of 0.777 on the quarterly rates and 0.514 on the 4-quarter average. M1 has a lower mean MAE than the benchmark on both, M0 on the quarterly rates only, and M3 on neither. The paired comparison below looks at these differences window by window.
+- M1, core PCE with stochastic volatility, has the lowest score in all four panels: CRPS $`0.563`$ on the quarterly rates and $`0.397`$ on the 4-quarter average, MAE $`0.728`$ and $`0.502`$.
+- M0, with constant variances, is behind it on every score: CRPS $`0.602`$ and $`0.447`$, MAE $`0.738`$ and $`0.530`$.
+- M3, the four-measure model, is last on every score: CRPS $`0.610`$ and $`0.451`$, MAE $`0.809`$ and $`0.605`$.
+- The Atkeson and Ohanian benchmark has an MAE of $`0.777`$ on the quarterly rates and $`0.514`$ on the 4-quarter average. M1 has a lower mean MAE than the benchmark on both, M0 on the quarterly rates only, and M3 on neither. The paired comparison below looks at these differences window by window.
 
 The next figure shows the CRPS of every window against its origin date, one line per model, so that the periods where one component helps stand out.
-
 
 ``` python
 fig, ax = plt.subplots(figsize=(12, 6))
@@ -1278,17 +1196,13 @@ ax.set(xlabel="forecast origin", ylabel="CRPS")
 ax.set_title("CRPS per window, core PCE quarterly rates", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-24-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-24-output-1.png)
 
 The per-window scores separate three periods:
 
-- From 1985 to 2019 the scores stay between 0.24 and 0.89. M3 is the worst model at the 1985, 1987 and 1991 origins (0.76, 0.81 and 0.89, against 0.74, 0.64 and 0.45 for M1). From 1993 to 2019, M1 and M3 are within 0.1 of each other at every origin, and M0 is above M1 at every origin, by up to 0.21 in 2009: constant variances fitted on a sample that includes the 1970s give bands that are too wide for the quiet decades.
-- The 2021Q1 origin dominates every average: M0 scores 2.39, M3 2.78 and M1 2.81. That single window contributes 0.12 to 0.14 to each 20-window mean.
-- The 2023Q1 origin, the disinflation, scores between 1.14 and 1.23 for every model.
+- From 1985 to 2019 the scores stay between $`0.24`$ and $`0.89`$. M3 is the worst model at the 1985, 1987 and 1991 origins ($`0.76`$, $`0.81`$ and $`0.89`$, against $`0.74`$, $`0.64`$ and $`0.45`$ for M1). From 1993 to 2019, M1 and M3 are within $`0.1`$ of each other at every origin, and M0 is above M1 at every origin, by up to $`0.21`$ in 2009: constant variances fitted on a sample that includes the 1970s give bands that are too wide for the quiet decades.
+- The 2021Q1 origin dominates every average: M0 scores $`2.39`$, M3 $`2.78`$ and M1 $`2.81`$. That single window contributes $`0.12`$ to $`0.14`$ to each 20-window mean.
+- The 2023Q1 origin, the disinflation, scores between $`1.14`$ and $`1.23`$ for every model.
 
 A difference of means over 20 windows can be noise, and one window can carry it. For each comparison we take the paired per-window difference, the score of a model minus the score of the model or benchmark it is compared with, in the same window. The figure shows all 20 differences of each comparison with their mean, and the label of each row gives the mean and the number of windows in which the first model scores lower.
 
@@ -1298,7 +1212,6 @@ We read the differences as they are and do not turn them into a probability:
 - Resampling the windows, as a bootstrap does, assumes that they are exchangeable. In a time series they need not be: neighboring windows can share a regime, quiet in the 1990s and volatile after 2020.
 
 The procedure itself leaks no information: each window fits the model on the quarters before its origin only, and the scores are compared after all the fits. Two known channels remain, the revised data and the design choices made on the full sample (see the fairness notes in the *Discussion*); both affect every model, and the revised data also affect the benchmark.
-
 
 ``` python
 PAIRS = {
@@ -1352,22 +1265,17 @@ ax.set(xlabel="score of the first model minus score of the second")
 ax.set_title("Paired differences per window", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-25-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-25-output-1.png)
 
 The figure shows how the comparisons split:
 
-- M1 against M0: M1 scores lower in 17 of the 20 windows, with a mean difference of -0.040. The 2021Q1 window, where M0 is better by 0.42, pulls the mean toward zero.
-- M3 against M1: M3 scores lower in only 6 of the 20 windows, with a mean difference of +0.048.
-- Against the benchmark: M1 has the lower MAE in 12 of the 20 windows on the quarterly rates and in 11 on the 4-quarter average, M3 in 9 on both. Every mean difference against the benchmark is within 0.1 of zero, while single windows differ by up to 0.77.
+- M1 against M0: M1 scores lower in 17 of the 20 windows, with a mean difference of $`-0.040`$. The 2021Q1 window, where M0 is better by $`0.42`$, pulls the mean toward zero.
+- M3 against M1: M3 scores lower in only 6 of the 20 windows, with a mean difference of $`+0.048`$.
+- Against the benchmark: M1 has the lower MAE in 12 of the 20 windows on the quarterly rates and in 11 on the 4-quarter average, M3 in 9 on both. Every mean difference against the benchmark is within $`0.1`$ of zero, while single windows differ by up to $`0.77`$.
 
 Twenty windows point to M1 as the best of the three models, but they do not separate any model clearly from the benchmark.
 
-The scores so far average over the eight horizon steps. The stored forecast draws let us score each step j on its own: the CRPS j quarters ahead and the coverage of the two central intervals j quarters ahead, averaged over the windows. Twenty windows give one realized value per step, so the coverage of a calibrated forecast scatters around the nominal level with a binomial standard deviation of \sqrt{0.94 \times 0.06 / 20} \approx 5.3 percentage points at the 94\\ level and 11.2 at the 50\\ level; the shaded band is two of those standard deviations around the nominal level. The band treats the 20 hits of one step as independent, which holds for a calibrated forecast: its errors j quarters ahead are correlated over at most j - 1 quarters, and the origins are eight quarters apart. The legend gives each model's coverage pooled over the eight steps.
-
+The scores so far average over the eight horizon steps. The stored forecast draws let us score each step $`j`$ on its own: the CRPS $`j`$ quarters ahead and the coverage of the two central intervals $`j`$ quarters ahead, averaged over the windows. Twenty windows give one realized value per step, so the coverage of a calibrated forecast scatters around the nominal level with a binomial standard deviation of $`\sqrt{0.94 \times 0.06 / 20} \approx 5.3`$ percentage points at the $`94\%`$ level and $`11.2`$ at the $`50\%`$ level; the shaded band is two of those standard deviations around the nominal level. The band treats the 20 hits of one step as independent, which holds for a calibrated forecast: its errors $`j`$ quarters ahead are correlated over at most $`j - 1`$ quarters, and the origins are eight quarters apart. The legend gives each model's coverage pooled over the eight steps.
 
 ``` python
 def per_horizon_scores(results: list[BacktestResult]) -> dict[str, np.ndarray]:
@@ -1429,20 +1337,15 @@ fig.legend(handles=[*handles, band_patch], loc="outside lower center", ncols=2)
 fig.suptitle("Scores by horizon step, core PCE quarterly rates", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-26-output-1.png" class="figure-img" width="1211" height="1206" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-26-output-1.png)
 
 The scores change with the horizon step:
 
-- The CRPS rises from 0.41 to 0.44 one quarter ahead to 0.63 (M1), 0.67 (M3) and 0.69 (M0) eight quarters ahead. One quarter ahead M0 is the best of the three (0.407 against 0.426 and 0.440); from two quarters on M1 is the best at every step.
-- The 94\\ intervals cover between 90\\ and 100\\ of the outcomes at every step for all three models, inside the binomial band. Pooled over the steps, the coverage is 95\\ (M0), 94\\ (M1) and 94\\ (M3).
-- The 50\\ intervals of M3 are on target, with a pooled coverage of 56\\ and every step inside the binomial band. Those of M1 cover 62\\, slightly too wide, and those of M0 cover 77\\ and sit above the binomial band at six of the eight steps: its constant variances are too large for the quiet decades, which also explains its CRPS.
+- The CRPS rises from $`0.41`$ to $`0.44`$ one quarter ahead to $`0.63`$ (M1), $`0.67`$ (M3) and $`0.69`$ (M0) eight quarters ahead. One quarter ahead M0 is the best of the three ($`0.407`$ against $`0.426`$ and $`0.440`$); from two quarters on M1 is the best at every step.
+- The $`94\%`$ intervals cover between $`90\%`$ and $`100\%`$ of the outcomes at every step for all three models, inside the binomial band. Pooled over the steps, the coverage is $`95\%`$ (M0), $`94\%`$ (M1) and $`94\%`$ (M3).
+- The $`50\%`$ intervals of M3 are on target, with a pooled coverage of $`56\%`$ and every step inside the binomial band. Those of M1 cover $`62\%`$, slightly too wide, and those of M0 cover $`77\%`$ and sit above the binomial band at six of the eight steps: its constant variances are too large for the quiet decades, which also explains its CRPS.
 
 The stored draws also let us look at one origin in detail. 2021Q1 is the origin just before the surge: the last observed quarter is 2020Q4, and the next eight quarters are the fastest core inflation since the early 1980s. We plot the forecast of every model from that origin against the realized path.
-
 
 ``` python
 window = backtest_results["M3"][origin_2021]
@@ -1477,16 +1380,11 @@ fig.legend(handles=[*band_handles, realized_line], loc="outside lower center", n
 fig.suptitle("Forecasts from the 2021Q1 origin", **TITLE);
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-27-output-1.png)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-27-output-1.png" class="figure-img" width="1611" height="506" /></p>
-</figure>
+All three models miss the surge. After the first quarter core PCE ran at $`4.6\%`$ to $`5.9\%`$, while the forecast means stay flat near the last level of the trend, $`1.8\%`$ for M0 and $`1.6\%`$ for M1 and M3: a random-walk trend forecasts its last value. M0 scores best in this window (CRPS $`2.39`$ against $`2.81`$ for M1 and $`2.78`$ for M3) only because its constant variance, fitted on a sample that includes the 1970s, gives it the widest band, which reaches two of the eight realized quarters, against one for M3 and none for M1.
 
-
-All three models miss the surge. After the first quarter core PCE ran at 4.6\\ to 5.9\\, while the forecast means stay flat near the last level of the trend, 1.8\\ for M0 and 1.6\\ for M1 and M3: a random-walk trend forecasts its last value. M0 scores best in this window (CRPS 2.39 against 2.81 for M1 and 2.78 for M3) only because its constant variance, fitted on a sample that includes the 1970s, gives it the widest band, which reaches two of the eight realized quarters, against one for M3 and none for M1.
-
-The last check on the backtest is the fits themselves. The figure shows three diagnostics of every window, per model, over the sites of `fit_title` (the global parameters and the plotted paths): the divergent transitions, the largest \hat{R} and the smallest ESS. The legend gives the totals per model and counts the windows above the \hat{R} guideline of 1.01.
-
+The last check on the backtest is the fits themselves. The figure shows three diagnostics of every window, per model, over the sites of `fit_title` (the global parameters and the plotted paths): the divergent transitions, the largest $`\hat{R}`$ and the smallest ESS. The legend gives the totals per model and counts the windows above the $`\hat{R}`$ guideline of $`1.01`$.
 
 ``` python
 fig, axes = plt.subplots(nrows=3, sharex=True, figsize=(12, 10), layout="constrained")
@@ -1524,25 +1422,19 @@ fig.legend(handles=[*rung_handles, guideline], loc="outside lower center", ncols
 fig.suptitle(r"Fit diagnostics per backtest window (4 chains $\times$ 250 draws)", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-28-output-1.png" class="figure-img" width="1211" height="1006" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-28-output-1.png)
 
 The backtest fits are much shorter than the full fits, and the three diagnostics show it:
 
-- M0 has no divergent transitions. Its largest \hat{R} is 1.043, at 2009Q1, and its smallest ESS is 104.
-- M1 has 34 divergent transitions, 9 of them at the 1995Q1 origin and 8 at 1999Q1. Its largest \hat{R} is 1.173, at 2001Q1, and it is also above 1.1 at 1997Q1. Its smallest ESS is 18.
-- M3 has no divergent transitions. Its largest \hat{R} is 1.090, at 2013Q1, and its smallest ESS is 41.
+- M0 has no divergent transitions. Its largest $`\hat{R}`$ is $`1.043`$, at 2009Q1, and its smallest ESS is $`104`$.
+- M1 has $`34`$ divergent transitions, $`9`$ of them at the 1995Q1 origin and $`8`$ at 1999Q1. Its largest $`\hat{R}`$ is $`1.173`$, at 2001Q1, and it is also above $`1.1`$ at 1997Q1. Its smallest ESS is $`18`$.
+- M3 has no divergent transitions. Its largest $`\hat{R}`$ is $`1.090`$, at 2013Q1, and its smallest ESS is $`41`$.
 
-No backtest fit meets the 1.01 guideline that the full fit meets: each window has 1{,}000 draws after 500 warmup steps, and the largest \hat{R} is a maximum over the global parameters and up to about 1{,}800 path values. M3 has no divergent transitions, but its largest \hat{R} is between about 1.03 and 1.09 in every window from 2009 on: a fit with no divergent transitions can still have chains that disagree. M1, the model with the lowest mean scores, has the weakest fits. With one series and a volatility random walk it has the least information to separate the trend from the gap, and its scores at the two origins above 1.1 rest on chains that disagree. The comparisons above carry this caveat.
+No backtest fit meets the $`1.01`$ guideline that the full fit meets: each window has $`1{,}000`$ draws after $`500`$ warmup steps, and the largest $`\hat{R}`$ is a maximum over the global parameters and up to about $`1{,}800`$ path values. M3 has no divergent transitions, but its largest $`\hat{R}`$ is between about $`1.03`$ and $`1.09`$ in every window from 2009 on: a fit with no divergent transitions can still have chains that disagree. M1, the model with the lowest mean scores, has the weakest fits. With one series and a volatility random walk it has the least information to separate the trend from the gap, and its scores at the two origins above $`1.1`$ rest on chains that disagree. The comparisons above carry this caveat.
 
+## Sensitivity to the vol-of-vol
 
-# Sensitivity to the vol-of-vol
-
-\gamma is the one number we fixed. We refit M3 with \gamma = 0.2 and \gamma = 0.4, toward the step standard deviation of about 0.45 in Stock and Watson (2007), and compare the trend volatility of the three fits.
-
+$`\gamma`$ is the one number we fixed. We refit M3 with $`\gamma = 0.2`$ and $`\gamma = 0.4`$, toward the step standard deviation of about $`0.45`$ in Stock and Watson (2007), and compare the trend volatility of the three fits.
 
 ``` python
 VOL_OF_VOL_GRID = (0.1, 0.2, 0.4)
@@ -1579,27 +1471,21 @@ fig.legend(handles=band_handles, loc="outside lower center", ncols=2)
 fig.suptitle("Trend volatility under three vol-of-vol values", **TITLE);
 ```
 
-
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-29-output-1.png" class="figure-img" width="1211" height="1106" /></p>
-</figure>
-
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-29-output-1.png)
 
 The three fits agree on the shape of the trend volatility and disagree on how fast it moves:
 
-- With \gamma = 0.1, the value of this notebook, the path runs from 0.92 in 1975Q1 down to 0.27 in 1999Q1 and ends at 0.54.
-- With \gamma = 0.2 the range is 0.19 to 1.22 and the path ends at 0.51.
-- With \gamma = 0.4 the peaks are sharper, up to 1.55 in 1974Q2, and the path ends at 0.50.
+- With $`\gamma = 0.1`$, the value of this notebook, the path runs from $`0.92`$ in 1975Q1 down to $`0.27`$ in 1999Q1 and ends at $`0.54`$.
+- With $`\gamma = 0.2`$ the range is $`0.19`$ to $`1.22`$ and the path ends at $`0.51`$.
+- With $`\gamma = 0.4`$ the peaks are sharper, up to $`1.55`$ in 1974Q2, and the path ends at $`0.50`$.
 
-The two larger values make the posterior harder to sample: their largest \hat{R} are 1.045 and 1.047 and their smallest ESS 183 and 57, against 1.006 and 406 for \gamma = 0.1.
+The two larger values make the posterior harder to sample: their largest $`\hat{R}`$ are $`1.045`$ and $`1.047`$ and their smallest ESS $`183`$ and $`57`$, against $`1.006`$ and $`406`$ for $`\gamma = 0.1`$.
 
-The volatility at the end of the sample, which sets the width of the forecast bands, is about the same under the three values. A larger \gamma lets the volatility move faster, and only \gamma = 0.1 meets the 1.01 guideline for \hat{R}.
+The volatility at the end of the sample, which sets the width of the forecast bands, is about the same under the three values. A larger $`\gamma`$ lets the volatility move faster, and only $`\gamma = 0.1`$ meets the $`1.01`$ guideline for $`\hat{R}`$.
 
-
-# Cost
+## Cost
 
 The full fits and the backtests are the expensive parts of the notebook. The figure collects their wall times.
-
 
 ``` python
 full_fit_seconds = {
@@ -1631,26 +1517,21 @@ axes[1].set(
 fig.suptitle("Wall time", **TITLE);
 ```
 
+![](trend_inflation_files/figure-html/_src-trend_inflation-cell-30-output-1.png)
 
-<figure class="figure">
-<p><img src="trend_inflation_files/figure-html/_src-trend_inflation-cell-30-output-1.png" class="figure-img" width="1611" height="611" /></p>
-</figure>
+A full fit, four chains with $`1{,}000`$ warmup and $`2{,}000`$ draws, takes $`67`$ to $`77`$ seconds; M2, without the common shock, is the fastest. The backtests take $`1.1`$ minutes (M0), $`1.8`$ (M1) and $`3.9`$ (M3) for 20 windows each, so the fits and backtests take about $`12`$ minutes in total.
 
-
-A full fit, four chains with 1{,}000 warmup and 2{,}000 draws, takes 67 to 77 seconds; M2, without the common shock, is the fastest. The backtests take 1.1 minutes (M0), 1.8 (M1) and 3.9 (M3) for 20 windows each, so the fits and backtests take about 12 minutes in total.
-
-
-# Discussion
+## Discussion
 
 What the results say about modeling these four measures:
 
-- With independent gaps (M2), the trend of a four-measure model follows core PCE quarter by quarter: since 1995 its quarterly changes have a correlation of 0.96 with those of core PCE, it falls below zero in 2020Q2, and the model implies a lag-1 autocorrelation of quarterly core PCE changes of -0.18 against -0.39 in the data. One white-noise shock with the same loading on every measure lets the four measures share a transitory quarter: the trend of M3 changes by 0.27 points per quarter since 1995 instead of 0.67, and the implied autocorrelation is -0.37.
-- The better trend does not give a better forecast of core PCE in this backtest. M1, core PCE alone with stochastic volatility, has the lowest mean score on every metric. It has a lower CRPS than M0 in 17 of the 20 windows and than M3 in 14, and a lower MAE than the benchmark in 12 of the 20 windows on the quarterly rates: a direction that twenty windows do not settle. M1 also has the weakest backtest fits, with a largest \hat{R} above 1.1 at two origins, and M3 does worst at the 1985, 1987 and 1991 origins.
-- The 94\\ intervals of all three models are calibrated. The 50\\ intervals of M3 are on target, those of M1 slightly too wide and those of M0 too wide.
+- With independent gaps (M2), the trend of a four-measure model follows core PCE quarter by quarter: since 1995 its quarterly changes have a correlation of $`0.96`$ with those of core PCE, it falls below zero in 2020Q2, and the model implies a lag-1 autocorrelation of quarterly core PCE changes of $`-0.18`$ against $`-0.39`$ in the data. One white-noise shock with the same loading on every measure lets the four measures share a transitory quarter: the trend of M3 changes by $`0.27`$ points per quarter since 1995 instead of $`0.67`$, and the implied autocorrelation is $`-0.37`$.
+- The better trend does not give a better forecast of core PCE in this backtest. M1, core PCE alone with stochastic volatility, has the lowest mean score on every metric. It has a lower CRPS than M0 in 17 of the 20 windows and than M3 in 14, and a lower MAE than the benchmark in 12 of the 20 windows on the quarterly rates: a direction that twenty windows do not settle. M1 also has the weakest backtest fits, with a largest $`\hat{R}`$ above $`1.1`$ at two origins, and M3 does worst at the 1985, 1987 and 1991 origins.
+- The $`94\%`$ intervals of all three models are calibrated. The $`50\%`$ intervals of M3 are on target, those of M1 slightly too wide and those of M0 too wide.
 
 Open weaknesses of the model:
 
-- \gamma is fixed at a value chosen for the sampler, not estimated. It is below the step standard deviation of about 0.45 in Stock and Watson (2007), and 0.1 is the only value of the three we fit whose full fit meets the 1.01 guideline for \hat{R}. The evidence that 0.1 still gives calibrated forecast bands is the backtest: pooled over the steps, the 94\\ intervals of M3 cover 94\\ of the outcomes. The volatility at the end of the sample is about the same under 0.1, 0.2 and 0.4.
+- $`\gamma`$ is fixed at a value chosen for the sampler, not estimated. It is below the step standard deviation of about $`0.45`$ in Stock and Watson (2007), and $`0.1`$ is the only value of the three we fit whose full fit meets the $`1.01`$ guideline for $`\hat{R}`$. The evidence that $`0.1`$ still gives calibrated forecast bands is the backtest: pooled over the steps, the $`94\%`$ intervals of M3 cover $`94\%`$ of the outcomes. The volatility at the end of the sample is about the same under $`0.1`$, $`0.2`$ and $`0.4`$.
 - There is one common shock with the same loading, one, on every measure. The 2008Q4 energy collapse moved the headline measures far more than the core measures, so it stays in two independent headline gaps. Time-varying loadings on the common transitory shock, as in Stock and Watson (2016), would let the energy part change over time.
 - The offsets are constant. The CPI to PCE wedge has moved with the index methodologies (rental equivalence entered the CPI in 1983), so the constant offset puts the high CPI readings of the years before 1983 partly into the trend. This is one candidate reason, not tested here, for the poor scores of M3 at the 1985, 1987 and 1991 origins, whose training samples are mostly years before 1983.
 - The October 2025 prices are filled in and the rents of that month were carried forward. The CPI and PCE series carry the geometric-mean month in 2025Q4, and their rent components count no change for October until the April 2026 index, so the rates of 2025Q4 to 2026Q2 do not follow the monthly path a full collection would have produced.
@@ -1659,11 +1540,10 @@ Fairness notes on the evaluation:
 
 - No information about the forecast horizon enters any model: the windows expand to the origin and the forecast uses the posterior at the origin only.
 - The data are the revised series as published on 2026-11-08, not the vintages a forecaster had at each origin. Revised data make every model and the benchmark look better than they would have in real time.
-- The model choices (the common shock, the floor, \gamma) were made on the full sample, so the backtest scores of M3 are not a pure out-of-sample test of its design.
+- The model choices (the common shock, the floor, $`\gamma`$) were made on the full sample, so the backtest scores of M3 are not a pure out-of-sample test of its design.
 - The 20 windows do not overlap, but the 2021Q1 window carries a large share of every mean.
 
-
-# References
+## References
 
 - Atkeson, A., Ohanian, L. E. (2001). [*Are Phillips curves useful for forecasting inflation?*](https://www.minneapolisfed.org/research/quarterly-review/are-phillips-curves-useful-for-forecasting-inflation). Federal Reserve Bank of Minneapolis Quarterly Review, 25(1).
 - Gneiting, T., Raftery, A. E. (2007). [*Strictly proper scoring rules, prediction, and estimation*](https://doi.org/10.1198/016214506000001437). Journal of the American Statistical Association, 102(477).

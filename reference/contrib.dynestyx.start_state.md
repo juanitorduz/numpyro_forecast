@@ -1,10 +1,10 @@
-## contrib.dynestyx.start_state()
-
+# contrib.dynestyx.start_state()
 
 Read the filtered state at the end of the earlier window inside a model.
 
-
 Usage
+
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/dynestyx.py#L609-L739)
 
 ``` python
 contrib.dynestyx.start_state(
@@ -13,56 +13,46 @@ contrib.dynestyx.start_state(
 )
 ```
 
-
-The function registers the two sample sites `f"{name}_start_mean"` (event shape `(state_dim,)`) and `f"{name}_start_cov"` (event shape `(state_dim, state_dim)`) and returns their values. They are sample sites, not deterministic sites, because the drivers substitute sample sites only. The values come from the output of [end_state()](contrib.dynestyx.end_state.md#numpyro_forecast.contrib.dynestyx.end_state), which the caller adds to the posterior of the driver call. The returned pair is the mean and the covariance of the filtering distribution at the last step T of the earlier window, p(x_T \mid y\_{1:T}, \theta), one per posterior draw \theta.
-
+The function registers the two sample sites `f"{name}_start_mean"` (event shape `(state_dim,)`) and `f"{name}_start_cov"` (event shape `(state_dim, state_dim)`) and returns their values. They are sample sites, not deterministic sites, because the drivers substitute sample sites only. The values come from the output of [end_state()](../reference/contrib.dynestyx.end_state.md), which the caller adds to the posterior of the driver call. The returned pair is the mean and the covariance of the filtering distribution at the last step $`T`$ of the earlier window, $`p(x_T \mid y_{1:T}, \theta)`$, one per posterior draw $`\theta`$.
 
 ## Parameters
 
-
 `name: str`  
-The site prefix of the [state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) call, as given to [end_state()](contrib.dynestyx.end_state.md#numpyro_forecast.contrib.dynestyx.end_state).
+The site prefix of the [state_space()](../reference/contrib.dynestyx.state_space.md) call, as given to [end_state()](../reference/contrib.dynestyx.end_state.md).
 
 `state_dim: int`  
 The dimension of the state vector.
 
-
 ## Returns
-
 
 `tuple[Array, Array]`  
 The mean, shape `(state_dim,)`, and the covariance, shape `(state_dim, state_dim)`, of the filtered state.
 
-
 ## Raises
-
 
 `ValueError`  
 If the posterior does not hold the two sites; if their values do not have the state dimension `state_dim`.
-
 
 ## Notes
 
 - dynestyx puts the `initial_condition` at the first observation time, which is one step after the end of the earlier window. The model must move the state one transition forward before it builds the initial condition. For a `LinearGaussianStateEvolution` with matrix `A`, control matrix `B`, bias `b` and noise covariance `Q`, the mean is `A @ mean + B @ u + b` and the covariance is `A @ cov @ A.T + Q`. Leave out the terms that the evolution does not have. A nonlinear evolution needs a linearization.
 - The control `u` of that transition is the control of the last step of the earlier window. The covariates of the resumed window do not hold it.
-- The time grid of [state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) starts at 0 again in the resumed window, so the dynamics must not read the absolute time.
-- The function is for prediction only. Use the resumed model function with [forecast()](predictive.forecast.md#numpyro_forecast.predictive.forecast), [predict_in_sample()](predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) and [to_datatree()](convert.to_datatree.md#numpyro_forecast.convert.to_datatree) and a fixed posterior. Do not fit it with `MCMC` or `SVI`, where the two sites would be latent variables.
-- A `LatentPathBuilder` and a `Smoother` record no filtered state. The ensemble Kalman filter (the default `Filter()`), the unscented Kalman filter and the particle filter record an approximation (the moments of an ensemble, of sigma points or of particles) under the same two site names, so [end_state()](contrib.dynestyx.end_state.md#numpyro_forecast.contrib.dynestyx.end_state) returns them without an error. Resuming from them is not tested.
+- The time grid of [state_space()](../reference/contrib.dynestyx.state_space.md) starts at 0 again in the resumed window, so the dynamics must not read the absolute time.
+- The function is for prediction only. Use the resumed model function with [forecast()](../reference/predictive.forecast.md), [predict_in_sample()](../reference/predictive.predict_in_sample.md) and [to_datatree()](../reference/convert.to_datatree.md) and a fixed posterior. Do not fit it with `MCMC` or `SVI`, where the two sites would be latent variables.
+- A `LatentPathBuilder` and a `Smoother` record no filtered state. The ensemble Kalman filter (the default `Filter()`), the unscented Kalman filter and the particle filter record an approximation (the moments of an ensemble, of sigma points or of particles) under the same two site names, so [end_state()](../reference/contrib.dynestyx.end_state.md) returns them without an error. Resuming from them is not tested.
 - For a linear Gaussian model the resumed form and the whole-window form agree up to floating point. With an extended Kalman filter they agree up to the linearization of one extra transition.
-
 
 ## See Also
 
-[end_state()](contrib.dynestyx.end_state.md#numpyro_forecast.contrib.dynestyx.end_state)  
+[end_state()](../reference/contrib.dynestyx.end_state.md)  
 The function that builds the two sites from the samples of a filter run.
 
-[state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space)  
+[state_space()](../reference/contrib.dynestyx.state_space.md)  
 The building block that runs the filter.
-
 
 ## Examples
 
-The local level model of [state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) in resumed form. Stage 1 fits the model on the first window and keeps the filtered state at its end. Stage 2 forecasts from the new observations only:
+The local level model of [state_space()](../reference/contrib.dynestyx.state_space.md) in resumed form. Stage 1 fits the model on the first window and keeps the filtered state at its end. Stage 2 forecasts from the new observations only:
 
 ``` python
 def resumed_local_level(covariates, data=None):

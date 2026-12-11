@@ -1,10 +1,10 @@
-## var.var_step()
+# var.var_step()
 
-
-Build the [ssoe()](models.ssoe.md#numpyro_forecast.models.ssoe) mean and update of a VAR.
-
+Build the [ssoe()](../reference/models.ssoe.md#numpyro_forecast.models.ssoe) mean and update of a VAR.
 
 Usage
+
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/var.py#L85-L189)
 
 ``` python
 var.var_step(
@@ -13,8 +13,7 @@ var.var_step(
 )
 ```
 
-
-The carry is the lag window `(*batch, lags, obs)`. [mean](typing.Array.md#numpyro_forecast.typing.Array.mean) emits [var_mean()](var.var_mean.md#numpyro_forecast.var.var_mean) of the window as the one-step-ahead mean and, given the row's value, `update` drops the oldest row and appends the new one. Both ignore their exogenous input `x_t`; add regressors by wrapping [mean](typing.Array.md#numpyro_forecast.typing.Array.mean) (a VARX):
+The carry is the lag window `(*batch, lags, obs)`. [mean](../reference/numpyro_forecast.typing.Array.mean.md) emits [var_mean()](../reference/var.var_mean.md#numpyro_forecast.var.var_mean) of the window as the one-step-ahead mean and, given the row's value, `update` drops the oldest row and appends the new one. Both ignore their exogenous input `x_t`; add regressors by wrapping [mean](../reference/numpyro_forecast.typing.Array.mean.md) (a VARX):
 
 ``` python
 mean, update = var_step(phi, intercept)
@@ -24,39 +23,29 @@ def mean_x(carry, x_t):
     return mean(carry, x_t) + beta @ x_t
 ```
 
-The pair knows nothing about priors: `phi` and `intercept` are whatever the model sampled (a weakly informative `Normal`, the moments of [minnesota_prior()](priors.minnesota_prior.md#numpyro_forecast.priors.minnesota_prior), a hierarchical prior, …), so changing the prior never touches the recursion.
-
+The pair knows nothing about priors: `phi` and `intercept` are whatever the model sampled (a weakly informative `Normal`, the moments of [minnesota_prior()](../reference/priors.minnesota_prior.md#numpyro_forecast.priors.minnesota_prior), a hierarchical prior, …), so changing the prior never touches the recursion.
 
 ## Parameters
 
-
-`phi: Float[Array, ``" *#batch lags obs obs"]`  
+`phi: Float[Array, " *#batch lags obs obs"]`  
 Coefficient tensor `(*batch, lags, obs, obs)`; see the module docstring.
 
-`intercept: Float[Array, ``" *#batch obs"] | None`` = None`  
+`intercept: Float[Array, " *#batch obs"] | None = None`  
 Optional intercept of shape `(*batch, obs)`.
-
 
 ## Returns
 
-
-`tuple[`\
-`    SSOEMean[Float[Array, `<span class="st">`"*batch lags obs"]],`\
-`    SSOEUpdate[Float[Array, ``"*batch lags obs"``]],`\
-`]`</span>  
-A `(mean, update)` pair for [ssoe()](models.ssoe.md#numpyro_forecast.models.ssoe): `mean(carry, x_t)` is [var_mean()](var.var_mean.md#numpyro_forecast.var.var_mean) of the window and `update(carry, y_t, eps_t, x_t)` drops the oldest row and appends `y_t`.
-
+`tuple[     SSOEMean[Float[Array, "*batch lags obs"]],     SSOEUpdate[Float[Array, "*batch lags obs"]], ]`  
+A `(mean, update)` pair for [ssoe()](../reference/models.ssoe.md#numpyro_forecast.models.ssoe): `mean(carry, x_t)` is [var_mean()](../reference/var.var_mean.md#numpyro_forecast.var.var_mean) of the window and `update(carry, y_t, eps_t, x_t)` drops the oldest row and appends `y_t`.
 
 ## Raises
-
 
 `ValueError`  
 At step time, if the carry does not hold exactly `phi.shape[-3]` rows (the usual cause is an `init_carry` with the wrong number of lags).
 
-
 ## Examples
 
-An observed VAR(p) conditioned on its first `p` rows. `y_init` is the seed window, a constant closed over by the model; the likelihood rows travel through `covariates` (padded with [pad_future()](arrays.pad_future.md#numpyro_forecast.arrays.pad_future) to fix the forecast horizon) and through `data`:
+An observed VAR(p) conditioned on its first `p` rows. `y_init` is the seed window, a constant closed over by the model; the likelihood rows travel through `covariates` (padded with [pad_future()](../reference/arrays.pad_future.md#numpyro_forecast.arrays.pad_future) to fix the forecast horizon) and through `data`:
 
 ``` python
 def var_model(covariates, data=None):
@@ -79,4 +68,4 @@ def var_model(covariates, data=None):
         numpyro.deterministic("forecast", r.y_future)
 ```
 
-Closing over `y_init` is right for a single fit but wrong under [backtest()](evaluate.backtest.md#numpyro_forecast.evaluate.backtest), which slices `covariates` per window: for a backtest, ship the seed rows inside `covariates` and slice the carry from them in the model.
+Closing over `y_init` is right for a single fit but wrong under [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest), which slices `covariates` per window: for a backtest, ship the seed rows inside `covariates` and slice the carry from them in the model.

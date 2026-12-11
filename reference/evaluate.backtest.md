@@ -1,10 +1,10 @@
-## evaluate.backtest()
-
+# evaluate.backtest()
 
 Backtest a forecasting model on a moving window of `(train, test)` data.
 
-
 Usage
+
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L881-L1153)
 
 ``` python
 evaluate.backtest(
@@ -28,14 +28,13 @@ evaluate.backtest(
     batch_size=None,
     eval_train=False,
     keep_predictions=False,
-    reuse_model=True
+    reuse_model=True,
 )
 ```
 
+Fitting and forecasting are delegated entirely to user-supplied closures rather than an OOP forecaster: `forecast_fn` fits `model` on the training window and forecasts the test horizon, and the optional `in_sample_fn` fits and scores the in-sample fit. Both closures own their own inference backend (SVI, MCMC, or anything else), so [backtest](../reference/evaluate.backtest.md) itself has no dependency on how a model is fit.
 
-Fitting and forecasting are delegated entirely to user-supplied closures rather than an OOP forecaster: `forecast_fn` fits `model` on the training window and forecasts the test horizon, and the optional `in_sample_fn` fits and scores the in-sample fit. Both closures own their own inference backend (SVI, MCMC, or anything else), so [backtest](evaluate.backtest.md#numpyro_forecast.evaluate.backtest) itself has no dependency on how a model is fit.
-
-`forecast_fn` has the call signature (see [ForecastFn](typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn)):
+`forecast_fn` has the call signature (see [ForecastFn](../reference/typing.ForecastFn.md)):
 
 ``` python
 forecast_fn(
@@ -44,7 +43,7 @@ forecast_fn(
 ) -> draws  # shape (num_samples, *batch, t2 - t1, obs)
 ```
 
-where `full_covariates` spans the *full* window, `covariates[..., t0:t2, :]` (train followed by test), matching what the model needs to run the forecast horizon. The optional `in_sample_fn` has the call signature (see [InSampleFn](typing.InSampleFn.md#numpyro_forecast.typing.InSampleFn)):
+where `full_covariates` spans the *full* window, `covariates[..., t0:t2, :]` (train followed by test), matching what the model needs to run the forecast horizon. The optional `in_sample_fn` has the call signature (see [InSampleFn](../reference/typing.InSampleFn.md)):
 
 ``` python
 in_sample_fn(
@@ -52,7 +51,7 @@ in_sample_fn(
 ) -> draws  # shape (num_samples, *batch, t1 - t0, obs)
 ```
 
-`batch_size` is forwarded unchanged into both closures so a chunked implementation can bound its own device memory. A closure may return draws committed to host memory (e.g. via `device="host"`, to cap peak accelerator usage): every metric in [DEFAULT_METRICS](evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS) accepts a host-committed `pred` or `truth` (or both), in any mix and regardless of `batch_size`, moving a host-committed operand to device memory first where needed. Returning draws already on-device still avoids the extra host-to-device hop for metrics scored every window.
+`batch_size` is forwarded unchanged into both closures so a chunked implementation can bound its own device memory. A closure may return draws committed to host memory (e.g. via `device="host"`, to cap peak accelerator usage): every metric in [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md) accepts a host-committed `pred` or `truth` (or both), in any mix and regardless of `batch_size`, moving a host-committed operand to device memory first where needed. Returning draws already on-device still avoids the extra host-to-device hop for metrics scored every window.
 
 A minimal `forecast_fn` built on plain NumPyro (`AutoNormal` + `SVI.run` + `Predictive`):
 
@@ -84,15 +83,13 @@ def forecast_fn(
     return predictive(key_pred, full_covariates, train_data)["forecast"]
 ```
 
-
 ## Parameters
-
 
 `rng_key: Array`  
 Base PRNG key, used for every window (matching Pyro). Each window splits it once, `forecast_key, train_key = random.split(rng_key)`: `forecast_fn` receives `forecast_key` and `in_sample_fn` receives `train_key`. The split does not depend on `eval_train`, so turning in-sample scoring on does not change the out-of-sample draws.
 
 `model_fn: ModelFactory`  
-Factory returning a fresh [ForecastModel](typing.ForecastModel.md#numpyro_forecast.typing.ForecastModel) per window.
+Factory returning a fresh [ForecastModel](../reference/typing.ForecastModel.md) per window.
 
 `data: Array`  
 Dataset with time at axis `-2`.
@@ -101,16 +98,16 @@ Dataset with time at axis `-2`.
 Covariates with time at axis `-2` (same duration as `data`).
 
 `forecast_fn: ForecastFn`  
-Closure that fits `model` on the training window and forecasts the test horizon (see [ForecastFn](typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn) and the contract above).
+Closure that fits `model` on the training window and forecasts the test horizon (see [ForecastFn](../reference/typing.ForecastFn.md) and the contract above).
 
 `in_sample_fn: InSampleFn | None = None`  
-Optional closure that fits `model` on the training window and scores its in-sample fit (see [InSampleFn](typing.InSampleFn.md#numpyro_forecast.typing.InSampleFn) and the contract above). Required when `eval_train=True`. It receives its own child of `rng_key` (see `rng_key`), never a key that `forecast_fn` can derive from its own.
+Optional closure that fits `model` on the training window and scores its in-sample fit (see [InSampleFn](../reference/typing.InSampleFn.md) and the contract above). Required when `eval_train=True`. It receives its own child of `rng_key` (see `rng_key`), never a key that `forecast_fn` can derive from its own.
 
 `metrics: Mapping[str, Metric] | None = None`  
-Mapping of metric name to function; defaults to [DEFAULT_METRICS](evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS). Each function takes `(pred, truth)` and returns a scalar array (see [Metric](typing.Metric.md#numpyro_forecast.typing.Metric)); bind any metric-specific parameters with `functools.partial()`, e.g. `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.8)}`. Each window is scored through [evaluate_forecast()](evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast), so the integer draws of a count model need no cast and every metric receives floating arrays. `transform` receives the draws as `forecast_fn` returned them; `keep_predictions` stores them after `transform`.
+Mapping of metric name to function; defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md). Each function takes `(pred, truth)` and returns a scalar array (see [Metric](../reference/typing.Metric.md)); bind any metric-specific parameters with `functools.partial()`, e.g. `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.8)}`. Each window is scored through [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md), so the integer draws of a count model need no cast and every metric receives floating arrays. `transform` receives the draws as `forecast_fn` returned them; `keep_predictions` stores them after `transform`.
 
 `per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None = None`  
-Optional `(t0, t1, t2) -> Mapping[str, Metric]` callable producing extra metrics merged over `metrics` for each window. Use it for window-dependent metrics such as a MASE scaled by that window's training data ([numpyro_forecast.metrics.make_mase()](metrics.make_mase.md#numpyro_forecast.metrics.make_mase)). [make_mase()](metrics.make_mase.md#numpyro_forecast.metrics.make_mase) leaves out the pairs with a missing (NaN) value, so a gap from an earlier test window does not stop the backtest. It raises `ValueError` when the window gives no finite, nonzero scale, for example when every value is NaN (see its Raises section).
+Optional `(t0, t1, t2) -> Mapping[str, Metric]` callable producing extra metrics merged over `metrics` for each window. Use it for window-dependent metrics such as a MASE scaled by that window's training data ([numpyro_forecast.metrics.make_mase()](../reference/metrics.make_mase.md)). [make_mase()](../reference/metrics.make_mase.md) leaves out the pairs with a missing (NaN) value, so a gap from an earlier test window does not stop the backtest. It raises `ValueError` when the window gives no finite, nonzero scale, for example when every value is NaN (see its Raises section).
 
 `transform: Callable[[Array, Array], tuple[Array, Array]] | None = None`  
 Optional `(pred, truth) -> (pred, truth)` applied before metrics. It runs before the metrics and receives the forecast/in-sample closure's draws as-is, so a transform that does its own array math against a device-resident operand must convert a host-committed `pred` or `truth` first, e.g. with `numpy.asarray()` (or move it back onto a device explicitly).
@@ -121,46 +118,42 @@ Windowing strategy. If `None` (default) it is inferred from `train_window`: `"ex
 `train_window: int | None = None`  
 Training window size (`>= 1`); if `None` the window expands from the start. Required for `window_type="rolling"`.
 
-`min_train_window: int = ``1`  
+`min_train_window: int = 1`  
 Minimum training window size for the expanding strategy (used when `train_window` is `None`). Must be `>= 1`.
 
 `test_window: int | None = None`  
 Test window size (`>= 1`); if `None` forecasts to the end of the data.
 
-`min_test_window: int = ``1`  
+`min_test_window: int = 1`  
 Minimum test window size when `test_window` is `None`. Must be `>= 1`.
 
-`stride: int = ``1`  
+`stride: int = 1`  
 Step between successive train/test splits (`>= 1`).
 
-`num_samples: int = ``100`  
-Number of forecast samples per window. Must be positive, and at least 2 when `metrics` contains [eval_crps()](evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) (as [DEFAULT_METRICS](evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS) does) or a `functools.partial()` of it. Both rules are checked before the first window is fitted. A CRPS inside another wrapper (a `lambda` or a `jax.jit` function) or added by `per_window_metrics` is not checked up front: it fails only when it runs.
+`num_samples: int = 100`  
+Number of forecast samples per window. Must be positive, and at least 2 when `metrics` contains [eval_crps()](../reference/evaluate.eval_crps.md) (as [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md) does) or a `functools.partial()` of it. Both rules are checked before the first window is fitted. A CRPS inside another wrapper (a `lambda` or a `jax.jit` function) or added by `per_window_metrics` is not checked up front: it fails only when it runs.
 
 `batch_size: int | None = None`  
 Optional chunk size forwarded to `forecast_fn` and `in_sample_fn` (see the contract above).
 
-`eval_train: bool = ``False`  
+`eval_train: bool = False`  
 If `True`, also score the in-sample posterior predictive over each training window with the same `metrics` and store them in `BacktestResult.train_metrics`. Requires `in_sample_fn`.
 
-`keep_predictions: bool = ``False`  
+`keep_predictions: bool = False`  
 If `True`, store each window's out-of-sample forecast samples (after `transform`) on `BacktestResult.prediction`. Defaults to `False` to avoid retaining large Monte Carlo arrays.
 
-`reuse_model: bool = ``True`  
-When `True` (default) and the windowing strategy is rolling, the model instance returned by the first `model_fn()` call is reused for every window, so `model_fn` runs once. Ignored for expanding windows and when `False` (`model_fn` then runs once per window). It does not cache compiled programs: each [forecast()](predictive.forecast.md#numpyro_forecast.predictive.forecast) or [predict_in_sample()](predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) call that `forecast_fn` or `in_sample_fn` makes compiles once per window, and so does an SVI fit; for a single fused fit and forecast over all windows use [backtest_vectorized()](evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized). Kept for API stability: it only matters for a `model_fn` that is expensive or stateful.
-
+`reuse_model: bool = True`  
+When `True` (default) and the windowing strategy is rolling, the model instance returned by the first `model_fn()` call is reused for every window, so `model_fn` runs once. Ignored for expanding windows and when `False` (`model_fn` then runs once per window). It does not cache compiled programs: each [forecast()](../reference/predictive.forecast.md) or [predict_in_sample()](../reference/predictive.predict_in_sample.md) call that `forecast_fn` or `in_sample_fn` makes compiles once per window, and so does an SVI fit; for a single fused fit and forecast over all windows use [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md). Kept for API stability: it only matters for a `model_fn` that is expensive or stateful.
 
 ## Returns
-
 
 `list[BacktestResult]`  
 One result per backtest window.
 
-
 ## Raises
 
-
 `ValueError`  
-If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `eval_train=True` but `in_sample_fn` is `None`, or if `num_samples` is too small (see `num_samples`). Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see [evaluate_forecast()](evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast)): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit.
+If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `eval_train=True` but `in_sample_fn` is `None`, or if `num_samples` is too small (see `num_samples`). Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md)): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit.
 
 `BacktestWindowError`  
 If `window_type` and `train_window` disagree (`"rolling"` without a `train_window`, or `"expanding"` with one), if a window size or `stride` is below 1, or if there is no room for a single window.

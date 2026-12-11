@@ -1,7 +1,4 @@
-# M5 forecasting II: a hierarchical count state space model
-
-
-M5 forecasting II: a hierarchical count state space model with `numpyro_forecast`
+# M5 forecasting II: a hierarchical count state space model with `numpyro_forecast`
 
 The M5 competition asks for probabilistic forecasts of the daily unit sales of 3,049 Walmart items in 10 stores of three states, 28 days ahead. That is 30,490 item-store series, and the score adds them up to 42,840 series over a 12-level hierarchy: the total, the states, the stores, the categories, the departments, the items and their crossings. Many item series are small counts with long runs of zero days, while the aggregates are smooth, so a model has to get both the level of each item and the common movements of the stores right.
 
@@ -22,9 +19,7 @@ This notebook asks whether a single **hierarchical count state space model** of 
 
 We fit the model, look at its posterior and its forecasts, score both models on the evaluation window of the competition, and repeat the comparison on three earlier windows with a backtest. Every score is computed at every level of the hierarchy, with the calibration of the forecast bands next to it. The baselines notebook describes the data loader, the hierarchy, the scoring functions and the baseline in detail; here we only summarize them.
 
-
-# Prepare notebook
-
+## Prepare notebook
 
 ``` python
 import warnings
@@ -92,17 +87,15 @@ warnings.filterwarnings("ignore", message="When multiple credible intervals are 
 %config InlineBackend.figure_format = "retina"
 ```
 
+## Read data
 
-# Read data
-
-[load_m5()](../../reference/datasets.load_m5.md#numpyro_forecast.datasets.load_m5) downloads the [Nixtla mirror](https://github.com/Nixtla/m5-forecasts) of the competition files once and returns:
+[load_m5()](../../reference/datasets.load_m5.md) downloads the [Nixtla mirror](https://github.com/Nixtla/m5-forecasts) of the competition files once and returns:
 
 - the daily sales of every series over the training period (`d_1` to `d_1941`), followed by the 28 evaluation days (`d_1942` to `d_1969`);
 - the weekly shelf price of every series, repeated over its days (`NaN` when the item is not on the shelf);
 - the series identifiers, the calendar and the official evaluation weights.
 
 The [baselines notebook](m5_forecasting.md) explores these files in detail, so here we keep only what the model needs. The calendar has two event columns. The second one holds only five events, but one of them (Father's Day 2016) falls inside the evaluation window, so we index both.
-
 
 ``` python
 m5 = load_m5()
@@ -167,9 +160,7 @@ m5.calendar.filter(pl.col("event_name_2").is_not_null()).select(
 )
 ```
 
-
     30490 series over 1969 days, 30 event names
-
 
 shape: (5, 3)
 
@@ -182,11 +173,9 @@ shape: (5, 3)
 | 2014-06-15 | "NBAFinalsEnd"   | "Father's day"   |
 | 2016-06-19 | "NBAFinalsEnd"   | "Father's day"   |
 
-
-## The hierarchy
+### The hierarchy
 
 The competition scores 42,840 series: the 30,490 item-store series (level 12) and their sums over the 11 coarser groupings. We give every series a label and a dense group id per level, and we turn them into a sparse **summation matrix** of shape `(30,490, 42,840)`. One product with this matrix aggregates any array of bottom-level values, data or forecast draws, to every level. The store, department and store-department ids of every series also index the pooled parameters of the model.
-
 
 ``` python
 LEVELS: dict[str, list[str]] = {
@@ -281,36 +270,34 @@ print(
 )
 ```
 
-
     aggregation matrix (30490, 42840): 10 stores, 7 departments, 70 store-departments
 
+## Scoring at every level
 
-# Scoring at every level
+We use the score of the baselines notebook. For a series $`s`$ at level $`\ell`$ of the hierarchy, let
 
-We use the score of the baselines notebook. For a series s at level \ell of the hierarchy, let
-
-- c_s be the mean CRPS of its 28-day forecast;
-- w_s be its **weight**: its share of the dollar sales of level \ell over the 28 days before the forecast origin;
-- \sigma_s be its **scale**: the mean absolute day-to-day change of its training series after its first nonzero value.
+- $`c_s`$ be the mean CRPS of its 28-day forecast;
+- $`w_s`$ be its **weight**: its share of the dollar sales of level $`\ell`$ over the 28 days before the forecast origin;
+- $`\sigma_s`$ be its **scale**: the mean absolute day-to-day change of its training series after its first nonzero value.
 
 The weighted scaled CRPS averages the weighted and scaled CRPS of the 12 levels:
 
- \text{WS-CRPS} = \frac{1}{12} \sum\_{\ell=1}^{12} \sum\_{s \in \ell} w_s \frac{c_s}{\sigma_s}. 
+``` math
+\text{WS-CRPS} = \frac{1}{12} \sum_{\ell=1}^{12} \sum_{s \in \ell} w_s \frac{c_s}{\sigma_s}.
+```
 
 The scale makes the CRPS of a large series comparable with the CRPS of a small one. The weights of every level add up to one, so the total, a single series, counts as much as the 30,490 items together.
 
-A CRPS alone does not tell whether a forecast is sharp or only narrow, so we also report four **coverage** metrics: the share of series-days inside the central 94\\ interval of the draws at levels 1, 3, 9 and 12. The model selection in *Why these components* reads both scores; we implement them in *The evaluation window*, where the notebook scores its first forecast.
+A CRPS alone does not tell whether a forecast is sharp or only narrow, so we also report four **coverage** metrics: the share of series-days inside the central $`94\%`$ interval of the draws at levels 1, 3, 9 and 12. The model selection in *Why these components* reads both scores; we implement them in *The evaluation window*, where the notebook scores its first forecast.
 
-
-# Features
+## Features
 
 The model reads two kinds of inputs:
 
-- a per-series **covariate tensor** with two channels and time at axis -2: the day index, through which the model looks up the calendar tables, and the `saled` flag described below;
+- a per-series **covariate tensor** with two channels and time at axis $`-2`$: the day index, through which the model looks up the calendar tables, and the `saled` flag described below;
 - the **calendar tables**, one row per day: the weekday, the day of the month, the SNAP flag of each state, the two event indices and four yearly Fourier harmonics. They stay outside the tensor so that a minibatch of series does not have to carry them.
 
 The shelf price is not a feature. A department price elasticity was tried during development and did not change the score (the model selection below shows it), and a per-item elasticity cannot be estimated for the many items whose price never moves. The price still tells when an item is on the shelf: the **`saled` flag** is 1 when the item has a listed price and the store is open (every store is closed on Christmas), and 0 otherwise. The model multiplies its mean by this flag, as the kit's bottom-up model does, so that an item has no expected sales on the days it is not sold.
-
 
 ``` python
 # (days,): 1 on December 25, when every store is closed.
@@ -320,9 +307,7 @@ christmas = calendar_df["christmas"].to_numpy()[:N_DAYS]
 saled = (~np.isnan(price)).astype(np.float32) * (1.0 - christmas[:, None])
 ```
 
-
 The covariate tensor has shape `(channel, day, series)`: channel 0 is the day index (the same for every series) and channel 1 is the `saled` flag of every series-day.
-
 
 ``` python
 covariates_np = np.empty((2, N_DAYS, n_series), dtype=np.float32)
@@ -334,12 +319,9 @@ del covariates_np
 print(f"covariates {covariates.shape} (channel, day, series), {covariates.nbytes / 1e9:.2f} GB")
 ```
 
-
     covariates (2, 1969, 30490) (channel, day, series), 0.48 GB
 
-
 The model indexes the calendar tables with the day channel. The day of the month runs from 0 to 30, and an event index is 0 for "no event" and otherwise the position of the event name. `state_of_store` maps every store to its state, so that the model can pick the SNAP flag of the store of a series.
-
 
 ``` python
 dow_table = jnp.asarray(calendar_df["dow"].to_numpy()[:N_DAYS], dtype=jnp.int32)  # (days,)
@@ -363,9 +345,7 @@ state_of_store = jnp.asarray(  # (store,): the state of every store, for the SNA
 )
 ```
 
-
 The training counts are the sales times the `saled` flag. The model puts its mean at a floor on the days without a listed price and on Christmas, so we set the few nonzero sales recorded on such days to zero instead of leaving them for the likelihood to explain.
-
 
 ``` python
 n_zeroed = int((sales * (1 - saled) > 0).sum())
@@ -373,52 +353,61 @@ n_zeroed = int((sales * (1 - saled) > 0).sum())
 print(f"{n_zeroed} nonzero sales on unlisted or closed days are set to 0 in the training counts")
 ```
 
-
     60 nonzero sales on unlisted or closed days are set to 0 in the training counts
 
+## The model
 
-# The model
+Let $`i`$ index the item-store series, with store $`r(i)`$, department $`d(i)`$ and store-department $`j(i)`$ (70 groups). For day $`t`$, let $`w(t)`$ be the weekday, $`m(t)`$ the day of the month, $`b(t)`$ the 28-day block (counted so that the horizon is one whole block), $`e_1(t)`$ and $`e_2(t)`$ the two event indices and $`\mathbf{f}_t`$ the yearly Fourier terms. The model is
 
-Let i index the item-store series, with store r(i), department d(i) and store-department j(i) (70 groups). For day t, let w(t) be the weekday, m(t) the day of the month, b(t) the 28-day block (counted so that the horizon is one whole block), e_1(t) and e_2(t) the two event indices and \mathbf{f}\_t the yearly Fourier terms. The model is
+``` math
+\begin{align*}
+y_{i,t} &\sim \text{NegativeBinomial2}\big(\text{saled}_{i,t}\, e^{\eta_{i,t}},\ \phi_i\big), \qquad \log \phi_i \sim \text{Normal}(\log \phi_{j(i)}, \tau_{d(i)}), \\
+\eta_{i,t} &= \log \bar y_i + a_{j(i)} + \alpha_i + u_{i,b(t)} + \epsilon_{r(i),t} + s_{j(i),w(t)} + \tilde s_{i,w(t)} + \delta_{j(i),m(t)} + \beta_{j(i)}\,\text{snap}_{r(i),t} + \boldsymbol{\theta}_{d(i)}^\top \mathbf{f}_t + \gamma_{d(i),e_1(t)} + \gamma_{d(i),e_2(t)}.
+\end{align*}
+```
 
- \begin{align\*} y\_{i,t} &\sim \text{NegativeBinomial2}\big(\text{saled}\_{i,t}\\ e^{\eta\_{i,t}},\\ \phi_i\big), \qquad \log \phi_i \sim \text{Normal}(\log \phi\_{j(i)}, \tau\_{d(i)}), \\ \eta\_{i,t} &= \log \bar y_i + a\_{j(i)} + \alpha_i + u\_{i,b(t)} + \epsilon\_{r(i),t} + s\_{j(i),w(t)} + \tilde s\_{i,w(t)} + \delta\_{j(i),m(t)} + \beta\_{j(i)}\\\text{snap}\_{r(i),t} + \boldsymbol{\theta}\_{d(i)}^\top \mathbf{f}\_t + \gamma\_{d(i),e_1(t)} + \gamma\_{d(i),e_2(t)}. \end{align\*} 
+The terms of the log mean $`\eta_{i,t}`$ are:
 
-The terms of the log mean \eta\_{i,t} are:
-
-- **Level at the origin.** \bar y_i is the mean sales of the series over its listed days of the last 28 training days (with a fallback to the last year, then to a floor). The item deviation \alpha_i \sim \text{Normal}(0, \sigma^{\alpha}\_{d(i)}) is partially pooled by department. The store-department intercept a_j shifts a whole group at once when the origin level is off for all its items, for example by the value of the yearly curve at the origin. The walk below is zero on the last training block, so \log \bar y_i + a\_{j(i)} + \alpha_i is the log level at the forecast origin: the share heuristic of the kit becomes the prior center of a Bayesian item level.
-- **Item block walk** u\_{i,b}: a random walk over the last 13 blocks of 28 days, with a department-level innovation scale \sigma^{u}\_{d}. The walk is **end-anchored**: it is zero on the last training block, and each earlier block is minus the sum of the innovations that follow it. The horizon block adds one fresh innovation. This is the local level of a state space model, at the time resolution that a single item series can support.
-- **Weekly store shocks** \epsilon\_{r,t}: daily shocks shared by all items of a store, which sum to zero within each week (`ZeroSumNormal` over the seven days, with the weeks counted back from the origin), with a store-level scale \sigma^{\epsilon}\_r. A week that sums to zero cannot absorb a change of level, so the shocks carry only the common day-to-day variation of a store. Over the horizon, fresh weeks give the aggregates correlated uncertainty.
-- **Weekday**: `ZeroSumNormal` effects s\_{j,\cdot} per store-department and zero-sum item deviations \tilde s\_{i,\cdot} = \sigma^{s}\_{d(i)} z_i with z_i \sim \text{ZeroSumNormal}(1) (the distribution does not take a per-item scale).
-- **Day of the month**: `ZeroSumNormal` effects \delta\_{j,\cdot} per store-department over the 31 days of the month. This is the pay-cycle pattern that the kit's top-down model carries as 31 dummies.
-- **SNAP, events and yearly seasonality**: a SNAP effect \beta_j per store-department; one effect \gamma\_{d,e} per department and event name, with a shrinkage scale \sigma^{\gamma}\_d and zero for "no event", so that \gamma\_{d,e} is the lift of event e over an ordinary day; four yearly harmonics with department-level weights \boldsymbol{\theta}\_d.
-- **Likelihood**: negative binomial with an item-level dispersion \phi_i pooled to the store-department. The log mean is clipped at \log 2{,}000; no series sells more than 763 units on a day.
+- **Level at the origin.** $`\bar y_i`$ is the mean sales of the series over its listed days of the last 28 training days (with a fallback to the last year, then to a floor). The item deviation $`\alpha_i \sim \text{Normal}(0, \sigma^{\alpha}_{d(i)})`$ is partially pooled by department. The store-department intercept $`a_j`$ shifts a whole group at once when the origin level is off for all its items, for example by the value of the yearly curve at the origin. The walk below is zero on the last training block, so $`\log \bar y_i + a_{j(i)} + \alpha_i`$ is the log level at the forecast origin: the share heuristic of the kit becomes the prior center of a Bayesian item level.
+- **Item block walk** $`u_{i,b}`$: a random walk over the last 13 blocks of 28 days, with a department-level innovation scale $`\sigma^{u}_{d}`$. The walk is **end-anchored**: it is zero on the last training block, and each earlier block is minus the sum of the innovations that follow it. The horizon block adds one fresh innovation. This is the local level of a state space model, at the time resolution that a single item series can support.
+- **Weekly store shocks** $`\epsilon_{r,t}`$: daily shocks shared by all items of a store, which sum to zero within each week (`ZeroSumNormal` over the seven days, with the weeks counted back from the origin), with a store-level scale $`\sigma^{\epsilon}_r`$. A week that sums to zero cannot absorb a change of level, so the shocks carry only the common day-to-day variation of a store. Over the horizon, fresh weeks give the aggregates correlated uncertainty.
+- **Weekday**: `ZeroSumNormal` effects $`s_{j,\cdot}`$ per store-department and zero-sum item deviations $`\tilde s_{i,\cdot} = \sigma^{s}_{d(i)} z_i`$ with $`z_i \sim \text{ZeroSumNormal}(1)`$ (the distribution does not take a per-item scale).
+- **Day of the month**: `ZeroSumNormal` effects $`\delta_{j,\cdot}`$ per store-department over the 31 days of the month. This is the pay-cycle pattern that the kit's top-down model carries as 31 dummies.
+- **SNAP, events and yearly seasonality**: a SNAP effect $`\beta_j`$ per store-department; one effect $`\gamma_{d,e}`$ per department and event name, with a shrinkage scale $`\sigma^{\gamma}_d`$ and zero for "no event", so that $`\gamma_{d,e}`$ is the lift of event $`e`$ over an ordinary day; four yearly harmonics with department-level weights $`\boldsymbol{\theta}_d`$.
+- **Likelihood**: negative binomial with an item-level dispersion $`\phi_i`$ pooled to the store-department. The log mean is clipped at $`\log 2{,}000`$; no series sells more than 763 units on a day.
 
 The SNAP days are fixed days of the month in every state: days 1 to 10 in California, and ten days among the first 15 in Texas and Wisconsin. Within a store-department, the data therefore cannot separate the SNAP effect from the day-of-month pattern on those days. Only the priors separate them: a single effect of scale 0.3 against 31 zero-sum effects of scale 0.2. For that reason the SNAP figure of *Posterior of the shared parameters* shows the sum of the two.
 
-
-## Priors
+### Priors
 
 The item-level parameters are partially pooled, so the priors that matter are those of the population scales and of the shared effects:
 
- \begin{align\*} \sigma^{\alpha}\_d &\sim \text{HalfNormal}(0.5), & \tau_d &\sim \text{HalfNormal}(1), & \sigma^{u}\_d &\sim \text{HalfNormal}(0.3), \\ \sigma^{s}\_d &\sim \text{HalfNormal}(0.2), & \sigma^{\gamma}\_d &\sim \text{HalfNormal}(0.3), & \sigma^{\epsilon}\_r &\sim \text{HalfNormal}(0.2), \\ \log \phi_j &\sim \text{Normal}(0, 1), & s\_{j,\cdot} &\sim \text{ZeroSumNormal}(0.3), & \delta\_{j,\cdot} &\sim \text{ZeroSumNormal}(0.2), \\ \beta_j &\sim \text{Normal}(0, 0.3), & a_j &\sim \text{Normal}(0, 0.3), & \theta\_{d,k} &\sim \text{Normal}(0, 0.3), \\ \gamma\_{d,e} &\sim \text{Normal}(0, \sigma^{\gamma}\_d). \end{align\*} 
+``` math
+\begin{align*}
+\sigma^{\alpha}_d &\sim \text{HalfNormal}(0.5), & \tau_d &\sim \text{HalfNormal}(1), & \sigma^{u}_d &\sim \text{HalfNormal}(0.3), \\
+\sigma^{s}_d &\sim \text{HalfNormal}(0.2), & \sigma^{\gamma}_d &\sim \text{HalfNormal}(0.3), & \sigma^{\epsilon}_r &\sim \text{HalfNormal}(0.2), \\
+\log \phi_j &\sim \text{Normal}(0, 1), & s_{j,\cdot} &\sim \text{ZeroSumNormal}(0.3), & \delta_{j,\cdot} &\sim \text{ZeroSumNormal}(0.2), \\
+\beta_j &\sim \text{Normal}(0, 0.3), & a_j &\sim \text{Normal}(0, 0.3), & \theta_{d,k} &\sim \text{Normal}(0, 0.3), \\
+\gamma_{d,e} &\sim \text{Normal}(0, \sigma^{\gamma}_d).
+\end{align*}
+```
 
-All terms live on the log scale of the sales, where an effect of 0.3 is a factor of e^{0.3} \approx 1.35. In that unit the half-normal population scales are weakly informative:
+All terms live on the log scale of the sales, where an effect of 0.3 is a factor of $`e^{0.3} \approx 1.35`$. In that unit the half-normal population scales are weakly informative:
 
-- intercept deviations \sigma^{\alpha}, 0.5: the last-28-day level can be off by a factor of two for an item, but not routinely by ten;
-- dispersion spread \tau, 1: item dispersions within a store-department can differ by a factor of e;
-- block-walk innovations \sigma^{u}, 0.3 per 28 days;
-- item weekday deviations \sigma^{s}, 0.2: small next to the store-department pattern they refine;
-- event effects \sigma^{\gamma}, 0.3: a holiday can halve or double the sales of a department;
-- store shocks \sigma^{\epsilon}, 0.2: a common daily shock of \pm 20\\ is large for a store total.
+- intercept deviations $`\sigma^{\alpha}`$, 0.5: the last-28-day level can be off by a factor of two for an item, but not routinely by ten;
+- dispersion spread $`\tau`$, 1: item dispersions within a store-department can differ by a factor of $`e`$;
+- block-walk innovations $`\sigma^{u}`$, 0.3 per 28 days;
+- item weekday deviations $`\sigma^{s}`$, 0.2: small next to the store-department pattern they refine;
+- event effects $`\sigma^{\gamma}`$, 0.3: a holiday can halve or double the sales of a department;
+- store shocks $`\sigma^{\epsilon}`$, 0.2: a common daily shock of $`\pm 20\%`$ is large for a store total.
 
 The shared effects have fixed scales, because the hierarchy already pools them:
 
 - store-department intercept, weekday effects, SNAP effect and Fourier weights, 0.3;
-- day-of-month effects, 0.2: a payday can lift a store-department by about 20\\ (scales of 0.1 and 0.3 were tried during development and give the same score within 0.003);
-- group log dispersion, 1 around zero, where a dispersion of 1 is a geometric Poisson-Gamma mixture with variance \mu + \mu^2 for a mean \mu.
+- day-of-month effects, 0.2: a payday can lift a store-department by about $`20\%`$ (scales of 0.1 and 0.3 were tried during development and give the same score within 0.003);
+- group log dispersion, 1 around zero, where a dispersion of 1 is a geometric Poisson-Gamma mixture with variance $`\mu + \mu^2`$ for a mean $`\mu`$.
 
 The figure shows these priors; the prior predictive check below shows what they allow before the data.
-
 
 ``` python
 fig, axes = plt.subplots(nrows=2, ncols=1, figsize=(12, 9), layout="constrained")
@@ -450,21 +439,16 @@ fig.suptitle(
 );
 ```
 
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-9-output-1.png)
 
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-9-output-1.png" class="figure-img" width="1211" height="911" /></p>
-</figure>
-
-
-## Why these components
+### Why these components
 
 We built the model one component at a time during development, and we scored every step on a **selection window**: the backtest window with forecast origin day 1,878 (250 draws). The figure shows the scores recorded in those runs; the notebook does not re-run them. The first block of bars is the cumulative **ladder**, where every row adds one component to the row above. The second block holds the alternatives that we tried and dropped, each named after the row it extends.
 
 Two details limit the comparison between rows:
 
-- The rows up to the weekly shocks, the price row and the shared-walk row used two parametrization details that differ from this notebook: a free "no event" effect per department instead of the store-department intercept a_j, and a store-shock scale prior of 0.05 instead of 0.2. They do not move the score: the shock row scores 0.514 either way.
+- The rows up to the weekly shocks, the price row and the shared-walk row used two parametrization details that differ from this notebook: a free "no event" effect per department instead of the store-department intercept $`a_j`$, and a store-shock scale prior of 0.05 instead of 0.2. They do not move the score: the shock row scores 0.514 either way.
 - The two day-of-month rows were run later, with the model of this notebook and another random key stream, under which the shock row scores 0.517 instead of 0.514. The same model therefore scores between 0.514 and 0.517 on this window, and we do not read a difference below 0.005 as a gain.
-
 
 ``` python
 ladder = pl.DataFrame(
@@ -515,21 +499,16 @@ ax.set(title="WS-CRPS of the model selection ladder (origin day 1,878)", xlim=(0
 ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0));
 ```
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-10-output-1.png" class="figure-img" width="1411" height="711" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-10-output-1.png)
 
 The figure shows four things:
 
 - **The block walk makes the item model work.** Without a level process, a two-year intercept is the wrong level for most items, and the model loses to the baseline (the dashed line) by a wide margin. Yearly seasonality, events and item weekday deviations then improve the score by another 0.024, almost all of it at the aggregate levels.
 - **Shared level processes and the price add nothing.** The price elasticity does not change the score, and shared block walks at the store and store-department level make it worse by 0.007: the level of a store over 13 blocks is already in the levels of its items.
-- **The weekly shocks are for calibration.** They do not move the CRPS, but on the selection window they raise the 94\\ coverage from 0.54 to 0.68 at level 1, from 0.70 to 0.95 at level 3 and from 0.81 to 0.90 at level 9, with the items unchanged. We keep them because the store-level bands need the right width as well as the right center; the backtest below reports the coverage on every window.
+- **The weekly shocks are for calibration.** They do not move the CRPS, but on the selection window they raise the $`94\%`$ coverage from 0.54 to 0.68 at level 1, from 0.70 to 0.95 at level 3 and from 0.81 to 0.90 at level 9, with the items unchanged. We keep them because the store-level bands need the right width as well as the right center; the backtest below reports the coverage on every window.
 - **The day of the month was the missing calendar term.** It improves the selection window from 0.517 to 0.490, all of it at the aggregate levels (from 0.432 to 0.395 over levels 1 to 9). On the two backtest windows that were not used to select it, it improves the score from 0.511 to 0.498 (origin 1,843) and from 0.504 to 0.498 (origin 1,913). A pattern per department instead of per store-department keeps less of the gain (0.497), because the SNAP days differ by state.
 
-
-## The model function
+### The model function
 
 We write the model in three steps: the state space components as helpers, the model function that combines all terms, and the inputs of one forecast window.
 
@@ -539,8 +518,7 @@ The helpers hold the time structure of the model. They count time back from the 
 - `block_walk` samples the 12 innovations of the training blocks under a `blocks` plate, sums them backwards so that the last training block is zero, and adds one fresh innovation for the horizon block.
 - `weekly_shocks` samples one `ZeroSumNormal` week per row under a `weeks` plate. The weeks are counted back from the origin, so that the last training week ends there, and the horizon gets fresh weeks.
 
-The block and week sites have their own plates at `dim=-2` instead of [innovations()](../../reference/models.innovations.md#numpyro_forecast.models.innovations), because `AutoNormal` keeps one size per plate name and [predict()](../../reference/models.predict.md#numpyro_forecast.models.predict) already uses the daily `time` plate.
-
+The block and week sites have their own plates at `dim=-2` instead of [innovations()](../../reference/models.innovations.md), because `AutoNormal` keeps one size per plate name and [predict()](../../reference/models.predict.md) already uses the daily `time` plate.
 
 ``` python
 BLOCK = 28  # the length of a block of the item walk, the competition horizon
@@ -608,12 +586,10 @@ def weekly_shocks(name: str, scale: Array, h: Horizon, size: int) -> Array:
     return days[n_weeks * 7 - h.t_obs :][: h.duration]
 ```
 
+`make_model` combines the terms of *The model* into one model function of `(covariates, data)`, built on [Horizon.from_data](../../reference/models.Horizon.md#numpyro_forecast.models.Horizon.from_data) and [predict()](../../reference/models.predict.md). It returns the model of a given set of series and origin levels, so that the same code serves the 30,490 series, the seven focus items and every backtest window. Two choices let it scale to 30,490 series:
 
-`make_model` combines the terms of *The model* into one model function of `(covariates, data)`, built on [Horizon.from_data](../../reference/models.Horizon.md#numpyro_forecast.models.Horizon.from_data) and [predict()](../../reference/models.predict.md#numpyro_forecast.models.predict). It returns the model of a given set of series and origin levels, so that the same code serves the 30,490 series, the seven focus items and every backtest window. Two choices let it scale to 30,490 series:
-
-- **Minibatches.** The item-level sites sit inside the `series` plate, which the guide subsamples during the fit (1,500 series per step). `numpyro.subsample` picks the matching columns of the data, the covariates, the index arrays and the origin levels, and the plate scales the log density of the minibatch by 30{,}490 / 1{,}500.
-- **A forecast-only mode.** With `forecast_only=True`, the same function evaluates the item terms over the horizon rows only and returns the horizon mean and dispersion as deterministic sites. We draw the 30,490-series forecast from these with NumPy, because the `NegativeBinomial2` sampler behind [forecast()](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) (a Gamma and a Poisson draw in JAX) takes minutes per window on this CPU, where NumPy takes seconds. [forecast()](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) itself draws the forecasts of the seven focus items.
-
+- **Minibatches.** The item-level sites sit inside the `series` plate, which the guide subsamples during the fit (1,500 series per step). `numpyro.subsample` picks the matching columns of the data, the covariates, the index arrays and the origin levels, and the plate scales the log density of the minibatch by $`30{,}490 / 1{,}500`$.
+- **A forecast-only mode.** With `forecast_only=True`, the same function evaluates the item terms over the horizon rows only and returns the horizon mean and dispersion as deterministic sites. We draw the 30,490-series forecast from these with NumPy, because the `NegativeBinomial2` sampler behind [forecast()](../../reference/predictive.forecast.md) (a Gamma and a Poisson draw in JAX) takes minutes per window on this CPU, where NumPy takes seconds. [forecast()](../../reference/predictive.forecast.md) itself draws the forecasts of the seven focus items.
 
 ``` python
 MAX_LOG_MEAN = float(np.log(2_000.0))  # no series sells more than 763 units on a day
@@ -732,11 +708,9 @@ def make_model(
     return model
 ```
 
-
-The model function needs one input besides the data: the origin levels \log \bar y_i of *The model*. `recent_level` computes them as the mean sales of every series over its listed days of the last 28 training days, with a fallback to the last year and then to a floor.
+The model function needs one input besides the data: the origin levels $`\log \bar y_i`$ of *The model*. `recent_level` computes them as the mean sales of every series over its listed days of the last 28 training days, with a fallback to the last year and then to a floor.
 
 With it we build the inputs of the evaluation window, which the prior predictive check, the final fit and the forecasts below share: the last two years of training data (`HISTORY_DAYS`), the training counts, the origin levels and the model instance centered on them.
-
 
 ``` python
 HISTORY_DAYS = 730  # the model trains on the last two years before the forecast origin
@@ -768,11 +742,9 @@ level_final = recent_level(counts_final, covariates_final[1, :HISTORY_DAYS])
 final_model = make_model(level_final)
 ```
 
-
-# Prior predictive check
+## Prior predictive check
 
 Before we fit the model, we check what the priors allow. We run the check on seven **focus items**: the best seller of each department in store CA_1 over the last training year. They are the seven items of the baselines notebook, where the kit's bottom-up model missed their level. `make_model` builds the model of any set of series, so a seven-series instance gives their prior predictive through `Predictive`.
-
 
 ``` python
 dates = calendar_df["date"].to_numpy()[:N_DAYS]
@@ -801,9 +773,7 @@ focus_model = make_model(
 covariates_focus = covariates_final[:, :, focus_index]
 ```
 
-
-To show the predictive bands of a few series we reuse the band plot of the baselines notebook, `plot_series_panel`: one panel per series, with the 94\\ and 50\\ HDI bands of the in-sample predictive in blue, those of the forecast in orange, and the observed series in black.
-
+To show the predictive bands of a few series we reuse the band plot of the baselines notebook, `plot_series_panel`: one panel per series, with the $`94\%`$ and $`50\%`$ HDI bands of the in-sample predictive in blue, those of the forecast in orange, and the observed series in black.
 
 ``` python
 HDI_PROBS = (0.94, 0.5)
@@ -936,7 +906,6 @@ def plot_series_panel(
     fig.suptitle(suptitle, fontsize=18, fontweight="bold", y=1.04)
 ```
 
-
 ``` python
 key_prior = random.PRNGKey(seed=0)  # a side key: the fits below keep their own stream
 prior_focus = Predictive(focus_model, num_samples=500, return_sites=["obs"])(
@@ -958,21 +927,16 @@ plot_series_panel(
 del prior_focus
 ```
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-16-output-1.png" class="figure-img" width="1511" height="1104" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-16-output-1.png)
 
 The prior is wide but plausible for a count model whose intercept is centered on the recent level:
 
-- for six of the seven items, the upper edge of the 94\\ band is 4.5 to 7 times the mean observed level of the window, and the 50\\ band runs from zero to about half of it (0.4 to 0.7 times);
+- for six of the seven items, the upper edge of the $`94\%`$ band is 4.5 to 7 times the mean observed level of the window, and the $`50\%`$ band runs from zero to about half of it (0.4 to 0.7 times);
 - the prior knows where each item is, through the origin level, and does not know how much it moves.
 
-HOUSEHOLD_1_334 is the exception. Its level dropped in May, so its prior is centered on the low level of the last 28 days, and 8\\ of the days of the window, in the weeks before the drop, sit above its 94\\ band.
+HOUSEHOLD_1_334 is the exception. Its level dropped in May, so its prior is centered on the low level of the last 28 days, and $`8\%`$ of the days of the window, in the weeks before the drop, sit above its $`94\%`$ band.
 
-
-# Fitting the model
+## Fitting the model
 
 `fit_model` fits the guide with SVI. Four settings matter:
 
@@ -982,7 +946,6 @@ HOUSEHOLD_1_334 is the exception. Its level dropped in May, so its prior is cent
 - the training data are the last two years before the origin. Two years instead of the five of the baselines halve the cost of a step and let the minibatches visit every series about 150 times. A walk anchored at the origin has no use for older history, and the yearly terms still see two cycles.
 
 We fit the model once on the last two years before the evaluation window and look at the loss.
-
 
 ``` python
 SUBSAMPLE_SIZE = 1_500
@@ -1025,7 +988,6 @@ def fit_model(
     return guide, result, perf_counter() - start
 ```
 
-
 ``` python
 rng_key, key_fit = random.split(rng_key)
 guide_final, svi_final, time_final = fit_model(
@@ -1046,22 +1008,15 @@ ax.set(
 );
 ```
 
-
     mean loss of the last two 300-step windows: 25,085,724 and 25,024,252
 
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-18-output-2.png)
 
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-18-output-2.png" class="figure-img" width="1011" height="411" /></p>
-</figure>
+The loss rises during the warm-up of the one-cycle schedule, which reaches its peak learning rate at step 600, and then falls. Over the last 600 steps it is almost flat: the mean losses of steps 2,400 to 2,700 and of steps 2,700 to 3,000 differ by $`0.2\%`$, so a longer run would buy little. The curve is noisy because every step scores a different random set of 1,500 series, as for the bottom-up model of the baselines notebook.
 
-
-The loss rises during the warm-up of the one-cycle schedule, which reaches its peak learning rate at step 600, and then falls. Over the last 600 steps it is almost flat: the mean losses of steps 2,400 to 2,700 and of steps 2,700 to 3,000 differ by 0.2\\, so a longer run would buy little. The curve is noisy because every step scores a different random set of 1,500 series, as for the bottom-up model of the baselines notebook.
-
-
-## Posterior of the shared parameters
+### Posterior of the shared parameters
 
 There are too many item-level sites to inspect one by one, so we export the shared sites, the population scales and the pooled effects, to ArviZ with named coordinates. The first forest plot shows the five population scales by department (by store for the shock scale): how much each component moves on the log scale.
-
 
 ``` python
 rng_key, key_post = random.split(rng_key)
@@ -1126,7 +1081,6 @@ tree_final = az.from_dict(
 )
 ```
 
-
 ``` python
 pc = az.plot_forest(
     tree_final,
@@ -1142,27 +1096,21 @@ for name in ["sigma_alpha", "tau_phi", "sigma_walk", "sigma_item_dow", "store_sh
     print(f"{name}: posterior means from {float(means.min()):.2f} to {float(means.max()):.2f}")
 ```
 
-
     sigma_alpha: posterior means from 0.09 to 0.22
     tau_phi: posterior means from 0.59 to 0.84
     sigma_walk: posterior means from 0.13 to 0.21
     sigma_item_dow: posterior means from 0.03 to 0.08
     store_shock_scale: posterior means from 0.06 to 0.11
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-20-output-2.png" class="figure-img" width="1111" height="1211" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-20-output-2.png)
 
 With 30,490 series behind each population scale and a mean-field guide, the intervals are tiny, so these are in effect point estimates. On the log scale:
 
-- the intercept deviations \sigma^{\alpha} are 0.09 to 0.22 by department, so the prior center, the last-28-day level, is close for most items;
-- the dispersion spreads \tau are 0.59 to 0.84, so two items of the same store-department can differ in dispersion by a factor of two: the item-level dispersion matters;
-- the block-walk innovation scales \sigma^{u} are 0.13 to 0.21 per 28-day block, largest for FOODS_2 and FOODS_3 (0.20 and 0.21) and smallest for HOBBIES_1, HOUSEHOLD_2 and HOBBIES_2 (0.13 to 0.14), so the level of a food item moves by about 20\\ from one block to the next;
-- the item weekday deviations \sigma^{s} are 0.03 to 0.08, small next to the store-department pattern they refine;
-- the store shock scales \sigma^{\epsilon} are 0.06 to 0.11, highest for TX_2 and WI_1.
-
+- the intercept deviations $`\sigma^{\alpha}`$ are 0.09 to 0.22 by department, so the prior center, the last-28-day level, is close for most items;
+- the dispersion spreads $`\tau`$ are 0.59 to 0.84, so two items of the same store-department can differ in dispersion by a factor of two: the item-level dispersion matters;
+- the block-walk innovation scales $`\sigma^{u}`$ are 0.13 to 0.21 per 28-day block, largest for FOODS_2 and FOODS_3 (0.20 and 0.21) and smallest for HOBBIES_1, HOUSEHOLD_2 and HOBBIES_2 (0.13 to 0.14), so the level of a food item moves by about $`20\%`$ from one block to the next;
+- the item weekday deviations $`\sigma^{s}`$ are 0.03 to 0.08, small next to the store-department pattern they refine;
+- the store shock scales $`\sigma^{\epsilon}`$ are 0.06 to 0.11, highest for TX_2 and WI_1.
 
 ``` python
 ca1_groups = [label for label in group_ids if label.startswith("CA_1/")]
@@ -1179,13 +1127,9 @@ pc.viz["figure"].item().suptitle(
 );
 ```
 
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-21-output-1.png)
 
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-21-output-1.png" class="figure-img" width="811" height="1211" /></p>
-</figure>
-
-
-In store CA_1 every department sells most on the weekend: Saturday and Sunday are +0.1 to +0.32 on the log scale, Tuesday to Thursday -0.06 to -0.21. The shape varies by department:
+In store CA_1 every department sells most on the weekend: Saturday and Sunday are $`+0.1`$ to $`+0.32`$ on the log scale, Tuesday to Thursday $`-0.06`$ to $`-0.21`$. The shape varies by department:
 
 - FOODS_2, FOODS_3, HOBBIES_2 and HOUSEHOLD_1 peak on Sunday;
 - FOODS_1, HOBBIES_1 and HOUSEHOLD_2 peak on Saturday, and FOODS_1 has the flattest week.
@@ -1193,7 +1137,6 @@ In store CA_1 every department sells most on the weekend: Saturday and Sunday ar
 These are the store-department patterns; the item deviations around them have scales of 0.03 to 0.08.
 
 The day-of-month effects are the newest component of the model, so the next figure shows them for the same seven store-departments, with the SNAP days of California shaded. The intervals are as narrow as above, so the figure shows only the posterior means.
-
 
 ``` python
 dom_mean = tree_final["posterior"]["dom_group"].mean(("chain", "draw"))
@@ -1215,14 +1158,9 @@ ax.set(
 ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0));
 ```
 
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-22-output-1.png)
 
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-22-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
-
-
-The first ten days of the month, the SNAP days of California and the first-of-month paydays, lift every FOODS and HOUSEHOLD department of the store (peaks of +0.09 to +0.11 on the log scale), and the last week of the month is the trough of every department, with lows of -0.09 to -0.13 around days 25 to 28. The two HOBBIES departments are noisier: HOBBIES_1 has the strongest start of the month (+0.19 on day 1), and HOBBIES_2 peaks in the middle of the month (days 15 to 18). This is the pay cycle that the kit's top-down model reads from its 31 dummies, here at the store-department resolution.
-
+The first ten days of the month, the SNAP days of California and the first-of-month paydays, lift every FOODS and HOUSEHOLD department of the store (peaks of $`+0.09`$ to $`+0.11`$ on the log scale), and the last week of the month is the trough of every department, with lows of $`-0.09`$ to $`-0.13`$ around days 25 to 28. The two HOBBIES departments are noisier: HOBBIES_1 has the strongest start of the month ($`+0.19`$ on day 1), and HOBBIES_2 peaks in the middle of the month (days 15 to 18). This is the pay cycle that the kit's top-down model reads from its 31 dummies, here at the store-department resolution.
 
 ``` python
 pc = az.plot_forest(
@@ -1244,22 +1182,16 @@ snap_alone = tree_final["posterior"]["snap_group"].mean(("chain", "draw"))
 print(f"largest posterior mean of the SNAP coefficient alone: {float(snap_alone.max()):.2f}")
 ```
 
-
     largest posterior mean of the SNAP coefficient alone: 0.29
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-23-output-2.png" class="figure-img" width="1230" height="1411" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-23-output-2.png)
 
 The **SNAP-day lift** of a store-department is its SNAP effect plus its day-of-month pattern averaged over the SNAP days of its state, minus the pattern averaged over the other days. This is the quantity that the data identify, because the SNAP days are fixed days of the month.
 
-- The lift is strongest for the FOODS departments of the Wisconsin and Texas stores, up to +0.52 for WI_2/FOODS_2, that is a factor of 1.7 on SNAP days.
-- It is small for HOBBIES and HOUSEHOLD, at most +0.07.
+- The lift is strongest for the FOODS departments of the Wisconsin and Texas stores, up to $`+0.52`$ for WI_2/FOODS_2, that is a factor of 1.7 on SNAP days.
+- It is small for HOBBIES and HOUSEHOLD, at most $`+0.07`$.
 
-This is what we expect of a food-stamp program, and it agrees with the kit's bottom-up model of the baselines notebook. The SNAP coefficient \beta_j alone is smaller (at most +0.29), because the day-of-month pattern of the store-department carries the rest of the lift.
-
+This is what we expect of a food-stamp program, and it agrees with the kit's bottom-up model of the baselines notebook. The SNAP coefficient $`\beta_j`$ alone is smaller (at most $`+0.29`$), because the day-of-month pattern of the store-department carries the rest of the lift.
 
 ``` python
 pc = az.plot_forest(
@@ -1275,25 +1207,19 @@ pc.viz["figure"].item().suptitle(
 );
 ```
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-24-output-1.png" class="figure-img" width="911" height="1211" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-24-output-1.png)
 
 An event effect is the lift of the event over an ordinary day of the department with the same day of the month. The effects have the expected signs:
 
-- Thanksgiving is about -0.2 for FOODS_3 and -0.6 for HOBBIES_1, because the stores close early;
+- Thanksgiving is about $`-0.2`$ for FOODS_3 and $`-0.6`$ for HOBBIES_1, because the stores close early;
 - Mother's Day and New Year are negative for both departments;
 - Labor Day, Presidents' Day and Columbus Day are positive for FOODS_3.
 
 Christmas has the only wide posterior: the stores are closed, `saled` is zero, and the effect sees only its prior.
 
+### In-sample fit and forecast of the focus items
 
-## In-sample fit and forecast of the focus items
-
-We return to the seven focus items of the prior predictive check, now with the posterior. `subset_posterior` picks the columns of these series out of the item-level draws, and the seven-series instance of the model gives their in-sample predictive and their forecast through [predict_in_sample()](../../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) and [forecast()](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast).
-
+We return to the seven focus items of the prior predictive check, now with the posterior. `subset_posterior` picks the columns of these series out of the item-level draws, and the seven-series instance of the model gives their in-sample predictive and their forecast through [predict_in_sample()](../../reference/predictive.predict_in_sample.md) and [forecast()](../../reference/predictive.forecast.md).
 
 ``` python
 # The item-level sites and the axis of their series dimension.
@@ -1316,7 +1242,6 @@ def subset_posterior(posterior: dict, index: np.ndarray) -> dict:
 
 posterior_focus = subset_posterior(posterior_final, focus_index)
 ```
-
 
 ``` python
 rng_key, key_pp, key_fc = random.split(rng_key, 3)
@@ -1341,11 +1266,7 @@ plot_series_panel(
 del pp_focus
 ```
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-26-output-1.png" class="figure-img" width="1511" height="1106" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-26-output-1.png)
 
 The bands now sit on the observed series of all seven items. In the baselines notebook, the department regression of the kit's bottom-up model forecast these best sellers at a fraction of their level; here the item intercept and the block walk get the level right. Two items show the components at work:
 
@@ -1354,17 +1275,15 @@ The bands now sit on the observed series of all seven items. In the baselines no
 
 The forecast bands are a little wider than the in-sample bands, because the horizon adds one fresh block innovation and fresh store weeks.
 
-
-# The evaluation window
+## The evaluation window
 
 We now forecast the 28 evaluation days of the competition (`d_1942` to `d_1969`) with the final fit and score the forecast against the top-down baseline, in four steps: we draw the forecast of all series, implement the scores, run the baseline in the same harness and compare the two models.
 
 `forecast_bottom_level` draws the forecast of all 30,490 series in chunks of 50 posterior draws. For each chunk it
 
 - draws the posterior from the guide;
-- runs the forecast-only instance of the model for the horizon mean \mu and the dispersion \phi of every series;
-- samples the counts with NumPy's negative binomial, whose parameters are the number of successes \phi and the probability \phi / (\phi + \mu): this is the `NegativeBinomial2` of the model.
-
+- runs the forecast-only instance of the model for the horizon mean $`\mu`$ and the dispersion $`\phi`$ of every series;
+- samples the counts with NumPy's negative binomial, whose parameters are the number of successes $`\phi`$ and the probability $`\phi / (\phi + \mu)`$: this is the `NegativeBinomial2` of the model.
 
 ``` python
 def forecast_bottom_level(
@@ -1405,7 +1324,6 @@ def forecast_bottom_level(
     return draws
 ```
 
-
 ``` python
 # 500 bottom-level draws of the evaluation window: (draw, day, series).
 rng_key, key_fc = random.split(rng_key)
@@ -1418,18 +1336,15 @@ time_fc_final = perf_counter() - start
 print(f"bottom-level draws {bottom_final.shape} (draw, day, series)")
 ```
 
-
     bottom-level draws (500, 28, 30490) (draw, day, series)
-
 
 The draws are bottom-level counts. To score them we implement the scores of *Scoring at every level*:
 
-- `m5_weights` computes the weights w_s from the dollar sales of the 28 days before the origin, with the price set to zero on the days without a listed price;
-- `m5_scales` computes the scales \sigma_s from the training series, as the kit's `get_metric_scale("pl", ...)` does;
+- `m5_weights` computes the weights $`w_s`$ from the dollar sales of the 28 days before the origin, with the price set to zero on the days without a listed price;
+- `m5_scales` computes the scales $`\sigma_s`$ from the training series, as the kit's `get_metric_scale("pl", ...)` does;
 - `aggregate_transform` sums the draws and the truth to the 42,840 series with the summation matrix;
-- `ws_crps_level` and `coverage_level` compute the WS-CRPS and the coverage of one level, and `m5_metrics` collects them for a forecast origin, in the form that [evaluate_forecast()](../../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast) here and [backtest()](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) later take;
+- `ws_crps_level` and `coverage_level` compute the WS-CRPS and the coverage of one level, and `m5_metrics` collects them for a forecast origin, in the form that [evaluate_forecast()](../../reference/evaluate.evaluate_forecast.md) here and [backtest()](../../reference/evaluate.backtest.md) later take;
 - `ws_pinball` computes the metric of the competition, the **weighted scaled pinball loss** (WSPL) at its nine quantiles, which places the models on the published leaderboard.
-
 
 ``` python
 # (days, series): the shelf price, zero on the days without a listed price.
@@ -1535,7 +1450,6 @@ def ws_pinball(
     return float(np.mean(level_scores))
 ```
 
-
 ``` python
 truth_holdout = sales[N_DAYS_TRAIN:N_DAYS]
 holdout_metrics = m5_metrics(0, N_DAYS_TRAIN, N_DAYS)
@@ -1551,13 +1465,11 @@ level3_final = pred_levels[..., level_slices["Level3"]]
 del bottom_final, pred_levels
 ```
 
-
-## The baseline in the same harness
+### The baseline in the same harness
 
 We re-run the kit's top-down model in this notebook, with the same windows and the same number of draws, so that the comparison is exact. It is a StudentT regression on the log of the total sales with a trend, weekday and day-of-month effects, and it splits the forecast of the total to the items with their last-28-day shares and Poisson noise. Its covariates are those of the baselines notebook: the time in years, the weekday index and the 31 day-of-month dummies, one row per day.
 
-`forecast_fn_top_down` fits the model and draws its bottom-level forecast. It has the signature of a [backtest()](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) forecast function, so the backtest below reuses it. The other two baselines are quoted from the baselines notebook: on this window the middle-out model scored 0.634 and the bottom-up model 0.728.
-
+`forecast_fn_top_down` fits the model and draws its bottom-level forecast. It has the signature of a [backtest()](../../reference/evaluate.backtest.md) forecast function, so the backtest below reuses it. The other two baselines are quoted from the baselines notebook: on this window the middle-out model scored 0.634 and the bottom-up model 0.728.
 
 ``` python
 day_of_month = np.asarray(dom_table)  # (days,): 0 to 30, the column the state space model reads
@@ -1629,7 +1541,6 @@ def forecast_fn_top_down(
     return draws
 ```
 
-
 ``` python
 # The top-down baseline on the evaluation window: 500 draws, summed to the levels and scored.
 rng_key, key_top = random.split(rng_key)
@@ -1646,11 +1557,9 @@ level1_top = pred_levels[..., 0]
 del bottom_top, pred_levels
 ```
 
+### Comparing the two models
 
-## Comparing the two models
-
-The figure compares the two models on the evaluation window: the WS-CRPS by level, the gain of the state space model at every level, the means over the 12 levels of the WS-CRPS and of the WSPL, and the 94\\ coverage at four levels. `ws_crps_mean` averages the 12 level scores of a model.
-
+The figure compares the two models on the evaluation window: the WS-CRPS by level, the gain of the state space model at every level, the means over the 12 levels of the WS-CRPS and of the WSPL, and the $`94\%`$ coverage at four levels. `ws_crps_mean` averages the 12 level scores of a model.
 
 ``` python
 def ws_crps_mean(scores: dict) -> float:
@@ -1713,15 +1622,11 @@ fig.legend(handles, labels, loc="outside lower center", ncols=3)
 fig.suptitle("Scores of the two models on the evaluation window", fontsize=18, fontweight="bold");
 ```
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-33-output-1.png" class="figure-img" width="1611" height="1006" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-33-output-1.png)
 
 The state space model wins on the evaluation window:
 
-- WS-CRPS: 0.480 against 0.594, 19\\ better;
+- WS-CRPS: 0.480 against 0.594, $`19\%`$ better;
 - WSPL: 0.162 against 0.204, where the winner of the uncertainty competition scored 0.154;
 - every level: by 0.13 to 0.18 at the aggregate levels except the category level (level 4, by 0.086), and by 0.023 to 0.032 at the three item levels.
 
@@ -1729,11 +1634,10 @@ The 28 evaluation days run from May 23 to June 19 and contain a full turn of the
 
 The coverage panel shows the calibration:
 
-- **Total (level 1).** The top-down band covers every day, so it is too wide, and the CRPS pays for that. The state space band covers 89\\ of the days, a little below the nominal 94\\; the next figure shows both bands.
+- **Total (level 1).** The top-down band covers every day, so it is too wide, and the CRPS pays for that. The state space band covers $`89\%`$ of the days, a little below the nominal $`94\%`$; the next figure shows both bands.
 - **Stores (level 3).** Both models are at 0.95.
 - **Store-departments (level 9).** The state space model is at 0.90, the top-down model at 0.81.
 - **Items (level 12).** The negative binomial is a little wide at 0.98, the top-down model is at 0.94.
-
 
 ``` python
 split_date = date_num[N_DAYS_TRAIN]  # the forecast origin of the evaluation window
@@ -1771,11 +1675,7 @@ ax.set(
 );
 ```
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-34-output-1.png" class="figure-img" width="1211" height="611" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-34-output-1.png)
 
 Both bands follow the weekly pattern of the total and its rise in the first days of June. They differ in width:
 
@@ -1783,7 +1683,6 @@ Both bands follow the weekly pattern of the total and its rise in the first days
 - the state space band is the sum of 30,490 negative binomial draws whose only common components are the store shocks and the block innovations. The observed total leaves it on three of the 28 days and stays close to its center on the others, so the narrow band wins the level-1 CRPS by 0.16.
 
 A narrow band that sits on the observed total of one window can be luck; the backtest below checks its width on three more windows.
-
 
 ``` python
 plot_series_panel(
@@ -1799,21 +1698,15 @@ plot_series_panel(
 )
 ```
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-35-output-1.png" class="figure-img" width="1511" height="1520" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-35-output-1.png)
 
 The store-level bands are calibrated, with a coverage of 0.95 at level 3. The weekly store shocks give the sum of the items of a store the common day-to-day variation that a sum of independent item draws lacks (compare the narrow store bands of the kit's bottom-up model in the baselines notebook), and the fresh weeks of the horizon widen the forecast bands by the right amount. WI_2 has the strongest SNAP-day lifts, and its sales rise in the first half of June, on the SNAP days of Wisconsin and at the start of the month. The forecast has that rise, because the calendar is known in advance.
 
+## Backtest on three earlier windows
 
-# Backtest on three earlier windows
+One window is one draw: the kit's model is sensitive to its SVI seed, and a narrow band can sit on the observed total by luck. We therefore repeat the comparison with [backtest()](../../reference/evaluate.backtest.md) on the three windows of the baselines notebook: forecast origins on days 1,843, 1,878 and 1,913, 28 days each, 250 draws. Window 1,878 is the selection window of *Why these components*.
 
-One window is one draw: the kit's model is sensitive to its SVI seed, and a narrow band can sit on the observed total by luck. We therefore repeat the comparison with [backtest()](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) on the three windows of the baselines notebook: forecast origins on days 1,843, 1,878 and 1,913, 28 days each, 250 draws. Window 1,878 is the selection window of *Why these components*.
-
-[backtest()](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) slices the windows, calls a forecast function on each, times it, sums the draws up the hierarchy with `aggregate_transform` and scores every level with `m5_metrics`. The top-down baseline already has its forecast function. For the state space model, `forecast_fn_item` repeats the steps of this notebook on each window: it keeps the last two years of the window, builds the training counts and the origin levels, fits the model and draws the forecast. The origin levels depend on the window, so it builds the model instance itself and ignores the `model` argument of [backtest()](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest).
-
+[backtest()](../../reference/evaluate.backtest.md) slices the windows, calls a forecast function on each, times it, sums the draws up the hierarchy with `aggregate_transform` and scores every level with `m5_metrics`. The top-down baseline already has its forecast function. For the state space model, `forecast_fn_item` repeats the steps of this notebook on each window: it keeps the last two years of the window, builds the training counts and the origin levels, fits the model and draws the forecast. The origin levels depend on the window, so it builds the model instance itself and ignores the `model` argument of [backtest()](../../reference/evaluate.backtest.md).
 
 ``` python
 def forecast_fn_item(
@@ -1847,14 +1740,12 @@ def forecast_fn_item(
     )
 ```
 
-
-`run_backtest` runs [backtest()](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) for one model, and `summarize_backtest` reports the mean over the 12 levels and the means over two halves of the hierarchy, because the halves reward different things:
+`run_backtest` runs [backtest()](../../reference/evaluate.backtest.md) for one model, and `summarize_backtest` reports the mean over the 12 levels and the means over two halves of the hierarchy, because the halves reward different things:
 
 - levels 1 to 9, the aggregates, reward calibrated common uncertainty;
 - levels 10 to 12, the items, reward a sharp level for each item.
 
 The table lists the scores of each model and window.
-
 
 ``` python
 REFERENCE_DAYS = N_DAYS_TRAIN - HORIZON - 2 * 35  # 1,843: the first backtest origin
@@ -1942,7 +1833,6 @@ with pl.Config(tbl_cols=backtest_table.width):
     display(backtest_table)
 ```
 
-
 shape: (6, 9)
 
 | model              | t1   | all   | 1 to 9 | 10 to 12 | cov L1 | cov L3 | cov L9 | cov L12 |
@@ -1955,9 +1845,7 @@ shape: (6, 9)
 | "state space (NB)" | 1913 | 0.499 | 0.411  | 0.762    | 0.75   | 0.94   | 0.87   | 0.98    |
 | "top-down (kit)"   | 1913 | 0.569 | 0.507  | 0.756    | 1.0    | 0.97   | 0.79   | 0.93    |
 
-
-The figure shows the same scores in four panels: the WS-CRPS per window, the means over the three windows, the per-level scores averaged over the windows, and the 94\\ coverage at four levels against the nominal 0.94.
-
+The figure shows the same scores in four panels: the WS-CRPS per window, the means over the three windows, the per-level scores averaged over the windows, and the $`94\%`$ coverage at four levels against the nominal 0.94.
 
 ``` python
 MODELS = ["top-down (kit)", "state space (NB)"]
@@ -2034,29 +1922,24 @@ fig.suptitle(
 );
 ```
 
-
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-38-output-1.png" class="figure-img" width="1611" height="1006" /></p>
-</figure>
-
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-38-output-1.png)
 
 The backtest confirms the evaluation window. The state space model is ahead on every window, and the gain is at the aggregate levels:
 
-- WS-CRPS per window: 0.499, 0.488 and 0.499, against 0.545, 0.552 and 0.569 for the top-down model, 8\\ to 12\\ better;
+- WS-CRPS per window: 0.499, 0.488 and 0.499, against 0.545, 0.552 and 0.569 for the top-down model, $`8\%`$ to $`12\%`$ better;
 - levels 1 to 9: 0.399 against 0.481, on average over the windows;
 - levels 10 to 12: a draw, 0.783 against 0.778. For a single item, the Poisson split of a well-fitted total is hard to beat.
 
-The gain on the evaluation window (19\\) is larger, partly because the kit's model is sensitive to its SVI seed: it fits one 1,941-day series with a StudentT likelihood in 1,001 steps, and its noise scale and degrees of freedom change from seed to seed. On the evaluation window it scored 0.569 in the baselines notebook and between 0.563 and 0.605 across the executions of this notebook (0.594 here).
+The gain on the evaluation window ($`19\%`$) is larger, partly because the kit's model is sensitive to its SVI seed: it fits one 1,941-day series with a StudentT likelihood in 1,001 steps, and its noise scale and degrees of freedom change from seed to seed. On the evaluation window it scored 0.569 in the baselines notebook and between 0.563 and 0.605 across the executions of this notebook (0.594 here).
 
 The coverage panel shows the calibration, level by level:
 
-- total (level 1): the top-down band covers every day of every window, while the state space band covers 68\\ to 79\\ of the days, which is too narrow. The only common uncertainty of the 30,490 items is the weekly store shocks and one block innovation, and a mean-field guide understates the posterior uncertainty of the origin level. The 89\\ of the evaluation window was the better case;
+- total (level 1): the top-down band covers every day of every window, while the state space band covers $`68\%`$ to $`79\%`$ of the days, which is too narrow. The only common uncertainty of the 30,490 items is the weekly store shocks and one block innovation, and a mean-field guide understates the posterior uncertainty of the origin level. The $`89\%`$ of the evaluation window was the better case;
 - stores (level 3): the state space model is at 0.93 to 0.95, the top-down model at 0.96 to 0.97, both close to the nominal 0.94;
 - store-departments (level 9): the state space model is at 0.87 to 0.89, the top-down model at 0.79 to 0.81;
 - items (level 12): the negative binomial is a little wide at 0.98, the top-down model is at 0.93 to 0.94.
 
-
-# Cost
+## Cost
 
 On a 14-core M4 Pro CPU, the state space model costs two to three minutes per window:
 
@@ -2065,7 +1948,6 @@ On a 14-core M4 Pro CPU, the state space model costs two to three minutes per wi
 - a backtest window with 250 draws: 136 seconds on average, fit and forecast together.
 
 The top-down model takes 8 to 15 seconds. The wall times of a laptop CPU change with its load from run to run (the final fit took 95 to 148 seconds across the executions of this notebook), so the figure shows the times of this execution, for a fit and forecast on a backtest window (mean over the three) and on the evaluation window. The whole notebook runs in about 13 minutes.
-
 
 ``` python
 timing = pl.DataFrame(
@@ -2093,35 +1975,31 @@ ax.margins(y=0.15)
 ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncols=2);
 ```
 
+![](m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-39-output-1.png)
 
-<figure class="figure">
-<p><img src="m5_hierarchical_state_space_files/figure-html/_src-m5_hierarchical_state_space-cell-39-output-1.png" class="figure-img" width="811" height="511" /></p>
-</figure>
-
-
-# Discussion
+## Discussion
 
 A single hierarchical model of all 30,490 M5 series beats the best starter-kit baseline:
 
-- by 19\\ in WS-CRPS on the evaluation window (0.480 against 0.594), and by 8\\ to 12\\ on the three backtest windows;
+- by $`19\%`$ in WS-CRPS on the evaluation window (0.480 against 0.594), and by $`8\%`$ to $`12\%`$ on the three backtest windows;
 - in the pinball loss of the competition, from 0.204 to 0.162 (the winner scored 0.154);
-- in calibration at the store-department level, with a 94\\ coverage of 0.87 to 0.90 against 0.79 to 0.81, while both models are calibrated at the store level.
+- in calibration at the store-department level, with a $`94\%`$ coverage of 0.87 to 0.90 against 0.79 to 0.81, while both models are calibrated at the store level.
 
 It uses plain NumPyro and the `numpyro_forecast` building blocks:
 
-- [Horizon.from_data](../../reference/models.Horizon.md#numpyro_forecast.models.Horizon.from_data) and [predict()](../../reference/models.predict.md#numpyro_forecast.models.predict) for the train-and-forecast bookkeeping;
+- [Horizon.from_data](../../reference/models.Horizon.md#numpyro_forecast.models.Horizon.from_data) and [predict()](../../reference/models.predict.md) for the train-and-forecast bookkeeping;
 - explicit block and week plates for the state space components;
 - `AutoNormal` with `create_plates` and `numpyro.subsample` for the minibatches;
-- [backtest()](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) with a `transform` and `per_window_metrics` for the score over the hierarchy;
-- [forecast()](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast), [predict_in_sample()](../../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) and [predictions_to_datatree()](../../reference/convert.predictions_to_datatree.md#numpyro_forecast.convert.predictions_to_datatree) for the plots.
+- [backtest()](../../reference/evaluate.backtest.md) with a `transform` and `per_window_metrics` for the score over the hierarchy;
+- [forecast()](../../reference/predictive.forecast.md), [predict_in_sample()](../../reference/predictive.predict_in_sample.md) and [predictions_to_datatree()](../../reference/convert.predictions_to_datatree.md) for the plots.
 
 What the model selection, the evaluation window and the backtest say about modeling this kind of data:
 
 - **The level process does most of the work.** Intercepts centered on the last-28-day level and an end-anchored block walk that explains the past make 30,490 item models competitive; the other components refine them. The time resolution matters: daily item walks and daily shared walks were tried during development and lost to the baseline, because a mean-field SVI fit lets a daily latent variable absorb noise as level and then carries that level over the horizon.
-- **Common shocks are for calibration, not for the score.** The weekly store shocks leave the CRPS unchanged and raise the store-level 94\\ coverage from 0.70 to 0.95. A score that mixes twelve levels rewards them little; a user of store-level forecasts needs them.
+- **Common shocks are for calibration, not for the score.** The weekly store shocks leave the CRPS unchanged and raise the store-level $`94\%`$ coverage from 0.70 to 0.95. A score that mixes twelve levels rewards them little; a user of store-level forecasts needs them.
 - **The calendar gave the largest gain per line of code.** The day-of-month pattern, the last component added, improves the selection window from 0.517 to 0.490 and the two other backtest windows from 0.511 to 0.498 and from 0.504 to 0.498. During development we also tried a neural network correction in the style of [part III of the hierarchical forecasting series](https://juanitorduz.github.io/numpyro_hierarchical_forecasting_3/), a flax NNX module registered with [`nnx_module`](https://num.pyro.ai/en/stable/primitives.html#nnx-module) and fitted in the same SVI run, in three places: on the calendar, inside the block-walk transition and per item. None beat the day-of-month term by more than the seed noise. The nets with the yearly harmonics among their inputs memorized the dates of the training window and broke the forecast (scores of 0.62 to 1.06), and the one signal the nets found, the day-of-month effect, is what the linear term carries.
 - **Level 1 is still too narrow.** The total of the M5 data has day-to-day variation that belongs to no single item or store: the level-1 coverage is 0.68 to 0.79 on the backtest windows and 0.89 on the evaluation window. A state-level or total-level shock, or a guide that is not mean-field over the origin levels, is the next component to try, and the coverage metric is the way to judge it.
-- **The item levels are where the baseline holds.** A share of a well-fitted total with Poisson noise is a strong item forecast for the competition's weights. The 7,772 series that sold on fewer than one day in five of the last training year carry 24\\ of the scaled level-12 weight w_s / \sigma_s, and a hurdle or zero-inflated likelihood for those series is the other open item.
+- **The item levels are where the baseline holds.** A share of a well-fitted total with Poisson noise is a strong item forecast for the competition's weights. The 7,772 series that sold on fewer than one day in five of the last training year carry $`24\%`$ of the scaled level-12 weight $`w_s / \sigma_s`$, and a hurdle or zero-inflated likelihood for those series is the other open item.
 
 The day-of-month patterns rest on two years of data per store-department; shrinking them toward a department-level pattern was not tried.
 
@@ -2130,8 +2008,7 @@ Two fairness notes:
 - the model uses the `saled` flag over the horizon, so it knows which items are listed during the evaluation days, as the kit models do through their shares;
 - the calendar (weekdays, days of the month, SNAP days, events) is known in advance, so nothing else leaks.
 
-
-# References
+## References
 
 - [Pyro M5 Starter Kit](https://github.com/pyro-ppl/Pyro-M5-Starter-Kit): the three baseline models and the WS-CRPS harness ported in the [M5 baselines notebook](m5_forecasting.md).
 - [Makridakis, Spiliotis and Assimakopoulos (2022), *The M5 uncertainty competition: results, findings and conclusions*](https://doi.org/10.1016/j.ijforecast.2021.10.009), for the WSPL metric and the competition results.

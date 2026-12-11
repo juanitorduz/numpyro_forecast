@@ -2,12 +2,17 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
 <meta name="generator" content="quarto-1.11.9">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="A JAX/NumPyro port of the ideas in Pyro’s forecasting module.">
 
-<title>numpyro_forecast | numpyro_forecast</title>
+<title>numpyro_forecast</title>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}</script>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -81,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-060bb7a8a8d4c53fdaf081ccad6b884f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -113,15 +118,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 .cell-output-display img { max-width: 100%; height: auto; }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-compare.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-compare.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-annotate.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-annotate.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script src="theme-init.js"></script>
+<link rel="stylesheet" href="./gd-lightbox.css">
+<script defer="" src="./gd-lightbox.js"></script>
+<link rel="stylesheet" href="./gd-lightbox-compare.css">
+<script defer="" src="./gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="./gd-lightbox-annotate.css">
+<script defer="" src="./gd-lightbox-annotate.js"></script>
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
+<script src="./theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
 <meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/">
+<link rel="alternate" type="text/markdown" href="index.md">
 
   <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () {
@@ -167,32 +177,12 @@ window.Quarto = {
 };
 </script>
 
-  <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/">
-  <meta name="description" content="A JAX/NumPyro port of the ideas in Pyro's forecasting module.">
-  <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareSourceCode",
-  "name": "numpyro_forecast",
-  "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.",
-  "codeRepository": "https://github.com/juanitorduz/numpyro_forecast",
-  "license": "https://opensource.org/licenses/Apache-2.0",
-  "url": "https://juanitorduz.github.io/numpyro_forecast",
-  "documentation": "https://juanitorduz.github.io/numpyro_forecast",
-  "programmingLanguage": {
-    "@type": "ComputerLanguage",
-    "name": "Python"
-  }
-}
-</script>
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="numpyro_forecast | numpyro_forecast">
-  <meta property="og:description" content="A JAX/NumPyro port of the ideas in Pyro's forecasting module.">
-  <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast">
-  <meta property="og:site_name" content="numpyro_forecast">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="numpyro_forecast | numpyro_forecast">
-  <meta name="twitter:description" content="A JAX/NumPyro port of the ideas in Pyro's forecasting module.">
+<meta property="og:title" content="numpyro_forecast">
+<meta property="og:description" content="A JAX/NumPyro port of the ideas in Pyro’s forecasting module.">
+<meta property="og:site_name" content="numpyro_forecast">
+<meta name="twitter:title" content="numpyro_forecast">
+<meta name="twitter:description" content="A JAX/NumPyro port of the ideas in Pyro’s forecasting module.">
+<meta name="twitter:card" content="summary">
 </head>
 
 <body class="nav-fixed gd-homepage quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -226,15 +216,14 @@ window.Quarto = {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast" data-stars="41" data-forks="4"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="41" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
 </header>
@@ -259,7 +248,7 @@ section.level2:first-of-type > h2:first-child,
 }
 </style>
 
-<div class="no-row-height column-margin column-container"><div class="">
+<div class="no-row-height column-margin column-container"><div class="gd-homepage-sidebar">
 <section id="links" class="level3">
 <h3 class="anchored" data-anchor-id="links">Links</h3>
 <p><a href="https://pypi.org/project/numpyro_forecast/">View on PyPI<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -0.05em; margin-left: 0em; margin-top: 0.1em;" viewbox="0 0 24 24"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg></a><br> <a href="https://github.com/juanitorduz/numpyro_forecast">Browse source code<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -0.05em; margin-left: 0em; margin-top: 0.1em;" viewbox="0 0 24 24"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg></a><br> <a href="https://github.com/juanitorduz/numpyro_forecast/issues">Issues<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -0.05em; margin-left: 0em; margin-top: 0.1em;" viewbox="0 0 24 24"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg></a><br></p>
@@ -288,7 +277,7 @@ section.level2:first-of-type > h2:first-child,
 </section>
 <section id="meta" class="level3">
 <h3 class="anchored" data-anchor-id="meta">Meta</h3>
-<p><strong>Requires:</strong> Python <code>&gt;=3.12</code><br> <strong>Provides-Extra:</strong> <code>dataframes</code>, <code>optax</code>, <code>blackjax</code>, <code>dev</code>, <code>docs</code>, <code>dynestyx</code>, <code>cuda</code>, <a href="reference/typing.Array.html#numpyro_forecast.typing.Array.all" class="gdls-link gdls-code">all</a>, <code>all_cuda</code><br> <a href="package-info.html">Package Info</a></p>
+<p><strong>Requires:</strong> Python <code>&gt;=3.12</code><br> <strong>Provides-Extra:</strong> <code>dataframes</code>, <code>optax</code>, <code>blackjax</code>, <code>dev</code>, <code>docs</code>, <code>dynestyx</code>, <code>cuda</code>, <code>all</code>, <code>all_cuda</code><br> <a href="package-info.html">Package Info</a></p>
 </section>
 </div></div><h1 align="center">
 NumPyro Forecast
@@ -307,12 +296,12 @@ NumPyro Forecast
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install numpyro_forecast</span></code></pre></div>
 <p>Optional extras:</p>
 <ul>
-<li><code>dataframes</code>: pandas and polars, so <a href="reference/evaluate.results_to_dataframe.html#numpyro_forecast.evaluate.results_to_dataframe" class="gdls-link gdls-code">results_to_dataframe</a> can flatten backtest results.</li>
+<li><code>dataframes</code>: pandas and polars, so <a href="./reference/evaluate.results_to_dataframe.html" class="gdls-link gdls-code">results_to_dataframe</a> can flatten backtest results.</li>
 <li><code>optax</code>: optax optimizers for SVI, wrapped with <code>numpyro.optim.optax_to_numpyro</code>.</li>
 <li><code>blackjax</code>: the BlackJAX kernels and Pathfinder in <code>numpyro_forecast.contrib.blackjax</code>.</li>
-<li><code>dynestyx</code>: the <a href="reference/contrib.dynestyx.state_space.html#numpyro_forecast.contrib.dynestyx.state_space" class="gdls-link gdls-code">state_space</a> building block in <code>numpyro_forecast.contrib.dynestyx</code>, which fits, forecasts and exports <a href="https://github.com/BasisResearch/dynestyx">dynestyx</a> state space models with the drivers of the package; see <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html">getting started with dynestyx</a>. dynestyx declares support for Python 3.12 and 3.13 only: on Python 3.14 pip refuses it (and the <code>docs</code> and <a href="reference/typing.Array.html#numpyro_forecast.typing.Array.all" class="gdls-link gdls-code">all</a> extras, which include it), uv installs it.</li>
+<li><code>dynestyx</code>: the <a href="./reference/contrib.dynestyx.state_space.html" class="gdls-link gdls-code">state_space</a> building block in <code>numpyro_forecast.contrib.dynestyx</code>, which fits, forecasts and exports <a href="https://github.com/BasisResearch/dynestyx">dynestyx</a> state space models with the drivers of the package; see <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html">getting started with dynestyx</a>. dynestyx declares support for Python 3.12 and 3.13 only: on Python 3.14 pip refuses it (and the <code>docs</code> and <code>all</code> extras, which include it), uv installs it.</li>
 <li><code>cuda</code>: the CUDA jax plugin (Linux only), see <a href="#scaling-to-gpu">Scaling to GPU</a>.</li>
-<li><a href="reference/typing.Array.html#numpyro_forecast.typing.Array.all" class="gdls-link gdls-code">all</a>: the four above plus the <code>dev</code> and <code>docs</code> tooling (<code>all_cuda</code> adds <code>cuda</code>).</li>
+<li><code>all</code>: the four above plus the <code>dev</code> and <code>docs</code> tooling (<code>all_cuda</code> adds <code>cuda</code>).</li>
 </ul>
 </section>
 <section id="quickstart" class="level2">
@@ -367,12 +356,12 @@ NumPyro Forecast
 <span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>(<span class="dv">100</span>, <span class="dv">26</span>, <span class="dv">1</span>)</span>
 <span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="bu">bool</span>(eval_crps(samples, truth[t_obs:]) <span class="op">&lt;</span> <span class="fl">1.0</span>)</span>
 <span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="va">True</span></span></code></pre></div>
-<p><code>samples</code> holds the forecast draws over the held-out horizon, shaped <code>(sample, *batch, future, obs)</code>: one row per posterior draw, ready for <a href="reference/evaluate.eval_crps.html#numpyro_forecast.evaluate.eval_crps" class="gdls-link gdls-code">eval_crps</a> and the rest of the evaluation helpers. The horizon is whatever <code>covariates</code> has beyond <code>data</code>.</p>
+<p><code>samples</code> holds the forecast draws over the held-out horizon, shaped <code>(sample, *batch, future, obs)</code>: one row per posterior draw, ready for <a href="./reference/evaluate.eval_crps.html" class="gdls-link gdls-code">eval_crps</a> and the rest of the evaluation helpers. The horizon is whatever <code>covariates</code> has beyond <code>data</code>.</p>
 <p>The examples on this page are executed by the test suite (<code>pytest --doctest-glob=README.md</code>), so they are always current.</p>
 </section>
 <section id="model-building-blocks" class="level2">
 <h2 class="anchored" data-anchor-id="model-building-blocks">Model building blocks</h2>
-<p>A model is a plain NumPyro function <code>(covariates, data=None)</code> whose first line derives its <a href="reference/models.Horizon.html#numpyro_forecast.models.Horizon" class="gdls-link gdls-code">Horizon</a> from the shapes. The building blocks are ordinary functions that call <code>numpyro.sample</code> and <code>numpyro.deterministic</code> for you against that horizon:</p>
+<p>A model is a plain NumPyro function <code>(covariates, data=None)</code> whose first line derives its <a href="./reference/models.Horizon.html" class="gdls-link gdls-code">Horizon</a> from the shapes. The building blocks are ordinary functions that call <code>numpyro.sample</code> and <code>numpyro.deterministic</code> for you against that horizon:</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -399,21 +388,21 @@ NumPyro Forecast
 </tr>
 <tr class="odd">
 <td><code>predict(h, obs_dist, prediction)</code></td>
-<td>Conditions the observation distribution on the training window (<code>obs</code>) and samples the horizon (<a href="reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>)</td>
+<td>Conditions the observation distribution on the training window (<code>obs</code>) and samples the horizon (<a href="./reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a>)</td>
 </tr>
 </tbody>
 </table>
-<p>One model both trains and forecasts. In-sample latents live at <code>&lt;name&gt;</code> and the forecast horizon at a separate <code>&lt;name&gt;_future</code> site that the guide never sees, so <code>AutoNormal</code> never resizes and <code>Predictive</code> draws the suffix from the prior. A vector autoregression is an <a href="reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> recursion with the mean/update pair from <code>numpyro_forecast.var</code> and the Minnesota prior moments from <code>numpyro_forecast.priors</code>; see the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/var.html">VAR example</a>.</p>
+<p>One model both trains and forecasts. In-sample latents live at <code>&lt;name&gt;</code> and the forecast horizon at a separate <code>&lt;name&gt;_future</code> site that the guide never sees, so <code>AutoNormal</code> never resizes and <code>Predictive</code> draws the suffix from the prior. A vector autoregression is an <a href="./reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> recursion with the mean/update pair from <code>numpyro_forecast.var</code> and the Minnesota prior moments from <code>numpyro_forecast.priors</code>; see the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/var.html">VAR example</a>.</p>
 </section>
 <section id="inference" class="level2">
 <h2 class="anchored" data-anchor-id="inference">Inference</h2>
 <p>Nothing in the package wraps <code>svi.run</code> or <code>mcmc.run</code>. Fit the model with any of:</p>
 <ul>
 <li><strong>SVI</strong> with any NumPyro autoguide (<code>AutoNormal</code>, <code>AutoMultivariateNormal</code>, …) and any NumPyro or optax optimizer.</li>
-<li><strong>MCMC</strong> with any kernel: NumPyro’s <code>NUTS</code>, or the BlackJAX kernels <a href="reference/contrib.blackjax.BlackjaxNUTSKernel.html#numpyro_forecast.contrib.blackjax.BlackjaxNUTSKernel" class="gdls-link gdls-code">BlackjaxNUTSKernel</a>, <a href="reference/contrib.blackjax.BlackjaxMCLMCKernel.html#numpyro_forecast.contrib.blackjax.BlackjaxMCLMCKernel" class="gdls-link gdls-code">BlackjaxMCLMCKernel</a> and <a href="reference/contrib.blackjax.BlackjaxCustomKernel.html#numpyro_forecast.contrib.blackjax.BlackjaxCustomKernel" class="gdls-link gdls-code">BlackjaxCustomKernel</a> from <code>numpyro_forecast.contrib.blackjax</code>, plain <code>MCMCKernel</code>s you hand to <code>MCMC</code>.</li>
-<li><strong>Pathfinder</strong> via <a href="reference/contrib.blackjax.fit_multipathfinder.html#numpyro_forecast.contrib.blackjax.fit_multipathfinder" class="gdls-link gdls-code">fit_multipathfinder</a> and <a href="reference/contrib.blackjax.multipathfinder_samples.html#numpyro_forecast.contrib.blackjax.multipathfinder_samples" class="gdls-link gdls-code">multipathfinder_samples</a>, also in <code>numpyro_forecast.contrib.blackjax</code>.</li>
+<li><strong>MCMC</strong> with any kernel: NumPyro’s <code>NUTS</code>, or the BlackJAX kernels <a href="./reference/contrib.blackjax.BlackjaxNUTSKernel.html" class="gdls-link gdls-code">BlackjaxNUTSKernel</a>, <a href="./reference/contrib.blackjax.BlackjaxMCLMCKernel.html" class="gdls-link gdls-code">BlackjaxMCLMCKernel</a> and <a href="./reference/contrib.blackjax.BlackjaxCustomKernel.html" class="gdls-link gdls-code">BlackjaxCustomKernel</a> from <code>numpyro_forecast.contrib.blackjax</code>, plain <code>MCMCKernel</code>s you hand to <code>MCMC</code>.</li>
+<li><strong>Pathfinder</strong> via <a href="./reference/contrib.blackjax.fit_multipathfinder.html" class="gdls-link gdls-code">fit_multipathfinder</a> and <a href="./reference/contrib.blackjax.multipathfinder_samples.html" class="gdls-link gdls-code">multipathfinder_samples</a>, also in <code>numpyro_forecast.contrib.blackjax</code>.</li>
 </ul>
-<p>Every driver (<a href="reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>, <a href="reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample</a>, <a href="reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a>, <a href="reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a>) takes a plain dict of posterior draws, so <code>mcmc.get_samples()</code>, <a href="reference/predictive.draw_posterior.html#numpyro_forecast.predictive.draw_posterior" class="gdls-link gdls-code">draw_posterior</a> for a variational guide and the Pathfinder samplers are interchangeable. The <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/inference_methods_comparison.html">inference methods comparison</a> fits one model with NUTS, SVI, Pathfinder and MCLMC and scores their forecasts side by side. The quickstart model, fitted with NUTS instead of SVI:</p>
+<p>Every driver (<a href="./reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a>, <a href="./reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample</a>, <a href="./reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a>, <a href="./reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a>) takes a plain dict of posterior draws, so <code>mcmc.get_samples()</code>, <a href="./reference/predictive.draw_posterior.html" class="gdls-link gdls-code">draw_posterior</a> for a variational guide and the Pathfinder samplers are interchangeable. The <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/inference_methods_comparison.html">inference methods comparison</a> fits one model with NUTS, SVI, Pathfinder and MCLMC and scores their forecasts side by side. The quickstart model, fitted with NUTS instead of SVI:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">from</span> numpyro.infer <span class="im">import</span> MCMC, NUTS</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>...</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> mcmc <span class="op">=</span> MCMC(</span>
@@ -425,7 +414,7 @@ NumPyro Forecast
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>(<span class="dv">500</span>, <span class="dv">26</span>, <span class="dv">1</span>)</span></code></pre></div>
 <section id="time-axis-reparameterization" class="level3">
 <h3 class="anchored" data-anchor-id="time-axis-reparameterization">Time-axis reparameterization</h3>
-<p><code>time_reparam(model, "haar" | "dct")</code> is the port of the <a href="reference/reparam.time_reparam.html#numpyro_forecast.reparam.time_reparam" class="gdls-link gdls-code">time_reparam</a> option of Pyro’s <code>Forecaster</code>. It wraps the model with <code>handlers.reparam</code> so every in-sample <a href="reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> site is sampled in a Haar wavelet or discrete cosine basis. The rotation acts on the unconstrained value of each site and has unit Jacobian there, so the posterior and the unconstrained potential energy that NUTS and <code>AutoNormal</code> target are the same function of the rotated coordinates; only the geometry the guide or sampler sees changes, from strongly correlated increments to nearly independent coefficients, and for a positive or bounded site the <code>log_density</code> values and <code>AutoDelta</code> estimates are not comparable with the plain model’s (see the <a href="reference/reparam.time_reparam.html#numpyro_forecast.reparam.time_reparam" class="gdls-link gdls-code">time_reparam</a> Notes). Create the wrapped model once and hand that same object to the guide, to <code>SVI</code> or <code>MCMC</code> and to the drivers. On the random-walk level of the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html">univariate example</a>, a mean-field <code>AutoNormal</code> reaches a lower ELBO loss in the DCT coordinates:</p>
+<p><code>time_reparam(model, "haar" | "dct")</code> is the port of the <a href="./reference/reparam.time_reparam.html" class="gdls-link gdls-code">time_reparam</a> option of Pyro’s <code>Forecaster</code>. It wraps the model with <code>handlers.reparam</code> so every in-sample <a href="./reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> site is sampled in a Haar wavelet or discrete cosine basis. The rotation acts on the unconstrained value of each site and has unit Jacobian there, so the posterior and the unconstrained potential energy that NUTS and <code>AutoNormal</code> target are the same function of the rotated coordinates; only the geometry the guide or sampler sees changes, from strongly correlated increments to nearly independent coefficients, and for a positive or bounded site the <code>log_density</code> values and <code>AutoDelta</code> estimates are not comparable with the plain model’s (see the <a href="./reference/reparam.time_reparam.html" class="gdls-link gdls-code">time_reparam</a> Notes). Create the wrapped model once and hand that same object to the guide, to <code>SVI</code> or <code>MCMC</code> and to the drivers. On the random-walk level of the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html">univariate example</a>, a mean-field <code>AutoNormal</code> reaches a lower ELBO loss in the DCT coordinates:</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/svi_elbo_time_reparam.png" class="img-fluid figure-img"></p>
@@ -436,7 +425,7 @@ NumPyro Forecast
 </section>
 <section id="backtesting-and-evaluation" class="level2">
 <h2 class="anchored" data-anchor-id="backtesting-and-evaluation">Backtesting and evaluation</h2>
-<p><code>backtest(rng_key, model_fn, data, covariates, forecast_fn=...)</code> runs the rolling or expanding window loop and scores every window. Fitting and forecasting are closures you write, so <a href="reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> does not depend on how a model is fit; <a href="reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="gdls-link gdls-code">backtest_vectorized</a> fits every rolling window in one vmapped SVI run. The metrics are <a href="reference/evaluate.eval_crps.html#numpyro_forecast.evaluate.eval_crps" class="gdls-link gdls-code">eval_crps</a>, <a href="reference/evaluate.eval_mae.html#numpyro_forecast.evaluate.eval_mae" class="gdls-link gdls-code">eval_mae</a>, <a href="reference/evaluate.eval_rmse.html#numpyro_forecast.evaluate.eval_rmse" class="gdls-link gdls-code">eval_rmse</a> and <a href="reference/evaluate.eval_coverage.html#numpyro_forecast.evaluate.eval_coverage" class="gdls-link gdls-code">eval_coverage</a>, plus <a href="reference/metrics.eval_pinball.html#numpyro_forecast.metrics.eval_pinball" class="gdls-link gdls-code">eval_pinball</a>, <a href="reference/metrics.eval_interval_score.html#numpyro_forecast.metrics.eval_interval_score" class="gdls-link gdls-code">eval_interval_score</a> and <a href="reference/metrics.make_mase.html#numpyro_forecast.metrics.make_mase" class="gdls-link gdls-code">make_mase</a> in <code>numpyro_forecast.metrics</code>; <a href="reference/evaluate.evaluate_forecast.html#numpyro_forecast.evaluate.evaluate_forecast" class="gdls-link gdls-code">evaluate_forecast</a> bundles them. Each metric returns one 0-d value; <a href="reference/metrics.crps_empirical.html#numpyro_forecast.metrics.crps_empirical" class="gdls-link gdls-code">crps_empirical</a> returns the per-cell CRPS that <a href="reference/evaluate.eval_crps.html#numpyro_forecast.evaluate.eval_crps" class="gdls-link gdls-code">eval_crps</a> averages, so it is not a metric itself. <a href="reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> exports a posterior with its in-sample predictive, forecasts and observed data as an ArviZ-schema <code>xarray.DataTree</code> for diagnostics and plotting.</p>
+<p><code>backtest(rng_key, model_fn, data, covariates, forecast_fn=...)</code> runs the rolling or expanding window loop and scores every window. Fitting and forecasting are closures you write, so <a href="./reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> does not depend on how a model is fit; <a href="./reference/evaluate.backtest_vectorized.html" class="gdls-link gdls-code">backtest_vectorized</a> fits every rolling window in one vmapped SVI run. The metrics are <a href="./reference/evaluate.eval_crps.html" class="gdls-link gdls-code">eval_crps</a>, <a href="./reference/evaluate.eval_mae.html" class="gdls-link gdls-code">eval_mae</a>, <a href="./reference/evaluate.eval_rmse.html" class="gdls-link gdls-code">eval_rmse</a> and <a href="./reference/evaluate.eval_coverage.html" class="gdls-link gdls-code">eval_coverage</a>, plus <a href="./reference/metrics.eval_pinball.html" class="gdls-link gdls-code">eval_pinball</a>, <a href="./reference/metrics.eval_interval_score.html" class="gdls-link gdls-code">eval_interval_score</a> and <a href="./reference/metrics.make_mase.html" class="gdls-link gdls-code">make_mase</a> in <code>numpyro_forecast.metrics</code>; <a href="./reference/evaluate.evaluate_forecast.html" class="gdls-link gdls-code">evaluate_forecast</a> bundles them. Each metric returns one 0-d value; <a href="./reference/metrics.crps_empirical.html" class="gdls-link gdls-code">crps_empirical</a> returns the per-cell CRPS that <a href="./reference/evaluate.eval_crps.html" class="gdls-link gdls-code">eval_crps</a> averages, so it is not a metric itself. <a href="./reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> exports a posterior with its in-sample predictive, forecasts and observed data as an ArviZ-schema <code>xarray.DataTree</code> for diagnostics and plotting.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/backtest_univariate.png" class="img-fluid figure-img"></p>
@@ -451,7 +440,7 @@ NumPyro Forecast
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpyro</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>numpyro.set_platform(<span class="st">"cuda"</span>)</span></code></pre></div>
-<p>On an accelerator the posterior draws are usually the largest allocation, so <a href="reference/predictive.draw_posterior.html#numpyro_forecast.predictive.draw_posterior" class="gdls-link gdls-code">draw_posterior</a>, <a href="reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>, <a href="reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample</a> and <a href="reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> take <code>batch_size</code> to chunk the sample axis and <code>device="host"</code> to move each chunk off the accelerator as it is drawn (<a href="reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> defaults to <code>"host"</code>; <a href="reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> forwards <code>batch_size</code> to your closures). The <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/fresh_retail_stockout.html">stockout example</a> fits a 1,000-series retail panel with SVI and a custom optax optimizer; the <a href="https://juanitorduz.github.io/fresh_retail_stockout/">same model on the full 50,000-series dataset</a> runs end to end in about 10 minutes on a GPU.</p>
+<p>On an accelerator the posterior draws are usually the largest allocation, so <a href="./reference/predictive.draw_posterior.html" class="gdls-link gdls-code">draw_posterior</a>, <a href="./reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a>, <a href="./reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample</a> and <a href="./reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> take <code>batch_size</code> to chunk the sample axis and <code>device="host"</code> to move each chunk off the accelerator as it is drawn (<a href="./reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> defaults to <code>"host"</code>; <a href="./reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> forwards <code>batch_size</code> to your closures). The <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/fresh_retail_stockout.html">stockout example</a> fits a 1,000-series retail panel with SVI and a custom optax optimizer; the <a href="https://juanitorduz.github.io/fresh_retail_stockout/">same model on the full 50,000-series dataset</a> runs end to end in about 10 minutes on a GPU.</p>
 </section>
 <section id="examples" class="level2">
 <h2 class="anchored" data-anchor-id="examples">Examples</h2>
@@ -897,29 +886,38 @@ NumPyro Forecast
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <strong>Juan&nbsp;Orduz</strong>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="github-widget.js"></script>
-<script src="sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
-<script src="sidebar-filter.js"></script>
-<script src="dark-mode-toggle.js"></script>
-<script src="back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
-<script src="keyboard-nav.js"></script>
-<script src="copy-code.js"></script>
-<script src="details.js"></script>
-<script src="mermaid-renderer.js"></script>
-<script src="tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'color-swatch.js';document.body.appendChild(s);})();</script>
-<script src="responsive-tables.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'video-embed.js';document.body.appendChild(s);})();</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
-<script src="version-selector.js"></script>
-<script src="navbar-widgets.js"></script>
+<script src="./repository-widget.js"></script>
+<script src="./copy-page.js"></script>
+<script src="./sidebar-wrap.js"></script>
+<script src="./sidebar-float.js"></script>
+<script src="./sticky-sidebars.js"></script>
+<script src="./sidebar-filter.js"></script>
+<script src="./dark-mode-toggle.js"></script>
+<script src="./back-to-top.js"></script>
+<script src="./on-this-page.js"></script>
+<script src="./wide-layout.js"></script>
+<script src="./keyboard-nav.js"></script>
+<script src="./copy-code.js"></script>
+<script src="./heading-anchors.js"></script>
+<script src="./details.js"></script>
+<script src="./mermaid-renderer.js"></script>
+<script src="./tooltips.js"></script>
+<script src="./color-swatch.js"></script>
+<script src="./responsive-tables.js"></script>
+<script src="./video-embed.js"></script>
+<script src="./version-selector.js"></script>
+<script src="./navbar-widgets.js"></script>
 
 
 

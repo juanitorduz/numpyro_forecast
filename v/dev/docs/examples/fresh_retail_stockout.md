@@ -1,9 +1,6 @@
 # Forecasting retail demand under stockouts
 
-
-Forecasting retail demand under stockouts
-
-The [FreshRetailNet-50K](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K) dataset ([Yang et al., 2025](https://arxiv.org/abs/2505.16319)) contains 50{,}000 daily store-product demand series from fresh retail operations: 90 days per series, with hourly sales, hourly stockout labels, and promotion, discount, and calendar covariates. The native stockout labels make it a great public benchmark for a classic operational problem: observed sales are a *censored* version of demand, because a store cannot sell what is not on the shelf.
+The [FreshRetailNet-50K](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K) dataset ([Yang et al., 2025](https://arxiv.org/abs/2505.16319)) contains $`50{,}000`$ daily store-product demand series from fresh retail operations: $`90`$ days per series, with hourly sales, hourly stockout labels, and promotion, discount, and calendar covariates. The native stockout labels make it a great public benchmark for a classic operational problem: observed sales are a *censored* version of demand, because a store cannot sell what is not on the shelf.
 
 We model this with a **multiplicative availability factor**: expected sales factor into a demand component and an availability component. A forecasting model describes what demand would be with the product fully in stock, and a multiplicative factor, a function of the day's recorded availability with parameters learned from the data, scales that demand down when it was not. In this example the two components are:
 
@@ -12,15 +9,13 @@ We model this with a **multiplicative availability factor**: expected sales fact
 
 The rationale is simple: when a product is out of stock, recorded sales say little about demand, and without an explicit correction the forecasting model would misread stockout days as low-demand days. The factorization also pays off at prediction time: because the demand component describes what would sell with the product fully in stock, setting availability to one over the forecast horizon turns the sales forecast into a *demand* forecast, which is the number a planner should order against.
 
-There is a catch, though, and it is the heart of this example: **days whose stockout labels say the product was out of stock all day still record positive sales about 15\\ of the time**. A pure multiplicative factor forces the mean to zero on those days and badly misfits them. The likely reason is that the stockout labels are reconstructed from imperfect inventory snapshots, so they carry noise, a common situation in practice. The model developed in this notebook absorbs the contradiction by learning a *floor* in the availability factor: even at zero recorded availability, a small share of demand can still be sold.
+There is a catch, though, and it is the heart of this example: **days whose stockout labels say the product was out of stock all day still record positive sales about $`15\%`$ of the time**. A pure multiplicative factor forces the mean to zero on those days and badly misfits them. The likely reason is that the stockout labels are reconstructed from imperfect inventory snapshots, so they carry noise, a common situation in practice. The model developed in this notebook absorbs the contradiction by learning a *floor* in the availability factor: even at zero recorded availability, a small share of demand can still be sold.
 
-We proceed in four steps. First, an exploratory analysis of the full 50{,}000-series dataset: we look closely at the stockout and availability labels, quantify the contradiction above, and trace it to label noise concentrated in hours that carry almost no demand, which motivates both a *sales-weighted* availability feature and the *learned floor* in the availability factor. Second, we fit a hierarchical state space model to the top 1{,}000 series with SVI and a custom `optax` optimizer, wrapping the results in an ArviZ `DataTree`. Third, we evaluate the forecasts with CRPS and central-interval coverage on a simple train-test split against a seasonal-naive baseline. Fourth, we re-issue the forecast with availability pinned to one over the horizon: a counterfactual estimate of uncensored demand that is deliberately *not* meant to track the observed (censored) sales, and is exactly what a business should plan against, since nobody knows future availability at prediction time. We close by inspecting what the model learned: the fitted availability factor, the store hierarchy, and the promotion contributions.
+We proceed in four steps. First, an exploratory analysis of the full $`50{,}000`$-series dataset: we look closely at the stockout and availability labels, quantify the contradiction above, and trace it to label noise concentrated in hours that carry almost no demand, which motivates both a *sales-weighted* availability feature and the *learned floor* in the availability factor. Second, we fit a hierarchical state space model to the top $`1{,}000`$ series with SVI and a custom `optax` optimizer, wrapping the results in an ArviZ `DataTree`. Third, we evaluate the forecasts with CRPS and central-interval coverage on a simple train-test split against a seasonal-naive baseline. Fourth, we re-issue the forecast with availability pinned to one over the horizon: a counterfactual estimate of uncensored demand that is deliberately *not* meant to track the observed (censored) sales, and is exactly what a business should plan against, since nobody knows future availability at prediction time. We close by inspecting what the model learned: the fitted availability factor, the store hierarchy, and the promotion contributions.
 
-> **Scaling:** [Here](https://juanitorduz.github.io/fresh_retail_stockout/) you can find a modified version of this example where we train the same model on the whole dataset (50K time series) on a GPU via [Modal](https://modal.com/). The end-to end notebook runs in approximately 10 minutes on GPU 🚀!
+> **Scaling:** [Here](https://juanitorduz.github.io/fresh_retail_stockout/) you can find a modified version of this example where we train the same model on the whole dataset ($`50K`$ time series) on a GPU via [Modal](https://modal.com/). The end-to end notebook runs in approximately $`10`$ minutes on GPU 🚀!
 
-
-# Prepare notebook
-
+## Prepare notebook
 
 ``` python
 import warnings
@@ -104,11 +99,9 @@ rng_key = random.PRNGKey(seed=42)
 %config InlineBackend.figure_format = "retina"
 ```
 
+## Read data
 
-# Read data
-
-We download the training split (a single parquet file, cached locally by `huggingface_hub`) and scan it lazily with polars, so the full-dataset aggregations below stream instead of materializing all 4.5 million rows.
-
+We download the training split (a single parquet file, cached locally by `huggingface_hub`) and scan it lazily with polars, so the full-dataset aggregations below stream instead of materializing all $`4.5`$ million rows.
 
 ``` python
 parquet_path: str = hf_hub_download(
@@ -120,7 +113,6 @@ data_lf: pl.LazyFrame = pl.scan_parquet(parquet_path)
 
 data_lf.collect_schema()
 ```
-
 
     Schema([('city_id', Int64),
             ('store_id', Int64),
@@ -142,7 +134,6 @@ data_lf.collect_schema()
             ('avg_humidity', Float64),
             ('avg_wind_level', Float64)])
 
-
 ``` python
 data_lf.select(
     pl.len().alias("rows"),
@@ -155,20 +146,17 @@ data_lf.select(
 ).collect(engine="streaming")
 ```
 
-
 | rows    | cities | stores | products | series | start_date   | end_date     |
 |---------|--------|--------|----------|--------|--------------|--------------|
 | 4500000 | 18     | 898    | 865      | 50000  | "2024-03-28" | "2024-06-25" |
 
-
-Every one of the 50{,}000 store-product series covers the same 90 days. Three columns drive this notebook:
+Every one of the $`50{,}000`$ store-product series covers the same $`90`$ days. Three columns drive this notebook:
 
 - `sale_amount` is the daily sales target, and `hours_sale` is its hourly decomposition (it sums to `sale_amount` up to float rounding).
-- `hours_stock_status` is a 24-vector of hourly stockout indicators (1 means out of stock in that hour).
-- `stock_hour6_22_cnt` counts stockout hours within the 6{:}00 to 22{:}00 daytime window, so its maximum is 16.
+- `hours_stock_status` is a $`24`$-vector of hourly stockout indicators ($`1`$ means out of stock in that hour).
+- `stock_hour6_22_cnt` counts stockout hours within the $`6{:}00`$ to $`22{:}00`$ daytime window, so its maximum is $`16`$.
 
 The next cell verifies these conventions directly instead of trusting the documentation.
-
 
 ``` python
 data_lf.select(
@@ -178,19 +166,15 @@ data_lf.select(
 ).collect(engine="streaming")
 ```
 
-
 | max_abs_diff | hours_per_day | max_daytime_stockout_hours |
 |--------------|---------------|----------------------------|
 | 1.4211e-14   | 24            | 16                         |
 
-
-# Exploratory data analysis
+## Exploratory data analysis
 
 The queries in this section are built from small named polars expression functions, chained with `pipe` for the frame-level steps, so each query reads top to bottom. The expressions defined along the way (stockout hours, scaled sales, the sales-weighted availability) are reused all the way into the modeling panel.
 
-
-## How prevalent are stockouts?
-
+### How prevalent are stockouts?
 
 ``` python
 def stockout_hours() -> pl.Expr:
@@ -222,19 +206,13 @@ ax.set(
 );
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-6-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-6-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
+The distribution is strongly bimodal: $`40\%`$ of the days have no stockout at all, most of the rest lose a handful of hours, and a visible spike of about $`3.8\%`$ of the days is flagged out of stock for all $`24`$ hours.
 
+### The contradiction: sales on fully out-of-stock days
 
-The distribution is strongly bimodal: 40\\ of the days have no stockout at all, most of the rest lose a handful of hours, and a visible spike of about 3.8\\ of the days is flagged out of stock for all 24 hours.
-
-
-## The contradiction: sales on fully out-of-stock days
-
-If the labels were exact, a day flagged out of stock for every hour could not sell anything. Let us check that under both stockout definitions (all 24 hours flagged, and all 16 daytime hours flagged).
-
+If the labels were exact, a day flagged out of stock for every hour could not sell anything. Let us check that under both stockout definitions (all $`24`$ hours flagged, and all $`16`$ daytime hours flagged).
 
 ``` python
 max_daytime_hours = 16
@@ -272,19 +250,15 @@ data_lf.select(
 ).collect(engine="streaming")
 ```
 
-
 | share_days_oos_all_day | share_days_oos_daytime | p_sales_oos_all_day | p_sales_oos_daytime | relative_sales_when_positive |
 |----|----|----|----|----|
 | 0.037937 | 0.040398 | 0.147589 | 0.185631 | 0.248096 |
 
+About $`15\%`$ of the all-day stockout days (and $`19\%`$ of the daytime ones) still record positive sales, and when they do the amount is not negligible: about a quarter of the series' average daily sales. Plausible mechanisms are stockout labels reconstructed from inventory snapshots, a sell-out followed by a restock within the same hour, or back-room stock that never registered on the shelf system. Whatever the cause, the labels are noisy, and a model that pins the mean at zero whenever recorded availability is zero is misspecified.
 
-About 15\\ of the all-day stockout days (and 19\\ of the daytime ones) still record positive sales, and when they do the amount is not negligible: about a quarter of the series' average daily sales. Plausible mechanisms are stockout labels reconstructed from inventory snapshots, a sell-out followed by a restock within the same hour, or back-room stock that never registered on the shelf system. Whatever the cause, the labels are noisy, and a model that pins the mean at zero whenever recorded availability is zero is misspecified.
-
-
-## When do sales and stockouts happen within the day?
+### When do sales and stockouts happen within the day?
 
 The hourly decomposition tells us how much each flagged hour actually matters for daily demand.
-
 
 ``` python
 def total_sales_in_hour(hour: int) -> pl.Expr:
@@ -340,18 +314,12 @@ print(
 )
 ```
 
-
     share of sales in the 6:00 to 22:00 window: 95.2%
     peak hourly stockout rate: 41.9% (hour 22)
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-8-output-2.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-8-output-2.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
-
-The two curves are almost mirror images: sales concentrate between 7{:}00 and 20{:}00 (95\\ of all sales fall in the 6{:}00 to 22{:}00 window), while the stockout rate peaks at 42\\ late at night, exactly when nobody is buying. A raw 24-hour stockout count therefore heavily over-penalizes availability. We can also measure the label noise directly: how much of the total sales volume is recorded in hours that are flagged out of stock?
-
+The two curves are almost mirror images: sales concentrate between $`7{:}00`$ and $`20{:}00`$ ($`95\%`$ of all sales fall in the $`6{:}00`$ to $`22{:}00`$ window), while the stockout rate peaks at $`42\%`$ late at night, exactly when nobody is buying. A raw $`24`$-hour stockout count therefore heavily over-penalizes availability. We can also measure the label noise directly: how much of the total sales volume is recorded in hours that are flagged out of stock?
 
 ``` python
 def sales_in_flagged_hours() -> pl.Expr:
@@ -371,23 +339,24 @@ data_lf.select(
 ).collect(engine="streaming")
 ```
 
-
 | share_of_sales_in_flagged_stockout_hours |
 |------------------------------------------|
 | 0.025131                                 |
 
+$`2.5\%`$ of *all* sales happen in hours the labels declare out of stock. This is direct, hour-level evidence that the stockout signal has noise that no availability feature can remove, and it is why the model below learns a floor instead of trusting availability zero to mean demand zero.
 
-2.5\\ of *all* sales happen in hours the labels declare out of stock. This is direct, hour-level evidence that the stockout signal has noise that no availability feature can remove, and it is why the model below learns a floor instead of trusting availability zero to mean demand zero.
-
-
-## A sales-weighted availability feature
+### A sales-weighted availability feature
 
 Instead of counting stockout hours uniformly, we weight each hour by its share of global sales, so that losing a night hour costs almost nothing and losing the morning peak costs a lot:
 
-\begin{align\*} a\_{t,s} &= \sum\_{h=0}^{23} w_h \left(1 - \text{stockout}\_{t,s,h}\right), \\ w_h &= \frac{\text{total sales in hour } h}{\text{total sales}}. \end{align\*}
+``` math
+\begin{align*}
+a_{t,s} &= \sum_{h=0}^{23} w_h \left(1 - \text{stockout}_{t,s,h}\right), \\
+w_h &= \frac{\text{total sales in hour } h}{\text{total sales}}.
+\end{align*}
+```
 
-One note on hygiene: the weights w_h are a global hour-of-day profile computed over the full dataset, test window included, whereas a deployed system would compute them on history only. We keep the dataset-wide profile for simplicity; the effect of 14 extra days on a fixed 24-number profile is negligible, and the availability feature itself is treated as a known future input in the retrospective evaluation set up below anyway.
-
+One note on hygiene: the weights $`w_h`$ are a global hour-of-day profile computed over the full dataset, test window included, whereas a deployed system would compute them on history only. We keep the dataset-wide profile for simplicity; the effect of $`14`$ extra days on a fixed $`24`$-number profile is negligible, and the availability feature itself is treated as a known future input in the retrospective evaluation set up below anyway.
 
 ``` python
 def sales_weighted_availability(weights: Float[np.ndarray, " hours"]) -> pl.Expr:
@@ -421,21 +390,17 @@ pl.concat(
 ).collect(engine="streaming")
 ```
 
-
 | definition | share_days_zero_availability | p_positive_sales_given_zero |
 |----|----|----|
 | "daytime hours all flagged" | 0.040398 | 0.185631 |
 | "all 24 hours flagged" | 0.037937 | 0.147589 |
 | "sales-weighted availability = 0" | 0.037937 | 0.147589 |
 
+Two remarks on this table. First, because every hour carries a positive share of global sales, the weighted availability is exactly zero only when all $`24`$ hours are flagged: its zero set coincides with the all-day definition by construction, and it inherits that definition's lower $`15\%`$ contradiction rate. The daytime definition's hard zero is both noisier ($`19\%`$) and cruder, since it also zeroes out days that were merely stocked overnight; under the weighted feature those days keep a tiny positive $`a_{t,s}`$ instead. Second, the feature's real contribution lies between the extremes: it grades partial days by how much *selling time* they lose, so a lost night hour costs almost nothing and a lost morning-peak hour costs a lot. The $`15\%`$ that remains at exact zero is irreducible label noise, and the model handles it with a learned floor rather than a data transformation.
 
-Two remarks on this table. First, because every hour carries a positive share of global sales, the weighted availability is exactly zero only when all 24 hours are flagged: its zero set coincides with the all-day definition by construction, and it inherits that definition's lower 15\\ contradiction rate. The daytime definition's hard zero is both noisier (19\\) and cruder, since it also zeroes out days that were merely stocked overnight; under the weighted feature those days keep a tiny positive a\_{t,s} instead. Second, the feature's real contribution lies between the extremes: it grades partial days by how much *selling time* they lose, so a lost night hour costs almost nothing and a lost morning-peak hour costs a lot. The 15\\ that remains at exact zero is irreducible label noise, and the model handles it with a learned floor rather than a data transformation.
-
-
-## The empirical demand-availability curve
+### The empirical demand-availability curve
 
 How do sales respond to partial availability? We scale each series by its own mean (so different volumes are comparable) and bin the scaled sales by weighted availability.
-
 
 ``` python
 def availability_bin() -> pl.Expr:
@@ -494,22 +459,15 @@ ax.set(
 print(f"empirical floor at zero availability: {empirical_floor:.3f}")
 ```
 
-
     empirical floor at zero availability: 0.037
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-11-output-2.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-11-output-2.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
+The curve is saturating, exactly the shape a multiplicative factor should have: steep gains at low availability, flattening out near full availability. Two details matter for the model. First, the value at zero availability is positive (about $`0.04`$), which is the empirical floor the factor must reproduce. Like the weights $`w_h`$, this floor is computed over the full dataset, test window included (all $`90`$ days, of which the last $`14`$ are held out below); a deployed system would compute it on the training window only. Second, the bins just below full availability sit slightly *above* the fully-available bin. That is endogeneity, not magic: stockouts happen disproportionately on high-demand days (a sell-out is itself evidence of demand), so a naive read of this curve overstates what availability alone does. The model mitigates this by attributing day-to-day variation to the trend, weekly seasonality, and promotion covariates jointly with the factor.
 
-
-The curve is saturating, exactly the shape a multiplicative factor should have: steep gains at low availability, flattening out near full availability. Two details matter for the model. First, the value at zero availability is positive (about 0.04), which is the empirical floor the factor must reproduce. Like the weights w_h, this floor is computed over the full dataset, test window included (all 90 days, of which the last 14 are held out below); a deployed system would compute it on the training window only. Second, the bins just below full availability sit slightly *above* the fully-available bin. That is endogeneity, not magic: stockouts happen disproportionately on high-demand days (a sell-out is itself evidence of demand), so a naive read of this curve overstates what availability alone does. The model mitigates this by attributing day-to-day variation to the trend, weekly seasonality, and promotion covariates jointly with the factor.
-
-
-## Promotion and calendar covariates
+### Promotion and calendar covariates
 
 We encode the discount as `discount_magnitude = 1 - discount`, so zero means no discount and larger values mean deeper discounts (a positive coefficient then reads "more discount, more sales").
-
 
 ``` python
 def raw_discount_magnitude() -> pl.Expr:
@@ -537,7 +495,6 @@ data_lf.select(
 ).unpivot().collect(engine="streaming")
 ```
 
-
 | variable                   | value    |
 |----------------------------|----------|
 | "mean_discount_magnitude"  | 0.088859 |
@@ -550,18 +507,15 @@ data_lf.select(
 | "scaled_holiday"           | 1.147654 |
 | "scaled_no_holiday"        | 0.922419 |
 
+Discounts are common (about half of all days, with a mean magnitude near $`9\%`$), promotion activity lifts scaled sales by roughly $`20\%`$ on average, and holidays by roughly a quarter. All three are worth including as regression covariates, with effects pooled hierarchically by store. One anomaly to keep in mind: a small share of days ($`0.4\%`$ dataset-wide) records `discount = 0`, which read literally would be a $`100\%`$ discount and is far more plausibly an unpriced placeholder; it looks negligible here, but we will meet it again in the modeling panel, where it turns out to be concentrated in exactly the series we model.
 
-Discounts are common (about half of all days, with a mean magnitude near 9\\), promotion activity lifts scaled sales by roughly 20\\ on average, and holidays by roughly a quarter. All three are worth including as regression covariates, with effects pooled hierarchically by store. One anomaly to keep in mind: a small share of days (0.4\\ dataset-wide) records `discount = 0`, which read literally would be a 100\\ discount and is far more plausibly an unpriced placeholder; it looks negligible here, but we will meet it again in the modeling panel, where it turns out to be concentrated in exactly the series we model.
+## Build the modeling panel
 
-
-# Build the modeling panel
-
-We model the top 1{,}000 series by total sales over the training window: ranking on the full window would let test-period spikes decide which series get modeled and scored, the same class of leak the scaling discussion below is careful to keep out of the fold. The last 14 days are held out as a test set; the model trains on the first 76 days and receives the *actual* covariates (availability, discount, promotion, holiday, launch indicator) over the forecast window, which is the standard retrospective evaluation setup.
+We model the top $`1{,}000`$ series by total sales over the training window: ranking on the full window would let test-period spikes decide which series get modeled and scored, the same class of leak the scaling discussion below is careful to keep out of the fold. The last $`14`$ days are held out as a test set; the model trains on the first $`76`$ days and receives the *actual* covariates (availability, discount, promotion, holiday, launch indicator) over the forecast window, which is the standard retrospective evaluation setup.
 
 Getting from the long dataframe to model-ready arrays is worth doing carefully, because every shape convention we set here is relied on by the model and by the ArviZ export. We proceed in five steps: pivot the long panel into dense `(time, series)` arrays, scale each series by its own training mean, build the integer store index that drives the hierarchical pooling, add the panel-wide launch indicator, and stack all exogenous inputs into a single tensor with named axes.
 
 One data decision happens right in the panel build: the placeholder `discount = 0` days flagged in the EDA are encoded as *no discount* (and the handful of `discount > 1` artifacts are clipped). The feature itself stays in the model; the encoding fix is what makes its coefficient read as a genuine discount effect rather than a data-gap indicator, and the promotion plot further below shows why that matters for this panel.
-
 
 ``` python
 n_series_panel = 1_000
@@ -647,7 +601,6 @@ dates = dates_series.to_numpy()
 panel_df.head()
 ```
 
-
 | dt | unique_id | store_id | sale_amount | availability | discount_magnitude | activity_flag | holiday_flag |
 |----|----|----|----|----|----|----|----|
 | 2024-03-28 | "0::117" | 0 | 0.3 | 0.0 | 0.0 | 0.0 | 0.0 |
@@ -656,13 +609,11 @@ panel_df.head()
 | 2024-03-31 | "0::117" | 0 | 8.0 | 1.0 | 0.0 | 0.0 | 1.0 |
 | 2024-04-01 | "0::117" | 0 | 0.5 | 0.122896 | 0.0 | 0.0 | 0.0 |
 
+### From long panel to a named dataset
 
-## From long panel to a named dataset
-
-The package convention places time at axis -2 and the observation (series) axis last, so the data panel is a dense `(time, n_series)` matrix. `make_pivot` builds one such matrix per column, always selecting the columns in `series_ids` order: that single sorted list defines the series axis *everywhere* (data, covariates, store index, ArviZ coordinates), so column s refers to the same store-product pair in every array that follows. The function also validates the result, one row per date, one column per series, and no missing entries, so a silent join or pivot problem fails loudly here instead of corrupting the fit later.
+The package convention places time at axis $`-2`$ and the observation (series) axis last, so the data panel is a dense `(time, n_series)` matrix. `make_pivot` builds one such matrix per column, always selecting the columns in `series_ids` order: that single sorted list defines the series axis *everywhere* (data, covariates, store index, ArviZ coordinates), so column $`s`$ refers to the same store-product pair in every array that follows. The function also validates the result, one row per date, one column per series, and no missing entries, so a silent join or pivot problem fails loudly here instead of corrupting the fit later.
 
 The pivots themselves go straight into an `xarray.Dataset` with named `time` and `series` coordinates, and that dataset is the source of truth for everything downstream: selections read by label (`panel_ds["sale_amount"].sel(series="22::267")`) instead of positional index bookkeeping, reductions name their axis (`.mean("time")`), and the plain `jax.numpy` arrays the model consumes are extracted from it at the model boundary.
-
 
 ``` python
 def make_pivot(value: str) -> Float[np.ndarray, " duration n_series"]:
@@ -695,536 +646,6 @@ panel_ds: xr.Dataset = xr.Dataset(
 panel_ds
 ```
 
-
-![](data:image/svg+xml;base64,PHN2ZyBzdHlsZT0icG9zaXRpb246IGFic29sdXRlOyB3aWR0aDogMDsgaGVpZ2h0OiAwOyBvdmVyZmxvdzogaGlkZGVuIj4KPGRlZnM+CjxzeW1ib2wgaWQ9Imljb24tZGF0YWJhc2UiIHZpZXdib3g9IjAgMCAzMiAzMiI+CjxwYXRoIGQ9Ik0xNiAwYy04LjgzNyAwLTE2IDIuMjM5LTE2IDV2NGMwIDIuNzYxIDcuMTYzIDUgMTYgNXMxNi0yLjIzOSAxNi01di00YzAtMi43NjEtNy4xNjMtNS0xNi01eiIgLz4KPHBhdGggZD0iTTE2IDE3Yy04LjgzNyAwLTE2LTIuMjM5LTE2LTV2NmMwIDIuNzYxIDcuMTYzIDUgMTYgNXMxNi0yLjIzOSAxNi01di02YzAgMi43NjEtNy4xNjMgNS0xNiA1eiIgLz4KPHBhdGggZD0iTTE2IDI2Yy04LjgzNyAwLTE2LTIuMjM5LTE2LTV2NmMwIDIuNzYxIDcuMTYzIDUgMTYgNXMxNi0yLjIzOSAxNi01di02YzAgMi43NjEtNy4xNjMgNS0xNiA1eiIgLz4KPC9zeW1ib2w+CjxzeW1ib2wgaWQ9Imljb24tZmlsZS10ZXh0MiIgdmlld2JveD0iMCAwIDMyIDMyIj4KPHBhdGggZD0iTTI4LjY4MSA3LjE1OWMtMC42OTQtMC45NDctMS42NjItMi4wNTMtMi43MjQtMy4xMTZzLTIuMTY5LTIuMDMwLTMuMTE2LTIuNzI0Yy0xLjYxMi0xLjE4Mi0yLjM5My0xLjMxOS0yLjg0MS0xLjMxOWgtMTUuNWMtMS4zNzggMC0yLjUgMS4xMjEtMi41IDIuNXYyN2MwIDEuMzc4IDEuMTIyIDIuNSAyLjUgMi41aDIzYzEuMzc4IDAgMi41LTEuMTIyIDIuNS0yLjV2LTE5LjVjMC0wLjQ0OC0wLjEzNy0xLjIzLTEuMzE5LTIuODQxek0yNC41NDMgNS40NTdjMC45NTkgMC45NTkgMS43MTIgMS44MjUgMi4yNjggMi41NDNoLTQuODExdi00LjgxMWMwLjcxOCAwLjU1NiAxLjU4NCAxLjMwOSAyLjU0MyAyLjI2OHpNMjggMjkuNWMwIDAuMjcxLTAuMjI5IDAuNS0wLjUgMC41aC0yM2MtMC4yNzEgMC0wLjUtMC4yMjktMC41LTAuNXYtMjdjMC0wLjI3MSAwLjIyOS0wLjUgMC41LTAuNSAwIDAgMTUuNDk5LTAgMTUuNSAwdjdjMCAwLjU1MiAwLjQ0OCAxIDEgMWg3djE5LjV6IiAvPgo8cGF0aCBkPSJNMjMgMjZoLTE0Yy0wLjU1MiAwLTEtMC40NDgtMS0xczAuNDQ4LTEgMS0xaDE0YzAuNTUyIDAgMSAwLjQ0OCAxIDFzLTAuNDQ4IDEtMSAxeiIgLz4KPHBhdGggZD0iTTIzIDIyaC0xNGMtMC41NTIgMC0xLTAuNDQ4LTEtMXMwLjQ0OC0xIDEtMWgxNGMwLjU1MiAwIDEgMC40NDggMSAxcy0wLjQ0OCAxLTEgMXoiIC8+CjxwYXRoIGQ9Ik0yMyAxOGgtMTRjLTAuNTUyIDAtMS0wLjQ0OC0xLTFzMC40NDgtMSAxLTFoMTRjMC41NTIgMCAxIDAuNDQ4IDEgMXMtMC40NDggMS0xIDF6IiAvPgo8L3N5bWJvbD4KPC9kZWZzPgo8L3N2Zz4=) <style>/* CSS stylesheet for displaying xarray objects in notebooks */
-
-:root {
-  --xr-font-color0: var(
-    --jp-content-font-color0,
-    var(--pst-color-text-base rgba(0, 0, 0, 1))
-  );
-  --xr-font-color2: var(
-    --jp-content-font-color2,
-    var(--pst-color-text-base, rgba(0, 0, 0, 0.54))
-  );
-  --xr-font-color3: var(
-    --jp-content-font-color3,
-    var(--pst-color-text-base, rgba(0, 0, 0, 0.38))
-  );
-  --xr-border-color: var(
-    --jp-border-color2,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 10))
-  );
-  --xr-disabled-color: var(
-    --jp-layout-color3,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 40))
-  );
-  --xr-background-color: var(
-    --jp-layout-color0,
-    var(--pst-color-on-background, white)
-  );
-  --xr-background-color-row-even: var(
-    --jp-layout-color1,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 5))
-  );
-  --xr-background-color-row-odd: var(
-    --jp-layout-color2,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 15))
-  );
-}
-
-html[theme="dark"],
-html[data-theme="dark"],
-body[data-theme="dark"],
-body.vscode-dark {
-  --xr-font-color0: var(
-    --jp-content-font-color0,
-    var(--pst-color-text-base, rgba(255, 255, 255, 1))
-  );
-  --xr-font-color2: var(
-    --jp-content-font-color2,
-    var(--pst-color-text-base, rgba(255, 255, 255, 0.54))
-  );
-  --xr-font-color3: var(
-    --jp-content-font-color3,
-    var(--pst-color-text-base, rgba(255, 255, 255, 0.38))
-  );
-  --xr-border-color: var(
-    --jp-border-color2,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 10))
-  );
-  --xr-disabled-color: var(
-    --jp-layout-color3,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 40))
-  );
-  --xr-background-color: var(
-    --jp-layout-color0,
-    var(--pst-color-on-background, #111111)
-  );
-  --xr-background-color-row-even: var(
-    --jp-layout-color1,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 5))
-  );
-  --xr-background-color-row-odd: var(
-    --jp-layout-color2,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 15))
-  );
-}
-
-.xr-wrap {
-  display: block !important;
-  min-width: 300px;
-  max-width: 700px;
-  line-height: 1.6;
-  padding-bottom: 4px;
-}
-
-.xr-text-repr-fallback {
-  /* fallback to plain text repr when CSS is not injected (untrusted notebook) */
-  display: none;
-}
-
-.xr-header {
-  padding-top: 6px;
-  padding-bottom: 6px;
-}
-
-.xr-header {
-  border-bottom: solid 1px var(--xr-border-color);
-  margin-bottom: 4px;
-}
-
-.xr-header > div,
-.xr-header > ul {
-  display: inline;
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-.xr-obj-type,
-.xr-obj-name {
-  margin-left: 2px;
-  margin-right: 10px;
-}
-
-.xr-obj-type,
-.xr-group-box-contents > label {
-  color: var(--xr-font-color2);
-  display: block;
-}
-
-.xr-sections {
-  padding-left: 0 !important;
-  display: grid;
-  grid-template-columns: 150px auto auto 1fr 0 20px 0 20px;
-  margin-block-start: 0;
-  margin-block-end: 0;
-}
-
-.xr-section-item {
-  display: contents;
-}
-
-.xr-section-item > input,
-.xr-group-box-contents > input,
-.xr-array-wrap > input {
-  display: block;
-  opacity: 0;
-  height: 0;
-  margin: 0;
-}
-
-.xr-section-item > input + label,
-.xr-var-item > input + label {
-  color: var(--xr-disabled-color);
-}
-
-.xr-section-item > input:enabled + label,
-.xr-var-item > input:enabled + label,
-.xr-array-wrap > input:enabled + label,
-.xr-group-box-contents > input:enabled + label {
-  cursor: pointer;
-  color: var(--xr-font-color2);
-}
-
-.xr-section-item > input:focus-visible + label,
-.xr-var-item > input:focus-visible + label,
-.xr-array-wrap > input:focus-visible + label,
-.xr-group-box-contents > input:focus-visible + label {
-  outline: auto;
-}
-
-.xr-section-item > input:enabled + label:hover,
-.xr-var-item > input:enabled + label:hover,
-.xr-array-wrap > input:enabled + label:hover,
-.xr-group-box-contents > input:enabled + label:hover {
-  color: var(--xr-font-color0);
-}
-
-.xr-section-summary {
-  grid-column: 1;
-  color: var(--xr-font-color2);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.xr-section-summary > em {
-  font-weight: normal;
-}
-
-.xr-span-grid {
-  grid-column-end: -1;
-}
-
-.xr-section-summary > span {
-  display: inline-block;
-  padding-left: 0.3em;
-}
-
-.xr-group-box-contents > input:checked + label > span {
-  display: inline-block;
-  padding-left: 0.6em;
-}
-
-.xr-section-summary-in:disabled + label {
-  color: var(--xr-font-color2);
-}
-
-.xr-section-summary-in + label:before {
-  display: inline-block;
-  content: "►";
-  font-size: 11px;
-  width: 15px;
-  text-align: center;
-}
-
-.xr-section-summary-in:disabled + label:before {
-  color: var(--xr-disabled-color);
-}
-
-.xr-section-summary-in:checked + label:before {
-  content: "▼";
-}
-
-.xr-section-summary-in:checked + label > span {
-  display: none;
-}
-
-.xr-section-summary,
-.xr-section-inline-details,
-.xr-group-box-contents > label {
-  padding-top: 4px;
-}
-
-.xr-section-inline-details {
-  grid-column: 2 / -1;
-}
-
-.xr-section-details {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  margin-bottom: 5px;
-}
-
-.xr-section-summary-in ~ .xr-section-details {
-  display: none;
-}
-
-.xr-section-summary-in:checked ~ .xr-section-details {
-  display: contents;
-}
-
-.xr-children {
-  display: inline-grid;
-  grid-template-columns: 100%;
-  grid-column: 1 / -1;
-  padding-top: 4px;
-}
-
-.xr-group-box {
-  display: inline-grid;
-  grid-template-columns: 0px 30px auto;
-}
-
-.xr-group-box-vline {
-  grid-column-start: 1;
-  border-right: 0.2em solid;
-  border-color: var(--xr-border-color);
-  width: 0px;
-}
-
-.xr-group-box-hline {
-  grid-column-start: 2;
-  grid-row-start: 1;
-  height: 1em;
-  width: 26px;
-  border-bottom: 0.2em solid;
-  border-color: var(--xr-border-color);
-}
-
-.xr-group-box-contents {
-  grid-column-start: 3;
-  padding-bottom: 4px;
-}
-
-.xr-group-box-contents > label::before {
-  content: "📂";
-  padding-right: 0.3em;
-}
-
-.xr-group-box-contents > input:checked + label::before {
-  content: "📁";
-}
-
-.xr-group-box-contents > input:checked + label {
-  padding-bottom: 0px;
-}
-
-.xr-group-box-contents > input:checked ~ .xr-sections {
-  display: none;
-}
-
-.xr-group-box-contents > input + label > span {
-  display: none;
-}
-
-.xr-group-box-ellipsis {
-  font-size: 1.4em;
-  font-weight: 900;
-  color: var(--xr-font-color2);
-  letter-spacing: 0.15em;
-  cursor: default;
-}
-
-.xr-array-wrap {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 20px auto;
-}
-
-.xr-array-wrap > label {
-  grid-column: 1;
-  vertical-align: top;
-}
-
-.xr-preview {
-  color: var(--xr-font-color3);
-}
-
-.xr-array-preview,
-.xr-array-data {
-  padding: 0 5px !important;
-  grid-column: 2;
-}
-
-.xr-array-data,
-.xr-array-in:checked ~ .xr-array-preview {
-  display: none;
-}
-
-.xr-array-in:checked ~ .xr-array-data,
-.xr-array-preview {
-  display: inline-block;
-}
-
-.xr-dim-list {
-  display: inline-block !important;
-  list-style: none;
-  padding: 0 !important;
-  margin: 0;
-}
-
-.xr-dim-list li {
-  display: inline-block;
-  padding: 0;
-  margin: 0;
-}
-
-.xr-dim-list:before {
-  content: "(";
-}
-
-.xr-dim-list:after {
-  content: ")";
-}
-
-.xr-dim-list li:not(:last-child):after {
-  content: ",";
-  padding-right: 5px;
-}
-
-.xr-has-index {
-  font-weight: bold;
-}
-
-.xr-var-list,
-.xr-var-item {
-  display: contents;
-}
-
-.xr-var-item > div,
-.xr-var-item label,
-.xr-var-item > .xr-var-name span {
-  background-color: var(--xr-background-color-row-even);
-  border-color: var(--xr-background-color-row-odd);
-  margin-bottom: 0;
-  padding-top: 2px;
-}
-
-.xr-var-item > .xr-var-name:hover span {
-  padding-right: 5px;
-}
-
-.xr-var-list > li:nth-child(odd) > div,
-.xr-var-list > li:nth-child(odd) > label,
-.xr-var-list > li:nth-child(odd) > .xr-var-name span {
-  background-color: var(--xr-background-color-row-odd);
-  border-color: var(--xr-background-color-row-even);
-}
-
-.xr-var-name {
-  grid-column: 1;
-}
-
-.xr-var-dims {
-  grid-column: 2;
-}
-
-.xr-var-dtype {
-  grid-column: 3;
-  text-align: right;
-  color: var(--xr-font-color2);
-}
-
-.xr-var-preview {
-  grid-column: 4;
-}
-
-.xr-index-preview {
-  grid-column: 2 / 5;
-  color: var(--xr-font-color2);
-}
-
-.xr-var-name,
-.xr-var-dims,
-.xr-var-dtype,
-.xr-preview,
-.xr-attrs dt {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding-right: 10px;
-}
-
-.xr-var-name:hover,
-.xr-var-dims:hover,
-.xr-var-dtype:hover,
-.xr-attrs dt:hover {
-  overflow: visible;
-  width: auto;
-  z-index: 1;
-}
-
-.xr-var-attrs,
-.xr-var-data,
-.xr-index-data {
-  display: none;
-  border-top: 2px dotted var(--xr-background-color);
-  padding-bottom: 20px !important;
-  padding-top: 10px !important;
-}
-
-.xr-var-attrs-in + label,
-.xr-var-data-in + label,
-.xr-index-data-in + label {
-  padding: 0 1px;
-}
-
-.xr-var-attrs-in:checked ~ .xr-var-attrs,
-.xr-var-data-in:checked ~ .xr-var-data,
-.xr-index-data-in:checked ~ .xr-index-data {
-  display: block;
-}
-
-.xr-var-data > table {
-  float: right;
-}
-
-.xr-var-data > pre,
-.xr-index-data > pre,
-.xr-var-data > table > tbody > tr {
-  background-color: transparent !important;
-}
-
-.xr-var-name span,
-.xr-var-data,
-.xr-index-name div,
-.xr-index-data,
-.xr-attrs {
-  padding-left: 25px !important;
-}
-
-.xr-attrs,
-.xr-var-attrs,
-.xr-var-data,
-.xr-index-data {
-  grid-column: 1 / -1;
-}
-
-dl.xr-attrs {
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: 125px auto;
-}
-
-.xr-attrs dt,
-.xr-attrs dd {
-  padding: 0;
-  margin: 0;
-  float: left;
-  padding-right: 10px;
-  width: auto;
-}
-
-.xr-attrs dt {
-  font-weight: normal;
-  grid-column: 1;
-}
-
-.xr-attrs dt:hover span {
-  display: inline-block;
-  background: var(--xr-background-color);
-  padding-right: 10px;
-}
-
-.xr-attrs dd {
-  grid-column: 2;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.xr-icon-database,
-.xr-icon-file-text2,
-.xr-no-icon {
-  display: inline-block;
-  vertical-align: middle;
-  width: 1em;
-  height: 1.5em !important;
-  stroke-width: 0;
-  stroke: currentColor;
-  fill: currentColor;
-}
-
-.xr-var-attrs-in:checked + label > .xr-icon-file-text2,
-.xr-var-data-in:checked + label > .xr-icon-database,
-.xr-index-data-in:checked + label > .xr-icon-database {
-  color: var(--xr-font-color0);
-  filter: drop-shadow(1px 1px 5px var(--xr-font-color2));
-  stroke-width: 0.8px;
-}
-</style>
-
 ``` xr-text-repr-fallback
 <xarray.Dataset> Size: 4MB
 Dimensions:             (time: 90, series: 1000)
@@ -1239,36 +660,24 @@ Data variables:
     holiday_flag        (time, series) float64 720kB 0.0 0.0 0.0 ... 0.0 0.0 0.0
 ```
 
-
 xarray.Dataset
 
-
 Dimensions:
-
 
 - time: 90
 - series: 1000
 
-
 Coordinates: (2)
-
 
 time
 
-
 (time)
-
 
 datetime64\[s\]
 
-
 2024-03-28 ... 2024-06-25
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['2024-03-28T00:00:00', '2024-03-29T00:00:00', '2024-03-30T00:00:00',
            '2024-03-31T00:00:00', '2024-04-01T00:00:00', '2024-04-02T00:00:00',
@@ -1302,47 +711,30 @@ datetime64\[s\]
            '2024-06-23T00:00:00', '2024-06-24T00:00:00', '2024-06-25T00:00:00'],
           dtype='datetime64[s]')
 
-
 series
-
 
 (series)
 
-
 \<U8
-
 
 '0::117' '0::691' ... '9::4'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['0::117', '0::691', '0::70', ..., '98::267', '99::589', '9::4'],
           shape=(1000,), dtype='<U8')
 
-
 Data variables: (5)
-
 
 sale_amount
 
-
 (time, series)
-
 
 float64
 
-
 0.3 3.5 5.1 3.6 ... 32.7 13.7 1.7
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[ 0.3,  3.5,  5.1, ...,  3. ,  5.8,  1.5],
            [ 5. ,  4.9,  2.7, ...,  3. ,  5.9,  2.4],
@@ -1352,23 +744,15 @@ float64
            [ 4.8,  6.4,  5. , ..., 24.1, 11.2,  2. ],
            [ 5.1,  6.2,  5.4, ..., 32.7, 13.7,  1.7]], shape=(90, 1000))
 
-
 availability
-
 
 (time, series)
 
-
 float64
-
 
 0.0 0.8421 0.9677 ... 0.899 0.6361
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[0.        , 0.84214031, 0.96773072, ..., 0.30402569, 0.72536543,
             0.30627405],
@@ -1384,23 +768,15 @@ float64
            [1.        , 1.        , 0.97870707, ..., 0.97870707, 0.89900624,
             0.6360862 ]], shape=(90, 1000))
 
-
 discount_magnitude
-
 
 (time, series)
 
-
 float64
-
 
 0.0 0.0 0.0 0.0 ... 0.0 0.0 0.059
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[0.   , 0.   , 0.   , ..., 0.   , 0.   , 0.118],
            [0.   , 0.   , 0.   , ..., 0.   , 0.   , 0.118],
@@ -1410,23 +786,15 @@ float64
            [0.   , 0.172, 0.   , ..., 0.   , 0.   , 0.064],
            [0.   , 0.232, 0.   , ..., 0.   , 0.   , 0.059]], shape=(90, 1000))
 
-
 activity_flag
-
 
 (time, series)
 
-
 float64
-
 
 0.0 0.0 0.0 0.0 ... 0.0 0.0 0.0 0.0
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[0., 0., 0., ..., 0., 0., 1.],
            [0., 0., 0., ..., 0., 0., 1.],
@@ -1436,23 +804,15 @@ float64
            [0., 1., 0., ..., 0., 0., 0.],
            [0., 1., 1., ..., 0., 0., 0.]], shape=(90, 1000))
 
-
 holiday_flag
-
 
 (time, series)
 
-
 float64
-
 
 0.0 0.0 0.0 0.0 ... 0.0 0.0 0.0 0.0
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[0., 0., 0., ..., 0., 0., 0.],
            [0., 0., 0., ..., 0., 0., 0.],
@@ -1462,14 +822,12 @@ float64
            [0., 0., 0., ..., 0., 0., 0.],
            [0., 0., 0., ..., 0., 0., 0.]], shape=(90, 1000))
 
+### Per-series scaling
 
-## Per-series scaling
-
-The panel mixes products that sell a handful of units per day with products that sell dozens. A single set of priors cannot cover both on the raw scale: an initial-level prior like \text{Normal}(1, 0.5) would be far too tight for one series and far too wide for another. Dividing each series by its own mean daily sales puts every series on a common unit scale, where 1 means "an average day for this product", and one prior vocabulary works across the whole panel (\text{Normal}(1, 0.5) is then exactly the prior the model places on the scaled initial level). Two details matter:
+The panel mixes products that sell a handful of units per day with products that sell dozens. A single set of priors cannot cover both on the raw scale: an initial-level prior like $`\text{Normal}(1, 0.5)`$ would be far too tight for one series and far too wide for another. Dividing each series by its own mean daily sales puts every series on a common unit scale, where $`1`$ means "an average day for this product", and one prior vocabulary works across the whole panel ($`\text{Normal}(1, 0.5)`$ is then exactly the prior the model places on the scaled initial level). Two details matter:
 
 - The scale is computed on the **training window only**. Computing it on the full series would leak the held-out level into the model input; the effect is mild on this dataset but catastrophic whenever the test window carries a trend.
 - The scale is also the inverse map for evaluation: the model's draws live on the scaled axis, and we multiply them by `scale` to score and plot in original sale units.
-
 
 ``` python
 scale: xr.DataArray = panel_ds["sale_amount"].isel(time=slice(None, t_train)).mean("time")
@@ -1491,16 +849,13 @@ print(
 )
 ```
 
-
     sale units per scaled unit: min 3.96 | median 4.95 | max 18.10
 
+### The store index `series_to_store`
 
-## The store index `series_to_store`
+The covariate effects $`\beta_{c,s}`$ are pooled by store: series from the same store share a store-level location and scale. To express that inside the model we need a lookup from the series axis to the store axis, and that is exactly what `series_to_store` is: an integer vector with one entry per series, `series_to_store[s] = m(s)`, aligned with the same sorted `series_ids` order as every pivot (both come from sorting by `unique_id`). We build it with scikit-learn's `LabelEncoder`, which consumes the polars column directly: `fit_transform` maps each store id to its position among the sorted unique ids, and the fitted `classes_` are exactly those sorted ids, so the same encoder yields both the integer index the model gathers with and the `store` coordinate labels the ArviZ export uses below. Inside the model, the advanced indexing `b_loc_store[:, series_to_store]` gathers the `(n_cov, n_stores)` store-level parameters into an `(n_cov, n_series)` array of per-series prior locations, a vectorized dictionary lookup. The jaxtyping annotation records the contract in the code: one integer per series.
 
-The covariate effects \beta\_{c,s} are pooled by store: series from the same store share a store-level location and scale. To express that inside the model we need a lookup from the series axis to the store axis, and that is exactly what `series_to_store` is: an integer vector with one entry per series, `series_to_store[s] = m(s)`, aligned with the same sorted `series_ids` order as every pivot (both come from sorting by `unique_id`). We build it with scikit-learn's `LabelEncoder`, which consumes the polars column directly: `fit_transform` maps each store id to its position among the sorted unique ids, and the fitted `classes_` are exactly those sorted ids, so the same encoder yields both the integer index the model gathers with and the `store` coordinate labels the ArviZ export uses below. Inside the model, the advanced indexing `b_loc_store[:, series_to_store]` gathers the `(n_cov, n_stores)` store-level parameters into an `(n_cov, n_series)` array of per-series prior locations, a vectorized dictionary lookup. The jaxtyping annotation records the contract in the code: one integer per series.
-
-The printout below carries a caveat worth keeping in mind: the panel spreads its 1{,}000 series over 525 stores with a median of *one* series per store. For a singleton store the store-level location is informed by a single series, so the hierarchy there acts as regularization toward the global hyperpriors rather than as cross-series pooling; the genuine pooling happens in the multi-series stores (up to eight series here). We revisit this when inspecting the fitted hierarchy.
-
+The printout below carries a caveat worth keeping in mind: the panel spreads its $`1{,}000`$ series over $`525`$ stores with a median of *one* series per store. For a singleton store the store-level location is informed by a single series, so the hierarchy there acts as regularization toward the global hyperpriors rather than as cross-series pooling; the genuine pooling happens in the multi-series stores (up to eight series here). We revisit this when inspecting the fitted hierarchy.
 
 ``` python
 series_store_df = panel_df.select("unique_id", "store_id").unique().sort("unique_id")
@@ -1525,18 +880,15 @@ print(
 print(f"train: {t_train} days | test: {horizon} days")
 ```
 
-
     panel: 1000 series map to 525 stores
     series per store: min 1 | median 1 | max 8
     train: 76 days | test: 14 days
 
-
-## A launch indicator
+### A launch indicator
 
 The sales plots below share a striking pattern: most series jump to a new level in late April, when this panel's flagship product ramps up across the assortment. That jump is a one-off structural event, not demand dynamics, so we give the model an explicit launch indicator: without a dedicated regressor for the step, any feature that happens to flip around the launch can absorb it and come out with a nonsense coefficient, putting the promotion effects in a tug-of-war with the level. Alternatives that do not work here: relying on the cleaned discount encoding alone (it shrinks the launch-aligned placeholder step, but a shrunken step is still a step a coefficient can latch onto), and per-series change-point detection (a thousand extra change points for an event the data show is panel-wide and sharply dated).
 
-We therefore fix one shared launch date, 2024-04-27: the panel-mean daily sales step up by more than 60\\ day over day on exactly that date, the largest jump in the window, and 39\\ of the series place their largest week-over-week jump between 2024-04-27 and 2024-05-01 (the per-series jump dates scatter a few days into that cluster, so the panel-level step, not the per-series modal date, pins down the event's first day; the printout below has the numbers). The indicator is 0 before the launch date and 1 from that day onward, so over the forecast window it is constantly 1: a known future covariate.
-
+We therefore fix one shared launch date, $`2024`$-$`04`$-$`27`$: the panel-mean daily sales step up by more than $`60\%`$ day over day on exactly that date, the largest jump in the window, and $`39\%`$ of the series place their largest week-over-week jump between $`2024`$-$`04`$-$`27`$ and $`2024`$-$`05`$-$`01`$ (the per-series jump dates scatter a few days into that cluster, so the panel-level step, not the per-series modal date, pins down the event's first day; the printout below has the numbers). The indicator is $`0`$ before the launch date and $`1`$ from that day onward, so over the forecast window it is constantly $`1`$: a known future covariate.
 
 ``` python
 window = 7
@@ -1579,22 +931,16 @@ print(f"share with it between 2024-04-27 and 2024-05-01: {share_cluster:.2f}")
 print(f"panel-mean sales step on 2024-04-27: {step_ratio:.2f}x day over day")
 ```
 
-
     modal largest-weekly-jump date: 2024-04-30
     share of series with their largest weekly jump on 2024-04-27: 0.12
     share with it between 2024-04-27 and 2024-05-01: 0.39
     panel-mean sales step on 2024-04-27: 1.62x day over day
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-17-output-2.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-17-output-2.png" class="figure-img" width="1211" height="511" /></p>
-</figure>
+### The model inputs tensor
 
-
-## The model inputs tensor
-
-The model consumes five exogenous inputs per series and day: availability, the three promotion features, and the launch indicator. Rather than flattening them into a wide 2-D matrix (packing and unpacking by hand is exactly the kind of index bookkeeping that fails silently), we stack the five panel variables into a single 3-D `DataArray` with `to_dataarray`, whose leading `input` axis carries the variable names as coordinate labels. The `jax.numpy` tensor the model consumes is extracted at the boundary and keeps the same layout, with the stack order also named in the jaxtyping hint, `availability_discount_activity_holiday_ramp`, so it stays readable in every signature that touches the tensor. This layout is fully compatible with the package's shape convention, which only requires time at axis -2 with batch axes to the left. The train-forecast split stays a pure time slice, and the forecast horizon is still derived from shapes alone: training sees `covariates[:, :t_train, :]`, forecasting the full tensor. The model unpacks the inputs by plain indexing instead of a reshape. [to_datatree](../../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) stores covariates in `constant_data` as `(time, covariate_dim)` by default, but accepts this tensor as-is through its `covariate_dims` argument, which we use in the export section below.
-
+The model consumes five exogenous inputs per series and day: availability, the three promotion features, and the launch indicator. Rather than flattening them into a wide 2-D matrix (packing and unpacking by hand is exactly the kind of index bookkeeping that fails silently), we stack the five panel variables into a single 3-D `DataArray` with `to_dataarray`, whose leading `input` axis carries the variable names as coordinate labels. The `jax.numpy` tensor the model consumes is extracted at the boundary and keeps the same layout, with the stack order also named in the jaxtyping hint, `availability_discount_activity_holiday_ramp`, so it stays readable in every signature that touches the tensor. This layout is fully compatible with the package's shape convention, which only requires time at axis $`-2`$ with batch axes to the left. The train-forecast split stays a pure time slice, and the forecast horizon is still derived from shapes alone: training sees `covariates[:, :t_train, :]`, forecasting the full tensor. The model unpacks the inputs by plain indexing instead of a reshape. [to_datatree](../../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) stores covariates in `constant_data` as `(time, covariate_dim)` by default, but accepts this tensor as-is through its `covariate_dims` argument, which we use in the export section below.
 
 ``` python
 covariate_names = ["discount_magnitude", "activity_flag", "holiday_flag", "post_ramp"]
@@ -1612,12 +958,9 @@ covariates_train: Float[Array, " availability_discount_activity_holiday_ramp t_t
 print(f"model inputs: {covariates.shape} | train: {covariates_train.shape}")
 ```
 
-
     model inputs: (5, 90, 1000) | train: (5, 76, 1000)
 
-
 Before modeling, let us look at a few of the series we are about to fit: the three largest by volume and the three with the most zero-availability days.
-
 
 ``` python
 series_to_plot = 10
@@ -1676,16 +1019,11 @@ fig.supxlabel("date")
 fig.suptitle("Sales and sales-weighted availability", fontsize=18, fontweight="bold");
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-19-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-19-output-1.png" class="figure-img" width="1211" height="4411" /></p>
-</figure>
-
-
-The stockout-heavy series make the modeling problem vivid: sales collapse toward zero when availability drops, but not exactly to zero, and they snap back as soon as stock returns. The dotted launch line confirms the panel-wide event: series after series either starts selling or doubles its level right at 2024-04-27. It is also no coincidence that nearly every series shown is the same product (`267`) in a different store: the volume and stockout rankings alike are dominated by the flagship product whose launch shapes this panel.
+The stockout-heavy series make the modeling problem vivid: sales collapse toward zero when availability drops, but not exactly to zero, and they snap back as soon as stock returns. The dotted launch line confirms the panel-wide event: series after series either starts selling or doubles its level right at $`2024`$-$`04`$-$`27`$. It is also no coincidence that nearly every series shown is the same product (`267`) in a different store: the volume and stockout rankings alike are dominated by the flagship product whose launch shapes this panel.
 
 The same view for the promotion covariates completes the picture: the discount magnitude on the right axis, with promotion-activity and holiday days shaded in the background.
-
 
 ``` python
 fig, axes = plt.subplots(
@@ -1748,11 +1086,7 @@ fig.supxlabel("date")
 fig.suptitle("Sales and promotion covariates", fontsize=18, fontweight="bold");
 ```
 
-
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-20-output-1.png" class="figure-img" width="1211" height="4411" /></p>
-</figure>
-
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-20-output-1.png)
 
 ``` python
 # The facet plot shows the top series only; these panel-wide shares back the
@@ -1779,18 +1113,15 @@ print(f"panel series with at least one real discount day: {discount_share:.1%}")
 print(f"placeholder discount = 0 share of the panel's day-rows: {placeholder_share:.1%}")
 ```
 
-
     panel series with at least one active-promotion day: 46.8%
     panel series with at least one real discount day: 65.6%
     placeholder discount = 0 share of the panel's day-rows: 17.7%
 
+Two patterns jump out. The holiday flag repeats weekly (weekends plus a solid block around the May Day week), and several series show local sales spikes on those shaded days; promotion activity and priced discounts, by contrast, are entirely absent from the twenty series shown, even though roughly half of the panel's series have active promotion days and about two thirds see at least one real discount: the flagship launch product that dominates both rankings is simply never promoted. The flat discount line is also the placeholder cleanup at work: for these series the raw `discount` column is zero on most days (the placeholder flagged in the EDA at $`0.4\%`$ dataset-wide covers about $`18\%`$ of this panel's days, concentrated in exactly the launch product), so the cleaned magnitude sits at an honest zero instead of reading as a $`100\%`$ discount. This heterogeneity in feature quality is one more argument for pooling the covariate effects by store rather than fitting one global discount effect: where the feature is quiet the coefficient is weakly identified and shrinks toward its store-level prior, and where the feature is informative it can act.
 
-Two patterns jump out. The holiday flag repeats weekly (weekends plus a solid block around the May Day week), and several series show local sales spikes on those shaded days; promotion activity and priced discounts, by contrast, are entirely absent from the twenty series shown, even though roughly half of the panel's series have active promotion days and about two thirds see at least one real discount: the flagship launch product that dominates both rankings is simply never promoted. The flat discount line is also the placeholder cleanup at work: for these series the raw `discount` column is zero on most days (the placeholder flagged in the EDA at 0.4\\ dataset-wide covers about 18\\ of this panel's days, concentrated in exactly the launch product), so the cleaned magnitude sits at an honest zero instead of reading as a 100\\ discount. This heterogeneity in feature quality is one more argument for pooling the covariate effects by store rather than fitting one global discount effect: where the feature is quiet the coefficient is weakly identified and shrinks toward its store-level prior, and where the feature is informative it can act.
+## Model specification
 
-
-# Model specification
-
-The model is a panel state space model on the scaled sales, with five components per series s:
+The model is a panel state space model on the scaled sales, with five components per series $`s`$:
 
 - a random-walk local level for slow demand shifts,
 - a damped AR(1) trend slope that carries the recent drift into the forecast window,
@@ -1798,33 +1129,48 @@ The model is a panel state space model on the scaled sales, with five components
 - promotion, calendar, and launch effects pooled hierarchically by store,
 - a multiplicative availability factor with a learned floor, which also scales the observation noise.
 
- \begin{align\*} y\_{t,s} &\sim \text{Normal}\left(f\_{t,s} \\ \mu\_{t,s},\\ f\_{t,s} \left(\sigma_s + \lambda_s \\ \text{softplus}(\ell\_{t,s})\right) + \sigma_0\right) \\ \mu\_{t,s} &= \ell\_{t,s} + \gamma\_{d(t),s} + \sum\_{c=1}^{4} \beta\_{c,s} \\ x\_{c,t,s} \\ \ell\_{t,s} &= \ell\_{0,s} + \sum\_{u \le t} \left(\varepsilon\_{u,s} + \delta\_{u,s}\right), \qquad \varepsilon\_{u,s} \sim \text{Normal}(0, \tau_s) \\ \delta\_{u,s} &= \phi^{\text{trend}}\_s \\ \delta\_{u-1,s} + \eta\_{u,s}, \qquad \eta\_{u,s} \sim \text{Normal}\left(0, \tau^{\text{trend}}\_s\right), \quad \delta\_{0,s} = 0 \\ f\_{t,s} &= \phi_s + (1 - \phi_s) \\ \frac{1 - e^{-b_s a\_{t,s}}}{1 - e^{-b_s}} \\ \beta\_{c,s} &\sim \text{Normal}\left(\mu^{\text{store}}\_{c,\\m(s)},\\ \sigma^{\text{store}}\_{c,\\m(s)}\right) \end{align\*} 
+``` math
+\begin{align*}
+y_{t,s} &\sim \text{Normal}\left(f_{t,s} \, \mu_{t,s},\; f_{t,s} \left(\sigma_s + \lambda_s \, \text{softplus}(\ell_{t,s})\right) + \sigma_0\right) \\
+\mu_{t,s} &= \ell_{t,s} + \gamma_{d(t),s} + \sum_{c=1}^{4} \beta_{c,s} \, x_{c,t,s} \\
+\ell_{t,s} &= \ell_{0,s} + \sum_{u \le t} \left(\varepsilon_{u,s} + \delta_{u,s}\right), \qquad \varepsilon_{u,s} \sim \text{Normal}(0, \tau_s) \\
+\delta_{u,s} &= \phi^{\text{trend}}_s \, \delta_{u-1,s} + \eta_{u,s}, \qquad \eta_{u,s} \sim \text{Normal}\left(0, \tau^{\text{trend}}_s\right), \quad \delta_{0,s} = 0 \\
+f_{t,s} &= \phi_s + (1 - \phi_s) \, \frac{1 - e^{-b_s a_{t,s}}}{1 - e^{-b_s}} \\
+\beta_{c,s} &\sim \text{Normal}\left(\mu^{\text{store}}_{c,\,m(s)},\; \sigma^{\text{store}}_{c,\,m(s)}\right)
+\end{align*}
+```
 
-where d(t) is the day of week, m(s) the store of series s, a\_{t,s} the sales-weighted availability, x\_{c,t,s} the four regression features (discount magnitude, promotion activity, holiday, and the launch indicator), \lambda_s the loading of the level-dependent noise component, and \sigma_0 = 0.02 a small constant basal noise; the last two are discussed with the noise scale below. The remaining priors, all on the scaled axis where 1 is an average day for the series:
+where $`d(t)`$ is the day of week, $`m(s)`$ the store of series $`s`$, $`a_{t,s}`$ the sales-weighted availability, $`x_{c,t,s}`$ the four regression features (discount magnitude, promotion activity, holiday, and the launch indicator), $`\lambda_s`$ the loading of the level-dependent noise component, and $`\sigma_0 = 0.02`$ a small constant basal noise; the last two are discussed with the noise scale below. The remaining priors, all on the scaled axis where $`1`$ is an average day for the series:
 
- \begin{align\*} \ell\_{0,s} &\sim \text{Normal}(1, 0.5), & \tau_s &\sim \text{LogNormal}(-3, 1) \\ \phi^{\text{trend}}\_s &\sim \text{Beta}(8, 2), & \tau^{\text{trend}}\_s &\sim \text{LogNormal}(-4, 1) \\ \gamma\_{\cdot,s} &\sim \text{ZeroSumNormal}(\sigma\_\gamma, 7), & \sigma\_\gamma &\sim \text{HalfNormal}(0.2) \\ \mu^{\text{store}}\_{c,m} &\sim \text{Normal}(0, 0.5), & \sigma^{\text{store}}\_{c,m} &\sim \text{HalfNormal}(0.3) \\ \phi_s &\sim \text{Beta}(2, 18), & b_s &\sim \text{LogNormal}(1, 0.5) \\ \sigma_s &\sim \text{HalfNormal}(0.5), & \lambda_s &\sim \text{HalfNormal}(0.2) \end{align\*} 
+``` math
+\begin{align*}
+\ell_{0,s} &\sim \text{Normal}(1, 0.5), & \tau_s &\sim \text{LogNormal}(-3, 1) \\
+\phi^{\text{trend}}_s &\sim \text{Beta}(8, 2), & \tau^{\text{trend}}_s &\sim \text{LogNormal}(-4, 1) \\
+\gamma_{\cdot,s} &\sim \text{ZeroSumNormal}(\sigma_\gamma, 7), & \sigma_\gamma &\sim \text{HalfNormal}(0.2) \\
+\mu^{\text{store}}_{c,m} &\sim \text{Normal}(0, 0.5), & \sigma^{\text{store}}_{c,m} &\sim \text{HalfNormal}(0.3) \\
+\phi_s &\sim \text{Beta}(2, 18), & b_s &\sim \text{LogNormal}(1, 0.5) \\
+\sigma_s &\sim \text{HalfNormal}(0.5), & \lambda_s &\sim \text{HalfNormal}(0.2)
+\end{align*}
+```
 
-The random-walk drift \varepsilon and the coefficients \beta use `LocScaleReparam` with learned centeredness parameters (each a global \text{Uniform}(0, 1) latent), as in the other hierarchical examples. The sections below motivate the trend, dynamics, and availability-factor priors in detail.
+The random-walk drift $`\varepsilon`$ and the coefficients $`\beta`$ use `LocScaleReparam` with learned centeredness parameters (each a global $`\text{Uniform}(0, 1)`$ latent), as in the other hierarchical examples. The sections below motivate the trend, dynamics, and availability-factor priors in detail.
 
+### The damped trend
 
-## The damped trend
-
-We give each series a damped AR(1) slope on top of the random-walk level because a 14-day forecast needs momentum: this panel keeps drifting upward through the test window, and only a trend state can carry that drift past the last observed day. In the state-space scan the forecast is seeded by the final in-sample slope, which then decays geometrically at rate \phi^{\text{trend}}\_s \< 1 while its uncertainty keeps growing, so the forecast inherits the current momentum without betting on it indefinitely. The interval-diagnostics section below quantifies what this buys on the holdout.
+We give each series a damped AR(1) slope on top of the random-walk level because a $`14`$-day forecast needs momentum: this panel keeps drifting upward through the test window, and only a trend state can carry that drift past the last observed day. In the state-space scan the forecast is seeded by the final in-sample slope, which then decays geometrically at rate $`\phi^{\text{trend}}_s < 1`$ while its uncertainty keeps growing, so the forecast inherits the current momentum without betting on it indefinitely. The interval-diagnostics section below quantifies what this buys on the holdout.
 
 Alternatives that do not work here:
 
 - **A pure random-walk level with no slope**, meaning the forecast freezes at the last fitted level. On a drifting panel like this one the interval misses then concentrate *above* the bands and grow with the horizon while the forecast fan barely widens, exactly the miscalibration signature the interval diagnostics below are built to detect.
 - **An undamped slope** (an integrated random walk), meaning the last local trend is extrapolated as a straight line indefinitely. Fresh-retail momentum is short-lived (a promotion tail, a post-launch settling), so the straight line overshoots at precisely the long horizons where intervals are most fragile; the damping relaxes the trend toward zero within the horizon instead.
 
+### The availability factor
 
-## The availability factor
+The factor $`f_{t,s}`$ deserves a close look, because its three ingredients each fix a concrete failure mode:
 
-The factor f\_{t,s} deserves a close look, because its three ingredients each fix a concrete failure mode:
-
-- **The floor \phi_s \in (0, 1).** At zero recorded availability the factor equals \phi_s, not zero, so the 15\\ of flagged stockout days with positive sales are explained by a small expected sale instead of blowing up the likelihood. The prior \phi_s \sim \text{Beta}(2, 18) (mean 0.1) is informed by the empirical floor of about 0.04 measured above (on the full dataset, test window included, as noted there), while staying wide enough for series with sloppier labels.
-- **The saturating link 1 - e^{-b_s a}.** This is the classic random-encounter (reach) curve: if purchase attempts arrive through the day as a Poisson process with intensity b_s, and a share a of the (sales-weighted) selling time is in stock, the probability that at least one attempt lands while the product is on the shelf is exactly 1 - e^{-b_s a}. It matches the concave shape of the empirical curve, and compared to alternatives such as \tanh it is cheaper (one exponential), has a smooth monotone gradient in b_s, and gives b_s a direct interpretation as purchase-opportunity intensity.
-- **The normalization by 1 - e^{-b_s}.** Without it, the factor at full availability is 1 - e^{-b_s} \< 1, and the model can trade the factor's overall scale against the level \ell\_{t,s} (multiply one, divide the other), leaving both non-identified. Anchoring f\_{t,s} = 1 at a = 1 removes that degeneracy: the level is the demand at full availability, \phi_s is exactly the share of demand still sold on a fully flagged-out day, and b_s only controls the curvature. Numerically we compute the ratio with `expm1`, which avoids the catastrophic cancellation in 1 - e^{-b_s} for small b_s, where the naive expression degrades toward 0/0.
-
+- **The floor $`\phi_s \in (0, 1)`$.** At zero recorded availability the factor equals $`\phi_s`$, not zero, so the $`15\%`$ of flagged stockout days with positive sales are explained by a small expected sale instead of blowing up the likelihood. The prior $`\phi_s \sim \text{Beta}(2, 18)`$ (mean $`0.1`$) is informed by the empirical floor of about $`0.04`$ measured above (on the full dataset, test window included, as noted there), while staying wide enough for series with sloppier labels.
+- **The saturating link $`1 - e^{-b_s a}`$.** This is the classic random-encounter (reach) curve: if purchase attempts arrive through the day as a Poisson process with intensity $`b_s`$, and a share $`a`$ of the (sales-weighted) selling time is in stock, the probability that at least one attempt lands while the product is on the shelf is exactly $`1 - e^{-b_s a}`$. It matches the concave shape of the empirical curve, and compared to alternatives such as $`\tanh`$ it is cheaper (one exponential), has a smooth monotone gradient in $`b_s`$, and gives $`b_s`$ a direct interpretation as purchase-opportunity intensity.
+- **The normalization by $`1 - e^{-b_s}`$.** Without it, the factor at full availability is $`1 - e^{-b_s} < 1`$, and the model can trade the factor's overall scale against the level $`\ell_{t,s}`$ (multiply one, divide the other), leaving both non-identified. Anchoring $`f_{t,s} = 1`$ at $`a = 1`$ removes that degeneracy: the level is the demand at full availability, $`\phi_s`$ is exactly the share of demand still sold on a fully flagged-out day, and $`b_s`$ only controls the curvature. Numerically we compute the ratio with `expm1`, which avoids the catastrophic cancellation in $`1 - e^{-b_s}`$ for small $`b_s`$, where the naive expression degrades toward $`0/0`$.
 
 ``` python
 fig, ax = plt.subplots()
@@ -1839,11 +1185,7 @@ ax.legend(loc="upper right")
 ax.set(xlabel=r"floor $\phi_s$", ylabel="density", title="Floor prior");
 ```
 
-
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-22-output-1.png" class="figure-img" width="976" height="636" /></p>
-</figure>
-
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-22-output-1.png)
 
 ``` python
 def availability_factor(
@@ -1897,20 +1239,15 @@ ax.set(
 );
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-23-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-23-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
+### Priors for the level and trend dynamics
 
+Three priors govern how much the level is allowed to move, and they are worth choosing deliberately. All live on the scaled axis, where $`1`$ is an average day for the series:
 
-## Priors for the level and trend dynamics
-
-Three priors govern how much the level is allowed to move, and they are worth choosing deliberately. All live on the scaled axis, where 1 is an average day for the series:
-
-- \tau_s \sim \text{LogNormal}(-3, 1), the random-walk drift scale: median \approx 0.05, so a typical series may shift its level by around 5\\ of an average day per step, with the long right tail leaving room for jumpier series.
-- \phi^{\text{trend}}\_s \sim \text{Beta}(8, 2), the trend damping: mean 0.8, so a slope shock loses about half its size in three days (0.8^3 \approx 0.51) and the extrapolated trend flattens within the 14-day horizon instead of running away.
-- \tau^{\text{trend}}\_s \sim \text{LogNormal}(-4, 1), the slope innovation scale: median \approx 0.018, deliberately well below the drift and observation scales, so the slope only accumulates persistent day-over-day signals and cannot chase daily noise.
-
+- $`\tau_s \sim \text{LogNormal}(-3, 1)`$, the random-walk drift scale: median $`\approx 0.05`$, so a typical series may shift its level by around $`5\%`$ of an average day per step, with the long right tail leaving room for jumpier series.
+- $`\phi^{\text{trend}}_s \sim \text{Beta}(8, 2)`$, the trend damping: mean $`0.8`$, so a slope shock loses about half its size in three days ($`0.8^3 \approx 0.51`$) and the extrapolated trend flattens within the $`14`$-day horizon instead of running away.
+- $`\tau^{\text{trend}}_s \sim \text{LogNormal}(-4, 1)`$, the slope innovation scale: median $`\approx 0.018`$, deliberately well below the drift and observation scales, so the slope only accumulates persistent day-over-day signals and cannot chase daily noise.
 
 ``` python
 prior_panels = [
@@ -1937,18 +1274,13 @@ for ax, (prior, color, name, title, xlabel, xlim) in zip(axes, prior_panels, str
 fig.suptitle("Priors for the level and trend dynamics", fontsize=18, fontweight="bold");
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-24-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-24-output-1.png" class="figure-img" width="1511" height="461" /></p>
-</figure>
+Finally, the noise scale is $`f_{t,s} \left(\sigma_s + \lambda_s \, \text{softplus}(\ell_{t,s})\right) + \sigma_0`$. It has three parts: a per-series base scale $`\sigma_s`$, a level-dependent component $`\lambda_s \, \text{softplus}(\ell_{t,s})`$, sampled as `noise_loading` in the code (busier days are noisier in absolute terms, and its coverage payoff is quantified in the evaluation section), and the availability factor $`f_{t,s}`$ shrinking the spread on stockout days, where sales are pinned near zero. The remaining piece is a small **constant** basal term $`\sigma_0 = 0.02`$ on the scaled axis, which keeps the scale bounded away from zero. Three design questions hide in this one constant:
 
-
-Finally, the noise scale is f\_{t,s} \left(\sigma_s + \lambda_s \\ \text{softplus}(\ell\_{t,s})\right) + \sigma_0. It has three parts: a per-series base scale \sigma_s, a level-dependent component \lambda_s \\ \text{softplus}(\ell\_{t,s}), sampled as `noise_loading` in the code (busier days are noisier in absolute terms, and its coverage payoff is quantified in the evaluation section), and the availability factor f\_{t,s} shrinking the spread on stockout days, where sales are pinned near zero. The remaining piece is a small **constant** basal term \sigma_0 = 0.02 on the scaled axis, which keeps the scale bounded away from zero. Three design questions hide in this one constant:
-
-- **Why not a learned basal term?** Many series sell exactly zero on their stockout days, where the mean is also pinned near zero. A Normal density at a perfectly fit point grows without bound as its scale shrinks, so the ELBO rewards collapsing the total noise scale at those observations; with a learned basal term the collapse runs away and the optimization hits `NaN` mid-run (the first non-finite ELBO appears around step 6{,}000 on this panel). A constant cannot collapse.
-- **Why not a tiny epsilon like 10^{-6}?** The constant is not there to avoid division by zero; it must remove the *reward* for collapse. With \sigma_0 = 10^{-6} the density at an exactly fit zero can still contribute \log\left(1 / (\sigma_0 \sqrt{2\pi})\right) \approx 12.9 per observation, and such a fit banks roughly a thousand nats of ELBO from these spikes while every predictive metric stays identical to the 0.02 fit: the "improvement" is purely the degenerate optimum being exploited, and stability is then at the mercy of the learning-rate schedule (the learned-term variant diverged through exactly this mechanism).
-- **Why 0.02 specifically?** It sits at the data's resolution: one physical sale unit is between 0.06 and 0.25 on the per-series scaled axis, so a basal noise of 0.02 is below measurement granularity and cannot distort any interval the data could support. Fits with \sigma_0 \in \\0.01, 0.02, 0.05\\ give the same CRPS and coverage to within noise.
-
+- **Why not a learned basal term?** Many series sell exactly zero on their stockout days, where the mean is also pinned near zero. A Normal density at a perfectly fit point grows without bound as its scale shrinks, so the ELBO rewards collapsing the total noise scale at those observations; with a learned basal term the collapse runs away and the optimization hits `NaN` mid-run (the first non-finite ELBO appears around step $`6{,}000`$ on this panel). A constant cannot collapse.
+- **Why not a tiny epsilon like $`10^{-6}`$?** The constant is not there to avoid division by zero; it must remove the *reward* for collapse. With $`\sigma_0 = 10^{-6}`$ the density at an exactly fit zero can still contribute $`\log\left(1 / (\sigma_0 \sqrt{2\pi})\right) \approx 12.9`$ per observation, and such a fit banks roughly a thousand nats of ELBO from these spikes while every predictive metric stays identical to the $`0.02`$ fit: the "improvement" is purely the degenerate optimum being exploited, and stability is then at the mercy of the learning-rate schedule (the learned-term variant diverged through exactly this mechanism).
+- **Why $`0.02`$ specifically?** It sits at the data's resolution: one physical sale unit is between $`0.06`$ and $`0.25`$ on the per-series scaled axis, so a basal noise of $`0.02`$ is below measurement granularity and cannot distort any interval the data could support. Fits with $`\sigma_0 \in \{0.01, 0.02, 0.05\}`$ give the same CRPS and coverage to within noise.
 
 ``` python
 def make_fresh_retail_model(
@@ -2074,9 +1406,7 @@ model = make_fresh_retail_model(
 )
 ```
 
-
 Let us visualize the model structure:
-
 
 ``` python
 numpyro.render_model(
@@ -2086,20 +1416,15 @@ numpyro.render_model(
 )
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-26-output-1.svg)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-26-output-1.svg" class="img-fluid figure-img" /></p>
-</figure>
+## Prior predictive checks
 
-
-# Prior predictive checks
-
-First the factor itself: the priors on \phi_s and b_s should cover both gentle and sharp saturation, with the floor concentrated near the empirical value but not glued to it.
+First the factor itself: the priors on $`\phi_s`$ and $`b_s`$ should cover both gentle and sharp saturation, with the floor concentrated near the empirical value but not glued to it.
 
 The plots in this and the following sections lean on the package helper [predictions_to_datatree](../../reference/convert.predictions_to_datatree.md#numpyro_forecast.convert.predictions_to_datatree): it packs raw prediction-draw arrays (possibly rescaled, clipped, or subset) into the DataTree layout that `az.plot_lm` needs for per-series faceting, with the independent variable broadcast per series in `constant_data`. It complements rather than duplicates [to_datatree](../../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree), which is posterior-centric (it runs its own predictive from a posterior and stores covariates, not a faceting grid). On our side of that boundary, every predictive ensemble gets wrapped in a `DataArray` with named `time` and `series` coordinates (the small `draws_to_da` helper below), so subsetting for a plot is a label-based `.sel(series=...)` rather than a positional index expression.
 
-Every banded plot shares two styling conventions, set once here. The `hdi_label` helper formats the legend entries from the probability itself (the `\%` escape is what mathtext requires), and each `az.plot_lm` call maps the band transparency explicitly onto the `prob` dimension via `aes={"alpha": ["prob"]}` with the `hdi_alphas` values below, so the narrower 50\\ band sits more opaque on top of the lighter 94\\ band in every figure.
-
+Every banded plot shares two styling conventions, set once here. The `hdi_label` helper formats the legend entries from the probability itself (the `\%` escape is what mathtext requires), and each `az.plot_lm` call maps the band transparency explicitly onto the `prob` dimension via `aes={"alpha": ["prob"]}` with the `hdi_alphas` values below, so the narrower $`50\%`$ band sits more opaque on top of the lighter $`94\%`$ band in every figure.
 
 ``` python
 def hdi_label(prob: float, prefix: str = "") -> str:
@@ -2111,7 +1436,6 @@ def hdi_label(prob: float, prefix: str = "") -> str:
 hdi_probs = (0.5, 0.94)
 hdi_alphas = [0.6, 0.3]
 ```
-
 
 ``` python
 availability_grid = np.linspace(0.0, 1.0, 101)
@@ -2161,14 +1485,9 @@ ax.set(
 );
 ```
 
-
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-28-output-1.png" class="figure-img" width="1011" height="611" /></p>
-</figure>
-
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-28-output-1.png)
 
 Next the full prior predictive on the training window for our six focus series, with the scaled observations overlaid. We want wide but sane bands on the unit scale of the normalized data. The bands also dip below zero: a Normal likelihood on the scaled axis pays for its simplicity with prior (and posterior) mass on negative sales, a compromise we accept here and revisit in the next steps with a strictly positive observation model.
-
 
 ``` python
 def draws_to_da(
@@ -2256,18 +1575,13 @@ fig.suptitle("Prior predictive check", fontsize=16, fontweight="bold", y=1.02)
 del prior_obs
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-29-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-29-output-1.png" class="figure-img" width="1511" height="933" /></p>
-</figure>
-
-
-# Inference with SVI
+## Inference with SVI
 
 We fit with NumPyro's `SVI` against an explicit `AutoNormal` guide. Instead of a fixed learning rate we pass a custom `optax` optimizer, the one-cycle Adam schedule chained with `reduce_on_plateau`, which converges noticeably better on this panel (the same recipe as in the [inference methods comparison](inference_methods_comparison.md) example); `SVI` accepts the optax chain as is and wraps it with `numpyro.optim.optax_to_numpyro` itself, so the explicit wrapper in the code below is optional.
 
-We set `progress_bar=False`, which runs all 60{,}000 updates as one scanned loop (`lax.scan`). The step-by-step execution path behind the progress bar compiles to slightly different floating-point arithmetic, and on this panel that tiny perturbation is enough to steer the optimizer into a distinctly worse ELBO optimum (the evaluation section returns to this sensitivity). We also time the fit. JAX dispatches work asynchronously: `svi.run` returns as soon as the scanned loop is queued, before it has finished. The timer therefore waits for the losses with `jax.block_until_ready` before it is read, and the wall time goes in the title of the loss plot.
-
+We set `progress_bar=False`, which runs all $`60{,}000`$ updates as one scanned loop (`lax.scan`). The step-by-step execution path behind the progress bar compiles to slightly different floating-point arithmetic, and on this panel that tiny perturbation is enough to steer the optimizer into a distinctly worse ELBO optimum (the evaluation section returns to this sensitivity). We also time the fit. JAX dispatches work asynchronously: `svi.run` returns as soon as the scanned loop is queued, before it has finished. The timer therefore waits for the losses with `jax.block_until_ready` before it is read, and the wall time goes in the title of the loss plot.
 
 ``` python
 num_steps = 60_000
@@ -2305,7 +1619,6 @@ jax.block_until_ready(svi_result.losses)
 fit_seconds = perf_counter() - start_seconds
 ```
 
-
 ``` python
 fig, ax = plt.subplots()
 ax.plot(svi_result.losses, color="C0")
@@ -2317,21 +1630,15 @@ ax.set(
 );
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-31-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-31-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
+On the log scale the loss falls from about $`10^7`$ to below $`10^6`$ within the first few thousand steps, then keeps falling more and more slowly and is close to flat by step $`60{,}000`$. The title gives the wall time of the fit: $`3.8`$ minutes on CPU for the $`60{,}000`$ steps, compilation included. With the guide fitted, the next step turns its parameters into posterior draws.
 
+## Draw the posterior once
 
-On the log scale the loss falls from about 10^7 to below 10^6 within the first few thousand steps, then keeps falling more and more slowly and is close to flat by step 60{,}000. The title gives the wall time of the fit: 3.8 minutes on CPU for the 60{,}000 steps, compilation included. With the guide fitted, the next step turns its parameters into posterior draws.
+The fit leaves us with a guide and its learned `params`; [draw_posterior](../../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) turns that pair into a dict of latent samples with a leading sample axis. We draw it **once**, here, and hand the same dict to everything downstream: the `DataTree` export below and the scoring section further down both read `posterior_draws`, so the tree and the metrics table describe literally the same $`1{,}000`$ posterior samples rather than two independently drawn ensembles.
 
-
-# Draw the posterior once
-
-The fit leaves us with a guide and its learned `params`; [draw_posterior](../../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) turns that pair into a dict of latent samples with a leading sample axis. We draw it **once**, here, and hand the same dict to everything downstream: the `DataTree` export below and the scoring section further down both read `posterior_draws`, so the tree and the metrics table describe literally the same 1{,}000 posterior samples rather than two independently drawn ensembles.
-
-This is also where memory peaks on an accelerator, twice over: drawing the posterior materializes every latent and deterministic site for all 1{,}000 draws at once (on a wide panel this is the single largest allocation of the whole notebook), and the in-sample predictive and the forecast would each add another full `(sample, time, series)` array on top, which is exactly how this notebook ran out of memory on a GPU instance. Both stages take a chunk size. Here `batch_size=250` samples the guide 250 draws at a time and `device="host"` moves each chunk to host memory before the next one is drawn, so the accelerator only ever holds one chunk; the same `250` reappears as `batch_size` on the export below and in the scoring section, where it bounds the predictive passes the same way. Chunking only changes the PRNG stream layout (draws are reproducible per `rng_key` and batch size); on this CPU run it is purely a demonstration.
-
+This is also where memory peaks on an accelerator, twice over: drawing the posterior materializes every latent and deterministic site for all $`1{,}000`$ draws at once (on a wide panel this is the single largest allocation of the whole notebook), and the in-sample predictive and the forecast would each add another full `(sample, time, series)` array on top, which is exactly how this notebook ran out of memory on a GPU instance. Both stages take a chunk size. Here `batch_size=250` samples the guide $`250`$ draws at a time and `device="host"` moves each chunk to host memory before the next one is drawn, so the accelerator only ever holds one chunk; the same `250` reappears as `batch_size` on the export below and in the scoring section, where it bounds the predictive passes the same way. Chunking only changes the PRNG stream layout (draws are reproducible per `rng_key` and batch size); on this CPU run it is purely a demonstration.
 
 ``` python
 rng_key, key_post = random.split(rng_key)
@@ -2340,11 +1647,9 @@ posterior_draws = draw_posterior(
 )
 ```
 
+## Export to an ArviZ DataTree
 
-# Export to an ArviZ DataTree
-
-A single [to_datatree](../../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) call wraps the rest: it takes the posterior draws, runs the in-sample posterior predictive, and, because the covariates extend 14 days past the training data, also generates the forecast and stores it in the `predictions` group. We label every dimension so downstream selections read naturally; in particular, `covariate_dims` tells the export the covariates are an `(input, time, series)` tensor, so `constant_data` keeps the layout the model consumes instead of a flattened matrix, with the five inputs named on the `input` coordinate. `batch_size=250` chunks the two predictive passes exactly as it chunked the posterior draw above.
-
+A single [to_datatree](../../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) call wraps the rest: it takes the posterior draws, runs the in-sample posterior predictive, and, because the covariates extend $`14`$ days past the training data, also generates the forecast and stores it in the `predictions` group. We label every dimension so downstream selections read naturally; in particular, `covariate_dims` tells the export the covariates are an `(input, time, series)` tensor, so `constant_data` keeps the layout the model consumes instead of a flattened matrix, with the five inputs named on the `input` coordinate. `batch_size=250` chunks the two predictive passes exactly as it chunked the posterior draw above.
 
 ``` python
 first_weekday = int(dates_series.dt.weekday()[0])
@@ -2390,536 +1695,6 @@ tree = to_datatree(
 )
 tree
 ```
-
-
-![](data:image/svg+xml;base64,PHN2ZyBzdHlsZT0icG9zaXRpb246IGFic29sdXRlOyB3aWR0aDogMDsgaGVpZ2h0OiAwOyBvdmVyZmxvdzogaGlkZGVuIj4KPGRlZnM+CjxzeW1ib2wgaWQ9Imljb24tZGF0YWJhc2UiIHZpZXdib3g9IjAgMCAzMiAzMiI+CjxwYXRoIGQ9Ik0xNiAwYy04LjgzNyAwLTE2IDIuMjM5LTE2IDV2NGMwIDIuNzYxIDcuMTYzIDUgMTYgNXMxNi0yLjIzOSAxNi01di00YzAtMi43NjEtNy4xNjMtNS0xNi01eiIgLz4KPHBhdGggZD0iTTE2IDE3Yy04LjgzNyAwLTE2LTIuMjM5LTE2LTV2NmMwIDIuNzYxIDcuMTYzIDUgMTYgNXMxNi0yLjIzOSAxNi01di02YzAgMi43NjEtNy4xNjMgNS0xNiA1eiIgLz4KPHBhdGggZD0iTTE2IDI2Yy04LjgzNyAwLTE2LTIuMjM5LTE2LTV2NmMwIDIuNzYxIDcuMTYzIDUgMTYgNXMxNi0yLjIzOSAxNi01di02YzAgMi43NjEtNy4xNjMgNS0xNiA1eiIgLz4KPC9zeW1ib2w+CjxzeW1ib2wgaWQ9Imljb24tZmlsZS10ZXh0MiIgdmlld2JveD0iMCAwIDMyIDMyIj4KPHBhdGggZD0iTTI4LjY4MSA3LjE1OWMtMC42OTQtMC45NDctMS42NjItMi4wNTMtMi43MjQtMy4xMTZzLTIuMTY5LTIuMDMwLTMuMTE2LTIuNzI0Yy0xLjYxMi0xLjE4Mi0yLjM5My0xLjMxOS0yLjg0MS0xLjMxOWgtMTUuNWMtMS4zNzggMC0yLjUgMS4xMjEtMi41IDIuNXYyN2MwIDEuMzc4IDEuMTIyIDIuNSAyLjUgMi41aDIzYzEuMzc4IDAgMi41LTEuMTIyIDIuNS0yLjV2LTE5LjVjMC0wLjQ0OC0wLjEzNy0xLjIzLTEuMzE5LTIuODQxek0yNC41NDMgNS40NTdjMC45NTkgMC45NTkgMS43MTIgMS44MjUgMi4yNjggMi41NDNoLTQuODExdi00LjgxMWMwLjcxOCAwLjU1NiAxLjU4NCAxLjMwOSAyLjU0MyAyLjI2OHpNMjggMjkuNWMwIDAuMjcxLTAuMjI5IDAuNS0wLjUgMC41aC0yM2MtMC4yNzEgMC0wLjUtMC4yMjktMC41LTAuNXYtMjdjMC0wLjI3MSAwLjIyOS0wLjUgMC41LTAuNSAwIDAgMTUuNDk5LTAgMTUuNSAwdjdjMCAwLjU1MiAwLjQ0OCAxIDEgMWg3djE5LjV6IiAvPgo8cGF0aCBkPSJNMjMgMjZoLTE0Yy0wLjU1MiAwLTEtMC40NDgtMS0xczAuNDQ4LTEgMS0xaDE0YzAuNTUyIDAgMSAwLjQ0OCAxIDFzLTAuNDQ4IDEtMSAxeiIgLz4KPHBhdGggZD0iTTIzIDIyaC0xNGMtMC41NTIgMC0xLTAuNDQ4LTEtMXMwLjQ0OC0xIDEtMWgxNGMwLjU1MiAwIDEgMC40NDggMSAxcy0wLjQ0OCAxLTEgMXoiIC8+CjxwYXRoIGQ9Ik0yMyAxOGgtMTRjLTAuNTUyIDAtMS0wLjQ0OC0xLTFzMC40NDgtMSAxLTFoMTRjMC41NTIgMCAxIDAuNDQ4IDEgMXMtMC40NDggMS0xIDF6IiAvPgo8L3N5bWJvbD4KPC9kZWZzPgo8L3N2Zz4=) <style>/* CSS stylesheet for displaying xarray objects in notebooks */
-
-:root {
-  --xr-font-color0: var(
-    --jp-content-font-color0,
-    var(--pst-color-text-base rgba(0, 0, 0, 1))
-  );
-  --xr-font-color2: var(
-    --jp-content-font-color2,
-    var(--pst-color-text-base, rgba(0, 0, 0, 0.54))
-  );
-  --xr-font-color3: var(
-    --jp-content-font-color3,
-    var(--pst-color-text-base, rgba(0, 0, 0, 0.38))
-  );
-  --xr-border-color: var(
-    --jp-border-color2,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 10))
-  );
-  --xr-disabled-color: var(
-    --jp-layout-color3,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 40))
-  );
-  --xr-background-color: var(
-    --jp-layout-color0,
-    var(--pst-color-on-background, white)
-  );
-  --xr-background-color-row-even: var(
-    --jp-layout-color1,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 5))
-  );
-  --xr-background-color-row-odd: var(
-    --jp-layout-color2,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 15))
-  );
-}
-
-html[theme="dark"],
-html[data-theme="dark"],
-body[data-theme="dark"],
-body.vscode-dark {
-  --xr-font-color0: var(
-    --jp-content-font-color0,
-    var(--pst-color-text-base, rgba(255, 255, 255, 1))
-  );
-  --xr-font-color2: var(
-    --jp-content-font-color2,
-    var(--pst-color-text-base, rgba(255, 255, 255, 0.54))
-  );
-  --xr-font-color3: var(
-    --jp-content-font-color3,
-    var(--pst-color-text-base, rgba(255, 255, 255, 0.38))
-  );
-  --xr-border-color: var(
-    --jp-border-color2,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 10))
-  );
-  --xr-disabled-color: var(
-    --jp-layout-color3,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 40))
-  );
-  --xr-background-color: var(
-    --jp-layout-color0,
-    var(--pst-color-on-background, #111111)
-  );
-  --xr-background-color-row-even: var(
-    --jp-layout-color1,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 5))
-  );
-  --xr-background-color-row-odd: var(
-    --jp-layout-color2,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 15))
-  );
-}
-
-.xr-wrap {
-  display: block !important;
-  min-width: 300px;
-  max-width: 700px;
-  line-height: 1.6;
-  padding-bottom: 4px;
-}
-
-.xr-text-repr-fallback {
-  /* fallback to plain text repr when CSS is not injected (untrusted notebook) */
-  display: none;
-}
-
-.xr-header {
-  padding-top: 6px;
-  padding-bottom: 6px;
-}
-
-.xr-header {
-  border-bottom: solid 1px var(--xr-border-color);
-  margin-bottom: 4px;
-}
-
-.xr-header > div,
-.xr-header > ul {
-  display: inline;
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-.xr-obj-type,
-.xr-obj-name {
-  margin-left: 2px;
-  margin-right: 10px;
-}
-
-.xr-obj-type,
-.xr-group-box-contents > label {
-  color: var(--xr-font-color2);
-  display: block;
-}
-
-.xr-sections {
-  padding-left: 0 !important;
-  display: grid;
-  grid-template-columns: 150px auto auto 1fr 0 20px 0 20px;
-  margin-block-start: 0;
-  margin-block-end: 0;
-}
-
-.xr-section-item {
-  display: contents;
-}
-
-.xr-section-item > input,
-.xr-group-box-contents > input,
-.xr-array-wrap > input {
-  display: block;
-  opacity: 0;
-  height: 0;
-  margin: 0;
-}
-
-.xr-section-item > input + label,
-.xr-var-item > input + label {
-  color: var(--xr-disabled-color);
-}
-
-.xr-section-item > input:enabled + label,
-.xr-var-item > input:enabled + label,
-.xr-array-wrap > input:enabled + label,
-.xr-group-box-contents > input:enabled + label {
-  cursor: pointer;
-  color: var(--xr-font-color2);
-}
-
-.xr-section-item > input:focus-visible + label,
-.xr-var-item > input:focus-visible + label,
-.xr-array-wrap > input:focus-visible + label,
-.xr-group-box-contents > input:focus-visible + label {
-  outline: auto;
-}
-
-.xr-section-item > input:enabled + label:hover,
-.xr-var-item > input:enabled + label:hover,
-.xr-array-wrap > input:enabled + label:hover,
-.xr-group-box-contents > input:enabled + label:hover {
-  color: var(--xr-font-color0);
-}
-
-.xr-section-summary {
-  grid-column: 1;
-  color: var(--xr-font-color2);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.xr-section-summary > em {
-  font-weight: normal;
-}
-
-.xr-span-grid {
-  grid-column-end: -1;
-}
-
-.xr-section-summary > span {
-  display: inline-block;
-  padding-left: 0.3em;
-}
-
-.xr-group-box-contents > input:checked + label > span {
-  display: inline-block;
-  padding-left: 0.6em;
-}
-
-.xr-section-summary-in:disabled + label {
-  color: var(--xr-font-color2);
-}
-
-.xr-section-summary-in + label:before {
-  display: inline-block;
-  content: "►";
-  font-size: 11px;
-  width: 15px;
-  text-align: center;
-}
-
-.xr-section-summary-in:disabled + label:before {
-  color: var(--xr-disabled-color);
-}
-
-.xr-section-summary-in:checked + label:before {
-  content: "▼";
-}
-
-.xr-section-summary-in:checked + label > span {
-  display: none;
-}
-
-.xr-section-summary,
-.xr-section-inline-details,
-.xr-group-box-contents > label {
-  padding-top: 4px;
-}
-
-.xr-section-inline-details {
-  grid-column: 2 / -1;
-}
-
-.xr-section-details {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  margin-bottom: 5px;
-}
-
-.xr-section-summary-in ~ .xr-section-details {
-  display: none;
-}
-
-.xr-section-summary-in:checked ~ .xr-section-details {
-  display: contents;
-}
-
-.xr-children {
-  display: inline-grid;
-  grid-template-columns: 100%;
-  grid-column: 1 / -1;
-  padding-top: 4px;
-}
-
-.xr-group-box {
-  display: inline-grid;
-  grid-template-columns: 0px 30px auto;
-}
-
-.xr-group-box-vline {
-  grid-column-start: 1;
-  border-right: 0.2em solid;
-  border-color: var(--xr-border-color);
-  width: 0px;
-}
-
-.xr-group-box-hline {
-  grid-column-start: 2;
-  grid-row-start: 1;
-  height: 1em;
-  width: 26px;
-  border-bottom: 0.2em solid;
-  border-color: var(--xr-border-color);
-}
-
-.xr-group-box-contents {
-  grid-column-start: 3;
-  padding-bottom: 4px;
-}
-
-.xr-group-box-contents > label::before {
-  content: "📂";
-  padding-right: 0.3em;
-}
-
-.xr-group-box-contents > input:checked + label::before {
-  content: "📁";
-}
-
-.xr-group-box-contents > input:checked + label {
-  padding-bottom: 0px;
-}
-
-.xr-group-box-contents > input:checked ~ .xr-sections {
-  display: none;
-}
-
-.xr-group-box-contents > input + label > span {
-  display: none;
-}
-
-.xr-group-box-ellipsis {
-  font-size: 1.4em;
-  font-weight: 900;
-  color: var(--xr-font-color2);
-  letter-spacing: 0.15em;
-  cursor: default;
-}
-
-.xr-array-wrap {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 20px auto;
-}
-
-.xr-array-wrap > label {
-  grid-column: 1;
-  vertical-align: top;
-}
-
-.xr-preview {
-  color: var(--xr-font-color3);
-}
-
-.xr-array-preview,
-.xr-array-data {
-  padding: 0 5px !important;
-  grid-column: 2;
-}
-
-.xr-array-data,
-.xr-array-in:checked ~ .xr-array-preview {
-  display: none;
-}
-
-.xr-array-in:checked ~ .xr-array-data,
-.xr-array-preview {
-  display: inline-block;
-}
-
-.xr-dim-list {
-  display: inline-block !important;
-  list-style: none;
-  padding: 0 !important;
-  margin: 0;
-}
-
-.xr-dim-list li {
-  display: inline-block;
-  padding: 0;
-  margin: 0;
-}
-
-.xr-dim-list:before {
-  content: "(";
-}
-
-.xr-dim-list:after {
-  content: ")";
-}
-
-.xr-dim-list li:not(:last-child):after {
-  content: ",";
-  padding-right: 5px;
-}
-
-.xr-has-index {
-  font-weight: bold;
-}
-
-.xr-var-list,
-.xr-var-item {
-  display: contents;
-}
-
-.xr-var-item > div,
-.xr-var-item label,
-.xr-var-item > .xr-var-name span {
-  background-color: var(--xr-background-color-row-even);
-  border-color: var(--xr-background-color-row-odd);
-  margin-bottom: 0;
-  padding-top: 2px;
-}
-
-.xr-var-item > .xr-var-name:hover span {
-  padding-right: 5px;
-}
-
-.xr-var-list > li:nth-child(odd) > div,
-.xr-var-list > li:nth-child(odd) > label,
-.xr-var-list > li:nth-child(odd) > .xr-var-name span {
-  background-color: var(--xr-background-color-row-odd);
-  border-color: var(--xr-background-color-row-even);
-}
-
-.xr-var-name {
-  grid-column: 1;
-}
-
-.xr-var-dims {
-  grid-column: 2;
-}
-
-.xr-var-dtype {
-  grid-column: 3;
-  text-align: right;
-  color: var(--xr-font-color2);
-}
-
-.xr-var-preview {
-  grid-column: 4;
-}
-
-.xr-index-preview {
-  grid-column: 2 / 5;
-  color: var(--xr-font-color2);
-}
-
-.xr-var-name,
-.xr-var-dims,
-.xr-var-dtype,
-.xr-preview,
-.xr-attrs dt {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding-right: 10px;
-}
-
-.xr-var-name:hover,
-.xr-var-dims:hover,
-.xr-var-dtype:hover,
-.xr-attrs dt:hover {
-  overflow: visible;
-  width: auto;
-  z-index: 1;
-}
-
-.xr-var-attrs,
-.xr-var-data,
-.xr-index-data {
-  display: none;
-  border-top: 2px dotted var(--xr-background-color);
-  padding-bottom: 20px !important;
-  padding-top: 10px !important;
-}
-
-.xr-var-attrs-in + label,
-.xr-var-data-in + label,
-.xr-index-data-in + label {
-  padding: 0 1px;
-}
-
-.xr-var-attrs-in:checked ~ .xr-var-attrs,
-.xr-var-data-in:checked ~ .xr-var-data,
-.xr-index-data-in:checked ~ .xr-index-data {
-  display: block;
-}
-
-.xr-var-data > table {
-  float: right;
-}
-
-.xr-var-data > pre,
-.xr-index-data > pre,
-.xr-var-data > table > tbody > tr {
-  background-color: transparent !important;
-}
-
-.xr-var-name span,
-.xr-var-data,
-.xr-index-name div,
-.xr-index-data,
-.xr-attrs {
-  padding-left: 25px !important;
-}
-
-.xr-attrs,
-.xr-var-attrs,
-.xr-var-data,
-.xr-index-data {
-  grid-column: 1 / -1;
-}
-
-dl.xr-attrs {
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: 125px auto;
-}
-
-.xr-attrs dt,
-.xr-attrs dd {
-  padding: 0;
-  margin: 0;
-  float: left;
-  padding-right: 10px;
-  width: auto;
-}
-
-.xr-attrs dt {
-  font-weight: normal;
-  grid-column: 1;
-}
-
-.xr-attrs dt:hover span {
-  display: inline-block;
-  background: var(--xr-background-color);
-  padding-right: 10px;
-}
-
-.xr-attrs dd {
-  grid-column: 2;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.xr-icon-database,
-.xr-icon-file-text2,
-.xr-no-icon {
-  display: inline-block;
-  vertical-align: middle;
-  width: 1em;
-  height: 1.5em !important;
-  stroke-width: 0;
-  stroke: currentColor;
-  fill: currentColor;
-}
-
-.xr-var-attrs-in:checked + label > .xr-icon-file-text2,
-.xr-var-data-in:checked + label > .xr-icon-database,
-.xr-index-data-in:checked + label > .xr-icon-database {
-  color: var(--xr-font-color0);
-  filter: drop-shadow(1px 1px 5px var(--xr-font-color2));
-  stroke-width: 0.8px;
-}
-</style>
 
 ``` xr-text-repr-fallback
 <xarray.DataTree>
@@ -3032,14 +1807,11 @@ Group: /
             sample_dims:                []
 ```
 
-
 xarray.DataTree
-
 
 /posterior(31)
 
 Dimensions:
-
 
 - chain: 1
 - draw: 1000
@@ -3049,535 +1821,323 @@ Dimensions:
 - time: 76
 - day_of_week: 7
 
-
 Coordinates: (7)
-
 
 chain
 
-
 (chain)
 
-
 int64
-
 
 0
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([0])
 
-
 draw
-
 
 (draw)
 
-
 int64
-
 
 0 1 2 3 4 5 ... 995 996 997 998 999
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([  0,   1,   2, ..., 997, 998, 999], shape=(1000,))
 
-
 covariate
-
 
 (covariate)
 
-
 \<U18
-
 
 'discount_magnitude' ... 'post_r...
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['discount_magnitude', 'activity_flag', 'holiday_flag', 'post_ramp'],dtype='<U18')
 
-
 series
-
 
 (series)
 
-
 \<U8
-
 
 '0::117' '0::691' ... '9::4'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['0::117', '0::691', '0::70', ..., '98::267', '99::589', '9::4'],shape=(1000,), dtype='<U8')
 
-
 store
-
 
 (store)
 
-
 int64
-
 
 0 1 2 3 4 5 ... 892 893 894 896 897
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([  0,   1,   2, ..., 894, 896, 897], shape=(525,))
 
-
 time
-
 
 (time)
 
-
 datetime64\[s\]
-
 
 2024-03-28 ... 2024-06-11
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['2024-03-28T00:00:00', '2024-03-29T00:00:00', '2024-03-30T00:00:00','2024-03-31T00:00:00', '2024-04-01T00:00:00', '2024-04-02T00:00:00','2024-04-03T00:00:00', '2024-04-04T00:00:00', '2024-04-05T00:00:00','2024-04-06T00:00:00', '2024-04-07T00:00:00', '2024-04-08T00:00:00','2024-04-09T00:00:00', '2024-04-10T00:00:00', '2024-04-11T00:00:00','2024-04-12T00:00:00', '2024-04-13T00:00:00', '2024-04-14T00:00:00','2024-04-15T00:00:00', '2024-04-16T00:00:00', '2024-04-17T00:00:00','2024-04-18T00:00:00', '2024-04-19T00:00:00', '2024-04-20T00:00:00','2024-04-21T00:00:00', '2024-04-22T00:00:00', '2024-04-23T00:00:00','2024-04-24T00:00:00', '2024-04-25T00:00:00', '2024-04-26T00:00:00','2024-04-27T00:00:00', '2024-04-28T00:00:00', '2024-04-29T00:00:00','2024-04-30T00:00:00', '2024-05-01T00:00:00', '2024-05-02T00:00:00','2024-05-03T00:00:00', '2024-05-04T00:00:00', '2024-05-05T00:00:00','2024-05-06T00:00:00', '2024-05-07T00:00:00', '2024-05-08T00:00:00','2024-05-09T00:00:00', '2024-05-10T00:00:00', '2024-05-11T00:00:00','2024-05-12T00:00:00', '2024-05-13T00:00:00', '2024-05-14T00:00:00','2024-05-15T00:00:00', '2024-05-16T00:00:00', '2024-05-17T00:00:00','2024-05-18T00:00:00', '2024-05-19T00:00:00', '2024-05-20T00:00:00','2024-05-21T00:00:00', '2024-05-22T00:00:00', '2024-05-23T00:00:00','2024-05-24T00:00:00', '2024-05-25T00:00:00', '2024-05-26T00:00:00','2024-05-27T00:00:00', '2024-05-28T00:00:00', '2024-05-29T00:00:00','2024-05-30T00:00:00', '2024-05-31T00:00:00', '2024-06-01T00:00:00','2024-06-02T00:00:00', '2024-06-03T00:00:00', '2024-06-04T00:00:00','2024-06-05T00:00:00', '2024-06-06T00:00:00', '2024-06-07T00:00:00','2024-06-08T00:00:00', '2024-06-09T00:00:00', '2024-06-10T00:00:00','2024-06-11T00:00:00'], dtype='datetime64[s]')
 
-
 day_of_week
-
 
 (day_of_week)
 
-
 \<U3
-
 
 'Thu' 'Fri' 'Sat' ... 'Tue' 'Wed'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'], dtype='<U3')
 
-
 Data variables: (19)
-
 
 b
 
-
 (chain, draw, covariate, series)
 
-
 float32
-
 
 0.7183 0.5221 ... -0.1391 -0.05885
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[ 0.71834373,  0.5220581 ,  0.57598037, ..., -0.10950092,-0.11408988, -0.24224867],[-0.28660682, -0.43024766, -0.41841942, ..., -1.0898993 ,-0.8721026 ,  0.20773791],[ 0.3704557 ,  0.40348494,  0.372277  , ...,  0.28202045,0.3460965 ,  1.1572013 ],[-0.06084475, -0.14725134, -0.16407746, ...,  0.8052638 ,-0.18367569, -0.20366566]],[[ 0.58529425,  0.09320539,  0.25068524, ..., -0.8621409 ,-0.28071767, -1.0596714 ],[ 0.281895  ,  0.31315163, -0.22949602, ...,  0.2633355 ,0.871447  ,  0.0952707 ],[ 0.41637677,  0.46973428,  0.4152726 , ...,  0.168068  ,0.33247313,  1.0032284 ],[-0.09623577, -0.13265826, -0.14278714, ...,  0.72134566,-0.07299308, -0.17404772]],[[-0.05494183,  0.07589231,  0.3792186 , ...,  0.07025582,0.32738358,  0.9057722 ],...-0.04932997, -0.19172683]],[[ 0.13309649, -0.16090962,  0.05207879, ...,  0.439032  ,-0.18920544, -0.49846965],[ 0.41645372,  0.6530485 ,  0.23218252, ..., -0.5598874 ,-0.64296275, -0.18777405],[ 0.40539864,  0.44787434,  0.3302611 , ...,  0.1795408 ,0.45438862,  1.1004997 ],[-0.16643998, -0.19967005, -0.16073443, ...,  0.7191241 ,-0.10344332, -0.18378042]],[[-0.4577284 , -0.12530173, -0.12918459, ...,  0.02632499,0.38082504,  0.43376544],[-0.3708634 , -0.31469095, -0.13617602, ...,  1.2557136 ,-0.1701686 ,  0.18217508],[ 0.3773862 ,  0.45115864,  0.40098873, ...,  0.28612423,0.39377725,  0.7990252 ],[-0.10660256, -0.08263528, -0.11569706, ...,  0.7461179 ,-0.1391322 , -0.05885294]]]],shape=(1, 1000, 4, 1000), dtype=float32)
 
-
 b_avail
-
 
 (chain, draw, series)
 
-
 float32
-
 
 0.9061 0.8295 0.439 ... 1.16 11.12
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[ 0.90607923,  0.8295498 ,  0.4390023 , ...,  1.2439647 ,0.8290561 , 18.818155  ],[ 1.2925425 ,  0.5858053 ,  1.0245402 , ...,  0.9955714 ,1.2946299 ,  9.470085  ],[ 0.83380365,  0.75044274,  0.8773499 , ...,  1.1906185 ,1.3652046 , 12.174866  ],...,[ 1.4282379 ,  0.93575263,  1.5274228 , ...,  1.3244642 ,1.4058273 ,  8.919408  ],[ 1.3142728 ,  0.97683173,  1.2364101 , ...,  1.2573855 ,1.0974238 ,  9.721437  ],[ 0.8627487 ,  0.7199953 ,  0.65856874, ...,  1.2327541 ,1.1595426 , 11.122524  ]]], shape=(1, 1000, 1000), dtype=float32)
 
-
 b_decentered
-
 
 (chain, draw, covariate, series)
 
-
 float32
-
 
 0.2872 -0.07781 ... -0.3383 -0.1678
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[ 2.87173003e-01, -7.78111070e-02,  2.24547517e-02, ...,-7.82545924e-01,  3.83551776e-01,  1.05503492e-01],[ 6.36111021e-01,  1.03387468e-01,  1.47255167e-01, ...,-2.41961479e-01, -1.51525187e+00,  4.56914902e-01],[ 5.82726672e-02,  3.85159731e-01,  7.62975663e-02, ...,2.45698571e-01,  1.26787573e-01,  1.81183159e-01],[ 6.45359635e-01, -1.52973115e-01, -3.08434010e-01, ...,3.66978943e-01, -2.04772502e-01, -3.00757408e-01]],[[ 2.42907941e-01, -6.53711379e-01, -3.66772354e-01, ...,-7.57868707e-01, -7.98854709e-01, -9.20701504e-01],[ 4.26991731e-01,  5.03737569e-01, -8.28650296e-01, ...,8.44187587e-02,  5.16687751e-01,  2.68065214e-01],[-1.01110011e-01,  8.83092940e-01, -1.21477395e-01, ...,-7.06039295e-02,  1.02830911e-02,  2.27335051e-01],[ 2.12534979e-01, -1.46451622e-01, -2.46283621e-01, ...,1.93319216e-01,  5.87385297e-02, -3.92655760e-01]],[[-3.49563867e-01, -7.44624436e-02,  5.63333571e-01, ...,-9.42863226e-01, -1.59346545e-03,  7.81846762e-01],...3.66047531e-01,  1.25646383e-01, -1.46872595e-01]],[[ 8.99567604e-01, -8.20113063e-01,  4.25684363e-01, ...,1.01760998e-02,  4.84857142e-01, -3.27517241e-01],[ 2.34590039e-01,  7.08810210e-01, -1.34755030e-01, ...,3.73438038e-02, -4.96654630e-01, -6.20402396e-01],[ 1.71266392e-01,  5.90340018e-01, -5.70054948e-01, ...,-2.64999777e-01,  4.97911245e-01,  7.39526629e-01],[-9.68156904e-02, -3.46625656e-01, -5.39236553e-02, ...,3.88917863e-01, -1.31133586e-01, -7.01445401e-01]],[[-7.96402335e-01,  3.81865680e-01,  3.68103087e-01, ...,-6.37707174e-01, -4.56942976e-01,  5.07184029e-01],[-5.39748728e-01, -2.81530917e-01,  5.39080143e-01, ...,2.80531406e-01, -2.05752149e-01,  2.35395253e-01],[-1.86133593e-01,  3.94429147e-01, -3.90056754e-04, ...,1.46213979e-01,  1.71516880e-01,  3.08755904e-01],[ 1.21644624e-01,  3.79650354e-01,  2.37430818e-02, ...,2.20060125e-01, -3.38256687e-01, -1.67784050e-01]]]],shape=(1, 1000, 4, 1000), dtype=float32)
 
-
 b_loc_store
-
 
 (chain, draw, covariate, store)
 
-
 float32
-
 
 0.6634 0.6169 ... 0.4799 0.5136
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[ 0.66343766,  0.61693645, -0.06777036, ...,  0.24090117,0.5158277 , -0.03503984],[-0.4953873 ,  0.08388101, -0.16834733, ..., -0.70010644,-0.7867056 , -0.6633706 ],[ 0.375142  ,  0.38232407,  0.45975894, ...,  0.08939394,0.3236255 ,  0.07644346],[-0.1347635 , -0.05726661, -0.1468461 , ...,  0.30759007,0.44069138,  0.6121127 ]],[[ 0.53475285,  0.69193417,  0.24098022, ..., -0.29567444,-0.20738935,  0.16145243],[ 0.12200642,  0.12122805, -0.19147082, ...,  0.49909022,-0.4176646 , -0.12871289],[ 0.42840877,  0.41377237,  0.52964455, ...,  0.15172419,0.36883867,  0.15153562],[-0.12126951, -0.07619069, -0.19315447, ...,  0.32955208,0.45088553,  0.5086556 ]],[[ 0.12850079,  0.70968443,  0.42092797, ..., -1.2165122 ,-0.3483736 ,  0.9254668 ],...0.39619595,  0.6577346 ]],[[-0.02174087,  0.7229278 , -0.15321817, ..., -0.46463162,-1.0605825 ,  0.68468416],[ 0.34811723,  0.12620924, -0.16158901, ...,  0.25465578,-1.1232878 , -0.07167432],[ 0.39939138,  0.41669837,  0.48714602, ...,  0.11373381,0.35538274,  0.12809905],[-0.15951152, -0.07427006, -0.18160212, ...,  0.2913368 ,0.4300232 ,  0.5738087 ]],[[-0.25306267,  0.9456742 , -0.00349862, ..., -0.62959903,-0.2024258 , -0.098244  ],[-0.26991525,  0.12351927, -0.08090466, ...,  0.29381067,0.08544617, -0.5151066 ],[ 0.4158592 ,  0.33515444,  0.47399887, ...,  0.10098574,0.24610323,  0.1440977 ],[-0.12105665, -0.10930134, -0.18512651, ...,  0.32422927,0.47986194,  0.513584  ]]]],shape=(1, 1000, 4, 525), dtype=float32)
 
-
 b_scale_store
-
 
 (chain, draw, covariate, store)
 
-
 float32
-
 
 0.423 0.1396 ... 0.1178 0.07285
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[0.42304745, 0.13955262, 0.16155806, ..., 0.65509164,0.16059199, 0.12655844],[0.162384  , 0.09552287, 0.1403777 , ..., 0.10241273,0.07137634, 0.3429134 ],[0.04162381, 0.26114222, 0.34638178, ..., 0.04502593,0.03886238, 0.16847727],[0.04578863, 0.02978355, 0.04536707, ..., 0.11769862,0.17123348, 0.06802455]],[[0.4335906 , 0.22840896, 0.06642501, ..., 0.12547252,0.13275412, 0.22317304],[0.286182  , 0.14006774, 0.15636554, ..., 0.32379112,0.18927151, 0.20385465],[0.01725207, 0.21060361, 0.47097147, ..., 0.04963074,0.05020684, 0.06287127],[0.0412991 , 0.00584011, 0.00533977, ..., 0.07292828,0.13651116, 0.02558491]],[[0.35551074, 0.21033034, 0.09092309, ..., 0.08433606,0.19185735, 0.27723262],...0.09945164, 0.13111377]],[[0.08589578, 0.08195288, 0.3284263 , ..., 0.09084792,0.21713948, 0.29016137],[0.38049164, 0.03756475, 0.22233722, ..., 0.43250984,0.1709197 , 0.30126217],[0.04153638, 0.33327356, 0.38753575, ..., 0.02447801,0.19477297, 0.02201162],[0.06060555, 0.03272934, 0.01911637, ..., 0.02290515,0.03555241, 0.37490824]],[[0.17228296, 0.0998992 , 0.12847762, ..., 0.11639658,0.25209224, 0.41535133],[0.12003685, 0.08380219, 0.10110068, ..., 0.19406438,0.19714911, 0.0985783 ],[0.05686026, 0.17112646, 0.3948463 , ..., 0.27643234,0.08589692, 0.13605082],[0.03678916, 0.01753561, 0.01394081, ..., 0.02271863,0.11784601, 0.07285409]]]],shape=(1, 1000, 4, 525), dtype=float32)
 
-
 centered_b
-
 
 (chain, draw)
 
-
 float32
-
 
 0.279 0.282 ... 0.2804 0.2805
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[0.27896765, 0.2820333 , 0.28136772, 0.28714398, 0.2811489 ,0.27163142, 0.28882164, 0.27942464, 0.28302014, 0.28575146,0.28379714, 0.28096867, 0.27879462, 0.284572  , 0.2780842 ,0.28128746, 0.27986962, 0.28248015, 0.28544444, 0.27921376,0.28386506, 0.28168783, 0.28048572, 0.28317878, 0.27824667,0.2750842 , 0.2783542 , 0.28005642, 0.2859104 , 0.28116506,0.28127304, 0.28231615, 0.28163335, 0.277066  , 0.2808567 ,0.28428194, 0.2788509 , 0.27693033, 0.28295437, 0.28042126,0.27918324, 0.27180263, 0.28295892, 0.28387755, 0.28678453,0.28484243, 0.27797595, 0.2868966 , 0.28657773, 0.28076077,0.28180945, 0.2782166 , 0.28080097, 0.27907446, 0.27983245,0.28531167, 0.28249484, 0.27670527, 0.27973187, 0.2833781 ,0.2804724 , 0.2769652 , 0.28527874, 0.28170046, 0.2758026 ,0.28342044, 0.28327754, 0.2798657 , 0.27897614, 0.27686635,0.28211764, 0.28019553, 0.2813182 , 0.2846766 , 0.28192395,0.28478923, 0.28154945, 0.28140217, 0.28246352, 0.27730998,0.27707726, 0.2772234 , 0.28575912, 0.2763568 , 0.28105944,0.28231645, 0.28263927, 0.2815692 , 0.27371544, 0.28344142,0.2783759 , 0.28166687, 0.28154403, 0.28718686, 0.28191525,0.27613983, 0.28098467, 0.27946264, 0.288439  , 0.28193602,...0.28111494, 0.2838165 , 0.2776799 , 0.2804202 , 0.27664593,0.28808096, 0.28128466, 0.28389767, 0.28843388, 0.27625376,0.2871041 , 0.28398663, 0.28513396, 0.28144902, 0.2788746 ,0.27983034, 0.28569895, 0.28007331, 0.28335333, 0.29069555,0.28251803, 0.275921  , 0.27894762, 0.28099883, 0.28223908,0.27303708, 0.28166938, 0.28524867, 0.2853853 , 0.2828731 ,0.28185648, 0.2811552 , 0.2874055 , 0.28192958, 0.28435966,0.28131333, 0.27995738, 0.28032076, 0.27891666, 0.28032207,0.27796194, 0.2792585 , 0.28301919, 0.27538317, 0.28095242,0.27960604, 0.28212088, 0.2773875 , 0.27664936, 0.27704555,0.27793708, 0.2866676 , 0.2782401 , 0.2814221 , 0.28237367,0.277751  , 0.27922127, 0.28106555, 0.27982348, 0.28328946,0.28421113, 0.2814542 , 0.28223205, 0.27920172, 0.27726752,0.27562714, 0.27981135, 0.2827768 , 0.28358376, 0.27951393,0.27975503, 0.28419358, 0.27770123, 0.28127086, 0.27924588,0.27972528, 0.28067836, 0.278488  , 0.2820535 , 0.27618372,0.28588992, 0.28615806, 0.27644515, 0.2759846 , 0.27919862,0.27827165, 0.2850651 , 0.284749  , 0.28324464, 0.2780311 ,0.28552097, 0.28384846, 0.27751938, 0.28042105, 0.2804678 ]],dtype=float32)
 
-
 centered_drift
-
 
 (chain, draw)
 
-
 float32
-
 
 0.1012 0.1006 ... 0.0997 0.1002
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[0.10117727, 0.10063713, 0.10101033, 0.09988815, 0.09963613,0.10035983, 0.09962757, 0.10059636, 0.10105673, 0.1000789 ,0.10090806, 0.09976389, 0.10099349, 0.10143734, 0.10024742,0.10064636, 0.10105955, 0.10138908, 0.09935081, 0.10076424,0.10062627, 0.10079288, 0.10043752, 0.09987114, 0.09994759,0.10067119, 0.10103621, 0.10035501, 0.10071456, 0.10055723,0.09996929, 0.1001318 , 0.10019208, 0.10068263, 0.10122537,0.10148511, 0.10067292, 0.10047068, 0.10048566, 0.10017262,0.10044065, 0.10068762, 0.10071433, 0.10027464, 0.10063478,0.10058855, 0.10004045, 0.10150596, 0.10155568, 0.10000338,0.09960764, 0.10086156, 0.10038188, 0.10091816, 0.10094871,0.10041831, 0.10168336, 0.10064991, 0.10066152, 0.09999499,0.10061336, 0.10065205, 0.10079449, 0.10056101, 0.09973659,0.10035113, 0.10040484, 0.1008214 , 0.10118711, 0.10101592,0.10036257, 0.09996745, 0.10081999, 0.10132273, 0.10000783,0.10084303, 0.10066816, 0.10032257, 0.10036455, 0.10049731,0.09988819, 0.10071284, 0.10043566, 0.10178203, 0.10089467,0.10051521, 0.10009573, 0.0999237 , 0.10147974, 0.1007069 ,0.10094992, 0.10117878, 0.10030087, 0.10081895, 0.10047235,0.10099561, 0.09963784, 0.10124747, 0.10072394, 0.10110807,...0.10043146, 0.1006071 , 0.10135058, 0.10043639, 0.10019997,0.1009681 , 0.10067229, 0.10042422, 0.10117733, 0.10129604,0.10031348, 0.1013241 , 0.10117891, 0.10120836, 0.10020829,0.10089629, 0.10097459, 0.09943818, 0.09982558, 0.10099901,0.10056215, 0.10076649, 0.09976218, 0.10056885, 0.10096566,0.10142947, 0.10024108, 0.10156419, 0.10065565, 0.10082076,0.10058449, 0.10024557, 0.10127451, 0.10026157, 0.10093606,0.10104537, 0.10091768, 0.10124811, 0.10147811, 0.10084102,0.10127177, 0.09978744, 0.10054565, 0.10040241, 0.10027413,0.10075846, 0.1008346 , 0.10076609, 0.10133541, 0.10039164,0.10122287, 0.10075255, 0.1000668 , 0.10025196, 0.10100689,0.09950016, 0.1004433 , 0.10049495, 0.10124587, 0.10026387,0.10096652, 0.10022247, 0.10094438, 0.09972245, 0.10010861,0.10147092, 0.09969518, 0.1003383 , 0.09980179, 0.09966373,0.10037902, 0.10055999, 0.10011213, 0.10000967, 0.10075273,0.10019233, 0.10193951, 0.10109137, 0.09919295, 0.10127155,0.09967896, 0.10054983, 0.10028228, 0.10004208, 0.10156751,0.10060682, 0.1008167 , 0.10081523, 0.10044194, 0.10056496,0.10133142, 0.10029241, 0.10004114, 0.09970047, 0.10017641]],dtype=float32)
 
-
 drift
-
 
 (chain, draw, time, series)
 
-
 float32
-
 
 -0.002985 0.01072 ... 0.007784
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[-2.98453658e-03,  1.07197408e-02, -1.00880768e-02, ...,1.16754659e-02, -1.82326080e-03,  1.18516441e-02],[-5.34413848e-03,  2.55829212e-03,  2.13366691e-02, ...,-1.47428666e-03,  1.92795473e-03,  4.43835557e-02],[-5.19011728e-03,  5.34082577e-03, -6.05896494e-05, ...,9.24146362e-03, -1.10151526e-03,  2.65969038e-02],...,[-7.12744659e-03, -2.52354587e-03,  6.95315003e-03, ...,-1.81192812e-02, -1.80662621e-03,  2.24016272e-02],[ 5.44686452e-04, -8.48154817e-03, -2.90423702e-03, ...,-5.65724308e-03, -3.56680038e-03,  3.97514068e-02],[-5.32461796e-03,  4.87960875e-03, -1.55994678e-02, ...,7.29289884e-03, -3.93646862e-03,  4.88681793e-02]],[[-3.35338246e-03, -6.39075704e-04, -1.33154995e-03, ...,2.83864816e-03, -2.38075550e-03, -8.01277114e-04],[-7.98150059e-03, -6.36599492e-04, -9.77581646e-03, ...,-5.64204575e-03, -5.77809568e-03, -9.82625526e-04],[ 4.06948524e-03, -6.07740367e-04,  5.36739873e-03, ...,1.27415115e-03,  5.92890847e-03,  3.43945436e-03],...-2.56374944e-03, -3.34148924e-03, -3.94380838e-03],[-4.55655484e-03,  1.80986582e-03,  5.23089757e-03, ...,7.75283342e-03,  7.57489726e-03, -1.07626412e-02],[-6.88174879e-03,  4.09594458e-03,  4.17887839e-03, ...,2.44565457e-02,  5.74050145e-03,  1.14035811e-02]],[[ 1.25757791e-02,  2.68153450e-03, -9.09258891e-03, ...,-3.59523995e-03, -7.98597094e-03,  3.24412878e-03],[-1.04192076e-02, -1.94557162e-03, -2.02824036e-03, ...,3.72112845e-03, -4.13444312e-03,  1.02776987e-02],[-1.55329925e-03,  2.29012058e-03, -2.37894384e-03, ...,-6.24332868e-04, -1.44163414e-03,  6.04683766e-03],...,[-1.89451699e-03,  4.31992766e-03, -3.57541093e-03, ...,1.58673967e-03, -3.96804838e-03,  1.52575946e-03],[ 1.38288494e-02, -9.12377345e-06,  2.61631771e-03, ...,5.62314736e-03, -2.01786193e-03,  1.07519384e-02],[-6.02122908e-03,  8.68087460e-04,  7.51613360e-03, ...,3.88994999e-03,  4.78248717e-03,  7.78390979e-03]]]],shape=(1, 1000, 76, 1000), dtype=float32)
 
-
 drift_decentered
-
 
 (chain, draw, time, series)
 
-
 float32
-
 
 -0.3287 0.8143 ... 0.5983 0.3261
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[-0.32874167,  0.8142944 , -0.59268385, ...,  0.550921  ,-0.28938138,  0.28118688],[-0.58864784,  0.19433333,  1.2535491 , ..., -0.069566  ,0.30599803,  1.0530246 ],[-0.57168263,  0.40570053, -0.0035597 , ...,  0.4360697 ,-0.17482853,  0.6310264 ],...,[-0.7850762 , -0.19169393,  0.408504  , ..., -0.85498023,-0.2867412 ,  0.5314911 ],[ 0.0599963 , -0.6442765 , -0.17062663, ..., -0.26694387,-0.5661097 ,  0.9431243 ],[-0.58649766,  0.37066552, -0.9164832 , ...,  0.3441243 ,-0.6247821 ,  1.1594249 ]],[[-0.24952   , -0.22105698, -0.15025268, ...,  0.23371083,-0.32903877, -0.05974253],[-0.59389114, -0.22020046, -1.1031075 , ..., -0.4645194 ,-0.79857737, -0.0732637 ],[ 0.3028041 , -0.21021806,  0.60565966, ...,  0.10490307,0.8194208 ,  0.25644273],...-0.28577772, -0.263203  ],[-0.47318822,  0.3690937 ,  0.66818804, ...,  0.25165978,0.64783597, -0.71828014],[-0.7146545 ,  0.83530354,  0.5338045 , ...,  0.7938683 ,0.490951  ,  0.76105535]],[[ 0.67651   ,  0.51902366, -0.55171275, ..., -0.55592287,-0.99906904,  0.1359301 ],[-0.5604979 , -0.37657458, -0.12306792, ...,  0.57538867,-0.51723135,  0.4306391 ],[-0.08355923,  0.44326365, -0.14434762, ..., -0.09653901,-0.18035278,  0.25336456],...,[-0.10191493,  0.8361424 , -0.21694589, ...,  0.24535355,-0.4964148 ,  0.06392984],[ 0.7439185 , -0.00176595,  0.1587508 , ...,  0.86949307,-0.25244063,  0.4505099 ],[-0.32391006,  0.16802242,  0.45605785, ...,  0.6014931 ,0.59830356,  0.32614848]]]],shape=(1, 1000, 76, 1000), dtype=float32)
 
-
 drift_scale
-
 
 (chain, draw, series)
 
-
 float32
-
 
 0.005348 0.008086 ... 0.01575
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[0.00534766, 0.00808557, 0.01076102, ..., 0.01373313,0.00356174, 0.02951076],[0.00829748, 0.00150295, 0.00522237, ..., 0.00741454,0.00416817, 0.00827884],[0.01451711, 0.00998908, 0.0064547 , ..., 0.00824639,0.00728659, 0.01330221],...,[0.00486171, 0.00838855, 0.0055886 , ..., 0.01002519,0.00516254, 0.01248135],[0.00575843, 0.00272116, 0.00457531, ..., 0.0209545 ,0.00714413, 0.00941003],[0.01192832, 0.00287481, 0.01043451, ..., 0.00368963,0.00466923, 0.01574645]]], shape=(1, 1000, 1000), dtype=float32)
 
-
 floor
-
 
 (chain, draw, series)
 
-
 float32
-
 
 0.04989 0.09414 ... 0.08244 0.02613
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[0.04988556, 0.09413764, 0.02455634, ..., 0.04724197,0.02655439, 0.18520957],[0.03545798, 0.03020883, 0.04754415, ..., 0.0729906 ,0.05502053, 0.11241648],[0.06463286, 0.1230116 , 0.01205828, ..., 0.05612477,0.03986603, 0.03881822],...,[0.05745395, 0.02312014, 0.03313136, ..., 0.0440777 ,0.04021135, 0.16711664],[0.0374502 , 0.11596511, 0.01321354, ..., 0.06444888,0.05796526, 0.07773839],[0.09637935, 0.03739893, 0.00947397, ..., 0.05050316,0.08244056, 0.0261318 ]]], shape=(1, 1000, 1000), dtype=float32)
 
-
 init_level
-
 
 (chain, draw, series)
 
-
 float32
-
 
 1.032 1.005 1.052 ... 0.8358 0.4375
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[1.0315963 , 1.0052552 , 1.0516688 , ..., 0.683368  ,0.84971654, 0.40748724],[0.9902873 , 0.99090177, 1.0460571 , ..., 0.65065753,0.82219017, 0.50204694],[1.0577967 , 1.0594106 , 0.98943436, ..., 0.6330896 ,0.8472044 , 0.60907024],...,[1.019714  , 1.0597945 , 0.95569754, ..., 0.6584046 ,0.8336101 , 0.41574097],[1.0230339 , 0.99316597, 1.0469545 , ..., 0.6934403 ,0.8568467 , 0.48096794],[1.0205455 , 1.0325539 , 1.0346143 , ..., 0.6826569 ,0.8357784 , 0.43751326]]], shape=(1, 1000, 1000), dtype=float32)
 
-
 noise_loading
-
 
 (chain, draw, series)
 
-
 float32
-
 
 0.06268 0.03881 ... 0.04764 0.1188
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[0.06267647, 0.03881234, 0.0415042 , ..., 0.03326485,0.03221688, 0.18787204],[0.05026092, 0.0340413 , 0.07860138, ..., 0.04375925,0.06976932, 0.13458851],[0.04055644, 0.04529017, 0.03762086, ..., 0.04113409,0.03227084, 0.15990101],...,[0.03143152, 0.05067219, 0.0386643 , ..., 0.03799616,0.05646433, 0.15297641],[0.05635392, 0.03871441, 0.0415537 , ..., 0.04929015,0.02451839, 0.11615482],[0.01842489, 0.02202791, 0.02911987, ..., 0.02993385,0.04763695, 0.11875554]]], shape=(1, 1000, 1000), dtype=float32)
 
-
 phi_trend
-
 
 (chain, draw, series)
 
-
 float32
-
 
 0.4502 0.3519 ... 0.5672 0.4466
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[0.45024353, 0.3518548 , 0.25644842, ..., 0.26350147,0.33031818, 0.37286136],[0.52007675, 0.30657065, 0.46977085, ..., 0.21028258,0.35057318, 0.3510184 ],[0.52051735, 0.35749125, 0.41268763, ..., 0.23832335,0.39998543, 0.4761791 ],...,[0.46973833, 0.33409807, 0.22066592, ..., 0.33959785,0.32999676, 0.34757406],[0.4163886 , 0.35643154, 0.39415872, ..., 0.37190786,0.43205696, 0.38369146],[0.37195137, 0.33825248, 0.2529953 , ..., 0.26519775,0.5671716 , 0.446593  ]]], shape=(1, 1000, 1000), dtype=float32)
 
-
 seasonal
-
 
 (chain, draw, series, day_of_week)
 
-
 float32
-
 
 0.009669 -0.05778 ... -0.07097
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[ 0.0096693 , -0.05778065,  0.01265628, ..., -0.01108062,-0.03090854,  0.06136181],[-0.03477121, -0.01897597,  0.11683021, ..., -0.0175207 ,-0.01742769, -0.00847933],[ 0.00236644,  0.02875946,  0.01487165, ...,  0.0294683 ,-0.06452661, -0.05218248],...,[ 0.01059691,  0.0012698 ,  0.00192449, ..., -0.07499222,0.02855649, -0.01410497],[-0.0305584 , -0.06145991,  0.06016925, ...,  0.03288057,-0.04544658, -0.01125214],[-0.04452953, -0.02143587,  0.00651977, ...,  0.08872872,-0.06271437,  0.02446104]],[[ 0.00308242, -0.02812478,  0.04653259, ...,  0.01215717,-0.02854483, -0.0619942 ],[-0.0733622 , -0.00517656,  0.01205607, ...,  0.03863325,0.07845502, -0.08406649],[ 0.00364937, -0.00814708,  0.02801563, ...,  0.04844074,-0.01690595, -0.01461866],...0.00237091,  0.02850491],[-0.05215184, -0.0067093 ,  0.05190019, ...,  0.00731573,-0.00615264, -0.0600346 ],[ 0.00054406, -0.00026003, -0.02384117, ...,  0.05631984,-0.03132689, -0.05138114]],[[-0.01614504, -0.09687071, -0.00327722, ..., -0.02454101,0.03948047,  0.04970521],[-0.07128408, -0.01039238, -0.00234181, ...,  0.02626129,0.02297864,  0.01436461],[-0.06424186, -0.05339376,  0.00156957, ...,  0.08305449,0.0187308 , -0.01248353],...,[ 0.0428602 , -0.1166902 , -0.05017807, ..., -0.0395345 ,-0.011242  ,  0.0981053 ],[-0.01841169,  0.06029507,  0.00181304, ..., -0.01259808,-0.01219263, -0.02638891],[ 0.01445848,  0.03810788,  0.00277697, ..., -0.05722164,0.05050753, -0.07097267]]]],shape=(1, 1000, 1000, 7), dtype=float32)
 
-
 seasonal_scale
-
 
 (chain, draw)
 
-
 float32
-
 
 0.04305 0.04319 ... 0.04277 0.04307
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[0.04305219, 0.04318641, 0.0428737 , 0.04348737, 0.04270254,0.04321311, 0.04299338, 0.04202618, 0.04364494, 0.04354823,0.04318561, 0.04323437, 0.04291795, 0.04307746, 0.04340816,0.04343322, 0.04297049, 0.04274201, 0.04232151, 0.04286497,0.04282286, 0.04332481, 0.04265428, 0.04323925, 0.04322093,0.04313274, 0.0434156 , 0.04265006, 0.04365296, 0.0427746 ,0.0429803 , 0.04310118, 0.04312083, 0.04306476, 0.04329107,0.04286442, 0.04289417, 0.0433045 , 0.04320033, 0.04326185,0.043144  , 0.04337132, 0.04337085, 0.04283768, 0.04307304,0.04257949, 0.04355583, 0.04272036, 0.04294819, 0.04286141,0.04308476, 0.04313866, 0.04280255, 0.0430354 , 0.04271272,0.04252154, 0.04356899, 0.04331188, 0.0426539 , 0.04308759,0.04346333, 0.04319433, 0.04337198, 0.04320335, 0.0428466 ,0.04317687, 0.04238852, 0.04250211, 0.04313557, 0.04292023,0.04320445, 0.04295333, 0.04293057, 0.04306575, 0.0439963 ,0.04256504, 0.04340777, 0.04385503, 0.04276773, 0.04257639,0.04297279, 0.04247609, 0.04292073, 0.04264903, 0.0430582 ,0.04378399, 0.04253238, 0.04371931, 0.04277258, 0.04303711,0.0431927 , 0.04329604, 0.0435739 , 0.04302139, 0.04333281,0.0438231 , 0.04287014, 0.04287284, 0.04332453, 0.04248187,...0.04267465, 0.04319245, 0.04265967, 0.04295816, 0.04358983,0.04345   , 0.04327112, 0.04278819, 0.04305523, 0.04355268,0.04330383, 0.0428199 , 0.04302869, 0.04277364, 0.04289545,0.04231271, 0.04289465, 0.04329752, 0.04272787, 0.04356217,0.04238999, 0.04293985, 0.04219597, 0.0421265 , 0.04265122,0.04388956, 0.04291896, 0.04307697, 0.04285388, 0.04256693,0.04298248, 0.04233693, 0.04290305, 0.04355589, 0.04378431,0.04285505, 0.04324663, 0.04315875, 0.04364305, 0.04362756,0.04278999, 0.04330852, 0.04330043, 0.04354551, 0.04262668,0.04279639, 0.04357716, 0.04312481, 0.04325365, 0.04314446,0.04315659, 0.0426802 , 0.04312938, 0.04317703, 0.0430989 ,0.04303518, 0.04304195, 0.04401786, 0.04317546, 0.04313005,0.04301433, 0.04281107, 0.04301985, 0.04267989, 0.04284504,0.04273598, 0.04311159, 0.04335357, 0.04336248, 0.04294188,0.04315197, 0.04277708, 0.04293012, 0.04277663, 0.04251872,0.04314689, 0.04309883, 0.04292337, 0.04205391, 0.04326069,0.04297833, 0.04291985, 0.04254664, 0.04361849, 0.0423889 ,0.04289016, 0.04297873, 0.04258642, 0.04301615, 0.04231157,0.04313665, 0.04258056, 0.04270914, 0.04277284, 0.04307018]],dtype=float32)
 
-
 sigma
-
 
 (chain, draw, series)
 
-
 float32
-
 
 0.1733 0.1775 ... 0.1459 0.365
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[0.17331633, 0.17754981, 0.28588304, ..., 0.1234877 ,0.1315523 , 0.31246582],[0.22943617, 0.18588568, 0.21979226, ..., 0.12317152,0.13013569, 0.42261449],[0.18487784, 0.18132785, 0.28187928, ..., 0.1489472 ,0.14677489, 0.34598178],...,[0.17708683, 0.2004623 , 0.3159219 , ..., 0.11404968,0.15906753, 0.44363615],[0.20902315, 0.18071732, 0.24526514, ..., 0.1198062 ,0.1225173 , 0.43687838],[0.2510523 , 0.16524042, 0.21611512, ..., 0.14885195,0.14588435, 0.3650278 ]]], shape=(1, 1000, 1000), dtype=float32)
 
-
 slope
-
 
 (chain, draw, time, series)
 
-
 float32
-
 
 -0.0333 0.02117 ... 0.01067 -0.0388
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[-3.32962386e-02,  2.11742744e-02,  2.58160885e-02, ...,-9.15048365e-03,  1.04005057e-02, -3.61570679e-02],[-5.17329480e-03,  1.17070461e-02,  1.40882516e-02, ...,1.37484982e-03, -1.10842278e-02, -2.07597408e-02],[ 1.61540450e-03, -6.05788035e-03, -5.89835923e-03, ...,-3.21475230e-02, -1.34998979e-03, -3.85936610e-02],...,[-1.85818505e-02,  1.57728214e-02, -2.65973061e-02, ...,5.11599192e-03, -6.25021785e-05, -6.13992848e-02],[-9.02442727e-03,  1.03055565e-02, -1.67679992e-02, ...,2.57735495e-02,  6.52527669e-03, -4.46098819e-02],[ 5.90556972e-02,  9.43518057e-03, -3.81967276e-02, ...,-1.71826407e-02, -2.94222701e-02,  2.34022606e-02]],[[-1.11166639e-02,  1.70546509e-02,  2.91580544e-03, ...,-3.39097977e-02,  2.58990214e-03,  1.14269815e-02],[-9.76557378e-03, -4.59053414e-03,  2.19698120e-02, ...,-1.15612773e-02, -3.43031308e-04, -5.41803520e-03],[ 3.71786579e-02, -6.72534015e-03, -2.04165075e-02, ...,-7.46807829e-03, -3.29635805e-03, -4.14670929e-02],...-7.88369495e-03, -4.12683114e-02, -5.77043295e-02],[ 1.22880312e-02,  9.04924329e-03,  2.18255445e-02, ...,7.86944013e-03, -2.32897495e-04, -4.80945818e-02],[-9.19737387e-03, -1.48712099e-02, -1.79367196e-02, ...,-1.77281909e-03,  3.98305319e-02, -2.88301222e-02]],[[-2.04602424e-02,  1.49507076e-02, -1.81260984e-03, ...,-2.94172298e-02,  1.54699758e-02, -3.00209951e-02],[-1.45326089e-02,  5.55338850e-03,  2.00131256e-03, ...,1.61901191e-02,  2.21486874e-02,  4.97444570e-02],[ 2.89248140e-03, -7.33427890e-03, -1.11859292e-02, ...,-2.64152996e-02,  2.02031583e-02,  1.71470940e-02],...,[-2.14853939e-02, -2.21732464e-02,  6.39028288e-03, ...,-7.11128768e-03,  1.51394093e-02, -4.56601493e-02],[-2.08271407e-02,  1.63706616e-02,  1.91003121e-02, ...,-1.47991022e-02,  2.97467988e-02,  2.59042229e-03],[ 9.61610023e-03, -2.91938540e-02,  1.39601901e-02, ...,-9.37210571e-04,  1.06687602e-02, -3.87970693e-02]]]],shape=(1, 1000, 76, 1000), dtype=float32)
 
-
 tau_trend
-
 
 (chain, draw, series)
 
-
 float32
-
 
 0.02123 0.02131 ... 0.019 0.04093
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[0.02123097, 0.02131038, 0.01876643, ..., 0.01949014,0.0205556 , 0.04384252],[0.02434225, 0.01724175, 0.02237419, ..., 0.01735239,0.02353081, 0.0408706 ],[0.02655353, 0.01824137, 0.02433067, ..., 0.01695382,0.02252639, 0.04239178],...,[0.02156804, 0.01796951, 0.01845425, ..., 0.01755342,0.02048458, 0.04148028],[0.02099302, 0.01801455, 0.01997785, ..., 0.01901303,0.01698929, 0.0425413 ],[0.02217509, 0.01894775, 0.02336749, ..., 0.02005783,0.01899578, 0.04092949]]], shape=(1, 1000, 1000), dtype=float32)
 
-
 Attributes: (5)
-
 
 created_at :  
 2026-11-07T19:41:27.424479+00:00
@@ -3594,126 +2154,80 @@ Python
 sample_dims :  
 \['chain', 'draw'\]
 
-
 /posterior_predictive(10)
 
 Dimensions:
-
 
 - chain: 1
 - draw: 1000
 - time: 76
 - obs_dim: 1000
 
-
 Coordinates: (4)
-
 
 chain
 
-
 (chain)
 
-
 int64
-
 
 0
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([0])
 
-
 draw
-
 
 (draw)
 
-
 int64
-
 
 0 1 2 3 4 5 ... 995 996 997 998 999
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([  0,   1,   2, ..., 997, 998, 999], shape=(1000,))
 
-
 time
-
 
 (time)
 
-
 datetime64\[s\]
-
 
 2024-03-28 ... 2024-06-11
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['2024-03-28T00:00:00', '2024-03-29T00:00:00', '2024-03-30T00:00:00','2024-03-31T00:00:00', '2024-04-01T00:00:00', '2024-04-02T00:00:00','2024-04-03T00:00:00', '2024-04-04T00:00:00', '2024-04-05T00:00:00','2024-04-06T00:00:00', '2024-04-07T00:00:00', '2024-04-08T00:00:00','2024-04-09T00:00:00', '2024-04-10T00:00:00', '2024-04-11T00:00:00','2024-04-12T00:00:00', '2024-04-13T00:00:00', '2024-04-14T00:00:00','2024-04-15T00:00:00', '2024-04-16T00:00:00', '2024-04-17T00:00:00','2024-04-18T00:00:00', '2024-04-19T00:00:00', '2024-04-20T00:00:00','2024-04-21T00:00:00', '2024-04-22T00:00:00', '2024-04-23T00:00:00','2024-04-24T00:00:00', '2024-04-25T00:00:00', '2024-04-26T00:00:00','2024-04-27T00:00:00', '2024-04-28T00:00:00', '2024-04-29T00:00:00','2024-04-30T00:00:00', '2024-05-01T00:00:00', '2024-05-02T00:00:00','2024-05-03T00:00:00', '2024-05-04T00:00:00', '2024-05-05T00:00:00','2024-05-06T00:00:00', '2024-05-07T00:00:00', '2024-05-08T00:00:00','2024-05-09T00:00:00', '2024-05-10T00:00:00', '2024-05-11T00:00:00','2024-05-12T00:00:00', '2024-05-13T00:00:00', '2024-05-14T00:00:00','2024-05-15T00:00:00', '2024-05-16T00:00:00', '2024-05-17T00:00:00','2024-05-18T00:00:00', '2024-05-19T00:00:00', '2024-05-20T00:00:00','2024-05-21T00:00:00', '2024-05-22T00:00:00', '2024-05-23T00:00:00','2024-05-24T00:00:00', '2024-05-25T00:00:00', '2024-05-26T00:00:00','2024-05-27T00:00:00', '2024-05-28T00:00:00', '2024-05-29T00:00:00','2024-05-30T00:00:00', '2024-05-31T00:00:00', '2024-06-01T00:00:00','2024-06-02T00:00:00', '2024-06-03T00:00:00', '2024-06-04T00:00:00','2024-06-05T00:00:00', '2024-06-06T00:00:00', '2024-06-07T00:00:00','2024-06-08T00:00:00', '2024-06-09T00:00:00', '2024-06-10T00:00:00','2024-06-11T00:00:00'], dtype='datetime64[s]')
 
-
 obs_dim
-
 
 (obs_dim)
 
-
 \<U8
-
 
 '0::117' '0::691' ... '9::4'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['0::117', '0::691', '0::70', ..., '98::267', '99::589', '9::4'],shape=(1000,), dtype='<U8')
 
-
 Data variables: (1)
-
 
 obs
 
-
 (chain, draw, time, obs_dim)
-
 
 float32
 
-
 0.06866 0.8563 ... 1.377 0.6068
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[ 0.06865707,  0.85628855,  0.9034085 , ...,  0.36918852,0.6516966 ,  0.7528771 ],[ 0.9086646 ,  0.9109446 ,  1.394842  , ...,  0.24928169,0.64288336,  0.16800538],[ 1.6635078 ,  1.2614503 ,  1.6077211 , ...,  0.17847507,0.6093773 ,  1.7834976 ],...,[ 1.201245  ,  0.87349564,  1.2235355 , ...,  1.3595258 ,1.3566885 ,  2.0559971 ],[ 0.8215446 ,  0.8515653 ,  1.9608729 , ...,  1.7634014 ,1.6452765 ,  1.929777  ],[ 0.86058104,  0.938585  ,  1.4964871 , ...,  1.5783354 ,0.93787277,  1.4511261 ]],[[ 0.04560058,  0.9529962 ,  0.5848917 , ...,  0.2088608 ,0.4369905 ,  0.17537549],[ 1.3344649 ,  0.8543096 ,  0.74852824, ...,  0.08796123,0.42953715,  0.3608114 ],[ 1.6598704 ,  1.5403934 ,  1.027849  , ...,  0.22597991,0.99385536,  1.2304275 ],...1.5952221 ,  0.9208319 ],[ 1.3069013 ,  0.8059874 ,  0.94659233, ...,  1.44832   ,1.8530891 ,  2.2727678 ],[ 0.45156083,  0.22717814,  0.7232276 , ...,  1.1751523 ,1.256484  , -0.10584582]],[[ 0.07586826,  0.79923296,  0.96760815, ...,  0.24900109,0.89224327,  0.9242667 ],[ 0.64107037,  1.0393132 ,  0.59486187, ...,  0.20114973,0.8434874 ,  1.1463547 ],[ 1.034672  ,  1.1722393 ,  1.187351  , ...,  0.22209798,1.2061734 ,  1.2836113 ],...,[ 1.9626989 ,  0.54537356,  1.6579019 , ...,  1.6014011 ,1.2569416 ,  1.5523392 ],[ 0.32394332,  0.8351763 ,  1.2544223 , ...,  1.7011042 ,1.3943398 ,  1.5898428 ],[ 0.7385976 ,  0.6991625 ,  1.8153839 , ...,  1.2871975 ,1.3773917 ,  0.6067765 ]]]],shape=(1, 1000, 76, 1000), dtype=float32)
 
-
 Attributes: (5)
-
 
 created_at :  
 2026-11-07T19:41:28.904300+00:00
@@ -3730,84 +2244,54 @@ Python
 sample_dims :  
 \['chain', 'draw'\]
 
-
 /observed_data(8)
 
 Dimensions:
 
-
 - time: 76
 - obs_dim: 1000
 
-
 Coordinates: (2)
-
 
 time
 
-
 (time)
-
 
 datetime64\[s\]
 
-
 2024-03-28 ... 2024-06-11
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['2024-03-28T00:00:00', '2024-03-29T00:00:00', '2024-03-30T00:00:00','2024-03-31T00:00:00', '2024-04-01T00:00:00', '2024-04-02T00:00:00','2024-04-03T00:00:00', '2024-04-04T00:00:00', '2024-04-05T00:00:00','2024-04-06T00:00:00', '2024-04-07T00:00:00', '2024-04-08T00:00:00','2024-04-09T00:00:00', '2024-04-10T00:00:00', '2024-04-11T00:00:00','2024-04-12T00:00:00', '2024-04-13T00:00:00', '2024-04-14T00:00:00','2024-04-15T00:00:00', '2024-04-16T00:00:00', '2024-04-17T00:00:00','2024-04-18T00:00:00', '2024-04-19T00:00:00', '2024-04-20T00:00:00','2024-04-21T00:00:00', '2024-04-22T00:00:00', '2024-04-23T00:00:00','2024-04-24T00:00:00', '2024-04-25T00:00:00', '2024-04-26T00:00:00','2024-04-27T00:00:00', '2024-04-28T00:00:00', '2024-04-29T00:00:00','2024-04-30T00:00:00', '2024-05-01T00:00:00', '2024-05-02T00:00:00','2024-05-03T00:00:00', '2024-05-04T00:00:00', '2024-05-05T00:00:00','2024-05-06T00:00:00', '2024-05-07T00:00:00', '2024-05-08T00:00:00','2024-05-09T00:00:00', '2024-05-10T00:00:00', '2024-05-11T00:00:00','2024-05-12T00:00:00', '2024-05-13T00:00:00', '2024-05-14T00:00:00','2024-05-15T00:00:00', '2024-05-16T00:00:00', '2024-05-17T00:00:00','2024-05-18T00:00:00', '2024-05-19T00:00:00', '2024-05-20T00:00:00','2024-05-21T00:00:00', '2024-05-22T00:00:00', '2024-05-23T00:00:00','2024-05-24T00:00:00', '2024-05-25T00:00:00', '2024-05-26T00:00:00','2024-05-27T00:00:00', '2024-05-28T00:00:00', '2024-05-29T00:00:00','2024-05-30T00:00:00', '2024-05-31T00:00:00', '2024-06-01T00:00:00','2024-06-02T00:00:00', '2024-06-03T00:00:00', '2024-06-04T00:00:00','2024-06-05T00:00:00', '2024-06-06T00:00:00', '2024-06-07T00:00:00','2024-06-08T00:00:00', '2024-06-09T00:00:00', '2024-06-10T00:00:00','2024-06-11T00:00:00'], dtype='datetime64[s]')
 
-
 obs_dim
-
 
 (obs_dim)
 
-
 \<U8
-
 
 '0::117' '0::691' ... '9::4'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['0::117', '0::691', '0::70', ..., '98::267', '99::589', '9::4'],shape=(1000,), dtype='<U8')
 
-
 Data variables: (1)
-
 
 obs
 
-
 (time, obs_dim)
-
 
 float32
 
-
 0.06142 0.8523 ... 1.541 0.3627
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[0.06142242, 0.8522909 , 1.1933497 , ..., 0.20759356, 0.6039184 ,0.2863602 ],[1.0237069 , 1.1932073 , 0.6317734 , ..., 0.20759356, 0.6143307 ,0.45817634],[1.3512931 , 1.6071771 , 1.544335  , ..., 0.20759356, 0.95793945,1.2981663 ],...,[0.83943963, 0.38961872, 1.0529556 , ..., 1.6607485 , 1.541033  ,0.83998996],[0.8803879 , 1.290612  , 1.614532  , ..., 1.7299463 , 1.5826826 ,0.897262  ],[0.57327586, 1.0958027 , 1.3103448 , ..., 1.4462351 , 1.541033  ,0.36272293]], shape=(76, 1000), dtype=float32)
 
-
 Attributes: (5)
-
 
 created_at :  
 2026-11-07T19:41:28.904720+00:00
@@ -3824,105 +2308,67 @@ Python
 sample_dims :  
 \[\]
 
-
 /constant_data(9)
 
 Dimensions:
-
 
 - input: 5
 - time: 76
 - series: 1000
 
-
 Coordinates: (3)
-
 
 input
 
-
 (input)
-
 
 \<U18
 
-
 'availability' ... 'post_ramp'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['availability', 'discount_magnitude', 'activity_flag', 'holiday_flag','post_ramp'], dtype='<U18')
 
-
 time
-
 
 (time)
 
-
 datetime64\[s\]
-
 
 2024-03-28 ... 2024-06-11
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['2024-03-28T00:00:00', '2024-03-29T00:00:00', '2024-03-30T00:00:00','2024-03-31T00:00:00', '2024-04-01T00:00:00', '2024-04-02T00:00:00','2024-04-03T00:00:00', '2024-04-04T00:00:00', '2024-04-05T00:00:00','2024-04-06T00:00:00', '2024-04-07T00:00:00', '2024-04-08T00:00:00','2024-04-09T00:00:00', '2024-04-10T00:00:00', '2024-04-11T00:00:00','2024-04-12T00:00:00', '2024-04-13T00:00:00', '2024-04-14T00:00:00','2024-04-15T00:00:00', '2024-04-16T00:00:00', '2024-04-17T00:00:00','2024-04-18T00:00:00', '2024-04-19T00:00:00', '2024-04-20T00:00:00','2024-04-21T00:00:00', '2024-04-22T00:00:00', '2024-04-23T00:00:00','2024-04-24T00:00:00', '2024-04-25T00:00:00', '2024-04-26T00:00:00','2024-04-27T00:00:00', '2024-04-28T00:00:00', '2024-04-29T00:00:00','2024-04-30T00:00:00', '2024-05-01T00:00:00', '2024-05-02T00:00:00','2024-05-03T00:00:00', '2024-05-04T00:00:00', '2024-05-05T00:00:00','2024-05-06T00:00:00', '2024-05-07T00:00:00', '2024-05-08T00:00:00','2024-05-09T00:00:00', '2024-05-10T00:00:00', '2024-05-11T00:00:00','2024-05-12T00:00:00', '2024-05-13T00:00:00', '2024-05-14T00:00:00','2024-05-15T00:00:00', '2024-05-16T00:00:00', '2024-05-17T00:00:00','2024-05-18T00:00:00', '2024-05-19T00:00:00', '2024-05-20T00:00:00','2024-05-21T00:00:00', '2024-05-22T00:00:00', '2024-05-23T00:00:00','2024-05-24T00:00:00', '2024-05-25T00:00:00', '2024-05-26T00:00:00','2024-05-27T00:00:00', '2024-05-28T00:00:00', '2024-05-29T00:00:00','2024-05-30T00:00:00', '2024-05-31T00:00:00', '2024-06-01T00:00:00','2024-06-02T00:00:00', '2024-06-03T00:00:00', '2024-06-04T00:00:00','2024-06-05T00:00:00', '2024-06-06T00:00:00', '2024-06-07T00:00:00','2024-06-08T00:00:00', '2024-06-09T00:00:00', '2024-06-10T00:00:00','2024-06-11T00:00:00'], dtype='datetime64[s]')
 
-
 series
-
 
 (series)
 
-
 \<U8
-
 
 '0::117' '0::691' ... '9::4'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['0::117', '0::691', '0::70', ..., '98::267', '99::589', '9::4'],shape=(1000,), dtype='<U8')
 
-
 Data variables: (1)
-
 
 covariates
 
-
 (input, time, series)
-
 
 float32
 
-
 0.0 0.8421 0.9677 ... 1.0 1.0 1.0
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[0.        , 0.8421403 , 0.9677307 , ..., 0.30402568,0.72536546, 0.30627406],[0.9685388 , 0.9519042 , 0.9685388 , ..., 0.18424696,0.58969885, 0.40329787],[1.        , 0.9685388 , 1.        , ..., 0.0914353 ,0.56669945, 0.47482857],...,[0.94906104, 0.40329787, 1.        , ..., 0.7932324 ,0.8911261 , 1.        ],[0.85718024, 0.7174059 , 0.94957167, ..., 0.7932324 ,0.954318  , 1.        ],[0.79585564, 0.970851  , 1.        , ..., 0.85493183,0.9865872 , 0.798104  ]],[[0.        , 0.        , 0.        , ..., 0.        ,0.        , 0.118     ],[0.        , 0.        , 0.        , ..., 0.        ,0.        , 0.118     ],[0.        , 0.003     , 0.        , ..., 0.        ,0.        , 0.118     ],...[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[0.        , 0.        , 0.        , ..., 0.        ,0.        , 0.        ]],[[0.        , 0.        , 0.        , ..., 0.        ,0.        , 0.        ],[0.        , 0.        , 0.        , ..., 0.        ,0.        , 0.        ],[0.        , 0.        , 0.        , ..., 0.        ,0.        , 0.        ],...,[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ]]], shape=(5, 76, 1000), dtype=float32)
 
-
 Attributes: (5)
-
 
 created_at :  
 2026-11-07T19:41:28.905111+00:00
@@ -3939,126 +2385,80 @@ Python
 sample_dims :  
 \[\]
 
-
 /predictions(10)
 
 Dimensions:
-
 
 - chain: 1
 - draw: 1000
 - time: 14
 - obs_dim: 1000
 
-
 Coordinates: (4)
-
 
 chain
 
-
 (chain)
 
-
 int64
-
 
 0
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([0])
 
-
 draw
-
 
 (draw)
 
-
 int64
-
 
 0 1 2 3 4 5 ... 995 996 997 998 999
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([  0,   1,   2, ..., 997, 998, 999], shape=(1000,))
 
-
 time
-
 
 (time)
 
-
 datetime64\[s\]
-
 
 2024-06-12 ... 2024-06-25
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['2024-06-12T00:00:00', '2024-06-13T00:00:00', '2024-06-14T00:00:00','2024-06-15T00:00:00', '2024-06-16T00:00:00', '2024-06-17T00:00:00','2024-06-18T00:00:00', '2024-06-19T00:00:00', '2024-06-20T00:00:00','2024-06-21T00:00:00', '2024-06-22T00:00:00', '2024-06-23T00:00:00','2024-06-24T00:00:00', '2024-06-25T00:00:00'], dtype='datetime64[s]')
 
-
 obs_dim
-
 
 (obs_dim)
 
-
 \<U8
-
 
 '0::117' '0::691' ... '9::4'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['0::117', '0::691', '0::70', ..., '98::267', '99::589', '9::4'],shape=(1000,), dtype='<U8')
 
-
 Data variables: (1)
-
 
 obs
 
-
 (chain, draw, time, obs_dim)
-
 
 float32
 
-
 0.5716 0.3891 ... 1.774 2.633
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[[ 0.57155174,  0.3891459 ,  0.6988281 , ...,  1.237357  ,1.2113882 ,  0.896284  ],[ 0.8005728 ,  0.36595625,  0.32479128, ...,  1.6920846 ,1.1927862 ,  1.6036173 ],[ 0.9052657 ,  0.7641233 ,  0.9441278 , ...,  1.3331507 ,1.3811597 ,  1.2355217 ],...,[ 1.3139995 ,  0.4060806 ,  0.87714547, ...,  1.7026829 ,1.0829    ,  0.74779147],[ 1.1129043 ,  0.20477091,  1.1774913 , ...,  1.0831627 ,1.078435  ,  0.13634567],[ 0.6864605 ,  0.43619776,  0.7041385 , ...,  1.5538677 ,1.0034453 , -0.45531762]],[[ 0.46308982,  1.5043545 ,  0.94356   , ...,  1.430752  ,0.9716884 ,  1.2203565 ],[ 0.49550438,  1.242902  ,  0.90728146, ...,  1.3361586 ,0.8996147 ,  1.2622703 ],[ 0.3496927 ,  1.9176499 ,  1.0085818 , ...,  1.3317416 ,0.8318299 ,  0.7613694 ],...1.403153  ,  3.55589   ],[ 0.58915454,  1.2523984 ,  0.9603651 , ...,  1.5620166 ,1.1234336 , -0.3363468 ],[ 0.47148803,  0.9962735 ,  1.4666682 , ...,  1.6739304 ,0.91177744,  1.143076  ]],[[ 0.723592  ,  0.7044981 ,  1.3021483 , ...,  1.527732  ,1.2148695 , -0.30174583],[ 0.5983675 ,  0.4180674 ,  0.91199607, ...,  1.393968  ,0.99193126,  1.1861979 ],[ 0.65844154,  0.47711542,  1.3701155 , ...,  1.4123    ,1.4037724 ,  0.1461689 ],...,[ 1.6900508 ,  0.6595663 ,  0.8736336 , ...,  1.8504506 ,1.7130287 ,  1.9700692 ],[ 0.61325115,  0.3223797 ,  0.5372314 , ...,  1.3467162 ,1.3268882 ,  0.8069166 ],[ 0.9991144 ,  0.5438743 ,  1.388206  , ...,  1.9263086 ,1.7741721 ,  2.6330776 ]]]],shape=(1, 1000, 14, 1000), dtype=float32)
 
-
 Attributes: (5)
-
 
 created_at :  
 2026-11-07T19:41:30.036084+00:00
@@ -4075,105 +2475,67 @@ Python
 sample_dims :  
 \['chain', 'draw'\]
 
-
 /predictions_constant_data(9)
 
 Dimensions:
-
 
 - input: 5
 - time: 14
 - series: 1000
 
-
 Coordinates: (3)
-
 
 input
 
-
 (input)
-
 
 \<U18
 
-
 'availability' ... 'post_ramp'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['availability', 'discount_magnitude', 'activity_flag', 'holiday_flag','post_ramp'], dtype='<U18')
 
-
 time
-
 
 (time)
 
-
 datetime64\[s\]
-
 
 2024-06-12 ... 2024-06-25
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['2024-06-12T00:00:00', '2024-06-13T00:00:00', '2024-06-14T00:00:00','2024-06-15T00:00:00', '2024-06-16T00:00:00', '2024-06-17T00:00:00','2024-06-18T00:00:00', '2024-06-19T00:00:00', '2024-06-20T00:00:00','2024-06-21T00:00:00', '2024-06-22T00:00:00', '2024-06-23T00:00:00','2024-06-24T00:00:00', '2024-06-25T00:00:00'], dtype='datetime64[s]')
 
-
 series
-
 
 (series)
 
-
 \<U8
-
 
 '0::117' '0::691' ... '9::4'
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array(['0::117', '0::691', '0::70', ..., '98::267', '99::589', '9::4'],shape=(1000,), dtype='<U8')
 
-
 Data variables: (1)
-
 
 covariates
 
-
 (input, time, series)
-
 
 float32
 
-
 0.7831 1.0 0.633 ... 1.0 1.0 1.0
 
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWZpbGUtdGV4dDIiPjx1c2UgaHJlZj0iI2ljb24tZmlsZS10ZXh0MiIgLz48L3N2Zz4=" class="icon xr-icon-file-text2" />
-
-<img src="data:image/svg+xml;base64,PHN2ZyBjbGFzcz0iaWNvbiB4ci1pY29uLWRhdGFiYXNlIj48dXNlIGhyZWY9IiNpY29uLWRhdGFiYXNlIiAvPjwvc3ZnPg==" class="icon xr-icon-database" />
-
+&nbsp;
 
     array([[[0.7830641 , 1.        , 0.6330469 , ..., 0.8421403 ,0.8601887 , 0.98133034],[0.9787071 , 1.        , 0.9787071 , ..., 0.7932324 ,0.92897886, 1.        ],[0.912419  , 1.        , 0.94239163, ..., 0.7125343 ,0.96694404, 0.8145253 ],...,[0.8736015 , 0.6884277 , 0.55782074, ..., 0.91093045,0.8523086 , 1.        ],[0.98133034, 0.9835787 , 0.9259704 , ..., 0.7932324 ,0.89900625, 0.73382723],[1.        , 1.        , 0.9787071 , ..., 0.9787071 ,0.89900625, 0.6360862 ]],[[0.        , 0.167     , 0.        , ..., 0.        ,0.        , 0.127     ],[0.        , 0.171     , 0.        , ..., 0.        ,0.        , 0.183     ],[0.        , 0.17      , 0.        , ..., 0.        ,0.        , 0.183     ],...[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[0.        , 0.        , 0.        , ..., 0.        ,0.        , 0.        ],[0.        , 0.        , 0.        , ..., 0.        ,0.        , 0.        ]],[[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],...,[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ],[1.        , 1.        , 1.        , ..., 1.        ,1.        , 1.        ]]], shape=(5, 14, 1000), dtype=float32)
 
-
 Attributes: (5)
-
 
 created_at :  
 2026-11-07T19:41:30.036545+00:00
@@ -4190,9 +2552,7 @@ Python
 sample_dims :  
 \[\]
 
-
 Attributes: (3)
-
 
 inference_library :  
 numpyro
@@ -4203,13 +2563,11 @@ numpyro_forecast
 sample_dims :  
 \['chain', 'draw'\]
 
+## Forecast evaluation: CRPS and coverage
 
-# Forecast evaluation: CRPS and coverage
+We score on the original sales scale (rescaling the draws by each series' training mean and clipping negatives at zero, since sales are non-negative). CRPS is a proper scoring rule for probabilistic forecasts that generalizes the mean absolute error; coverage checks calibration by asking how often the central $`94\%`$ and $`50\%`$ intervals contain the truth. One terminology note to keep the sections consistent: the coverage metrics score *central* (equal-tailed) intervals bounded by fixed quantiles, while the forecast figures further below draw *HDI* bands; for a near-symmetric predictive the two nearly coincide, but on zero-clipped stockout days, where the predictive piles mass at zero, they can differ. As a reference point we use a seasonal-naive ensemble: the weekday-aligned $`14`$-day windows from the training data, stacked as an empirical forecast distribution.
 
-We score on the original sales scale (rescaling the draws by each series' training mean and clipping negatives at zero, since sales are non-negative). CRPS is a proper scoring rule for probabilistic forecasts that generalizes the mean absolute error; coverage checks calibration by asking how often the central 94\\ and 50\\ intervals contain the truth. One terminology note to keep the sections consistent: the coverage metrics score *central* (equal-tailed) intervals bounded by fixed quantiles, while the forecast figures further below draw *HDI* bands; for a near-symmetric predictive the two nearly coincide, but on zero-clipped stockout days, where the predictive piles mass at zero, they can differ. As a reference point we use a seasonal-naive ensemble: the weekday-aligned 14-day windows from the training data, stacked as an empirical forecast distribution.
-
-We score with [predict_in_sample](../../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) and [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) run on the very same `posterior_draws` the DataTree export consumed, so the metrics below and the tree describe one posterior, not two. The 1{,}000 draws are set by the far tails: each 3\\ tail of the central 94\\ interval rests on about 30 of them, which makes the tail quantiles the noisiest part of the whole evaluation. On this panel the estimate is nevertheless comfortable: rescoring with only the first 500 draws moves both coverages by about a thousandth (printed below the table). The scoring path gets the same memory guard as the DataTree export: `batch_size=250` chunks the predictive sampling, and `device="host"` commits every chunk (and the stitched ensemble) to the CPU backend device as a jax Array in pageable host memory, which is what keeps the full predictive arrays off the accelerator when this notebook runs on a GPU (when the JAX CPU backend is not initialized, for example after `numpyro.set_platform("cuda")` or under a `JAX_PLATFORMS` preset, the same call returns NumPy arrays instead: each chunk is copied with `jax.device_get`, so it needs no CPU backend and no pinned memory; pinned host memory, a pool capped at 64 GB by default on CUDA, is used only when you ask for `device="pinned_host"`). The package's own drivers and every evaluation metric accept these host arrays directly in either form, and `np.asarray` views one as NumPy without a copy for our own rescaling and clipping below. A host-committed jax array is not a drop-in for a device array in your own `jnp` code: mixed with an uncommitted array an op runs on the CPU, mixed with an accelerator-committed array it raises, so convert explicitly at that boundary. The rest of the scoring keeps the ensembles in host memory end to end: the rescaling and zero-clipping run in NumPy, and the metrics evaluate in chunks of `batch_size` data cells ([eval_crps](../../reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) / [eval_coverage](../../reference/evaluate.eval_coverage.md#numpyro_forecast.evaluate.eval_coverage)), so the accelerator never re-materializes the full ensemble either.
-
+We score with [predict_in_sample](../../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) and [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) run on the very same `posterior_draws` the DataTree export consumed, so the metrics below and the tree describe one posterior, not two. The $`1{,}000`$ draws are set by the far tails: each $`3\%`$ tail of the central $`94\%`$ interval rests on about $`30`$ of them, which makes the tail quantiles the noisiest part of the whole evaluation. On this panel the estimate is nevertheless comfortable: rescoring with only the first $`500`$ draws moves both coverages by about a thousandth (printed below the table). The scoring path gets the same memory guard as the DataTree export: `batch_size=250` chunks the predictive sampling, and `device="host"` commits every chunk (and the stitched ensemble) to the CPU backend device as a jax Array in pageable host memory, which is what keeps the full predictive arrays off the accelerator when this notebook runs on a GPU (when the JAX CPU backend is not initialized, for example after `numpyro.set_platform("cuda")` or under a `JAX_PLATFORMS` preset, the same call returns NumPy arrays instead: each chunk is copied with `jax.device_get`, so it needs no CPU backend and no pinned memory; pinned host memory, a pool capped at $`64`$ GB by default on CUDA, is used only when you ask for `device="pinned_host"`). The package's own drivers and every evaluation metric accept these host arrays directly in either form, and `np.asarray` views one as NumPy without a copy for our own rescaling and clipping below. A host-committed jax array is not a drop-in for a device array in your own `jnp` code: mixed with an uncommitted array an op runs on the CPU, mixed with an accelerator-committed array it raises, so convert explicitly at that boundary. The rest of the scoring keeps the ensembles in host memory end to end: the rescaling and zero-clipping run in NumPy, and the metrics evaluate in chunks of `batch_size` data cells ([eval_crps](../../reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) / [eval_coverage](../../reference/evaluate.eval_coverage.md#numpyro_forecast.evaluate.eval_coverage)), so the accelerator never re-materializes the full ensemble either.
 
 ``` python
 def seasonal_naive_ensemble(
@@ -4321,13 +2679,11 @@ crps_test_naive = float(results_df["crps"][2])
 results_df
 ```
 
-
 | split                   | crps     | coverage_94 | coverage_50 |
 |-------------------------|----------|-------------|-------------|
 | "model (train)"         | 0.7507   | 0.982618    | 0.712671    |
 | "model (test)"          | 1.201854 | 0.943286    | 0.570857    |
 | "seasonal naive (test)" | 2.387181 | null        | null        |
-
 
 ``` python
 for alpha, column in ((0.94, "coverage_94"), (0.5, "coverage_50")):
@@ -4341,18 +2697,15 @@ for alpha, column in ((0.94, "coverage_94"), (0.5, "coverage_50")):
     )
 ```
 
-
     test coverage at 94% from the first 500 draws: 0.942 (moves by -0.0011)
     test coverage at 50% from the first 500 draws: 0.571 (moves by +0.0005)
 
+The model beats the seasonal-naive baseline on test CRPS by a wide margin. Calibration is more nuanced: on the holdout the $`50\%`$ interval covers $`57\%`$, several points above nominal, while the $`94\%`$ interval covers $`94.3\%`$, essentially at nominal; in-sample, both intervals *over*-cover ($`0.98`$ and $`0.71`$). The per-day diagnostics below show that these aggregates hide structure worth dissecting. Before that, two of the modeling choices above earn their place directly in these numbers:
 
-The model beats the seasonal-naive baseline on test CRPS by a wide margin. Calibration is more nuanced: on the holdout the 50\\ interval covers 57\\, several points above nominal, while the 94\\ interval covers 94.3\\, essentially at nominal; in-sample, both intervals *over*-cover (0.98 and 0.71). The per-day diagnostics below show that these aggregates hide structure worth dissecting. Before that, two of the modeling choices above earn their place directly in these numbers:
-
-- **The damped trend is what keeps the coverage from decaying with the horizon.** Without it (a pure random-walk level), the median forecast percentile of the truth starts near the middle of the fan and climbs steadily through the horizon while the fan itself barely widens: the frozen level cannot extrapolate the panel's upward drift, so the interval misses pile up above the bands. With the slope, test CRPS and both coverages improve together, most visibly on the late-horizon days (the level-dependent noise term \lambda_s \\ \text{softplus}(\ell\_{t,s}) plays the same role for the in-sample spread).
+- **The damped trend is what keeps the coverage from decaying with the horizon.** Without it (a pure random-walk level), the median forecast percentile of the truth starts near the middle of the fan and climbs steadily through the horizon while the fan itself barely widens: the frozen level cannot extrapolate the panel's upward drift, so the interval misses pile up above the bands. With the slope, test CRPS and both coverages improve together, most visibly on the late-horizon days (the level-dependent noise term $`\lambda_s \, \text{softplus}(\ell_{t,s})`$ plays the same role for the in-sample spread).
 - **The cleaned discount encoding and the launch indicator remove a spurious optimum.** Without them, the placeholder discount days hand the optimizer a second ELBO optimum in which a launch-aligned discount step absorbs each series' launch jump with coefficients an order of magnitude too large, and which basin a run lands in depends on nothing more than the compilation path of the update loop (the progress-bar path lands badly; the scanned path lands well). With them, no execution path produces runaway coefficients, and the store-hierarchy plot further below hugs the identity line. The optimization as such remains sensitive to the update-loop compilation on a panel this large, which is why the fit above pins the well-behaved `lax.scan` path with `progress_bar=False`.
 
 One artifact to rule out before reading the coverage numbers at face value is the point mass at zero: the draws are clipped at zero and sales are exactly zero on stockout days, so whenever the interval's lower edge touches zero a zero-sales day is covered "for free", which could flatter the coverage without the forecast earning it. The panel makes this easy to check:
-
 
 ``` python
 zero_mask = y_test_da == 0.0
@@ -4374,14 +2727,11 @@ print(
 )
 ```
 
-
     test observations with zero sales: 1.7%
     50% coverage | zero-sales days: 0.33 | positive days: 0.57
     94% coverage | zero-sales days: 0.88 | positive days: 0.94
 
-
-The artifact is ruled out. Zero-sales days are rare in this test panel (1.7\\: these are the top sellers, and the test window sits after the launch with mostly high availability), and on them the intervals cover *less* than nominal, since the factor floor and the level often push the whole central band strictly above zero. The positive-sales days (0.57 and 0.94) sit almost exactly at the panel-wide coverages, so the aggregate numbers reflect ordinary days, not zero-day bookkeeping. What the aggregates do hide is a drift over the horizon, which the per-day plots below make visible; the in-sample over-coverage already hints at one half of the story (daily sales fluctuations are heavier-tailed than a Normal, so the fitted noise scale widens the whole bell to accommodate the tail days, and in-sample the central band over-covers at 0.71). The per-day breakdown shows where the CRPS margin comes from:
-
+The artifact is ruled out. Zero-sales days are rare in this test panel ($`1.7\%`$: these are the top sellers, and the test window sits after the launch with mostly high availability), and on them the intervals cover *less* than nominal, since the factor floor and the level often push the whole central band strictly above zero. The positive-sales days ($`0.57`$ and $`0.94`$) sit almost exactly at the panel-wide coverages, so the aggregate numbers reflect ordinary days, not zero-day bookkeeping. What the aggregates do hide is a drift over the horizon, which the per-day plots below make visible; the in-sample over-coverage already hints at one half of the story (daily sales fluctuations are heavier-tailed than a Normal, so the fitted noise scale widens the whole bell to accommodate the tail days, and in-sample the central band over-covers at $`0.71`$). The per-day breakdown shows where the CRPS margin comes from:
 
 ``` python
 def crps_by_day(
@@ -4414,14 +2764,9 @@ ax.set(
 );
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-37-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-37-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
-
-The coverage diagnostic below resolves the calibration story day by day: observed central-interval coverage per forecast day against the nominal levels. Both intervals start the horizon *above* their nominal line, the in-sample over-coverage carrying over into the first few days, and then drift down through it as the horizon grows. The aggregate 50\\ coverage lands far closer to nominal than the per-day swings would suggest only because these two regimes partially cancel in the average, a coincidence the next diagnostic unpacks.
-
+The coverage diagnostic below resolves the calibration story day by day: observed central-interval coverage per forecast day against the nominal levels. Both intervals start the horizon *above* their nominal line, the in-sample over-coverage carrying over into the first few days, and then drift down through it as the horizon grows. The aggregate $`50\%`$ coverage lands far closer to nominal than the per-day swings would suggest only because these two regimes partially cancel in the average, a coincidence the next diagnostic unpacks.
 
 ``` python
 forecast_days = np.arange(1, horizon + 1)
@@ -4447,22 +2792,16 @@ ax.set(
 );
 ```
 
-
     observed coverage by day, 94% interval: [0.995 0.991 0.996 0.969 0.963 0.986 0.977 0.925 0.959 0.913 0.855 0.839
      0.957 0.881]
     observed coverage by day, 50% interval: [0.772 0.795 0.798 0.512 0.519 0.699 0.633 0.507 0.573 0.493 0.309 0.293
      0.622 0.467]
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-38-output-2.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-38-output-2.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
+### Interval diagnostics
 
-
-## Interval diagnostics
-
-Two sharper views of the same calibration question. The top panel tracks the PIT, the fraction of forecast draws below the observed value (ties, which the zero clipping makes common, count half), by horizon day: a value of 0.5 means the truth sits at the forecast median, and a calibrated forecast keeps the interquartile band centered on 0.5. The bottom panel splits the 94\\-interval misses by direction against the nominal 3\\ per side; this is where a trend miss shows up most directly, since a level that cannot extrapolate drift produces an above-side excess that grows with the horizon. All three curves are printed under the figure as well, so the day-by-day numbers quoted below can be read off directly instead of eyeballed.
-
+Two sharper views of the same calibration question. The top panel tracks the PIT, the fraction of forecast draws below the observed value (ties, which the zero clipping makes common, count half), by horizon day: a value of $`0.5`$ means the truth sits at the forecast median, and a calibrated forecast keeps the interquartile band centered on $`0.5`$. The bottom panel splits the $`94\%`$-interval misses by direction against the nominal $`3\%`$ per side; this is where a trend miss shows up most directly, since a level that cannot extrapolate drift produces an above-side excess that grows with the horizon. All three curves are printed under the figure as well, so the day-by-day numbers quoted below can be read off directly instead of eyeballed.
 
 ``` python
 pit = (pred_test_da < y_test_da).mean("sample") + 0.5 * (pred_test_da == y_test_da).mean("sample")
@@ -4504,28 +2843,21 @@ print(f"above-side miss share:      {np.round(above_share.to_numpy(), 3)}")
 print(f"below-side miss share:      {np.round(below_share.to_numpy(), 3)}")
 ```
 
-
     median PIT by day:          [0.46 0.45 0.52 0.53 0.56 0.53 0.55 0.7  0.64 0.72 0.74 0.76 0.6  0.75]
     above-side miss share:      [0.002 0.002 0.003 0.022 0.024 0.008 0.019 0.072 0.039 0.084 0.127 0.14
      0.041 0.115]
     below-side miss share:      [0.003 0.007 0.001 0.009 0.013 0.006 0.004 0.003 0.002 0.003 0.018 0.021
      0.002 0.004]
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-39-output-2.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-39-output-2.png" class="figure-img" width="1211" height="911" /></p>
-</figure>
+The two panels pin the story down. The median PIT starts just below $`0.5`$ and drifts upward through the horizon, and the miss directions are sharply asymmetric: below-side misses stay at or near the nominal $`3\%`$ on every day, while above-side misses first touch nominal around day $`5`$ and run well above it from day $`8`$ on, reaching the mid-teens in the second week. That asymmetry says the late-horizon $`94\%`$ under-coverage is a *directional* miss, not a band that is uniformly too narrow: a merely narrow interval would leak on both sides (mean-field variational inference's tendency toward too-narrow posteriors can contribute to the level, but it cannot explain the one-sidedness). Without the damped trend these curves are far worse (by day $`14`$ the median PIT sits far above $`0.5`$ and the above-side misses run several times the nominal rate); with it much of the drift is gone, but the late days still run hot: the panel's momentum in the test window is at the upper end of what the damped slope extrapolates. The same drift explains the coverage cancellation noted above: early days over-cover with the heavy-tail-widened band, late days under-cover as the truth walks out the top (which is also why the $`94\%`$ aggregate lands at nominal), and the $`50\%`$ aggregate ends up only several points from nominal by coincidence rather than by calibration, which is exactly why the directional diagnostics are worth plotting next to the averages. A post-hoc interval calibration would target that residual drift directly; we leave it on the next-steps list rather than pursue it in this notebook.
 
-
-The two panels pin the story down. The median PIT starts just below 0.5 and drifts upward through the horizon, and the miss directions are sharply asymmetric: below-side misses stay at or near the nominal 3\\ on every day, while above-side misses first touch nominal around day 5 and run well above it from day 8 on, reaching the mid-teens in the second week. That asymmetry says the late-horizon 94\\ under-coverage is a *directional* miss, not a band that is uniformly too narrow: a merely narrow interval would leak on both sides (mean-field variational inference's tendency toward too-narrow posteriors can contribute to the level, but it cannot explain the one-sidedness). Without the damped trend these curves are far worse (by day 14 the median PIT sits far above 0.5 and the above-side misses run several times the nominal rate); with it much of the drift is gone, but the late days still run hot: the panel's momentum in the test window is at the upper end of what the damped slope extrapolates. The same drift explains the coverage cancellation noted above: early days over-cover with the heavy-tail-widened band, late days under-cover as the truth walks out the top (which is also why the 94\\ aggregate lands at nominal), and the 50\\ aggregate ends up only several points from nominal by coincidence rather than by calibration, which is exactly why the directional diagnostics are worth plotting next to the averages. A post-hoc interval calibration would target that residual drift directly; we leave it on the next-steps list rather than pursue it in this notebook.
-
-
-## Scaling belongs inside the fold
+### Scaling belongs inside the fold
 
 One methodological remark before leaving the evaluation. The per-series scale was computed once, from the training window of our single split, and that is sound because there is only one split. The moment this evaluation graduates to rolling-origin backtesting, that global step becomes a leak: each fold has a different training window, and a scale computed outside the fold loop (worse, on the full series) feeds the fold information about levels it has not seen yet, exactly the leakage the scaling section warned about. The normalization is part of the model pipeline, and in a backtest the pipeline must run once per fold.
 
-The package's [backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) helper leaves room for exactly this: its `forecast_fn` is any callable `(rng_key, model, train_data, train_covariates, full_covariates, num_samples, *, batch_size=None)` returning forecast draws, and it slices the *raw* data per window before calling it. Everything between the raw window and the returned draws belongs to the closure, so the clean way to fold the scaling in is to derive the scale inside it, from whatever training window the fold hands over, fit on the scaled data, and rescale the draws on the way out. We define it here but do not run it (the single split above is already scored); the next steps point to it for the backtesting extension. A small factory, `make_scaled_forecast_fn(optimizer, num_steps)`, takes the SVI settings as arguments and returns the closure, so the closure reads no notebook globals. The closure also keeps a series with no sales in the fold's training window on its raw scale, because its zero mean would otherwise make its scaled data 0 / 0, that is NaN, and the fit would fail; a short first fold or a different series selection can produce such a series.
-
+The package's [backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) helper leaves room for exactly this: its `forecast_fn` is any callable `(rng_key, model, train_data, train_covariates, full_covariates, num_samples, *, batch_size=None)` returning forecast draws, and it slices the *raw* data per window before calling it. Everything between the raw window and the returned draws belongs to the closure, so the clean way to fold the scaling in is to derive the scale inside it, from whatever training window the fold hands over, fit on the scaled data, and rescale the draws on the way out. We define it here but do not run it (the single split above is already scored); the next steps point to it for the backtesting extension. A small factory, `make_scaled_forecast_fn(optimizer, num_steps)`, takes the SVI settings as arguments and returns the closure, so the closure reads no notebook globals. The closure also keeps a series with no sales in the fold's training window on its raw scale, because its zero mean would otherwise make its scaled data $`0 / 0`$, that is NaN, and the fit would fail; a short first fold or a different series selection can produce such a series.
 
 ``` python
 def make_scaled_forecast_fn(optimizer: optax.GradientTransformation, num_steps: int) -> ForecastFn:
@@ -4608,11 +2940,9 @@ def make_scaled_forecast_fn(optimizer: optax.GradientTransformation, num_steps: 
     return scaled_forecast_fn
 ```
 
+## Forecast visualization
 
-# Forecast visualization
-
-The in-sample posterior predictive (blue) and the 14-day forecast (orange) for the same series we explored before modeling (the ten largest by volume and the ten with the most zero-availability days), with the 50\\ and 94\\ HDI bands, the observed sales in black, and the availability input in red on a secondary axis. Note how the bands collapse toward zero whenever availability drops, including in the forecast window: the factor propagates the known future availability into the predictive distribution. The next section removes exactly that ingredient to forecast demand instead of sales, and reuses the same panel layout, so the plotting code lives in a small helper that takes the test-window ensemble (and the forecast bands' color and legend label) as arguments.
-
+The in-sample posterior predictive (blue) and the $`14`$-day forecast (orange) for the same series we explored before modeling (the ten largest by volume and the ten with the most zero-availability days), with the $`50\%`$ and $`94\%`$ HDI bands, the observed sales in black, and the availability input in red on a secondary axis. Note how the bands collapse toward zero whenever availability drops, including in the forecast window: the factor propagates the known future availability into the predictive distribution. The next section removes exactly that ingredient to forecast demand instead of sales, and reuses the same panel layout, so the plotting code lives in a small helper that takes the test-window ensemble (and the forecast bands' color and legend label) as arguments.
 
 ``` python
 def plot_forecast_panel(
@@ -4757,20 +3087,15 @@ plot_forecast_panel(
 )
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-41-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-41-output-1.png" class="figure-img" width="1511" height="5115" /></p>
-</figure>
-
-
-# From sales to demand: forecasting at full availability
+## From sales to demand: forecasting at full availability
 
 The forecast above answers the question the *evaluation* needed: what will sales be, given the availability the test window actually recorded. That is the right conditioning for retrospective scoring, but it is not a forecast a business can act on, for two reasons. First, nobody knows future availability at prediction time; the retrospective setup borrows it from the recorded data. Second, and more fundamentally, a planner who orders against a stockout-censored sales forecast bakes yesterday's stockouts into tomorrow's order quantities: the model predicts low sales where availability dipped, the buyer orders little, and the stockout repeats itself. What replenishment needs is the quantity the factorization was built to expose: the *demand*, what would sell with the product fully on the shelf.
 
-Because expected sales factor into demand times availability, that counterfactual is one covariate edit away: pin the availability input to one over the forecast horizon and rerun the same [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) call with the same posterior draws; the trend, seasonality, promotion, and launch inputs stay untouched. The factor's normalization makes the reading exact: f\_{t,s} = 1 at a\_{t,s} = 1, so the demand forecast coincides with the sales forecast on the days the shelf was in fact fully stocked, and rises above it exactly where availability dipped. We also reuse the *same* PRNG key as the sales forecast, so the two ensembles share their predictive noise draws (common random numbers) and their difference is purely the availability correction, not Monte Carlo noise.
+Because expected sales factor into demand times availability, that counterfactual is one covariate edit away: pin the availability input to one over the forecast horizon and rerun the same [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) call with the same posterior draws; the trend, seasonality, promotion, and launch inputs stay untouched. The factor's normalization makes the reading exact: $`f_{t,s} = 1`$ at $`a_{t,s} = 1`$, so the demand forecast coincides with the sales forecast on the days the shelf was in fact fully stocked, and rises above it exactly where availability dipped. We also reuse the *same* PRNG key as the sales forecast, so the two ensembles share their predictive noise draws (common random numbers) and their difference is purely the availability correction, not Monte Carlo noise.
 
 One thing this forecast deliberately is *not*: a prediction of the observed test sales. Observed sales are censored by the very stockouts we are removing, so on stockout days the demand forecast *should* sit above the black line, and scoring it against observed sales (as the CRPS table did for the sales forecast) would penalize it for being right. The printouts quantify how much demand the sales forecast leaves on the table over the test window.
-
 
 ``` python
 covariates_demand_da: xr.DataArray = covariates_da.copy(deep=True)
@@ -4809,14 +3134,11 @@ print(
 )
 ```
 
-
     expected demand above the sales forecast on the test window: +8.6%
     series with an uplift above 1%: 81.5% of the panel
     largest per-series uplift: +168.5% (series 438::300)
 
-
-The correction is meaningful in aggregate, about 8.6\\ of the forecast test-window volume, and its anatomy follows the saturating factor: near full availability the factor is almost flat, so a day that loses a few sales-weighted hours contributes nothing visible, while a day that drops to low availability contributes a lot. Deep dips are scattered widely across the panel's two forecast weeks, so the uplift is broad (82\\ of the series gain more than 1\\) but very uneven, running past +150\\ for the most stockout-prone series. The faceted view below shows this series by series, in the same layout as the forecast plot above but with the demand bands in green. One detail changes deliberately: the red availability line now shows the *input these predictions actually consumed*, the observed availability in-sample and a constant one over the forecast window, because a plot of a forecast should represent the features that produced it. To see where availability actually dipped in the test window, compare with the sales-forecast panel above; the single-series comparison further below makes that contrast explicit.
-
+The correction is meaningful in aggregate, about $`8.6\%`$ of the forecast test-window volume, and its anatomy follows the saturating factor: near full availability the factor is almost flat, so a day that loses a few sales-weighted hours contributes nothing visible, while a day that drops to low availability contributes a lot. Deep dips are scattered widely across the panel's two forecast weeks, so the uplift is broad ($`82\%`$ of the series gain more than $`1\%`$) but very uneven, running past $`+150\%`$ for the most stockout-prone series. The faceted view below shows this series by series, in the same layout as the forecast plot above but with the demand bands in green. One detail changes deliberately: the red availability line now shows the *input these predictions actually consumed*, the observed availability in-sample and a constant one over the forecast window, because a plot of a forecast should represent the features that produced it. To see where availability actually dipped in the test window, compare with the sales-forecast panel above; the single-series comparison further below makes that contrast explicit.
 
 ``` python
 plot_forecast_panel(
@@ -4828,19 +3150,13 @@ plot_forecast_panel(
 )
 ```
 
-
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-43-output-1.png" class="figure-img" width="1511" height="5115" /></p>
-</figure>
-
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-43-output-1.png)
 
 On fully stocked days the green bands reproduce the orange ones exactly (shared noise draws, factor pinned at one), so nothing is lost by planning on the demand forecast. Where availability dropped in the test window the demand bands detach upward from the observed sales, and that gap is the model's estimate of the unmet demand behind the stockout.
 
+### Zooming in: the two forecasts on a decaying-availability series
 
-## Zooming in: the two forecasts on a decaying-availability series
-
-The panel view compresses fourteen days into a thin strip, so let us zoom into the series where the counterfactual matters most in this test window: `22::267`, whose recorded availability drops sharply late in the forecast window, down to 0.42 on the worst day. The two rows below show the test window only, on a shared sales axis: the top row is the sales forecast conditioned on the observed availability, the bottom row the demand forecast at availability one, and the red line in each row is the availability input that row's forecast consumed.
-
+The panel view compresses fourteen days into a thin strip, so let us zoom into the series where the counterfactual matters most in this test window: `22::267`, whose recorded availability drops sharply late in the forecast window, down to $`0.42`$ on the worst day. The two rows below show the test window only, on a shared sales axis: the top row is the sales forecast conditioned on the observed availability, the bottom row the demand forecast at availability one, and the red line in each row is the availability input that row's forecast consumed.
 
 ``` python
 comparison_id = "22::267"
@@ -4969,23 +3285,16 @@ fig.suptitle(
 );
 ```
 
-
     22::267 | expected test-window sales 308 units | expected demand 330 units (+7.1%)
     largest daily gap on 2024-06-22 (availability 0.42): expected sales 13.7 vs demand 25.7
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-44-output-2.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-44-output-2.png" class="figure-img" width="1211" height="750" /></p>
-</figure>
+The comparison makes the counterfactual concrete, and the printout puts numbers on it. In the top row the orange bands are pulled down exactly where the availability input dips, most sharply on $`2024`$-$`06`$-$`22`$: the model expects the stockout to censor sales, and that censored view is precisely what makes the forecast scoreable against the observed black line. In the bottom row the green bands hold the underlying demand level through those same days, because the input that produced them says the shelf never empties; elsewhere the two rows nearly coincide, since availability sits close to one. On the worst day the expected demand ($`25.7`$ units) is nearly twice the expected sale ($`13.7`$ units), and over the full window the demand forecast carries $`7.1\%`$ more volume for this series. That gap is the demand a planner would silently forfeit by ordering to the censored forecast, and the stockout would then repeat itself by construction. This demand fan, not the sales forecast, is the input a replenishment decision should consume; the sales forecast's job was to be scoreable against what was actually observed.
 
+## Inspecting the availability factor
 
-The comparison makes the counterfactual concrete, and the printout puts numbers on it. In the top row the orange bands are pulled down exactly where the availability input dips, most sharply on 2024-06-22: the model expects the stockout to censor sales, and that censored view is precisely what makes the forecast scoreable against the observed black line. In the bottom row the green bands hold the underlying demand level through those same days, because the input that produced them says the shelf never empties; elsewhere the two rows nearly coincide, since availability sits close to one. On the worst day the expected demand (25.7 units) is nearly twice the expected sale (13.7 units), and over the full window the demand forecast carries 7.1\\ more volume for this series. That gap is the demand a planner would silently forfeit by ordering to the censored forecast, and the stockout would then repeat itself by construction. This demand fan, not the sales forecast, is the input a replenishment decision should consume; the sales forecast's job was to be scoreable against what was actually observed.
-
-
-# Inspecting the availability factor
-
-The factor parameters are per series, so we can ask what the model actually learned about stockouts. First the floor \phi_s and the saturation rate b_s across the panel:
-
+The factor parameters are per series, so we can ask what the model actually learned about stockouts. First the floor $`\phi_s`$ and the saturation rate $`b_s`$ across the panel:
 
 ``` python
 floor_mean = tree["posterior"]["floor"].mean(dim=("chain", "draw"))
@@ -5010,14 +3319,9 @@ axes[1].set(
 fig.suptitle("Posterior availability-factor parameters", fontsize=16, fontweight="bold");
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-45-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-45-output-1.png" class="figure-img" width="1411" height="511" /></p>
-</figure>
-
-
-And the implied factor curve, averaged over series, against the panel's own empirical curve, with the per-series posterior-mean curves of the six focus series in gray for scale. To compare the two shapes on equal footing, the binned means are rescaled so that the top availability bin equals one: the factor is anchored at f(1) = 1, while raw scaled sales on fully available days average above one on this launch-driven panel (post-launch days have both high availability and a high level).
-
+And the implied factor curve, averaged over series, against the panel's own empirical curve, with the per-series posterior-mean curves of the six focus series in gray for scale. To compare the two shapes on equal footing, the binned means are rescaled so that the top availability bin equals one: the factor is anchored at $`f(1) = 1`$, while raw scaled sales on fully available days average above one on this launch-driven panel (post-launch days have both high availability and a high level).
 
 ``` python
 posterior_factor = (
@@ -5101,19 +3405,13 @@ ax.set(
 );
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-46-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-46-output-1.png" class="figure-img" width="1011" height="611" /></p>
-</figure>
+The posterior factor reproduces the saturating shape and the positive floor. The $`50\%`$ and $`94\%`$ HDI bands are so thin they read as a single line, and that is not a plotting artifact but a consequence of what is being plotted: the bands quantify the posterior uncertainty of the *panel-mean* curve, the average of a thousand per-series factor curves. The genuine heterogeneity across series (visible in the gray per-series posterior means, whose floors and curvatures differ substantially) is averaged away by construction, and what remains is the uncertainty about the average itself, which shrinks roughly like $`1/\sqrt{n_{\text{series}}}`$ on top of per-series parameters that $`76`$ days of data already pin down well. A per-series version of this plot would show much wider bands; the panel mean is deliberately the sharpest view. The curve sits below the rescaled empirical points over most of the range, and that gap is the endogeneity correction at work: high-demand days both sell more and sell out more often, so part of the raw curve's height belongs to the trend, seasonality, and promotions, and the model attributes it there instead of to availability itself.
 
+## Inspecting the store hierarchy
 
-The posterior factor reproduces the saturating shape and the positive floor. The 50\\ and 94\\ HDI bands are so thin they read as a single line, and that is not a plotting artifact but a consequence of what is being plotted: the bands quantify the posterior uncertainty of the *panel-mean* curve, the average of a thousand per-series factor curves. The genuine heterogeneity across series (visible in the gray per-series posterior means, whose floors and curvatures differ substantially) is averaged away by construction, and what remains is the uncertainty about the average itself, which shrinks roughly like 1/\sqrt{n\_{\text{series}}} on top of per-series parameters that 76 days of data already pin down well. A per-series version of this plot would show much wider bands; the panel mean is deliberately the sharpest view. The curve sits below the rescaled empirical points over most of the range, and that gap is the endogeneity correction at work: high-demand days both sell more and sell out more often, so part of the raw curve's height belongs to the trend, seasonality, and promotions, and the model attributes it there instead of to availability itself.
-
-
-# Inspecting the store hierarchy
-
-The covariate effects are pooled by store. Plotting each series' discount effect against its store-level location shows the partial pooling: series means line up along the identity line, shrunk toward their store's location, more strongly where the store scale \sigma^{\text{store}} is small. Read the tightness with the store-size caveat from the panel build in mind: with a median of one series per store, many points sit near the line simply because the store location is informed by that single series, and the genuine cross-series pooling acts in the multi-series stores, where the vertical spread around the line is the shrinkage at work. The plot also shows why the cleaned discount encoding and the launch indicator matter: without them, a cluster of series escapes to coefficients an order of magnitude above their store locations (the spurious launch-step optimum described in the evaluation section); with them, the scatter hugs the identity line.
-
+The covariate effects are pooled by store. Plotting each series' discount effect against its store-level location shows the partial pooling: series means line up along the identity line, shrunk toward their store's location, more strongly where the store scale $`\sigma^{\text{store}}`$ is small. Read the tightness with the store-size caveat from the panel build in mind: with a median of one series per store, many points sit near the line simply because the store location is informed by that single series, and the genuine cross-series pooling acts in the multi-series stores, where the vertical spread around the line is the shrinkage at work. The plot also shows why the cleaned discount encoding and the launch indicator matter: without them, a cluster of series escapes to coefficients an order of magnitude above their store locations (the spurious launch-step optimum described in the evaluation section); with them, the scatter hugs the identity line.
 
 ``` python
 b_series_mean = cast(
@@ -5148,16 +3446,11 @@ ax.set(
 );
 ```
 
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-47-output-1.png)
 
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-47-output-1.png" class="figure-img" width="811" height="711" /></p>
-</figure>
+## Promotion contributions
 
-
-# Promotion contributions
-
-The reason to keep every promotion feature in the model is to read off what each one contributes to sales. On the scaled axis a contribution of 0.1 means "one tenth of an average day's sales", so the units are directly comparable across series. For each series we take the posterior-mean coefficient times the feature's average value on its *active* days (days where the feature is positive) over the training window, and summarize that quantity across the panel with a forest plot: per feature, the open circle marks the cross-series median, the thick segment the 50\\ HDI, and the thin line the 94\\ HDI of the contribution across series. The plot stays entirely in named-tensor land: `az.plot_forest` consumes the `(covariate, series)` contributions array directly, treating the series axis as the sample dimension, and the `skipna` entries in its `stats` mapping drop the series where a feature has no active training day (whose active-day mean is NaN) instead of blanking that feature's row.
-
+The reason to keep every promotion feature in the model is to read off what each one contributes to sales. On the scaled axis a contribution of $`0.1`$ means "one tenth of an average day's sales", so the units are directly comparable across series. For each series we take the posterior-mean coefficient times the feature's average value on its *active* days (days where the feature is positive) over the training window, and summarize that quantity across the panel with a forest plot: per feature, the open circle marks the cross-series median, the thick segment the $`50\%`$ HDI, and the thin line the $`94\%`$ HDI of the contribution across series. The plot stays entirely in named-tensor land: `az.plot_forest` consumes the `(covariate, series)` contributions array directly, treating the series axis as the sample dimension, and the `skipna` entries in its `stats` mapping drop the series where a feature has no active training day (whose active-day mean is NaN) instead of blanking that feature's row.
 
 ``` python
 b_post_mean = cast("xr.DataArray", tree["posterior"]["b"].mean(dim=("chain", "draw")))
@@ -5206,16 +3499,11 @@ fig.suptitle(
 );
 ```
 
-
-<figure class="figure">
-<p><img src="fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-48-output-1.png" class="figure-img" width="1011" height="611" /></p>
-</figure>
-
+![](fresh_retail_stockout_files/figure-html/_src-fresh_retail_stockout-cell-48-output-1.png)
 
 The holiday effect is the one large, consistent promotion signal: about a quarter of an average day's sales on holiday days, in line with the EDA lift. The cleaned discount effect is small and mostly non-negative (its active days are the genuinely priced promotions, which for this panel are sparse), and the activity effect is wide and centered near zero, informative only for the minority of series that actually run campaigns. The launch indicator deserves a careful read: its posterior contribution ends up small and slightly negative, because in-sample the random-walk level absorbs most of the launch step (under these priors a few large drift innovations are the cheaper explanation), leaving the indicator as a modest correction for series whose ramp missed the shared date. Its value is preventive rather than predictive: it takes the launch-shaped signal off the table for the *promotion* features, which is exactly the spurious optimum described in the evaluation section. Store-level pooling keeps the weakly informed series (the flagship product whose cleaned discount feature is almost always zero, for example) tied to their store's typical effect instead of letting them drift on noise.
 
-
-# Next steps
+## Next steps
 
 - Calibrate the forecast intervals post hoc: estimate quantile-specific scaling on a held-out calibration window before the test period (a conformal-style correction), lifting the late-horizon upper tail flagged by the interval diagnostics and reining in the early-day over-coverage.
 - Model the launch mechanism explicitly (an assortment-event effect shared across series within a store) instead of a fixed panel-wide indicator.
@@ -5224,8 +3512,7 @@ The holiday effect is the one large, consistent promotion signal: about a quarte
 - Add the weather covariates (precipitation, temperature) that this notebook left out.
 - Evaluate with rolling-origin backtesting via the package's [backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) helper instead of a single split, passing `make_scaled_forecast_fn(optimizer, num_steps)` from above as `forecast_fn` so the per-series scaling is recomputed inside every fold.
 
-
-# References
+## References
 
 - Yang, T., et al. (2025). [*FreshRetailNet-50K: A Stockout-Annotated Censored Demand Dataset for Latent Demand Recovery and Forecasting in Fresh Retail*](https://arxiv.org/abs/2505.16319). Dataset on [Hugging Face](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K).
 - Orduz, J. [*Hierarchical forecasting with NumPyro (part I)*](https://juanitorduz.github.io/numpyro_hierarchical_forecasting_1/).

@@ -2,12 +2,16 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
 <meta name="generator" content="quarto-1.11.9">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="A JAX/NumPyro port of the ideas in Pyro’s forecasting module.">
 
-<title>Package Info – numpyro_forecast (dev) | numpyro_forecast</title>
+<title>Package Info | numpyro_forecast (dev)</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -46,7 +50,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-060bb7a8a8d4c53fdaf081ccad6b884f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -78,28 +82,28 @@ ul.task-list li input[type="checkbox"] {
 .cell-output-display img { max-width: 100%; height: auto; }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-compare.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-compare.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-annotate.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-annotate.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script src="theme-init.js"></script>
+<link rel="stylesheet" href="./gd-lightbox.css">
+<script defer="" src="./gd-lightbox.js"></script>
+<link rel="stylesheet" href="./gd-lightbox-compare.css">
+<script defer="" src="./gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="./gd-lightbox-annotate.css">
+<script defer="" src="./gd-lightbox-annotate.js"></script>
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
+<script src="./theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
 <meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
-<script>document.addEventListener("DOMContentLoaded",function(){var base="https://juanitorduz.github.io/numpyro_forecast";var path=window.location.pathname;var prefix="/v/dev/";if(path.startsWith(prefix)){path=path.slice(prefix.length-1)}var link=document.createElement("link");link.rel="canonical";link.href=base+path;document.head.appendChild(link)});</script>
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/package-info.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/package-info.html">
+<link rel="alternate" type="text/markdown" href="package-info.md">
 
 
-  <link rel="alternate" type="text/markdown" href="package-info.md">
-  <meta name="description" content="A JAX/NumPyro port of the ideas in Pyro's forecasting module.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Package Info – numpyro_forecast (dev) | numpyro_forecast">
-  <meta property="og:description" content="A JAX/NumPyro port of the ideas in Pyro's forecasting module.">
-  <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/package-info.html">
-  <meta property="og:site_name" content="numpyro_forecast">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Package Info – numpyro_forecast (dev) | numpyro_forecast">
-  <meta name="twitter:description" content="A JAX/NumPyro port of the ideas in Pyro's forecasting module.">
+<meta property="og:title" content="Package Info | numpyro_forecast">
+<meta property="og:description" content="A JAX/NumPyro port of the ideas in Pyro’s forecasting module.">
+<meta property="og:site_name" content="numpyro_forecast (dev)">
+<meta name="twitter:title" content="Package Info | numpyro_forecast">
+<meta name="twitter:description" content="A JAX/NumPyro port of the ideas in Pyro’s forecasting module.">
+<meta name="twitter:card" content="summary">
 </head>
 
 <body class="nav-fixed gd-package-info-page quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -133,15 +137,14 @@ ul.task-list li input[type="checkbox"] {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast" data-stars="41" data-forks="4"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="41" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
 </header>
@@ -195,45 +198,93 @@ ul.task-list li input[type="checkbox"] {
 
 <section id="runtime-dependencies" class="level1">
 <h1>Runtime Dependencies</h1>
-<table class="caption-top table">
+<table class="caption-top table gd-dep-table" data-quarto-disable-processing="true">
 <thead>
 <tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
+<th style="width: 35%">
+Package
+</th>
+<th style="width: 30%">
+Version Constraint
+</th>
+<th style="width: 25%">
+Last Published
+</th>
+<th style="width: 10%">
+PyPI
+</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code class="gd-no-link">arviz</code></td>
-<td><code>&gt;=1.2.0</code></td>
-<td>2026-08-11</td>
-<td><a href="https://pypi.org/project/arviz/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">arviz</code>
+</td>
+<td>
+<code>&gt;=1.2.0</code>
+</td>
+<td>
+2026-08-11
+</td>
+<td>
+<a href="https://pypi.org/project/arviz/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">beartype</code></td>
-<td><code>&gt;=0.22</code></td>
-<td>2026-10-11</td>
-<td><a href="https://pypi.org/project/beartype/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">beartype</code>
+</td>
+<td>
+<code>&gt;=0.22</code>
+</td>
+<td>
+2026-10-11
+</td>
+<td>
+<a href="https://pypi.org/project/beartype/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">equinox</code></td>
-<td><code>&gt;=0.13</code></td>
-<td>2026-05-05</td>
-<td><a href="https://pypi.org/project/equinox/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">equinox</code>
+</td>
+<td>
+<code>&gt;=0.13</code>
+</td>
+<td>
+2026-05-05
+</td>
+<td>
+<a href="https://pypi.org/project/equinox/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">jaxtyping</code></td>
-<td><code>&gt;=0.3.11</code></td>
-<td>2026-06-13</td>
-<td><a href="https://pypi.org/project/jaxtyping/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">jaxtyping</code>
+</td>
+<td>
+<code>&gt;=0.3.11</code>
+</td>
+<td>
+2026-06-13
+</td>
+<td>
+<a href="https://pypi.org/project/jaxtyping/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">numpyro</code></td>
-<td><code>&gt;=0.22.0</code></td>
-<td>2026-09-18</td>
-<td><a href="https://pypi.org/project/numpyro/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">numpyro</code>
+</td>
+<td>
+<code>&gt;=0.22.0</code>
+</td>
+<td>
+2026-09-18
+</td>
+<td>
+<a href="https://pypi.org/project/numpyro/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
 </tbody>
 </table>
@@ -241,300 +292,513 @@ ul.task-list li input[type="checkbox"] {
 <section id="optional-dependencies" class="level1">
 <h1>Optional Dependencies</h1>
 <section id="all" class="level2">
-<h2 class="anchored" data-anchor-id="all"><a href="reference/typing.Array.html#numpyro_forecast.typing.Array.all" class="gdls-link gdls-code">all</a></h2>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code class="gd-no-link">numpyro_forecast</code></td>
-<td>—</td>
-<td>2026-12-04</td>
-<td><a href="https://pypi.org/project/numpyro_forecast/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
-</tr>
-</tbody>
-</table>
+<h2 class="anchored" data-anchor-id="all"><code>all</code></h2>
+<p>Includes the <a href="#blackjax"><code>blackjax</code></a>, <a href="#dataframes"><code>dataframes</code></a>, <a href="#dev"><code>dev</code></a>, <a href="#docs"><code>docs</code></a>, <a href="#dynestyx"><code>dynestyx</code></a> and <a href="#optax"><code>optax</code></a> groups.</p>
 </section>
 <section id="all_cuda" class="level2">
 <h2 class="anchored" data-anchor-id="all_cuda"><code>all_cuda</code></h2>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code class="gd-no-link">numpyro_forecast</code></td>
-<td>—</td>
-<td>2026-12-04</td>
-<td><a href="https://pypi.org/project/numpyro_forecast/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
-</tr>
-</tbody>
-</table>
+<p>Includes the <a href="#blackjax"><code>blackjax</code></a>, <a href="#cuda"><code>cuda</code></a>, <a href="#dataframes"><code>dataframes</code></a>, <a href="#dev"><code>dev</code></a>, <a href="#docs"><code>docs</code></a>, <a href="#dynestyx"><code>dynestyx</code></a> and <a href="#optax"><code>optax</code></a> groups.</p>
 </section>
 <section id="blackjax" class="level2">
 <h2 class="anchored" data-anchor-id="blackjax"><code>blackjax</code></h2>
-<table class="caption-top table">
+<table class="caption-top table gd-dep-table" data-quarto-disable-processing="true">
 <thead>
 <tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
+<th style="width: 35%">
+Package
+</th>
+<th style="width: 30%">
+Version Constraint
+</th>
+<th style="width: 25%">
+Last Published
+</th>
+<th style="width: 10%">
+PyPI
+</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code class="gd-no-link">blackjax</code></td>
-<td><code>&lt;2,&gt;=1.6</code></td>
-<td>2026-10-02</td>
-<td><a href="https://pypi.org/project/blackjax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">blackjax</code>
+</td>
+<td>
+<code>&lt;2,&gt;=1.6</code>
+</td>
+<td>
+2026-10-02
+</td>
+<td>
+<a href="https://pypi.org/project/blackjax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="cuda" class="level2">
 <h2 class="anchored" data-anchor-id="cuda"><code>cuda</code></h2>
-<table class="caption-top table">
+<table class="caption-top table gd-dep-table" data-quarto-disable-processing="true">
 <thead>
 <tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Environment Marker</th>
-<th>Last Published</th>
-<th>PyPI</th>
+<th style="width: 28%">
+Package
+</th>
+<th style="width: 24%">
+Version Constraint
+</th>
+<th style="width: 20%">
+Environment Marker
+</th>
+<th style="width: 20%">
+Last Published
+</th>
+<th style="width: 8%">
+PyPI
+</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code class="gd-no-link">jax</code></td>
-<td>—</td>
-<td><code>sys_platform == "linux"</code></td>
-<td>2026-11-18</td>
-<td><a href="https://pypi.org/project/jax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">jax[cuda12]</code>
+</td>
+<td>
+—
+</td>
+<td>
+<code>sys_platform == "linux"</code>
+</td>
+<td>
+2026-11-18
+</td>
+<td>
+<a href="https://pypi.org/project/jax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="dataframes" class="level2">
 <h2 class="anchored" data-anchor-id="dataframes"><code>dataframes</code></h2>
-<table class="caption-top table">
+<table class="caption-top table gd-dep-table" data-quarto-disable-processing="true">
 <thead>
 <tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
+<th style="width: 35%">
+Package
+</th>
+<th style="width: 30%">
+Version Constraint
+</th>
+<th style="width: 25%">
+Last Published
+</th>
+<th style="width: 10%">
+PyPI
+</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code class="gd-no-link">pandas</code></td>
-<td><code>&gt;=2.2</code></td>
-<td>2026-11-30</td>
-<td><a href="https://pypi.org/project/pandas/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">pandas</code>
+</td>
+<td>
+<code>&gt;=2.2</code>
+</td>
+<td>
+2026-11-30
+</td>
+<td>
+<a href="https://pypi.org/project/pandas/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">polars</code></td>
-<td><code>&gt;=1.0</code></td>
-<td>2026-11-24</td>
-<td><a href="https://pypi.org/project/polars/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">polars</code>
+</td>
+<td>
+<code>&gt;=1.0</code>
+</td>
+<td>
+2026-11-24
+</td>
+<td>
+<a href="https://pypi.org/project/polars/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="dev" class="level2">
 <h2 class="anchored" data-anchor-id="dev"><code>dev</code></h2>
-<table class="caption-top table">
+<table class="caption-top table gd-dep-table" data-quarto-disable-processing="true">
 <thead>
 <tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
+<th style="width: 35%">
+Package
+</th>
+<th style="width: 30%">
+Version Constraint
+</th>
+<th style="width: 25%">
+Last Published
+</th>
+<th style="width: 10%">
+PyPI
+</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code class="gd-no-link">graphviz</code></td>
-<td><code>&gt;=0.20</code></td>
-<td>2025-06-15</td>
-<td><a href="https://pypi.org/project/graphviz/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">graphviz</code>
+</td>
+<td>
+<code>&gt;=0.20</code>
+</td>
+<td>
+2025-06-15
+</td>
+<td>
+<a href="https://pypi.org/project/graphviz/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">matplotlib</code></td>
-<td><code>&lt;3.11,&gt;=3.8</code></td>
-<td>2026-09-11</td>
-<td><a href="https://pypi.org/project/matplotlib/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">matplotlib</code>
+</td>
+<td>
+<code>&lt;3.11,&gt;=3.8</code>
+</td>
+<td>
+2026-09-11
+</td>
+<td>
+<a href="https://pypi.org/project/matplotlib/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">ipykernel</code></td>
-<td><code>&gt;=6.29</code></td>
-<td>2026-09-29</td>
-<td><a href="https://pypi.org/project/ipykernel/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">ipykernel</code>
+</td>
+<td>
+<code>&gt;=6.29</code>
+</td>
+<td>
+2026-09-29
+</td>
+<td>
+<a href="https://pypi.org/project/ipykernel/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">jupytext</code></td>
-<td><code>&gt;=1.16</code></td>
-<td>2026-12-06</td>
-<td><a href="https://pypi.org/project/jupytext/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">jupytext</code>
+</td>
+<td>
+<code>&gt;=1.16</code>
+</td>
+<td>
+2026-12-06
+</td>
+<td>
+<a href="https://pypi.org/project/jupytext/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">nbmake</code></td>
-<td><code>&gt;=1.5</code></td>
-<td>2024-12-23</td>
-<td><a href="https://pypi.org/project/nbmake/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">nbmake</code>
+</td>
+<td>
+<code>&gt;=1.5</code>
+</td>
+<td>
+2024-12-23
+</td>
+<td>
+<a href="https://pypi.org/project/nbmake/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">prek</code></td>
-<td><code>&gt;=0.4.5</code></td>
-<td>2026-12-07</td>
-<td><a href="https://pypi.org/project/prek/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">prek</code>
+</td>
+<td>
+<code>&gt;=0.4.5</code>
+</td>
+<td>
+2026-12-07
+</td>
+<td>
+<a href="https://pypi.org/project/prek/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">preliz</code></td>
-<td><code>&gt;=0.16</code></td>
-<td>2026-09-07</td>
-<td><a href="https://pypi.org/project/preliz/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">preliz</code>
+</td>
+<td>
+<code>&gt;=0.16</code>
+</td>
+<td>
+2026-09-07
+</td>
+<td>
+<a href="https://pypi.org/project/preliz/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">pytest-cov</code></td>
-<td><code>&gt;=5.0</code></td>
-<td>2026-03-21</td>
-<td><a href="https://pypi.org/project/pytest-cov/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">pytest-cov</code>
+</td>
+<td>
+<code>&gt;=5.0</code>
+</td>
+<td>
+2026-03-21
+</td>
+<td>
+<a href="https://pypi.org/project/pytest-cov/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">pytest-split</code></td>
-<td><code>&gt;=0.10</code></td>
-<td>2026-02-03</td>
-<td><a href="https://pypi.org/project/pytest-split/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">pytest-split</code>
+</td>
+<td>
+<code>&gt;=0.10</code>
+</td>
+<td>
+2026-02-03
+</td>
+<td>
+<a href="https://pypi.org/project/pytest-split/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">pytest-xdist</code></td>
-<td>—</td>
-<td>2025-07-01</td>
-<td><a href="https://pypi.org/project/pytest-xdist/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">pytest-xdist</code>
+</td>
+<td>
+—
+</td>
+<td>
+2025-07-01
+</td>
+<td>
+<a href="https://pypi.org/project/pytest-xdist/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">pytest</code></td>
-<td><code>&gt;=8.0</code></td>
-<td>2026-10-27</td>
-<td><a href="https://pypi.org/project/pytest/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">pytest</code>
+</td>
+<td>
+<code>&gt;=8.0</code>
+</td>
+<td>
+2026-10-27
+</td>
+<td>
+<a href="https://pypi.org/project/pytest/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">ruff</code></td>
-<td><code>==0.17.6</code></td>
-<td>2026-12-10</td>
-<td><a href="https://pypi.org/project/ruff/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">ruff</code>
+</td>
+<td>
+<code>==0.17.6</code>
+</td>
+<td>
+2026-12-10
+</td>
+<td>
+<a href="https://pypi.org/project/ruff/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">ty</code></td>
-<td><code>==0.0.115</code></td>
-<td>2026-12-10</td>
-<td><a href="https://pypi.org/project/ty/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">ty</code>
+</td>
+<td>
+<code>==1.3.0</code>
+</td>
+<td>
+2026-12-10
+</td>
+<td>
+<a href="https://pypi.org/project/ty/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">optax</code></td>
-<td><code>&gt;=0.2</code></td>
-<td>2026-11-11</td>
-<td><a href="https://pypi.org/project/optax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">optax</code>
+</td>
+<td>
+<code>&gt;=0.2</code>
+</td>
+<td>
+2026-11-11
+</td>
+<td>
+<a href="https://pypi.org/project/optax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">blackjax</code></td>
-<td><code>&lt;2,&gt;=1.6</code></td>
-<td>2026-10-02</td>
-<td><a href="https://pypi.org/project/blackjax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">blackjax</code>
+</td>
+<td>
+<code>&lt;2,&gt;=1.6</code>
+</td>
+<td>
+2026-10-02
+</td>
+<td>
+<a href="https://pypi.org/project/blackjax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="even">
-<td><code class="gd-no-link">huggingface-hub</code></td>
-<td><code>&gt;=1.22.0</code></td>
-<td>2026-12-10</td>
-<td><a href="https://pypi.org/project/huggingface-hub/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">huggingface-hub</code>
+</td>
+<td>
+<code>&gt;=1.22.0</code>
+</td>
+<td>
+2026-12-10
+</td>
+<td>
+<a href="https://pypi.org/project/huggingface-hub/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
-<tr class="odd">
-<td><code class="gd-no-link">scikit-learn</code></td>
-<td><code>&gt;=1.6</code></td>
-<td>2026-12-09</td>
-<td><a href="https://pypi.org/project/scikit-learn/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">scikit-learn</code>
+</td>
+<td>
+<code>&gt;=1.6</code>
+</td>
+<td>
+2026-12-09
+</td>
+<td>
+<a href="https://pypi.org/project/scikit-learn/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="docs" class="level2">
 <h2 class="anchored" data-anchor-id="docs"><code>docs</code></h2>
-<table class="caption-top table">
+<p>Includes the <a href="#dynestyx"><code>dynestyx</code></a> group.</p>
+<table class="caption-top table gd-dep-table" data-quarto-disable-processing="true">
 <thead>
 <tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
+<th style="width: 35%">
+Package
+</th>
+<th style="width: 30%">
+Version Constraint
+</th>
+<th style="width: 25%">
+Last Published
+</th>
+<th style="width: 10%">
+PyPI
+</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code class="gd-no-link">great-docs</code></td>
-<td><code>==0.17.0</code></td>
-<td>2026-12-07</td>
-<td><a href="https://pypi.org/project/great-docs/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
-</tr>
-<tr class="even">
-<td><code class="gd-no-link">numpyro_forecast</code></td>
-<td>—</td>
-<td>2026-12-04</td>
-<td><a href="https://pypi.org/project/numpyro_forecast/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">great-docs</code>
+</td>
+<td>
+<code>==0.18.0</code>
+</td>
+<td>
+2026-12-07
+</td>
+<td>
+<a href="https://pypi.org/project/great-docs/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="dynestyx" class="level2">
 <h2 class="anchored" data-anchor-id="dynestyx"><code>dynestyx</code></h2>
-<table class="caption-top table">
+<table class="caption-top table gd-dep-table" data-quarto-disable-processing="true">
 <thead>
 <tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
+<th style="width: 35%">
+Package
+</th>
+<th style="width: 30%">
+Version Constraint
+</th>
+<th style="width: 25%">
+Last Published
+</th>
+<th style="width: 10%">
+PyPI
+</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code class="gd-no-link">dynestyx</code></td>
-<td><code>&lt;0.10,&gt;=0.9.0</code></td>
-<td>2026-12-08</td>
-<td><a href="https://pypi.org/project/dynestyx/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">dynestyx</code>
+</td>
+<td>
+<code>&lt;0.10,&gt;=0.9.0</code>
+</td>
+<td>
+2026-12-08
+</td>
+<td>
+<a href="https://pypi.org/project/dynestyx/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="optax" class="level2">
 <h2 class="anchored" data-anchor-id="optax"><code>optax</code></h2>
-<table class="caption-top table">
+<table class="caption-top table gd-dep-table" data-quarto-disable-processing="true">
 <thead>
 <tr class="header">
-<th>Package</th>
-<th>Version Constraint</th>
-<th>Last Published</th>
-<th>PyPI</th>
+<th style="width: 35%">
+Package
+</th>
+<th style="width: 30%">
+Version Constraint
+</th>
+<th style="width: 25%">
+Last Published
+</th>
+<th style="width: 10%">
+PyPI
+</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code class="gd-no-link">optax</code></td>
-<td><code>&gt;=0.2</code></td>
-<td>2026-11-11</td>
-<td><a href="https://pypi.org/project/optax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a></td>
+<tr>
+<td>
+<code class="gd-no-link">optax</code>
+</td>
+<td>
+<code>&gt;=0.2</code>
+</td>
+<td>
+2026-11-11
+</td>
+<td>
+<a href="https://pypi.org/project/optax/" class="gd-pypi-link"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></a>
+</td>
 </tr>
 </tbody>
 </table>
@@ -545,8 +809,8 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><strong>Requires:</strong> Python <code>&gt;=3.12</code></li>
 <li><strong>Runtime Dependencies:</strong> 5</li>
-<li><strong>Optional Dependencies:</strong> 9 groups (23 unique packages)</li>
-<li><strong>Total unique dependencies:</strong> 28</li>
+<li><strong>Optional Dependencies:</strong> 9 groups (22 unique packages)</li>
+<li><strong>Total unique dependencies:</strong> 27</li>
 </ul>
 
 
@@ -970,30 +1234,38 @@ ul.task-list li input[type="checkbox"] {
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <strong>Juan&nbsp;Orduz</strong>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="github-widget.js"></script>
-<script src="copy-page.js"></script>
-<script src="sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
-<script src="sidebar-filter.js"></script>
-<script src="dark-mode-toggle.js"></script>
-<script src="back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
-<script src="keyboard-nav.js"></script>
-<script src="copy-code.js"></script>
-<script src="details.js"></script>
-<script src="mermaid-renderer.js"></script>
-<script src="tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'color-swatch.js';document.body.appendChild(s);})();</script>
-<script src="responsive-tables.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'video-embed.js';document.body.appendChild(s);})();</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
-<script src="version-selector.js"></script>
-<script src="navbar-widgets.js"></script>
+<script src="./repository-widget.js"></script>
+<script src="./copy-page.js"></script>
+<script src="./sidebar-wrap.js"></script>
+<script src="./sidebar-float.js"></script>
+<script src="./sticky-sidebars.js"></script>
+<script src="./sidebar-filter.js"></script>
+<script src="./dark-mode-toggle.js"></script>
+<script src="./back-to-top.js"></script>
+<script src="./on-this-page.js"></script>
+<script src="./wide-layout.js"></script>
+<script src="./keyboard-nav.js"></script>
+<script src="./copy-code.js"></script>
+<script src="./heading-anchors.js"></script>
+<script src="./details.js"></script>
+<script src="./mermaid-renderer.js"></script>
+<script src="./tooltips.js"></script>
+<script src="./color-swatch.js"></script>
+<script src="./responsive-tables.js"></script>
+<script src="./video-embed.js"></script>
+<script src="./version-selector.js"></script>
+<script src="./navbar-widgets.js"></script>
 
 
 

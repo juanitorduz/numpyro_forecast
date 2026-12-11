@@ -438,6 +438,156 @@
       "dev",
       "0.5.0"
     ],
+    "reference/numpyro_forecast.typing.Array.__abs__.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.__array_namespace__.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.__init__.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.__invert__.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.__neg__.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.__pos__.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.addressable_data.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.all.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.any.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.argmax.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.argmin.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.argpartition.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.argsort.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.astype.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.byteswap.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.choose.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.clip.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.compress.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.conj.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.conjugate.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.copy.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.copy_to_host_async.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.cumprod.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.cumsum.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.diagonal.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.dot.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.flatten.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.item.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.max.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.mean.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.min.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.nonzero.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.prod.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.ptp.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.ravel.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.repeat.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.reshape.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.round.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.searchsorted.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.sort.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.squeeze.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.std.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.sum.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.swapaxes.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.take.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.to_device.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.trace.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.transpose.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.var.html": [
+      "dev"
+    ],
+    "reference/numpyro_forecast.typing.Array.view.html": [
+      "dev"
+    ],
     "reference/optional.require.html": [
       "dev",
       "0.5.0"

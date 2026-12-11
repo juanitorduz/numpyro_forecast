@@ -2,13 +2,16 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
 <meta name="generator" content="quarto-1.11.9">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="description" content="Write dynestyx state space models with the state_space building block, integrate a local level out with a Kalman filter, export the in-sample predictive with to_datatree, sample the level explicitly for Student-T noise, fit through a gap of missing observations, write ARMA(1,1) as a state space model, and resume a forecast from the filtered state of a fit.">
 
-<title>Getting Started with dynestyx State Space Models – numpyro_forecast | numpyro_forecast</title>
+<title>Getting Started with dynestyx State Space Models | numpyro_forecast</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -72,8 +75,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
-<link href="../../docs/examples/dynestyx_integration.html" rel="next">
-<link href="../../docs/examples/croston.html" rel="prev">
+<link href="../../docs/examples/dynestyx_integration.ipynb" rel="next">
+<link href="../../docs/examples/dynestyx_getting_started.ipynb" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -84,7 +87,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-060bb7a8a8d4c53fdaf081ccad6b884f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -119,15 +122,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 .cell-output-display img { max-width: 100%; height: auto; }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-compare.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-compare.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-annotate.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-annotate.js';s.defer=true;document.head.appendChild(s);})();</script>
+<link rel="stylesheet" href="../../gd-lightbox.css">
+<script defer="" src="../../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-compare.css">
+<script defer="" src="../../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-annotate.css">
+<script defer="" src="../../gd-lightbox-annotate.js"></script>
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
 <meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html">
+<link rel="alternate" type="text/markdown" href="dynestyx_getting_started.md">
 
   <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () {
@@ -173,16 +181,16 @@ window.Quarto = {
 };
 </script>
 
-  <link rel="alternate" type="text/markdown" href="dynestyx_getting_started.md">
-  <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Getting Started with dynestyx State Space Models – numpyro_forecast | numpyro_forecast">
-  <meta property="og:description" content="Write dynestyx state space models with the state_space building block, integrate a local level out with a Kalman filter, export the in-sample predictive with to_datatree, sample the level explicitly for Student-T noise, fit through a gap of missing observations, write ARMA(1,1) as a state space model, and resume a forecast from the filtered state of a fit.">
-  <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html">
-  <meta property="og:site_name" content="numpyro_forecast">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Getting Started with dynestyx State Space Models – numpyro_forecast | numpyro_forecast">
-  <meta name="twitter:description" content="Write dynestyx state space models with the state_space building block, integrate a local level out with a Kalman filter, export the in-sample predictive with to_datatree, sample the level explicitly for Student-T noise, fit through a gap of missing observations, write ARMA(1,1) as a state space model, and resume a forecast from the filtered state of a fit.">
+<meta property="og:title" content="Getting Started with dynestyx State Space Models | numpyro_forecast">
+<meta property="og:description" content="Write dynestyx state space models with the state_space building block, integrate a local level out with a Kalman filter, export the in-sample predictive with to_datatree, sample the level explicitly for Student-T noise, fit through a gap of missing observations, write ARMA(1,1) as a state space model, and resume a forecast from the filtered state of a fit.">
+<meta property="og:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/dynestyx_getting_started.png">
+<meta property="og:site_name" content="numpyro_forecast">
+<meta property="og:image:height" content="1223">
+<meta property="og:image:width" content="2423">
+<meta name="twitter:title" content="Getting Started with dynestyx State Space Models | numpyro_forecast">
+<meta name="twitter:description" content="Write dynestyx state space models with the state_space building block, integrate a local level out with a Kalman filter, export the in-sample predictive with to_datatree, sample the level explicitly for Student-T noise, fit through a gap of missing observations, write ARMA(1,1) as a state space model, and resume a forecast from the filtered state of a fit.">
+<meta name="twitter:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/dynestyx_getting_started.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -216,15 +224,14 @@ window.Quarto = {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast" data-stars="41" data-forks="4"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="41" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -252,8 +259,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/arma.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ARMA(1,1) Model with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/arma.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">ARMA(1,1) Model</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/availability_tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB with Availability Constraints for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -264,8 +283,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/censored_demand.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand Forecasting with Censored Likelihood with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/censored_demand.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Demand Forecasting with Censored Likelihood</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/croston.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Croston’s Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -276,8 +307,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_getting_started.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/dynestyx_getting_started.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_integration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">State Space Models with <code>dynestyx</code> and <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -288,8 +331,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/electricity_forecast.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Electricity demand forecasting</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast_calibration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting: prior calibration with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -300,8 +355,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/exponential_smoothing_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Exponential Smoothing in State Space Form with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/exponential_smoothing_state_space.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Exponential Smoothing in State Space Form</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/forecasting_univariate.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Univariate forecasting with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -312,8 +379,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/fresh_retail_stockout.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/fresh_retail_stockout.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_1.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting I with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -324,8 +403,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_2.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting II with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/hierarchical_forecasting_2.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Hierarchical forecasting II</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/inference_methods_comparison.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -336,8 +427,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_forecasting.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/m5_forecasting.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_hierarchical_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting II: a hierarchical count state space model with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -348,14 +451,32 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/trend_inflation.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/trend_inflation.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/tsb.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TSB Method for Intermittent Demand</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/var.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Vector Autoregression (VAR) with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -399,7 +520,7 @@ window.Quarto = {
 </header>
 
 
-<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/_great_docs_build/_root/docs/examples/_src/dynestyx_getting_started.ipynb" data-notebook-title="Getting Started with `dynestyx` State Space Models" data-notebook-cellid="2b085ea4">
+<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs/docs/examples/_src/dynestyx_getting_started.ipynb" data-notebook-title="Getting Started with `dynestyx` State Space Models" data-notebook-cellid="2b085ea4">
 <p>Getting Started with <code>dynestyx</code> State Space Models</p>
 <p><em>This example fits the BART weekly ridership model of the <a href="inference_methods_comparison.html">comparing inference methods</a> example and the ARMA model of the <a href="arma.html">ARMA</a> example as <a href="https://github.com/BasisResearch/dynestyx"><code>dynestyx</code></a> state space models. It is the entry point to <code>dynestyx</code> in <code>numpyro_forecast</code>. The <a href="dynestyx_integration.html">advanced example</a> continues with filtering versus smoothing, the cost of a gradient, variational inference and backtesting.</em></p>
 <p>The <a href="https://github.com/BasisResearch/dynestyx"><code>dynestyx</code> repository</a> describes the library as follows:</p>
@@ -417,9 +538,9 @@ window.Quarto = {
 <p>The <a href="../../reference/contrib.dynestyx.state_space.html"><code>state_space</code></a> building block of <code>numpyro_forecast.contrib.dynestyx</code> (extra <code>dynestyx</code>) connects a <code>DynamicalModel</code> to the drivers of the package: <a href="../../reference/predictive.forecast.html"><code>forecast</code></a>, <a href="../../reference/predictive.predict_in_sample.html"><code>predict_in_sample</code></a>, <a href="../../reference/convert.to_datatree.html"><code>to_datatree</code></a> and <a href="../../reference/evaluate.backtest.html"><code>backtest</code></a>.</p>
 <p>We proceed as follows:</p>
 <ol type="1">
-<li><strong>How <a href="../../reference/contrib.dynestyx.state_space.html#numpyro_forecast.contrib.dynestyx.state_space" class="gdls-link gdls-code">state_space</a> works.</strong> The three modes of the block and where the <code>dynestyx</code> handler goes.</li>
-<li><strong>Local level with a Kalman filter.</strong> The BART model with Normal noise: the Kalman filter integrates the level out, and we compare the fit with the <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> model of the package.</li>
-<li><strong>In-sample predictive and forecast.</strong> We export the Kalman fit with <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> under a Kalman smoother, without a refit.</li>
+<li><strong>How <a href="../../reference/contrib.dynestyx.state_space.html" class="gdls-link gdls-code">state_space</a> works.</strong> The three modes of the block and where the <code>dynestyx</code> handler goes.</li>
+<li><strong>Local level with a Kalman filter.</strong> The BART model with Normal noise: the Kalman filter integrates the level out, and we compare the fit with the <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> model of the package.</li>
+<li><strong>In-sample predictive and forecast.</strong> We export the Kalman fit with <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> under a Kalman smoother, without a refit.</li>
 <li><strong>Student-T noise with an explicit path.</strong> No Kalman filter is exact here, so <code>dynestyx</code> samples the level.</li>
 <li><strong>Missing data.</strong> We fit the explicit-path model through a gap of <span class="math inline">20</span> weeks.</li>
 <li><strong>A two-dimensional state.</strong> We write ARMA(1,1) as a state space model.</li>
@@ -507,7 +628,7 @@ window.Quarto = {
 </div>
 </section>
 <section id="how-state_space-works" class="level1">
-<h1>How <a href="../../reference/contrib.dynestyx.state_space.html#numpyro_forecast.contrib.dynestyx.state_space" class="gdls-link gdls-code">state_space</a> Works</h1>
+<h1>How <code>state_space</code> Works</h1>
 <p><code>state_space(h, name, y, dynamics, controls=...)</code> goes inside a model function <code>(covariates, data=None)</code>, like the other building blocks of the package. It turns the <a href="../../reference/models.Horizon.html"><code>Horizon</code></a> <code>h</code> into the time grids of <code>dynestyx.sample</code>, calls it once, and registers the sites the drivers read. <code>h</code> decides the mode of the call:</p>
 <ul>
 <li><strong>Training</strong> (<code>data</code> given, no horizon): the handler adds its likelihood to the trace, which is what NUTS or SVI fits.</li>
@@ -733,8 +854,8 @@ y_t &amp;= b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{Normal}(0, \
 <p>Both fits converge over all their parameters:</p>
 <ul>
 <li>The largest <span class="math inline">\hat{R}</span> is <span class="math inline">1.007</span> and the smallest bulk ESS is <span class="math inline">1{,}870</span>. There are no divergent transitions.</li>
-<li>NUTS explores <span class="math inline">55</span> parameters with the Kalman filter and <span class="math inline">472</span> with <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>, the <span class="math inline">417</span> weekly steps of the level included.</li>
-<li>The filter takes <span class="math inline">13.6</span> leapfrog steps per draw, against <span class="math inline">127.0</span> for <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>. Each of those steps runs the filter as a sequential scan over the <span class="math inline">417</span> weeks. That costs much more than the cumulative sum of <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>, so on the CPU that executed this notebook the Kalman fit took longer in wall time.</li>
+<li>NUTS explores <span class="math inline">55</span> parameters with the Kalman filter and <span class="math inline">472</span> with <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>, the <span class="math inline">417</span> weekly steps of the level included.</li>
+<li>The filter takes <span class="math inline">13.6</span> leapfrog steps per draw, against <span class="math inline">127.0</span> for <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>. Each of those steps runs the filter as a sequential scan over the <span class="math inline">417</span> weeks. That costs much more than the cumulative sum of <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>, so on the CPU that executed this notebook the Kalman fit took longer in wall time.</li>
 </ul>
 <p>We overlay the posteriors of the three scalar parameters that both models share, one parameter per panel.</p>
 <div id="7915c313" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:03:37.560622Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:03:37.560533Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:03:37.729391Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:03:37.728882Z&quot;}}" data-execution_count="9">
@@ -784,8 +905,8 @@ y_t &amp;= b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{Normal}(0, \
 </section>
 <section id="in-sample-predictive-and-forecast" class="level1">
 <h1>In-Sample Predictive and Forecast</h1>
-<p><a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> draws the in-sample predictive by calling the model without data, and the forecast by calling it with the full-horizon covariates. For the in-sample predictive the block needs the distribution of the states given the whole window, <span class="math inline">p(x_t \mid y_{1:T}, \theta)</span>. A <code>Filter</code> does not have it: it carries the filtering distribution <span class="math inline">p(x_t \mid y_{1:t}, \theta)</span> only. A Kalman smoother has the smoothing distribution, and it adds the same marginal likelihood to the trace as the Kalman filter. The draws of the filter fit are therefore draws of the posterior under the smoother too, so we export them under the smoother, with the <code>Simulator</code> outside it for the forecast, and do not refit.</p>
-<p>The block draws every in-sample state from its smoothing distribution and pushes it through the observation model. These draws are exact for every week, so the bands and the CRPS below are correct. They are independent across weeks, while <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> replays a joint posterior path.</p>
+<p><a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> draws the in-sample predictive by calling the model without data, and the forecast by calling it with the full-horizon covariates. For the in-sample predictive the block needs the distribution of the states given the whole window, <span class="math inline">p(x_t \mid y_{1:T}, \theta)</span>. A <code>Filter</code> does not have it: it carries the filtering distribution <span class="math inline">p(x_t \mid y_{1:t}, \theta)</span> only. A Kalman smoother has the smoothing distribution, and it adds the same marginal likelihood to the trace as the Kalman filter. The draws of the filter fit are therefore draws of the posterior under the smoother too, so we export them under the smoother, with the <code>Simulator</code> outside it for the forecast, and do not refit.</p>
+<p>The block draws every in-sample state from its smoothing distribution and pushes it through the observation model. These draws are exact for every week, so the bands and the CRPS below are correct. They are independent across weeks, while <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> replays a joint posterior path.</p>
 <div id="b68f9c9d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:03:37.730516Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:03:37.730450Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:03:41.951838Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:03:41.951444Z&quot;}}" data-execution_count="10">
 <div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>smoother <span class="op">=</span> Smoother(smoother_config<span class="op">=</span>KFSmootherConfig(filter_source<span class="op">=</span><span class="st">"cd_dynamax"</span>))</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># the parameters only: the filter fit also recorded its filtered states (f_filtered_states_*),</span></span>
@@ -1584,7 +1705,7 @@ Group: /
 <p><span class="math display">
 y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0, \sigma).
 </span></p>
-<p>Student-T noise rules out an exact Kalman filter. A particle filter does not combine well with NUTS here: with resampling, the likelihood estimate is not continuous in the parameters, and without it the weights collapse over <span class="math inline">417</span> weeks. The <code>dynestyx</code> model therefore samples the level with a <code>LatentPathBuilder</code>, as <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> does. The observation model is a function of the state <span class="math inline">x_t</span>, the controls <span class="math inline">u_t</span> and the time <span class="math inline">t</span>.</p>
+<p>Student-T noise rules out an exact Kalman filter. A particle filter does not combine well with NUTS here: with resampling, the likelihood estimate is not continuous in the parameters, and without it the weights collapse over <span class="math inline">417</span> weeks. The <code>dynestyx</code> model therefore samples the level with a <code>LatentPathBuilder</code>, as <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> does. The observation model is a function of the state <span class="math inline">x_t</span>, the controls <span class="math inline">u_t</span> and the time <span class="math inline">t</span>.</p>
 <p>The builder samples the states <span class="math inline">x_t = b + \ell_t</span> directly (the centered form) rather than their steps. With the intercept <span class="math inline">b</span> as a separate parameter, a change of <span class="math inline">b</span> must move all <span class="math inline">417</span> states the other way. In this form the intercept is the initial state, so the <code>dynestyx</code> model has no <code>bias</code> site and gives the initial state the <span class="math inline">\text{Normal}(0, 10)</span> prior of the intercept. The two models differ only in the variance <span class="math inline">s^2</span> that the first step adds to this prior, which is negligible.</p>
 <div id="29f14c10" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:03:42.425229Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:03:42.425144Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:03:42.445245Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:03:42.444742Z&quot;}}" data-execution_count="13">
 <div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> level_regression(covariates: Array, data: Array <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
@@ -1611,7 +1732,7 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 <span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>    state_space(h, <span class="st">"f"</span>, y, dynamics, controls<span class="op">=</span>controls)</span></code></pre></div>
 </div>
-<p>We render the <code>dynestyx</code> model after its fit, because the <code>LatentPathBuilder</code> needs the concrete data of the fit (see below). As a reference, we write the same model with <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> and Student-T noise in <a href="../../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict</a>:</p>
+<p>We render the <code>dynestyx</code> model after its fit, because the <code>LatentPathBuilder</code> needs the concrete data of the fit (see below). As a reference, we write the same model with <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> and Student-T noise in <a href="../../reference/models.predict.html" class="gdls-link gdls-code">predict</a>:</p>
 <div id="e358e755" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:03:42.446663Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:03:42.446588Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:03:42.466541Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:03:42.466109Z&quot;}}" data-execution_count="14">
 <div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> univariate_model(covariates: Array, data: Array <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Random walk level plus Fourier regression with Student-T noise, with ``innovations``."""</span></span>
@@ -1631,7 +1752,7 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 <span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    regression <span class="op">=</span> (weight <span class="op">*</span> fourier).<span class="bu">sum</span>(axis<span class="op">=-</span><span class="dv">1</span>, keepdims<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>    predict(h, dist.StudentT(df<span class="op">=</span>nu, loc<span class="op">=</span><span class="fl">0.0</span>, scale<span class="op">=</span>sigma), level <span class="op">+</span> bias <span class="op">+</span> regression)</span></code></pre></div>
 </div>
-<p>Next, we render the <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> model:</p>
+<p>Next, we render the <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> model:</p>
 <div id="abdd265e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:03:42.467627Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:03:42.467566Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:03:42.585805Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:03:42.585334Z&quot;}}" data-execution_count="15">
 <div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>numpyro.render_model(</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>    univariate_model,</span>
@@ -1647,7 +1768,7 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 </div>
 </div>
 <p>Compared with the Normal model, the graph has one more parameter: the degrees of freedom <code>nu</code> of the Student-T noise.</p>
-<p>Both fits run their chains one after the other (<code>chain_method="sequential"</code>). In an earlier run with <code>dynestyx</code> <span class="math inline">0.8.0</span>, JAX <span class="math inline">0.11.2</span> and Python <span class="math inline">3.14</span>, parallel chains under a <code>LatentPathBuilder</code> crashed the Python process (<code>dynestyx</code> declares support for Python <span class="math inline">3.12</span> and <span class="math inline">3.13</span>). This run did not try them again. The explicit path runs <span class="math inline">4{,}000</span> warmup steps and <span class="math inline">4{,}000</span> draws per chain, against <span class="math inline">2{,}000</span> and <span class="math inline">1{,}000</span> for <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>, because it mixes more slowly. The per-parameter table below shows its slowest parameter.</p>
+<p>Both fits run their chains one after the other (<code>chain_method="sequential"</code>). In an earlier run with <code>dynestyx</code> <span class="math inline">0.8.0</span>, JAX <span class="math inline">0.11.2</span> and Python <span class="math inline">3.14</span>, parallel chains under a <code>LatentPathBuilder</code> crashed the Python process (<code>dynestyx</code> declares support for Python <span class="math inline">3.12</span> and <span class="math inline">3.13</span>). This run did not try them again. The explicit path runs <span class="math inline">4{,}000</span> warmup steps and <span class="math inline">4{,}000</span> draws per chain, against <span class="math inline">2{,}000</span> and <span class="math inline">1{,}000</span> for <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>, because it mixes more slowly. The per-parameter table below shows its slowest parameter.</p>
 <p>We keep the <code>LatentPathBuilder</code> instance of the fit. The builder records the pattern of missing observations from the concrete data of the fit. The drivers later run the model under <code>jax.jit</code>, where the data are traced, so every later call must use the same instance.</p>
 <div id="6558d8d6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:03:42.587497Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:03:42.587408Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:05:47.109337Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:05:47.108937Z&quot;}}" data-execution_count="16">
 <div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>latent_path <span class="op">=</span> LatentPathBuilder()</span>
@@ -1688,13 +1809,13 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 <small>shape: (2, 7)</small><table class="dataframe table table-sm table-striped small"><thead><tr><th>fit</th><th>parameters</th><th>min bulk ESS</th><th>max R-hat</th><th>divergences</th><th>leapfrog steps per draw</th><th>wall time (s)</th></tr><tr><td>str</td><td>i64</td><td>i64</td><td>f64</td><td>i64</td><td>f64</td><td>f64</td></tr></thead><tbody><tr><td>"dynestyx latent path"</td><td>472</td><td>372</td><td>1.012</td><td>0</td><td>128.6</td><td>52.3</td></tr><tr><td>"innovations"</td><td>473</td><td>888</td><td>1.006</td><td>0</td><td>261.0</td><td>69.5</td></tr></tbody></table></div>
 </div>
 </div>
-<p>With these chain lengths the explicit path nearly converges and the <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> fit converges:</p>
+<p>With these chain lengths the explicit path nearly converges and the <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> fit converges:</p>
 <ul>
 <li>The largest <span class="math inline">\hat{R}</span> of the explicit path is <span class="math inline">1.012</span>, just above the usual threshold of <span class="math inline">1.01</span>, and its smallest bulk ESS is <span class="math inline">372</span>.</li>
-<li>The largest <span class="math inline">\hat{R}</span> of <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> is <span class="math inline">1.006</span> and its smallest bulk ESS is <span class="math inline">888</span>.</li>
+<li>The largest <span class="math inline">\hat{R}</span> of <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> is <span class="math inline">1.006</span> and its smallest bulk ESS is <span class="math inline">888</span>.</li>
 <li>Neither fit has a divergent transition.</li>
 <li>The two fits ran chains of different lengths, so their wall times do not compare their cost.</li>
-<li>Per draw, the explicit path takes <span class="math inline">128.6</span> leapfrog steps and <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> <span class="math inline">261.0</span>, about the <span class="math inline">255</span> steps of a NUTS tree of depth <span class="math inline">8</span>.</li>
+<li>Per draw, the explicit path takes <span class="math inline">128.6</span> leapfrog steps and <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> <span class="math inline">261.0</span>, about the <span class="math inline">255</span> steps of a NUTS tree of depth <span class="math inline">8</span>.</li>
 </ul>
 <p>Now we can render the <code>dynestyx</code> model. <code>numpyro.render_model</code> traces the model, as the drivers do, so it needs the builder of the fit, which has recorded the pattern of missing observations:</p>
 <div id="1fc88ba3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:05:47.110654Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:05:47.110564Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:05:47.299620Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:05:47.299105Z&quot;}}" data-execution_count="17">
@@ -1748,7 +1869,7 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 <small>shape: (6, 6)</small><table class="dataframe table table-sm table-striped small"><thead><tr><th>fit</th><th>parameter</th><th>mean</th><th>sd</th><th>ess_bulk</th><th>r_hat</th></tr><tr><td>str</td><td>str</td><td>f64</td><td>f64</td><td>i64</td><td>f64</td></tr></thead><tbody><tr><td>"dynestyx latent path"</td><td>"drift_scale"</td><td>0.0045</td><td>0.0008</td><td>372</td><td>1.012</td></tr><tr><td>"dynestyx latent path"</td><td>"nu"</td><td>1.5708</td><td>0.2192</td><td>10459</td><td>1.0</td></tr><tr><td>"dynestyx latent path"</td><td>"sigma"</td><td>0.0172</td><td>0.002</td><td>7251</td><td>1.0</td></tr><tr><td>"innovations"</td><td>"drift_scale"</td><td>0.0045</td><td>0.0007</td><td>1412</td><td>1.003</td></tr><tr><td>"innovations"</td><td>"nu"</td><td>1.5661</td><td>0.2214</td><td>1238</td><td>1.002</td></tr><tr><td>"innovations"</td><td>"sigma"</td><td>0.0171</td><td>0.002</td><td>888</td><td>1.001</td></tr></tbody></table></div>
 </div>
 </div>
-<p><code>drift_scale</code> is the slowest parameter of the explicit path: its bulk ESS is <span class="math inline">372</span> from <span class="math inline">16{,}000</span> draws, against <span class="math inline">1{,}412</span> from <span class="math inline">4{,}000</span> draws for <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>. It also has the largest <span class="math inline">\hat{R}</span> of the explicit path (<span class="math inline">1.012</span>). The builder samples the states in centered form and has no reparameterization option, while <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> samples the non-centered steps.</p>
+<p><code>drift_scale</code> is the slowest parameter of the explicit path: its bulk ESS is <span class="math inline">372</span> from <span class="math inline">16{,}000</span> draws, against <span class="math inline">1{,}412</span> from <span class="math inline">4{,}000</span> draws for <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>. It also has the largest <span class="math inline">\hat{R}</span> of the explicit path (<span class="math inline">1.012</span>). The builder samples the states in centered form and has no reparameterization option, while <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> samples the non-centered steps.</p>
 <div id="52a3cbf6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:05:47.387824Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:05:47.387727Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:05:47.523916Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:05:47.523454Z&quot;}}" data-execution_count="19">
 <div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>plot_posteriors(</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"dynestyx latent path"</span>: mcmc_latent, <span class="st">"innovations"</span>: mcmc_univariate},</span>
@@ -1764,7 +1885,7 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 </div>
 </div>
 <p>The posteriors of the three shared parameters coincide.</p>
-<p>Both models forecast through <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>. The <code>LatentPathBuilder</code> around the call is the instance that fitted the model.</p>
+<p>Both models forecast through <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a>. The <code>LatentPathBuilder</code> around the call is the instance that fitted the model.</p>
 <div id="a570499f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:05:47.524987Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:05:47.524903Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:05:49.391868Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:05:49.391420Z&quot;}}" data-execution_count="20">
 <div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>rng_key, key_latent, key_univariate <span class="op">=</span> random.split(rng_key, <span class="dv">3</span>)</span>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -1804,7 +1925,7 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 </div>
 </div>
 </div>
-<p>The test CRPS is <span class="math inline">0.0302</span> for both the explicit path and <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>. Both score better than the Normal models of the previous section (test CRPS <span class="math inline">0.0361</span> and <span class="math inline">0.0360</span>). We plot the two forecasts one above the other. The point estimate is the median of the draws: with <span class="math inline">\nu</span> near <span class="math inline">1.6</span> the Student-T noise has no finite variance, so a few extreme draws move the mean. The explicit path has four times as many draws as <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>, so we thin them to the same number for the figure.</p>
+<p>The test CRPS is <span class="math inline">0.0302</span> for both the explicit path and <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>. Both score better than the Normal models of the previous section (test CRPS <span class="math inline">0.0361</span> and <span class="math inline">0.0360</span>). We plot the two forecasts one above the other. The point estimate is the median of the draws: with <span class="math inline">\nu</span> near <span class="math inline">1.6</span> the Student-T noise has no finite variance, so a few extreme draws move the mean. The explicit path has four times as many draws as <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>, so we thin them to the same number for the figure.</p>
 <div id="38fcb6aa" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:05:49.393054Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:05:49.392971Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:05:49.653288Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:05:49.652749Z&quot;}}" data-execution_count="21">
 <div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>num_draws <span class="op">=</span> <span class="bu">min</span>(<span class="bu">len</span>(draws) <span class="cf">for</span> draws <span class="kw">in</span> student_forecasts.values())</span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>thinned <span class="op">=</span> [np.asarray(draws)[:: <span class="bu">len</span>(draws) <span class="op">//</span> num_draws] <span class="cf">for</span> draws <span class="kw">in</span> student_forecasts.values()]</span>
@@ -1862,7 +1983,7 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 </section>
 <section id="missing-data" class="level1">
 <h1>Missing Data</h1>
-<p>The <code>LatentPathBuilder</code> skips missing observations, so the Student-T model fits through a gap with no change to the model function. (The Kalman filter and smoother of the <code>cuthbert</code> backend skip them too, while the <code>cd_dynamax</code> backend rejects them.) We remove <span class="math inline">20</span> weeks of the training window by setting them to <code>NaN</code> in two places. The block reads the observed window from column <span class="math inline">0</span> of the covariates, so the gap has to go there to reach the likelihood. A <code>NaN</code> in <code>data</code> alone would not reach it. We also put the gap into <code>data</code>, which <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> would store as the observed data.</p>
+<p>The <code>LatentPathBuilder</code> skips missing observations, so the Student-T model fits through a gap with no change to the model function. (The Kalman filter and smoother of the <code>cuthbert</code> backend skip them too, while the <code>cd_dynamax</code> backend rejects them.) We remove <span class="math inline">20</span> weeks of the training window by setting them to <code>NaN</code> in two places. The block reads the observed window from column <span class="math inline">0</span> of the covariates, so the gap has to go there to reach the likelihood. A <code>NaN</code> in <code>data</code> alone would not reach it. We also put the gap into <code>data</code>, which <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> would store as the observed data.</p>
 <p>The gap fit gets its own <code>LatentPathBuilder</code> and the longer chains of the explicit path. A builder keeps one pattern of missing observations per site name and shape. A second fit with the same builder and a different pattern replaces it, and a later call that evaluates the likelihood of the first model (a refit or <code>log_density</code>) then fails.</p>
 <div id="a8d41c5b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:05:49.655232Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:05:49.655150Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:06:51.031399Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:06:51.030999Z&quot;}}" data-execution_count="22">
 <div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>gap <span class="op">=</span> <span class="bu">slice</span>(<span class="dv">300</span>, <span class="dv">320</span>)</span>
@@ -1991,7 +2112,7 @@ y_t = b + \ell_t + \beta^\top u_t + v_t, \qquad v_t \sim \text{StudentT}(\nu, 0,
 <p><span class="math display">
 y_t = \mu + \phi \, y_{t-1} + \theta \, \varepsilon_{t-1} + \varepsilon_t, \qquad \varepsilon_t \sim \text{Normal}(0, \sigma)
 </span></p>
-<p>with <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a>, which conditions on <span class="math inline">y_{-1} = \mu</span> and <span class="math inline">\varepsilon_{-1} = 0</span>. The same model is a linear-Gaussian state space model with a two-dimensional state, so the Kalman filter gives the exact likelihood instead. With the deviation <span class="math inline">a_t = y_t - c</span> from the process mean <span class="math inline">c = \mu / (1 - \phi)</span>, the state <span class="math inline">x_t = (a_t, \theta \varepsilon_t)</span> follows</p>
+<p>with <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a>, which conditions on <span class="math inline">y_{-1} = \mu</span> and <span class="math inline">\varepsilon_{-1} = 0</span>. The same model is a linear-Gaussian state space model with a two-dimensional state, so the Kalman filter gives the exact likelihood instead. With the deviation <span class="math inline">a_t = y_t - c</span> from the process mean <span class="math inline">c = \mu / (1 - \phi)</span>, the state <span class="math inline">x_t = (a_t, \theta \varepsilon_t)</span> follows</p>
 <p><span class="math display">
 x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\ 0 &amp; 0 \end{pmatrix}, \qquad g = \begin{pmatrix} 1 \\ \theta \end{pmatrix},
 </span></p>
@@ -2101,7 +2222,7 @@ x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\
 </div>
 </div>
 </div>
-<p>The four parameters enter the likelihood of the observed <code>obs</code> site directly, through the <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> recursion.</p>
+<p>The four parameters enter the likelihood of the observed <code>obs</code> site directly, through the <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> recursion.</p>
 <p>The <code>dynestyx</code> fit runs under the Kalman filter of the local level section.</p>
 <div id="b76cc29a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:07:00.886955Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:07:00.886869Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:07:09.197326Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:07:09.196899Z&quot;}}" data-execution_count="31">
 <div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>rng_key, key_arma_kalman, key_arma_ssoe <span class="op">=</span> random.split(rng_key, <span class="dv">3</span>)</span>
@@ -2151,11 +2272,11 @@ x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\
 </div>
 </div>
 </div>
-<p>The two posteriors are close, and the true values lie inside the bulk of both. The <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> likelihood conditions on <span class="math inline">y_{-1} = \mu</span> and <span class="math inline">\varepsilon_{-1} = 0</span>, and the Kalman filter likelihood is exact up to the small jitter. The small differences between the two posteriors can come from these two likelihoods or from Monte Carlo error, and this run does not separate the two.</p>
+<p>The two posteriors are close, and the true values lie inside the bulk of both. The <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> likelihood conditions on <span class="math inline">y_{-1} = \mu</span> and <span class="math inline">\varepsilon_{-1} = 0</span>, and the Kalman filter likelihood is exact up to the small jitter. The small differences between the two posteriors can come from these two likelihoods or from Monte Carlo error, and this run does not separate the two.</p>
 </section>
 <section id="reusing-a-filtered-history" class="level1">
 <h1>Reusing a Filtered History</h1>
-<p>This section forecasts from new observations without a second pass over the history, that is, the training window. Every <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a> call conditions on the whole observed window again, for every posterior draw. Between two refits, new weeks arrive while the parameters stay at the posterior draws of the last fit, and only the level moves. The filter of the history is then the same computation in every call, so we run it once and keep its result.</p>
+<p>This section forecasts from new observations without a second pass over the history, that is, the training window. Every <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a> call conditions on the whole observed window again, for every posterior draw. Between two refits, new weeks arrive while the parameters stay at the posterior draws of the last fit, and only the level moves. The filter of the history is then the same computation in every call, so we run it once and keep its result.</p>
 <p>The result to keep is the <strong>filtering distribution at the last week</strong> <span class="math inline">T</span> of the training window. It is the distribution of the level given the observations up to that week and the parameters <span class="math inline">\theta</span> of one posterior draw:</p>
 <p><span class="math display">
 \ell_T \mid y_{1:T}, \theta \sim \text{Normal}(m_T, P_T)
@@ -2165,7 +2286,7 @@ x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\
 <li><a href="../../reference/contrib.dynestyx.end_state.html"><code>end_state</code></a> takes the pair from the draws of a run under a filter and returns it as two posterior sites.</li>
 <li><a href="../../reference/contrib.dynestyx.start_state.html"><code>start_state</code></a> reads the two sites inside a model function.</li>
 </ul>
-<p>The filter of the history needs no new computation here. The fit of <em>Local Level with a Kalman Filter</em> ran under the Kalman filter, and <code>dynestyx</code> recorded the filtered mean and variance of every week for every draw, as the sites <code>f_filtered_states_mean</code> and <code>f_filtered_states_cov</code>. <a href="../../reference/contrib.dynestyx.end_state.html#numpyro_forecast.contrib.dynestyx.end_state" class="gdls-link gdls-code">end_state</a> takes their last week. We add the two sites that it returns to the parameter draws <code>kalman_parameters</code>.</p>
+<p>The filter of the history needs no new computation here. The fit of <em>Local Level with a Kalman Filter</em> ran under the Kalman filter, and <code>dynestyx</code> recorded the filtered mean and variance of every week for every draw, as the sites <code>f_filtered_states_mean</code> and <code>f_filtered_states_cov</code>. <a href="../../reference/contrib.dynestyx.end_state.html" class="gdls-link gdls-code">end_state</a> takes their last week. We add the two sites that it returns to the parameter draws <code>kalman_parameters</code>.</p>
 <p><code>dynestyx</code> records such a site by default only while it has at most <span class="math inline">100{,}000</span> elements per draw. Here each site has <span class="math inline">417</span>. A larger site needs <code>record_filtered_states_mean=True</code> and <code>record_filtered_states_cov=True</code> in the filter configuration.</p>
 <div id="e4046977" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:07:09.351423Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:07:09.351348Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:07:09.409534Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:07:09.409114Z&quot;}}" data-execution_count="33">
 <div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="co"># the parameter draws plus the two start sites f_start_mean and f_start_cov</span></span>
@@ -2287,10 +2408,10 @@ x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\
 <p>The two forecasts coincide: the largest absolute difference between their draws is <span class="math inline">9.5 \times 10^{-7}</span> on the log scale, which is the rounding error of single precision. The dashed mean of the whole-window forecast runs through the middle of the resumed bands. There are two reasons for the agreement:</p>
 <ul>
 <li>The Kalman filter is exact for this model, so the filtered state at the last week of the training window holds all that the earlier observations say about the level.</li>
-<li>The posterior gives the values of the two sites that <a href="../../reference/contrib.dynestyx.start_state.html#numpyro_forecast.contrib.dynestyx.start_state" class="gdls-link gdls-code">start_state</a> reads, so these sites consume no random number and the two forms draw the same noise from the same key.</li>
+<li>The posterior gives the values of the two sites that <a href="../../reference/contrib.dynestyx.start_state.html" class="gdls-link gdls-code">start_state</a> reads, so these sites consume no random number and the two forms draw the same noise from the same key.</li>
 </ul>
 <p>Next we measure what the resumed form saves.</p>
-<p>Per draw, the whole-window form runs <span class="math inline">425</span> filter steps and the resumed form <span class="math inline">8</span>. To measure the saving we time many forecasts. A plain <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a> call compiles its program on every call, and that time would hide the difference. We therefore put each function through one <code>jax.jit(jax.vmap(...))</code>, which compiles once for all the forecasts of the same shapes, and we time the second call. Inside <code>jax.jit</code>, <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a> needs <code>batch_size</code> and <code>device</code> at their defaults.</p>
+<p>Per draw, the whole-window form runs <span class="math inline">425</span> filter steps and the resumed form <span class="math inline">8</span>. To measure the saving we time many forecasts. A plain <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a> call compiles its program on every call, and that time would hide the difference. We therefore put each function through one <code>jax.jit(jax.vmap(...))</code>, which compiles once for all the forecasts of the same shapes, and we time the second call. Inside <code>jax.jit</code>, <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a> needs <code>batch_size</code> and <code>device</code> at their defaults.</p>
 <p>We time one forecast for each of <span class="math inline">32</span> <strong>scenarios</strong>. Each scenario is a possible first <span class="math inline">8</span> weeks of the test year: one draw of the forecast of the fit from <em>In-Sample Predictive and Forecast</em>. Each scenario gets its own key. The figure shows the wall time of the <span class="math inline">32</span> forecasts, with <span class="math inline">4{,}000</span> draws each, for the two forms.</p>
 <div id="30166d09" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-11-25T22:07:11.441690Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-11-25T22:07:11.441608Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-11-25T22:07:14.721876Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-11-25T22:07:14.721378Z&quot;}}" data-execution_count="36">
 <div class="sourceCode cell-code" id="cb38"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>num_scenarios <span class="op">=</span> <span class="dv">32</span></span>
@@ -2339,8 +2460,8 @@ x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\
 <li>The step into the new window is the job of the model. It has a closed form for a linear Gaussian evolution, as here. A nonlinear evolution needs a linearization.</li>
 <li>An evolution that reads the control needs the control of the last week of the earlier window, which the covariates of the new window do not hold.</li>
 <li>The time grid restarts at <span class="math inline">0</span> in the new window, so the dynamics must not read the absolute time.</li>
-<li>The resumed model function is for the predictive drivers with a fixed posterior: <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>, <a href="../../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample</a> and <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a>. It is not for a fit, where the two start sites would be latent variables.</li>
-<li><a href="../../reference/contrib.dynestyx.end_state.html#numpyro_forecast.contrib.dynestyx.end_state" class="gdls-link gdls-code">end_state</a> and <a href="../../reference/contrib.dynestyx.start_state.html#numpyro_forecast.contrib.dynestyx.start_state" class="gdls-link gdls-code">start_state</a> are tested with the Kalman filter and the extended Kalman filter (<code>KFConfig</code>, <code>EKFConfig</code>). A <code>LatentPathBuilder</code> and a <code>Smoother</code> record no filtered state. An ensemble Kalman filter (the default <code>Filter()</code>), an unscented Kalman filter and a particle filter record the moments of an approximation under the same site names, so resuming from them is a Gaussian approximation that is not tested.</li>
+<li>The resumed model function is for the predictive drivers with a fixed posterior: <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a>, <a href="../../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample</a> and <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a>. It is not for a fit, where the two start sites would be latent variables.</li>
+<li><a href="../../reference/contrib.dynestyx.end_state.html" class="gdls-link gdls-code">end_state</a> and <a href="../../reference/contrib.dynestyx.start_state.html" class="gdls-link gdls-code">start_state</a> are tested with the Kalman filter and the extended Kalman filter (<code>KFConfig</code>, <code>EKFConfig</code>). A <code>LatentPathBuilder</code> and a <code>Smoother</code> record no filtered state. An ensemble Kalman filter (the default <code>Filter()</code>), an unscented Kalman filter and a particle filter record the moments of an approximation under the same site names, so resuming from them is a Gaussian approximation that is not tested.</li>
 </ul>
 </section>
 <section id="conclusion" class="level1">
@@ -2348,17 +2469,17 @@ x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\
 <section id="key-findings" class="level2">
 <h2 class="anchored" data-anchor-id="key-findings">Key Findings</h2>
 <ul>
-<li><strong>One model function, any handler.</strong> <a href="../../reference/contrib.dynestyx.state_space.html#numpyro_forecast.contrib.dynestyx.state_space" class="gdls-link gdls-code">state_space</a> turns a <code>DynamicalModel</code> into a <code>numpyro_forecast</code> model. The handler around each call selects the inference: a Kalman filter or smoother integrates the level out, a <code>LatentPathBuilder</code> samples it. <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>, <a href="../../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample</a> and <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> work unchanged with the handler around the call, and the block raises an error when the handler is missing.</li>
-<li><strong>The Kalman filter integrates the level out.</strong> For the Normal model it gives the same posteriors and the same in-sample and test CRPS as <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>, with <span class="math inline">55</span> parameters for NUTS instead of <span class="math inline">472</span>. A Kalman smoother exports the filter fit with <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a>, without a refit.</li>
-<li><strong>New forecasts reuse the filtered history.</strong> <a href="../../reference/contrib.dynestyx.end_state.html#numpyro_forecast.contrib.dynestyx.end_state" class="gdls-link gdls-code">end_state</a> and <a href="../../reference/contrib.dynestyx.start_state.html#numpyro_forecast.contrib.dynestyx.start_state" class="gdls-link gdls-code">start_state</a> resume the Kalman filter from the filtered state of the fit. The resumed forecast equals the whole-window forecast, and <span class="math inline">32</span> forecasts in one compiled call were <span class="math inline">1.5</span> times faster.</li>
-<li><strong>The explicit path covers Student-T noise and gaps.</strong> Its posteriors and forecast match <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a>, but it samples the states in centered form and needs longer chains. With <span class="math inline">16{,}000</span> draws neither fit of the explicit path is below the usual <span class="math inline">\hat{R}</span> threshold of <span class="math inline">1.01</span>: the largest <span class="math inline">\hat{R}</span> is <span class="math inline">1.012</span> for the fit on all weeks and <span class="math inline">1.01</span> for the fit through the gap.</li>
-<li><strong>The Kalman filter gives the exact ARMA(1,1) likelihood</strong>, up to a small jitter. Its posteriors are close to those of the <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> model of the ARMA example.</li>
+<li><strong>One model function, any handler.</strong> <a href="../../reference/contrib.dynestyx.state_space.html" class="gdls-link gdls-code">state_space</a> turns a <code>DynamicalModel</code> into a <code>numpyro_forecast</code> model. The handler around each call selects the inference: a Kalman filter or smoother integrates the level out, a <code>LatentPathBuilder</code> samples it. <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast</a>, <a href="../../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample</a> and <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> work unchanged with the handler around the call, and the block raises an error when the handler is missing.</li>
+<li><strong>The Kalman filter integrates the level out.</strong> For the Normal model it gives the same posteriors and the same in-sample and test CRPS as <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>, with <span class="math inline">55</span> parameters for NUTS instead of <span class="math inline">472</span>. A Kalman smoother exports the filter fit with <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a>, without a refit.</li>
+<li><strong>New forecasts reuse the filtered history.</strong> <a href="../../reference/contrib.dynestyx.end_state.html" class="gdls-link gdls-code">end_state</a> and <a href="../../reference/contrib.dynestyx.start_state.html" class="gdls-link gdls-code">start_state</a> resume the Kalman filter from the filtered state of the fit. The resumed forecast equals the whole-window forecast, and <span class="math inline">32</span> forecasts in one compiled call were <span class="math inline">1.5</span> times faster.</li>
+<li><strong>The explicit path covers Student-T noise and gaps.</strong> Its posteriors and forecast match <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a>, but it samples the states in centered form and needs longer chains. With <span class="math inline">16{,}000</span> draws neither fit of the explicit path is below the usual <span class="math inline">\hat{R}</span> threshold of <span class="math inline">1.01</span>: the largest <span class="math inline">\hat{R}</span> is <span class="math inline">1.012</span> for the fit on all weeks and <span class="math inline">1.01</span> for the fit through the gap.</li>
+<li><strong>The Kalman filter gives the exact ARMA(1,1) likelihood</strong>, up to a small jitter. Its posteriors are close to those of the <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> model of the ARMA example.</li>
 </ul>
 </section>
 <section id="limitations" class="level2">
 <h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
 <ul>
-<li>The in-sample draws under a smoother are independent across weeks. For joint paths, use <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations</a> or a <code>LatentPathBuilder</code>.</li>
+<li>The in-sample draws under a smoother are independent across weeks. For joint paths, use <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations</a> or a <code>LatentPathBuilder</code>.</li>
 <li>The <code>LatentPathBuilder</code> has no reparameterization option, and every later call must use the builder instance of the fit. In an earlier run with <code>dynestyx</code> <span class="math inline">0.8.0</span>, JAX <span class="math inline">0.11.2</span> and Python <span class="math inline">3.14</span>, parallel chains under it crashed the Python process. This run did not try them again.</li>
 <li>The block models one series per model function, with the step index as its time grid.</li>
 </ul>
@@ -2789,12 +2910,12 @@ x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../../docs/examples/croston.html" class="pagination-link" aria-label="Croston's Method for Intermittent Demand">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Croston’s Method for Intermittent Demand</span>
+      <a href="../../docs/examples/dynestyx_getting_started.ipynb" class="pagination-link" aria-label="Getting Started with `dynestyx` State Space Models">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Getting Started with <code>dynestyx</code> State Space Models</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../../docs/examples/dynestyx_integration.html" class="pagination-link" aria-label="State Space Models with `dynestyx` and `numpyro_forecast`">
+      <a href="../../docs/examples/dynestyx_integration.ipynb" class="pagination-link" aria-label="State Space Models with `dynestyx` and `numpyro_forecast`">
         <span class="nav-page-text">State Space Models with <code>dynestyx</code> and <code>numpyro_forecast</code></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
@@ -2802,28 +2923,36 @@ x_t = A x_{t-1} + g \, \varepsilon_t, \qquad A = \begin{pmatrix} \phi &amp; 1 \\
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <strong>Juan&nbsp;Orduz</strong>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../../github-widget.js"></script>
+<script src="../../repository-widget.js"></script>
 <script src="../../copy-page.js"></script>
 <script src="../../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../../sidebar-float.js"></script>
+<script src="../../sticky-sidebars.js"></script>
 <script src="../../sidebar-filter.js"></script>
 <script src="../../dark-mode-toggle.js"></script>
 <script src="../../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../../on-this-page.js"></script>
+<script src="../../wide-layout.js"></script>
 <script src="../../keyboard-nav.js"></script>
 <script src="../../copy-code.js"></script>
+<script src="../../heading-anchors.js"></script>
 <script src="../../details.js"></script>
 <script src="../../mermaid-renderer.js"></script>
 <script src="../../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'color-swatch.js';document.body.appendChild(s);})();</script>
+<script src="../../color-swatch.js"></script>
 <script src="../../responsive-tables.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'video-embed.js';document.body.appendChild(s);})();</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../../video-embed.js"></script>
 <script src="../../version-selector.js"></script>
 <script src="../../navbar-widgets.js"></script>
 

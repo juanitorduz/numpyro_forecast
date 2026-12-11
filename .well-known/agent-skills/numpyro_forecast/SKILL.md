@@ -1,7 +1,8 @@
 ---
 name: numpyro_forecast
-description: >
-  A JAX/NumPyro port of the ideas in Pyro's forecasting module. Use when writing Python code that uses the numpyro_forecast package.
+description: >-
+  A JAX/NumPyro port of the ideas in Pyro's forecasting module. Use when writing
+  Python code that uses the numpyro_forecast package.
 license: Apache-2.0
 compatibility: Requires Python >=3.12.
 ---

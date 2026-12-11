@@ -2,13 +2,16 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
 <meta name="generator" content="quarto-1.11.9">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="description" content="Port the three models of the Pyro M5 starter kit (top-down, bottom-up and middle-out) to the full M5 Walmart data, fit them with SVI, backtest them at the twelve hierarchy levels with a weighted scaled CRPS and compare their fitting times.">
 
-<title>M5 forecasting: top-down, bottom-up and middle-out – numpyro_forecast | numpyro_forecast</title>
+<title>M5 forecasting: top-down, bottom-up and middle-out | numpyro_forecast</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -72,8 +75,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
-<link href="../../docs/examples/m5_hierarchical_state_space.html" rel="next">
-<link href="../../docs/examples/inference_methods_comparison.html" rel="prev">
+<link href="../../docs/examples/m5_hierarchical_state_space.ipynb" rel="next">
+<link href="../../docs/examples/m5_forecasting.ipynb" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -84,7 +87,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-060bb7a8a8d4c53fdaf081ccad6b884f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -119,15 +122,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 .cell-output-display img { max-width: 100%; height: auto; }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-compare.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-compare.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-annotate.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-annotate.js';s.defer=true;document.head.appendChild(s);})();</script>
+<link rel="stylesheet" href="../../gd-lightbox.css">
+<script defer="" src="../../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-compare.css">
+<script defer="" src="../../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-annotate.css">
+<script defer="" src="../../gd-lightbox-annotate.js"></script>
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
 <meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/m5_forecasting.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/m5_forecasting.html">
+<link rel="alternate" type="text/markdown" href="m5_forecasting.md">
 
   <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () {
@@ -173,16 +181,16 @@ window.Quarto = {
 };
 </script>
 
-  <link rel="alternate" type="text/markdown" href="m5_forecasting.md">
-  <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/m5_forecasting.html">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="M5 forecasting: top-down, bottom-up and middle-out – numpyro_forecast | numpyro_forecast">
-  <meta property="og:description" content="Port the three models of the Pyro M5 starter kit (top-down, bottom-up and middle-out) to the full M5 Walmart data, fit them with SVI, backtest them at the twelve hierarchy levels with a weighted scaled CRPS and compare their fitting times.">
-  <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/m5_forecasting.html">
-  <meta property="og:site_name" content="numpyro_forecast">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="M5 forecasting: top-down, bottom-up and middle-out – numpyro_forecast | numpyro_forecast">
-  <meta name="twitter:description" content="Port the three models of the Pyro M5 starter kit (top-down, bottom-up and middle-out) to the full M5 Walmart data, fit them with SVI, backtest them at the twelve hierarchy levels with a weighted scaled CRPS and compare their fitting times.">
+<meta property="og:title" content="M5 forecasting: top-down, bottom-up and middle-out | numpyro_forecast">
+<meta property="og:description" content="Port the three models of the Pyro M5 starter kit (top-down, bottom-up and middle-out) to the full M5 Walmart data, fit them with SVI, backtest them at the twelve hierarchy levels with a weighted scaled CRPS and compare their fitting times.">
+<meta property="og:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/m5_forecasting.png">
+<meta property="og:site_name" content="numpyro_forecast">
+<meta property="og:image:height" content="1223">
+<meta property="og:image:width" content="2423">
+<meta name="twitter:title" content="M5 forecasting: top-down, bottom-up and middle-out | numpyro_forecast">
+<meta name="twitter:description" content="Port the three models of the Pyro M5 starter kit (top-down, bottom-up and middle-out) to the full M5 Walmart data, fit them with SVI, backtest them at the twelve hierarchy levels with a weighted scaled CRPS and compare their fitting times.">
+<meta name="twitter:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/m5_forecasting.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -216,15 +224,14 @@ window.Quarto = {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast" data-stars="41" data-forks="4"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="41" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -252,8 +259,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/arma.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ARMA(1,1) Model with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/arma.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">ARMA(1,1) Model</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/availability_tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB with Availability Constraints for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -264,8 +283,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/censored_demand.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand Forecasting with Censored Likelihood with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/censored_demand.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Demand Forecasting with Censored Likelihood</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/croston.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Croston’s Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -276,8 +307,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_getting_started.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/dynestyx_getting_started.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_integration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">State Space Models with <code>dynestyx</code> and <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -288,8 +331,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/electricity_forecast.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Electricity demand forecasting</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast_calibration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting: prior calibration with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -300,8 +355,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/exponential_smoothing_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Exponential Smoothing in State Space Form with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/exponential_smoothing_state_space.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Exponential Smoothing in State Space Form</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/forecasting_univariate.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Univariate forecasting with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -312,8 +379,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/fresh_retail_stockout.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/fresh_retail_stockout.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_1.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting I with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -324,8 +403,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_2.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting II with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/hierarchical_forecasting_2.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Hierarchical forecasting II</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/inference_methods_comparison.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -336,8 +427,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_forecasting.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/m5_forecasting.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_hierarchical_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting II: a hierarchical count state space model with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -348,14 +451,32 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/trend_inflation.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/trend_inflation.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/tsb.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TSB Method for Intermittent Demand</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/var.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Vector Autoregression (VAR) with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -399,7 +520,7 @@ window.Quarto = {
 </header>
 
 
-<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/_great_docs_build/_root/docs/examples/_src/m5_forecasting.ipynb" data-notebook-title="M5 forecasting: top-down, bottom-up and middle-out with `numpyro_forecast`" data-notebook-cellid="db57b4af">
+<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs/docs/examples/_src/m5_forecasting.ipynb" data-notebook-title="M5 forecasting: top-down, bottom-up and middle-out with `numpyro_forecast`" data-notebook-cellid="db57b4af">
 <p>M5 forecasting: top-down, bottom-up and middle-out with <code>numpyro_forecast</code></p>
 <p>This notebook ports the three models of the <a href="https://github.com/pyro-ppl/Pyro-M5-Starter-Kit">Pyro M5 Starter Kit</a> to <code>numpyro_forecast</code>. The kit was written by the Pyro team for the <a href="https://www.kaggle.com/c/m5-forecasting-uncertainty/overview">M5 forecasting competition</a>: 30,490 daily unit-sales series of Walmart items (3,049 items in 10 stores of 3 states), a 28-day horizon, and an evaluation over the 42,840 aggregates of a 12-level hierarchy (total, state, store, category, department, item, and their crossings). We use the full data and the kit’s own choices for each model, and we keep the list of deviations short and explicit.</p>
 <p>The three models are three <a href="https://otexts.com/fpp3/hierarchical.html">reconciliation strategies</a> for the same hierarchy:</p>
@@ -408,11 +529,11 @@ window.Quarto = {
 <li><strong>Model 2, bottom-up.</strong> A Gamma regression for every one of the 30,490 series with parameters shared by all items of a department in a store: lagged moving averages, SNAP days and weekday effects. SNAP is the Supplemental Nutrition Assistance Program (food stamps): every state allows SNAP purchases on ten fixed days of each month, and the M5 calendar flags these days for each of the three states, so they are a known covariate over the horizon. The item forecasts are summed up the hierarchy. Training subsamples 600 series per SVI step, as the kit does.</li>
 <li><strong>Model 3, middle-out.</strong> A StudentT regression on the 70 store-by-department series with a trend, weekday effects and 52 yearly Fourier harmonics. Its forecast is split down to the items with the same proportions as model 1 and summed up to the higher levels.</li>
 </ul>
-<p>Every model is a plain function on the <a href="../../reference/models.Horizon.html#numpyro_forecast.models.Horizon.from_data" class="gdls-link gdls-code">Horizon.from_data</a> and <a href="../../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict</a> building blocks, fitted with <code>AutoNormal</code> and the kit’s optimizer (Adam with gradient clipping and a learning rate that decays by a factor of ten over the run). We do a prior predictive check for each model, look at the posterior with ArviZ summaries and forest plots, forecast the official evaluation window (the last 28 days of the data, which were unknown to the kit at the time), backtest the three models with <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> on three earlier windows, and score everything at all 12 levels with the weighted scaled CRPS of the kit’s <code>m5_backtest</code>. We also compare the fitting times.</p>
+<p>Every model is a plain function on the <a href="../../reference/models.Horizon.html#numpyro_forecast.models.Horizon.from_data" class="gdls-link gdls-code">Horizon.from_data</a> and <a href="../../reference/models.predict.html" class="gdls-link gdls-code">predict</a> building blocks, fitted with <code>AutoNormal</code> and the kit’s optimizer (Adam with gradient clipping and a learning rate that decays by a factor of ten over the run). We do a prior predictive check for each model, look at the posterior with ArviZ summaries and forest plots, forecast the official evaluation window (the last 28 days of the data, which were unknown to the kit at the time), backtest the three models with <a href="../../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest()</a> on three earlier windows, and score everything at all 12 levels with the weighted scaled CRPS of the kit’s <code>m5_backtest</code>. We also compare the fitting times.</p>
 <blockquote class="blockquote">
 <p><strong>Note on fidelity.</strong> The models, priors, optimizer, step counts, moving-average covariates, minibatch size and backtest windows are those of the kit. The deviations are:</p>
 <ul>
-<li>The weekday of each date comes from the calendar instead of the kit’s window-relative <a href="../../reference/features.periodic_repeat.html#numpyro_forecast.features.periodic_repeat" class="gdls-link gdls-code">periodic_repeat</a> (equivalent when the window length is a multiple of seven, which the kit enforces with a stride of 35 days).</li>
+<li>The weekday of each date comes from the calendar instead of the kit’s window-relative <a href="../../reference/features.periodic_repeat.html" class="gdls-link gdls-code">periodic_repeat</a> (equivalent when the window length is a multiple of seven, which the kit enforces with a stride of 35 days).</li>
 <li>Model 2 draws its 600-series minibatches uniformly over all series instead of 60 items per store.</li>
 <li>Model 2 uses <code>AutoNormal</code> instead of the kit’s hand-written mean-field guide (the same family and initial scale).</li>
 <li>Model 3 computes its scale factor on each training window instead of once on the full data.</li>
@@ -494,7 +615,7 @@ window.Quarto = {
 </section>
 <section id="read-data" class="level1">
 <h1>Read data</h1>
-<p><a href="../../reference/datasets.load_m5.html#numpyro_forecast.datasets.load_m5" class="gdls-link gdls-code">load_m5()</a> downloads the <a href="https://github.com/Nixtla/m5-forecasts">Nixtla mirror</a> of the competition files once into <code>~/.cache/numpyro_forecast/m5/</code> (a 50 MB archive checked against its digest) and reads them: the daily sales of the training period (<code>d_1</code> to <code>d_1941</code>) followed by the 28 evaluation days (<code>d_1942</code> to <code>d_1969</code>, released after the competition) as a dense <code>(days, series)</code> array, which is already the layout the models need; the weekly shelf prices repeated over the days of every series (<code>NaN</code> when the item was not on the shelf); the identifiers of the 30,490 series in the order of the sales file; the calendar with the events and the SNAP days; and the official evaluation weights.</p>
+<p><a href="../../reference/datasets.load_m5.html" class="gdls-link gdls-code">load_m5()</a> downloads the <a href="https://github.com/Nixtla/m5-forecasts">Nixtla mirror</a> of the competition files once into <code>~/.cache/numpyro_forecast/m5/</code> (a 50 MB archive checked against its digest) and reads them: the daily sales of the training period (<code>d_1</code> to <code>d_1941</code>) followed by the 28 evaluation days (<code>d_1942</code> to <code>d_1969</code>, released after the competition) as a dense <code>(days, series)</code> array, which is already the layout the models need; the weekly shelf prices repeated over the days of every series (<code>NaN</code> when the item was not on the shelf); the identifiers of the 30,490 series in the order of the sales file; the calendar with the events and the SNAP days; and the official evaluation weights.</p>
 <div id="2b7a8cbf" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:50:41.475489Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:50:41.475333Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:50:42.763449Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:50:42.762963Z&quot;}}" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>m5 <span class="op">=</span> load_m5()</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -584,7 +705,7 @@ window.Quarto = {
 <small>shape: (3, 39)</small><table class="dataframe table table-sm table-striped small"><thead><tr><th>t</th><th>date</th><th>dow</th><th>years</th><th>christmas</th><th>snap_CA</th><th>snap_TX</th><th>snap_WI</th><th>dom_1</th><th>dom_2</th><th>dom_3</th><th>dom_4</th><th>dom_5</th><th>dom_6</th><th>dom_7</th><th>dom_8</th><th>dom_9</th><th>dom_10</th><th>dom_11</th><th>dom_12</th><th>dom_13</th><th>dom_14</th><th>dom_15</th><th>dom_16</th><th>dom_17</th><th>dom_18</th><th>dom_19</th><th>dom_20</th><th>dom_21</th><th>dom_22</th><th>dom_23</th><th>dom_24</th><th>dom_25</th><th>dom_26</th><th>dom_27</th><th>dom_28</th><th>dom_29</th><th>dom_30</th><th>dom_31</th></tr><tr><td>u32</td><td>date</td><td>i8</td><td>f64</td><td>f32</td><td>i64</td><td>i64</td><td>i64</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td><td>f32</td></tr></thead><tbody><tr><td>0</td><td>2011-01-29</td><td>5</td><td>0.0</td><td>0.0</td><td>0</td><td>0</td><td>0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>1.0</td><td>0.0</td><td>0.0</td></tr><tr><td>1</td><td>2011-01-30</td><td>6</td><td>0.00274</td><td>0.0</td><td>0</td><td>0</td><td>0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>1.0</td><td>0.0</td></tr><tr><td>2</td><td>2011-01-31</td><td>0</td><td>0.005479</td><td>0.0</td><td>0</td><td>0</td><td>0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>1.0</td></tr></tbody></table></div>
 </div>
 </div>
-<p>The competition publishes one shelf price per item, store and Walmart week, only for the weeks in which the item was listed; <a href="../../reference/datasets.load_m5.html#numpyro_forecast.datasets.load_m5" class="gdls-link gdls-code">load_m5()</a> repeats these weekly prices over the days and returns them as a float <code>(days, series)</code> array with the same layout as the sales, <code>NaN</code> on the days without a listing. The prices serve two purposes here. They define the dollar sales that weight the series in the competition metric (the next section). And a missing price means the item was not on the shelf that week, which is information the sales alone do not carry: a zero before the first listing is a product that did not exist yet, not a day without buyers. The kit turns this into the <code>saled</code> flag, “price listed and not Christmas” (the one day a year the stores are closed), and model 2 multiplies its mean by the flag so that an unlisted item is forecast at the floor instead of at its department’s typical level. About a fifth of the series-days have no listing, most of them before the first listing of an item, when its series is all zeros.</p>
+<p>The competition publishes one shelf price per item, store and Walmart week, only for the weeks in which the item was listed; <a href="../../reference/datasets.load_m5.html" class="gdls-link gdls-code">load_m5()</a> repeats these weekly prices over the days and returns them as a float <code>(days, series)</code> array with the same layout as the sales, <code>NaN</code> on the days without a listing. The prices serve two purposes here. They define the dollar sales that weight the series in the competition metric (the next section). And a missing price means the item was not on the shelf that week, which is information the sales alone do not carry: a zero before the first listing is a product that did not exist yet, not a day without buyers. The kit turns this into the <code>saled</code> flag, “price listed and not Christmas” (the one day a year the stores are closed), and model 2 multiplies its mean by the flag so that an unlisted item is forecast at the floor instead of at its department’s typical level. About a fifth of the series-days have no listing, most of them before the first listing of an item, when its series is all zeros.</p>
 <div id="e79c0e4e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:50:42.792750Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:50:42.792677Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:50:42.964746Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:50:42.964366Z&quot;}}" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>price <span class="op">=</span> m5.price</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>christmas <span class="op">=</span> calendar_df[<span class="st">"christmas"</span>].to_numpy()[:N_DAYS]</span>
@@ -823,7 +944,7 @@ window.Quarto = {
 \text{WS-CRPS} = \frac{1}{12} \sum_{\ell=1}^{12} \sum_{s \in \ell} w_s \frac{c_s}{\sigma_s}.
 </span></p>
 <p>The dollar sales are the sales times the shelf price; the scale clamps the sum of the absolute differences at one (as the kit does) so a series that never moves does not get an infinite score. The weights depend on the forecast origin, so they are built per window. We check them against the official weights of the evaluation window, which validates the aggregation matrix and the price join in one go.</p>
-<p>The weights and scales are NumPy, not JAX, on purpose: they are computed once per window from the training data (a sum over 28 days and a sparse product for the weights, a cumulative sum over the training days for the scales), never inside a fitted model or a gradient, so there is nothing for <code>jax.jit</code> to amortize, and the sparse summation matrix has no JAX equivalent on the CPU. Only the CRPS itself, which runs over the <code>(draws, days, aggregates)</code> forecast tensor, is a JAX function (<a href="../../reference/metrics.crps_empirical.html#numpyro_forecast.metrics.crps_empirical" class="gdls-link gdls-code">crps_empirical</a> below).</p>
+<p>The weights and scales are NumPy, not JAX, on purpose: they are computed once per window from the training data (a sum over 28 days and a sparse product for the weights, a cumulative sum over the training days for the scales), never inside a fitted model or a gradient, so there is nothing for <code>jax.jit</code> to amortize, and the sparse summation matrix has no JAX equivalent on the CPU. Only the CRPS itself, which runs over the <code>(draws, days, aggregates)</code> forecast tensor, is a JAX function (<a href="../../reference/metrics.crps_empirical.html" class="gdls-link gdls-code">crps_empirical</a> below).</p>
 <div id="87efaa76" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:50:44.482456Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:50:44.482382Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:50:44.789260Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:50:44.788778Z&quot;}}" data-execution_count="10">
 <div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> m5_weights(t1: <span class="bu">int</span>) <span class="op">-&gt;</span> np.ndarray:</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Dollar-sales share of every aggregate over the 28 days before ``t1``, normalized per level."""</span></span>
@@ -875,7 +996,7 @@ window.Quarto = {
 <pre><code>42840 aggregates matched, largest weight gap 2.0e-06</code></pre>
 </div>
 </div>
-<p>The scoring functions plug into <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a>: a <code>transform</code> sums the bottom-level draws and the truth to the 42,840 aggregates, and <code>per_window_metrics</code> returns one weighted scaled CRPS per level for the window’s origin, so every series is sorted once. The headline WS-CRPS is the mean of the 12 level scores. The split between NumPy and JAX follows the cost: <code>aggregate_transform</code> is one sparse product per window on the host (where the draws of the three models end up anyway), while <code>ws_crps_level</code> runs on the one expensive operation, the sort of the draws of every aggregate inside <a href="../../reference/metrics.crps_empirical.html#numpyro_forecast.metrics.crps_empirical" class="gdls-link gdls-code">crps_empirical</a>, which is a compiled JAX kernel.</p>
+<p>The scoring functions plug into <a href="../../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest()</a>: a <code>transform</code> sums the bottom-level draws and the truth to the 42,840 aggregates, and <code>per_window_metrics</code> returns one weighted scaled CRPS per level for the window’s origin, so every series is sorted once. The headline WS-CRPS is the mean of the 12 level scores. The split between NumPy and JAX follows the cost: <code>aggregate_transform</code> is one sparse product per window on the host (where the draws of the three models end up anyway), while <code>ws_crps_level</code> runs on the one expensive operation, the sort of the draws of every aggregate inside <a href="../../reference/metrics.crps_empirical.html" class="gdls-link gdls-code">crps_empirical</a>, which is a compiled JAX kernel.</p>
 <div id="4afa38a8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:50:44.790318Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:50:44.790250Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:50:44.808408Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:50:44.807985Z&quot;}}" data-execution_count="11">
 <div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> aggregate_transform(</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    pred: np.ndarray <span class="op">|</span> Array, truth: np.ndarray <span class="op">|</span> Array</span>
@@ -1045,7 +1166,7 @@ w_j &amp;\sim \text{Normal}(0, 1), \quad j = 1, \ldots, 31, \\
 </div>
 </div>
 <p>The intercept, the seven weekday effects and the 31 day-of-month dummies are collinear (any constant can move between them), as in the kit; the mean-field guide picks one split and the forest plots below should be read for their relative pattern.</p>
-<p>The model has no latent time process, so <a href="../../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict()</a> is the only building block it needs. The covariates are one row per day over the full 1,969 days (training period plus evaluation window) with 33 columns: the time in years, the weekday index and the 31 day-of-month dummies, in that order, so that the model reads them back by position. The forecast covariates are just the calendar of the next 28 days, and the training slice is the first 1,941 rows.</p>
+<p>The model has no latent time process, so <a href="../../reference/models.predict.html" class="gdls-link gdls-code">predict()</a> is the only building block it needs. The covariates are one row per day over the full 1,969 days (training period plus evaluation window) with 33 columns: the time in years, the weekday index and the 31 day-of-month dummies, in that order, so that the model reads them back by position. The forecast covariates are just the calendar of the next 28 days, and the training slice is the first 1,941 rows.</p>
 <div id="0d0f8f35" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:50:57.174076Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:50:57.173944Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:50:57.224727Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:50:57.224195Z&quot;}}" data-execution_count="16">
 <div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>covariates_top <span class="op">=</span> jnp.asarray(</span>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    np.column_stack(</span>
@@ -1236,7 +1357,7 @@ w_j &amp;\sim \text{Normal}(0, 1), \quad j = 1, \ldots, 31, \\
 </section>
 <section id="posterior" class="level2">
 <h2 class="anchored" data-anchor-id="posterior">Posterior</h2>
-<p><a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> exports the posterior, the in-sample posterior predictive and the forecast to ArviZ in one call; <code>add_date_variable</code> adds a matplotlib date number to the constant data groups, so that the ArviZ plots below can use calendar dates on the x axis. The trend is about 0.08 per year on the log scale (<span class="math inline">8\%</span> a year), the StudentT degrees of freedom are around 4, and the noise scale on the log scale is 0.08.</p>
+<p><a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> exports the posterior, the in-sample posterior predictive and the forecast to ArviZ in one call; <code>add_date_variable</code> adds a matplotlib date number to the constant data groups, so that the ArviZ plots below can use calendar dates on the x axis. The trend is about 0.08 per year on the log scale (<span class="math inline">8\%</span> a year), the StudentT degrees of freedom are around 4, and the noise scale on the log scale is 0.08.</p>
 <div id="19fe70b6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:51:01.749726Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:51:01.749650Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:51:01.767518Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:51:01.767112Z&quot;}}" data-execution_count="22">
 <div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>DOW_LABELS <span class="op">=</span> [<span class="st">"Mon"</span>, <span class="st">"Tue"</span>, <span class="st">"Wed"</span>, <span class="st">"Thu"</span>, <span class="st">"Fri"</span>, <span class="st">"Sat"</span>, <span class="st">"Sun"</span>]</span>
 <span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -1509,7 +1630,7 @@ w_j &amp;\sim \text{Normal}(0, 1), \quad j = 1, \ldots, 31, \\
 <pre><code>model 1 evaluation window: WS-CRPS 0.569, WSPL 0.197</code></pre>
 </div>
 </div>
-<p>The split forecast at the store level (level 3) shows what top-down means: every store gets the same shape, scaled by its share. <code>plot_series_panel</code> is the faceted band plot we reuse for every model from here on: one panel per series, the in-sample bands in blue, the forecast bands in orange and the observed series in black. It takes its draws as NumPy or JAX arrays and converts them to NumPy once: <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a> and <a href="../../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample()</a> return JAX arrays, the reconciliation returns NumPy (its Poisson draws are NumPy), and ArviZ and matplotlib consume NumPy either way, so there is nothing to gain from keeping the draws on the JAX side for a plot.</p>
+<p>The split forecast at the store level (level 3) shows what top-down means: every store gets the same shape, scaled by its share. <code>plot_series_panel</code> is the faceted band plot we reuse for every model from here on: one panel per series, the in-sample bands in blue, the forecast bands in orange and the observed series in black. It takes its draws as NumPy or JAX arrays and converts them to NumPy once: <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a> and <a href="../../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample()</a> return JAX arrays, the reconciliation returns NumPy (its Poisson draws are NumPy), and ArviZ and matplotlib consume NumPy either way, so there is nothing to gain from keeping the draws on the JAX side for a plot.</p>
 <div id="13f22aab" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:51:38.678880Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:51:38.678762Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:51:38.711392Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:51:38.710498Z&quot;}}" data-execution_count="29">
 <div class="sourceCode cell-code" id="cb37"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_series_panel(</span>
 <span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>    train_draws: np.ndarray <span class="op">|</span> Array <span class="op">|</span> <span class="va">None</span>,</span>
@@ -1711,8 +1832,8 @@ y_{i,t} &amp;\sim \text{Gamma}\left(\frac{m_{i,t}}{v_{i,t}}, \frac{1}{v_{i,t}}\r
 </div>
 </div>
 </div>
-<p>Training subsamples the series plate. The guide’s <code>create_plates</code> opens the <code>series</code> plate with <code>subsample_size=600</code>; under <code>replay</code> the model’s plate receives the same indices, <code>numpyro.subsample</code> picks the matching columns of the data and the covariates, and the observed log density is scaled by <span class="math inline">30{,}490 / 600</span>. <a href="../../reference/models.Horizon.html#numpyro_forecast.models.Horizon.from_data" class="gdls-link gdls-code">Horizon.from_data</a> is called on the subsampled arrays, so <a href="../../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict()</a> observes the minibatch. <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a> and <code>Predictive</code> run without the guide and see the full plate. The Gamma distribution is not a location family, so it enters <a href="../../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict()</a> through a link that maps the mean to the distribution, after registering it as elementwise for the prefix conditioning.</p>
-<p>One consequence of this layout is the warning filtered at the top of the notebook. The observation site must sit inside the <code>series</code> plate (that is what scales its log density by the subsampling factor), and its other batch axis, time, is not declared as a plate: the days are conditionally independent given the parameters just like the series, but <a href="../../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict()</a> splits the time axis into the observed prefix and the forecast suffix, two sites of different lengths that one plate cannot cover. numpyro’s model validation flags any batch axis without a plate once a site has at least one plate, so it warns at every trace. The warning is about bookkeeping, not about the model: plates only change the log density through subsampling and enumeration, and we never subsample time, so declaring a time plate would change nothing in the fit.</p>
+<p>Training subsamples the series plate. The guide’s <code>create_plates</code> opens the <code>series</code> plate with <code>subsample_size=600</code>; under <code>replay</code> the model’s plate receives the same indices, <code>numpyro.subsample</code> picks the matching columns of the data and the covariates, and the observed log density is scaled by <span class="math inline">30{,}490 / 600</span>. <a href="../../reference/models.Horizon.html#numpyro_forecast.models.Horizon.from_data" class="gdls-link gdls-code">Horizon.from_data</a> is called on the subsampled arrays, so <a href="../../reference/models.predict.html" class="gdls-link gdls-code">predict()</a> observes the minibatch. <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a> and <code>Predictive</code> run without the guide and see the full plate. The Gamma distribution is not a location family, so it enters <a href="../../reference/models.predict.html" class="gdls-link gdls-code">predict()</a> through a link that maps the mean to the distribution, after registering it as elementwise for the prefix conditioning.</p>
+<p>One consequence of this layout is the warning filtered at the top of the notebook. The observation site must sit inside the <code>series</code> plate (that is what scales its log density by the subsampling factor), and its other batch axis, time, is not declared as a plate: the days are conditionally independent given the parameters just like the series, but <a href="../../reference/models.predict.html" class="gdls-link gdls-code">predict()</a> splits the time axis into the observed prefix and the forecast suffix, two sites of different lengths that one plate cannot cover. numpyro’s model validation flags any batch axis without a plate once a site has at least one plate, so it warns at every trace. The warning is about bookkeeping, not about the model: plates only change the log density through subsampling and enumeration, and we never subsample time, so declaring a time plate would change nothing in the fit.</p>
 <p>The moving averages are one-off preprocessing over the whole panel, a float64 cumulative sum of the 60 million cells computed once in NumPy; there is nothing for JAX to compile here, and a float32 cumulative sum over five years would lose precision on the high sellers. The covariate tensor stacks six channels of shape <code>(days, series)</code>: the weekday index, the SNAP flag of the store’s state, the <code>saled</code> flag, and the three log moving averages. The model reads the channels by position and the first channel (the weekday) only from the first series, since it is the same for all.</p>
 <div id="c4bb0503" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:51:39.992183Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:51:39.992107Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:51:42.504946Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:51:42.504331Z&quot;}}" data-execution_count="32">
 <div class="sourceCode cell-code" id="cb40"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>register_elementwise(dist.Gamma)</span>
@@ -2074,7 +2195,7 @@ spread over 20 minibatches at the final parameters: sd 3.65e+06 (3.3% of the mea
 </section>
 <section id="bottom-up-aggregation-and-scores" class="level2">
 <h2 class="anchored" data-anchor-id="bottom-up-aggregation-and-scores">Bottom-up aggregation and scores</h2>
-<p>The forecast of all 30,490 series takes about two minutes: the Gamma sampler dominates (500 draws of 28 days for every series). As the kit does, only the last week of data is passed to <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>, since the model needs no history beyond its covariates. The draws are summed to every level and scored.</p>
+<p>The forecast of all 30,490 series takes about two minutes: the Gamma sampler dominates (500 draws of 28 days for every series). As the kit does, only the last week of data is passed to <a href="../../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a>, since the model needs no history beyond its covariates. The draws are summed to every level and scored.</p>
 <div id="b99e9815" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:52:49.469164Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:52:49.469096Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:55:01.831274Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:55:01.826992Z&quot;}}" data-execution_count="42">
 <div class="sourceCode cell-code" id="cb52"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a>rng_key, key_fc <span class="op">=</span> random.split(rng_key)</span>
 <span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a>start <span class="op">=</span> perf_counter()</span>
@@ -2173,7 +2294,7 @@ w_{j,k} &amp;\sim \text{Normal}(0, 1), \quad k = 1, \ldots, 104, \\
 </div>
 </div>
 </div>
-<p>The covariates are again one row per day over the full 1,969 days, now with 106 columns: the time in years, the weekday index and the 104 Fourier terms (a sine and a cosine for each of the 52 harmonics of the yearly cycle, from <a href="../../reference/features.fourier_features.html#numpyro_forecast.features.fourier_features" class="gdls-link gdls-code">fourier_features</a>). The target is the <code>(days, 70)</code> matrix of scaled level-9 sales, so the observation axis is the series axis.</p>
+<p>The covariates are again one row per day over the full 1,969 days, now with 106 columns: the time in years, the weekday index and the 104 Fourier terms (a sine and a cosine for each of the 52 harmonics of the yearly cycle, from <a href="../../reference/features.fourier_features.html" class="gdls-link gdls-code">fourier_features</a>). The target is the <code>(days, 70)</code> matrix of scaled level-9 sales, so the observation axis is the series axis.</p>
 <div id="125eab72" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:55:02.859852Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:55:02.859776Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:55:03.262173Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:55:03.261742Z&quot;}}" data-execution_count="45">
 <div class="sourceCode cell-code" id="cb56"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a>covariates_mid <span class="op">=</span> jnp.asarray(</span>
 <span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a>    np.column_stack(</span>
@@ -2298,7 +2419,7 @@ w_{j,k} &amp;\sim \text{Normal}(0, 1), \quad k = 1, \ldots, 104, \\
 </section>
 <section id="posterior-2" class="level2">
 <h2 class="anchored" data-anchor-id="posterior-2">Posterior</h2>
-<p><a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> exports the posterior with the series labels as coordinates. We look at the one shared parameter, the degrees of freedom, and at the per-series trends and noise scales of store CA_1.</p>
+<p><a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> exports the posterior with the series labels as coordinates. We look at the one shared parameter, the degrees of freedom, and at the per-series trends and noise scales of store CA_1.</p>
 <div id="5e17858d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:55:11.274956Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:55:11.274862Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:55:25.404025Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:55:25.403492Z&quot;}}" data-execution_count="49">
 <div class="sourceCode cell-code" id="cb61"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a>rng_key, key_post, key_tree <span class="op">=</span> random.split(rng_key, <span class="dv">3</span>)</span>
 <span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>posterior_mid <span class="op">=</span> draw_posterior(key_post, guide_mid, svi_mid.params, <span class="dv">500</span>)</span>
@@ -2457,7 +2578,7 @@ w_{j,k} &amp;\sim \text{Normal}(0, 1), \quad k = 1, \ldots, 104, \\
 </section>
 <section id="backtesting" class="level1">
 <h1>Backtesting</h1>
-<p>The kit backtests on three windows of 28 days inside the training period, 35 days apart (origins at days 1,843, 1,878 and 1,913), refitting on all the data before each origin. <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> does the same with <code>min_train_window</code> and <code>stride</code>. It takes the raw bottom-level sales as <code>data</code> for all three models, and each <code>forecast_fn</code> closure builds its own training target from the window (the log of the total, the scaled level-9 sums, or the clamped counts from day 121), fits, forecasts and returns bottom-level draws, so the same <code>transform</code> and <code>per_window_metrics</code> score the three models. The windows use 250 draws to keep the run time of model 2 at about six minutes.</p>
+<p>The kit backtests on three windows of 28 days inside the training period, 35 days apart (origins at days 1,843, 1,878 and 1,913), refitting on all the data before each origin. <a href="../../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest()</a> does the same with <code>min_train_window</code> and <code>stride</code>. It takes the raw bottom-level sales as <code>data</code> for all three models, and each <code>forecast_fn</code> closure builds its own training target from the window (the log of the total, the scaled level-9 sums, or the clamped counts from day 121), fits, forecasts and returns bottom-level draws, so the same <code>transform</code> and <code>per_window_metrics</code> score the three models. The windows use 250 draws to keep the run time of model 2 at about six minutes.</p>
 <div id="65d71c56" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T19:56:00.761276Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T19:56:00.761033Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T19:56:00.813597Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T19:56:00.813082Z&quot;}}" data-execution_count="54">
 <div class="sourceCode cell-code" id="cb67"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forecast_fn_top(</span>
 <span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a>    rng_key: Array,</span>
@@ -2588,7 +2709,7 @@ bottom-up: 3 windows in 375 s
 middle-out: 3 windows in 66 s</code></pre>
 </div>
 </div>
-<p><a href="../../reference/evaluate.results_to_dataframe.html#numpyro_forecast.evaluate.results_to_dataframe" class="gdls-link gdls-code">results_to_dataframe</a> turns the results into one row per window with a column per metric. The headline WS-CRPS is the mean over the 12 level columns, and <code>walltime</code> is the time of the whole <code>forecast_fn</code> (fit, draws, forecast and reconciliation).</p>
+<p><a href="../../reference/evaluate.results_to_dataframe.html" class="gdls-link gdls-code">results_to_dataframe</a> turns the results into one row per window with a column per metric. The headline WS-CRPS is the mean over the 12 level columns, and <code>walltime</code> is the time of the whole <code>forecast_fn</code> (fit, draws, forecast and reconciliation).</p>
 <div id="f10bb430" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-10-01T20:04:20.416314Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-10-01T20:04:20.416165Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-10-01T20:04:20.636504Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-10-01T20:04:20.636070Z&quot;}}" data-execution_count="56">
 <div class="sourceCode cell-code" id="cb70"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a>level_columns <span class="op">=</span> [<span class="ss">f"metric_ws_crps_</span><span class="sc">{</span>level<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> level <span class="kw">in</span> LEVELS]</span>
 <span id="cb70-2"><a href="#cb70-2" aria-hidden="true" tabindex="-1"></a>backtest_df <span class="op">=</span> pl.concat(</span>
@@ -2794,8 +2915,8 @@ middle-out: 3 windows in 66 s</code></pre>
 <section id="next-steps" class="level1">
 <h1>Next steps</h1>
 <ul>
-<li>Give model 2 a count likelihood (<code>NegativeBinomial2</code> is pre-registered for <a href="../../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict()</a>) and an item-level intercept, and compare the aggregated bands again.</li>
-<li>Add a random-walk level to models 1 and 3 with <a href="../../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations()</a> and <a href="../../reference/reparam.time_reparam.html#numpyro_forecast.reparam.time_reparam" class="gdls-link gdls-code">time_reparam()</a> (the <a href="forecasting_univariate.html">univariate example</a> shows the pattern), which the kit’s Forecasting tutorials use for the same data.</li>
+<li>Give model 2 a count likelihood (<code>NegativeBinomial2</code> is pre-registered for <a href="../../reference/models.predict.html" class="gdls-link gdls-code">predict()</a>) and an item-level intercept, and compare the aggregated bands again.</li>
+<li>Add a random-walk level to models 1 and 3 with <a href="../../reference/models.innovations.html" class="gdls-link gdls-code">innovations()</a> and <a href="../../reference/reparam.time_reparam.html" class="gdls-link gdls-code">time_reparam()</a> (the <a href="forecasting_univariate.html">univariate example</a> shows the pattern), which the kit’s Forecasting tutorials use for the same data.</li>
 <li>Reconcile the three forecasts with MinT-style weights instead of picking one strategy.</li>
 </ul>
 </section>
@@ -3232,41 +3353,49 @@ middle-out: 3 windows in 66 s</code></pre>
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../../docs/examples/inference_methods_comparison.html" class="pagination-link" aria-label="Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC</span>
+      <a href="../../docs/examples/m5_forecasting.ipynb" class="pagination-link" aria-label="M5 forecasting: top-down, bottom-up and middle-out with `numpyro_forecast`">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">M5 forecasting: top-down, bottom-up and middle-out with <code>numpyro_forecast</code></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../../docs/examples/m5_hierarchical_state_space.html" class="pagination-link" aria-label="M5 forecasting II: a hierarchical count state space model">
-        <span class="nav-page-text">M5 forecasting II: a hierarchical count state space model</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../../docs/examples/m5_hierarchical_state_space.ipynb" class="pagination-link" aria-label="M5 forecasting II: a hierarchical count state space model with `numpyro_forecast`">
+        <span class="nav-page-text">M5 forecasting II: a hierarchical count state space model with <code>numpyro_forecast</code></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <strong>Juan&nbsp;Orduz</strong>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../../github-widget.js"></script>
+<script src="../../repository-widget.js"></script>
 <script src="../../copy-page.js"></script>
 <script src="../../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../../sidebar-float.js"></script>
+<script src="../../sticky-sidebars.js"></script>
 <script src="../../sidebar-filter.js"></script>
 <script src="../../dark-mode-toggle.js"></script>
 <script src="../../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../../on-this-page.js"></script>
+<script src="../../wide-layout.js"></script>
 <script src="../../keyboard-nav.js"></script>
 <script src="../../copy-code.js"></script>
+<script src="../../heading-anchors.js"></script>
 <script src="../../details.js"></script>
 <script src="../../mermaid-renderer.js"></script>
 <script src="../../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'color-swatch.js';document.body.appendChild(s);})();</script>
+<script src="../../color-swatch.js"></script>
 <script src="../../responsive-tables.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'video-embed.js';document.body.appendChild(s);})();</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../../video-embed.js"></script>
 <script src="../../version-selector.js"></script>
 <script src="../../navbar-widgets.js"></script>
 

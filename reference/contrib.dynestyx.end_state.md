@@ -1,10 +1,10 @@
-## contrib.dynestyx.end_state()
-
+# contrib.dynestyx.end_state()
 
 Take the filtered state at the last step as the start of the next window.
 
-
 Usage
+
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/dynestyx.py#L511-L606)
 
 ``` python
 contrib.dynestyx.end_state(
@@ -13,8 +13,7 @@ contrib.dynestyx.end_state(
 )
 ```
 
-
-The function reads the two sites that a dynestyx Gaussian filter records, `f"{name}_filtered_states_mean"` of shape `(*sample, time, state)` and `f"{name}_filtered_states_cov"` of shape `(*sample, time, state, state)`, with any number of leading sample axes. It returns their last row on the time axis under the names of the two sample sites that [start_state()](contrib.dynestyx.start_state.md#numpyro_forecast.contrib.dynestyx.start_state) reads. Add the result to the posterior of a driver call on a model function that calls [start_state()](contrib.dynestyx.start_state.md#numpyro_forecast.contrib.dynestyx.start_state): the model then continues the filter on new observations and does not read the earlier window again.
+The function reads the two sites that a dynestyx Gaussian filter records, `f"{name}_filtered_states_mean"` of shape `(*sample, time, state)` and `f"{name}_filtered_states_cov"` of shape `(*sample, time, state, state)`, with any number of leading sample axes. It returns their last row on the time axis under the names of the two sample sites that [start_state()](../reference/contrib.dynestyx.start_state.md) reads. Add the result to the posterior of a driver call on a model function that calls [start_state()](../reference/contrib.dynestyx.start_state.md): the model then continues the filter on new observations and does not read the earlier window again.
 
 - dynestyx records each of the two sites by default only while it has at most `100_000` elements per draw (`time * state` for the mean, `time * state**2` for the covariance). Set `record_filtered_states_mean=True` and `record_filtered_states_cov=True` in the filter configuration to record them at any size.
 - The function reads the covariance site, not the `f"{name}_filtered_states_chol_cov"` site: only the cuthbert backend records that one, and the diagonal of its factor can be negative.
@@ -22,39 +21,31 @@ The function reads the two sites that a dynestyx Gaussian filter records, `f"{na
 - The two sites of a resumed run give the start of the next window, so the updates chain: each new window needs only the output of the window before.
 - The tested filters are `KFConfig()`, `KFConfig(filter_source="cuthbert")` and `EKFConfig()`.
 
-
 ## Parameters
 
-
 `samples: Mapping[str, Array | np.ndarray]`  
-Draws that hold the two filtered sites: `mcmc.get_samples()` or the output of [draw_posterior()](predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) for a fit under a `Filter`, or the output of a plain `numpyro.infer.Predictive` call with `return_sites` under a `Filter`. Other keys are ignored.
+Draws that hold the two filtered sites: `mcmc.get_samples()` or the output of [draw_posterior()](../reference/predictive.draw_posterior.md) for a fit under a `Filter`, or the output of a plain `numpyro.infer.Predictive` call with `return_sites` under a `Filter`. Other keys are ignored.
 
 `name: str`  
-The site prefix of the [state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) call.
-
+The site prefix of the [state_space()](../reference/contrib.dynestyx.state_space.md) call.
 
 ## Returns
-
 
 `dict[str, Array | np.ndarray]`  
 `f"{name}_start_mean"`, shape `(*sample, state)`, and `f"{name}_start_cov"`, shape `(*sample, state, state)`. The two rows are copies, so `samples` can be dropped afterwards. A NumPy input gives NumPy values.
 
-
 ## Raises
-
 
 `ValueError`  
 If `samples` does not hold both filtered sites.
 
-
 ## See Also
 
-[start_state()](contrib.dynestyx.start_state.md#numpyro_forecast.contrib.dynestyx.start_state)  
+[start_state()](../reference/contrib.dynestyx.start_state.md)  
 The model-side function that reads the two returned sites.
 
-[state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space)  
+[state_space()](../reference/contrib.dynestyx.state_space.md)  
 The building block that runs the filter.
-
 
 ## Examples
 

@@ -1,23 +1,21 @@
-## datasets.M5Data
-
+# datasets.M5Data
 
 The M5 competition data as dense arrays plus the identifier and calendar tables.
 
-
 Usage
+
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L253-L281)
 
 ``` python
 datasets.M5Data()
 ```
 
-
 ## Attributes
 
-
-`sales: Float[np.ndarray, ``" days series"]`  
+`sales: Float[np.ndarray, " days series"]`  
 Daily unit sales `(days, series)` over the 1,941 training days followed by the 28 evaluation days, series in the order of the sales file.
 
-`price: Float[np.ndarray, ``" days series"]`  
+`price: Float[np.ndarray, " days series"]`  
 Weekly shelf price of every series repeated over its days, `NaN` on the days the item was not listed.
 
 `keys: polars.DataFrame`  

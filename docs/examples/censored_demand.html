@@ -2,13 +2,16 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
 <meta name="generator" content="quarto-1.11.9">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="description" content="Demand forecasting when observed sales are censored by stockouts and a capacity cap. An AR(2) model with weekly seasonality whose likelihood mixes the Normal density below the cap with the survival mass at it, fit with NUTS and compared against a naive Normal model on recovering true demand.">
 
-<title>Demand Forecasting with Censored Likelihood – numpyro_forecast | numpyro_forecast</title>
+<title>Demand Forecasting with Censored Likelihood | numpyro_forecast</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -72,8 +75,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
-<link href="../../docs/examples/croston.html" rel="next">
-<link href="../../docs/examples/availability_tsb.html" rel="prev">
+<link href="../../docs/examples/croston.ipynb" rel="next">
+<link href="../../docs/examples/censored_demand.ipynb" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -84,7 +87,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-060bb7a8a8d4c53fdaf081ccad6b884f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -119,15 +122,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 .cell-output-display img { max-width: 100%; height: auto; }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-compare.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-compare.js';s.defer=true;document.head.appendChild(s);})();</script>
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'gd-lightbox-annotate.css'}));</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'gd-lightbox-annotate.js';s.defer=true;document.head.appendChild(s);})();</script>
+<link rel="stylesheet" href="../../gd-lightbox.css">
+<script defer="" src="../../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-compare.css">
+<script defer="" src="../../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../../gd-lightbox-annotate.css">
+<script defer="" src="../../gd-lightbox-annotate.js"></script>
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
 <meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/censored_demand.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/censored_demand.html">
+<link rel="alternate" type="text/markdown" href="censored_demand.md">
 
   <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () {
@@ -173,16 +181,16 @@ window.Quarto = {
 };
 </script>
 
-  <link rel="alternate" type="text/markdown" href="censored_demand.md">
-  <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/censored_demand.html">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Demand Forecasting with Censored Likelihood – numpyro_forecast | numpyro_forecast">
-  <meta property="og:description" content="Demand forecasting when observed sales are censored by stockouts and a capacity cap. An AR(2) model with weekly seasonality whose likelihood mixes the Normal density below the cap with the survival mass at it, fit with NUTS and compared against a naive Normal model on recovering true demand.">
-  <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/censored_demand.html">
-  <meta property="og:site_name" content="numpyro_forecast">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Demand Forecasting with Censored Likelihood – numpyro_forecast | numpyro_forecast">
-  <meta name="twitter:description" content="Demand forecasting when observed sales are censored by stockouts and a capacity cap. An AR(2) model with weekly seasonality whose likelihood mixes the Normal density below the cap with the survival mass at it, fit with NUTS and compared against a naive Normal model on recovering true demand.">
+<meta property="og:title" content="Demand Forecasting with Censored Likelihood | numpyro_forecast">
+<meta property="og:description" content="Demand forecasting when observed sales are censored by stockouts and a capacity cap. An AR(2) model with weekly seasonality whose likelihood mixes the Normal density below the cap with the survival mass at it, fit with NUTS and compared against a naive Normal model on recovering true demand.">
+<meta property="og:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/censored_demand.png">
+<meta property="og:site_name" content="numpyro_forecast">
+<meta property="og:image:height" content="1223">
+<meta property="og:image:width" content="2423">
+<meta name="twitter:title" content="Demand Forecasting with Censored Likelihood | numpyro_forecast">
+<meta name="twitter:description" content="Demand forecasting when observed sales are censored by stockouts and a capacity cap. An AR(2) model with weekly seasonality whose likelihood mixes the Normal density below the cap with the survival mass at it, fit with NUTS and compared against a naive Normal model on recovering true demand.">
+<meta name="twitter:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/censored_demand.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -216,15 +224,14 @@ window.Quarto = {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="juanitorduz" data-repo="numpyro_forecast" data-stars="41" data-forks="4"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="41" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -252,8 +259,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/arma.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ARMA(1,1) Model with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/arma.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">ARMA(1,1) Model</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/availability_tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB with Availability Constraints for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -264,8 +283,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/censored_demand.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand Forecasting with Censored Likelihood with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/censored_demand.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Demand Forecasting with Censored Likelihood</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/croston.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Croston’s Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -276,8 +307,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_getting_started.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/dynestyx_getting_started.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Getting Started with <code>dynestyx</code> State Space Models</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_integration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">State Space Models with <code>dynestyx</code> and <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -288,8 +331,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/electricity_forecast.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Electricity demand forecasting</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/electricity_forecast_calibration.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Electricity demand forecasting: prior calibration with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -300,8 +355,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/exponential_smoothing_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Exponential Smoothing in State Space Form with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/exponential_smoothing_state_space.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Exponential Smoothing in State Space Form</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/forecasting_univariate.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Univariate forecasting with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -312,8 +379,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/fresh_retail_stockout.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/fresh_retail_stockout.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Forecasting retail demand under stockouts</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_1.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting I with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -324,8 +403,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/hierarchical_forecasting_2.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hierarchical forecasting II with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/hierarchical_forecasting_2.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Hierarchical forecasting II</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/inference_methods_comparison.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -336,8 +427,20 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_forecasting.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/m5_forecasting.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">M5 forecasting: top-down, bottom-up and middle-out</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/m5_hierarchical_state_space.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">M5 forecasting II: a hierarchical count state space model with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -348,14 +451,32 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/trend_inflation.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/trend_inflation.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trend inflation from four US price measures with stochastic volatility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/tsb.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TSB Method for Intermittent Demand with <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../../docs/examples/tsb.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">TSB Method for Intermittent Demand</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/var.ipynb" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Vector Autoregression (VAR) with <code>numpyro_forecast</code></span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -399,7 +520,7 @@ window.Quarto = {
 </header>
 
 
-<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/_great_docs_build/_root/docs/examples/_src/censored_demand.ipynb" data-notebook-title="Demand Forecasting with Censored Likelihood with `numpyro_forecast`" data-notebook-cellid="679c0a19">
+<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs/docs/examples/_src/censored_demand.ipynb" data-notebook-title="Demand Forecasting with Censored Likelihood with `numpyro_forecast`" data-notebook-cellid="679c0a19">
 <p>Demand Forecasting with Censored Likelihood with <code>numpyro_forecast</code></p>
 <p>This notebook ports the blog post <a href="https://juanitorduz.github.io/demand/"><strong>Demand Forecasting with Censored Likelihood</strong></a> to the <a href="https://github.com/juanitorduz/numpyro_forecast"><code>numpyro_forecast</code></a> package. The subject is a fact of retail life: recorded sales understate demand in two distinct ways. When the product is out of stock, a day of genuine demand is recorded as zero sales. And when demand exceeds what the shelf (or the supply) can carry, the register stops counting at the capacity cap, so the recorded number is a <em>lower bound</em> on what customers actually wanted. A model trained naively on such a series learns to forecast <em>sales</em>, but replenishment and capacity planning need a forecast of <em>demand</em>: order against sales and you bake yesterday’s stockouts into tomorrow’s assortment, systematically under-serving your best days.</p>
 <p>We simulate a demand series from an AR(2) process with weekly seasonality, corrupt it into observed sales through random stockouts and a hard capacity cap, and then fit an AR(2) model with Fourier seasonality <strong>whose likelihood knows about the censoring</strong>: below the cap an observation contributes the usual <span class="math inline">\text{Normal}</span> density, and at the cap it contributes the <em>survival mass</em> <span class="math inline">P(\text{demand} \geq \text{cap})</span>, the probability that latent demand was at least as large as the recorded bound. Days with the product off the shelf are masked out of the likelihood entirely. Because the data are simulated, the true demand is known and the claim “the censored likelihood recovers demand” can be checked against ground truth rather than asserted.</p>
@@ -666,7 +787,7 @@ capacity-censored days: 36 (20%)</code></pre>
 <p>We hold out the last <span class="math inline">30</span> days as the test window. Throughout the package, time lives at axis <code>-2</code> and the observation dimension at axis <code>-1</code>, so the training data has shape <code>(150, 1)</code>.</p>
 <p>The covariates carry everything the model needs over the <strong>full</strong> duration, in a <code>(180, 7)</code> tensor. The package infers the forecast horizon from the shapes: covariates longer than the data by <span class="math inline">30</span> rows means a <span class="math inline">30</span>-step forecast.</p>
 <ul>
-<li>Column <code>0</code> is the observed sales history the AR recursion filters. The history has to travel through the covariates rather than the data argument: the package’s <a href="../../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample</a> and <a href="../../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree</a> call the model with <code>data=None</code> (they sample the observation site), while the recursion always needs the observed series. Only the first <code>t_obs</code> rows are ever read (the <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> building block below checks this), so the future rows are zeroed out and no information leaks.</li>
+<li>Column <code>0</code> is the observed sales history the AR recursion filters. The history has to travel through the covariates rather than the data argument: the package’s <a href="../../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample</a> and <a href="../../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree</a> call the model with <code>data=None</code> (they sample the observation site), while the recursion always needs the observed series. Only the first <code>t_obs</code> rows are ever read (the <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> building block below checks this), so the future rows are zeroed out and no information leaks.</li>
 <li>Column <code>1</code> is the availability mask and column <code>2</code> the censoring indicator, read only over the training rows. One honest caveat versus the availability TSB and fresh retail examples, whose recursions consume these inputs over the horizon too: here the model pads its own horizon inputs (availability one, censoring zero), so the forecast is <em>structurally</em> uncensored demand-scale sales, the number a planner should order against, regardless of what the trailing rows contain. We still pin the trailing <span class="math inline">30</span> rows to the same values so the scenario travels with the forecast into the tree’s <code>predictions_constant_data</code>, as documentation rather than as a model input.</li>
 <li>Columns <code>3:7</code> are weekly Fourier features (two harmonics, sines then cosines) from the package’s <a href="../../reference/features.fourier_features.html"><code>fourier_features</code></a> helper, the only columns the model reads over the horizon.</li>
 </ul>
@@ -716,9 +837,9 @@ capacity-censored days: 36 (20%)</code></pre>
 <p><strong>Filtering through the gaps.</strong> Masking the likelihood is only half the treatment of a corrupted day, because an autoregression also consumes every day as a <em>lagged value</em>. A recorded stockout zero fed into the carry masquerades as a demand crash: it drags the next day’s prediction down, attenuates the AR coefficients (post-gap days look like violent rebounds no moderate <span class="math inline">\phi</span> can explain), and inflates <span class="math inline">\sigma</span> to absorb the damage. The recursion therefore carries a filtered series instead of the raw observations:</p>
 <p><span class="math display">\tilde{y}_t = a_t \left[(1 - c_t) \, y_t + c_t \max\left(y_t, \hat{y}_t\right)\right] + (1 - a_t) \, \hat{y}_t.</span></p>
 <p>Clean on-shelf days pass the observation through; capped days floor the lag at the model’s own prediction, since the truth is at least the cap; off-shelf days carry the prediction itself, the model’s best estimate of the demand nobody could express. This is the same one-step-ahead logic a state space filter applies to missing observations, done with a plug-in mean instead of a full state distribution.</p>
-<p>The model is a plain NumPyro function <code>(covariates, data=None)</code> that derives its train/forecast split from the shapes with <a href="../../reference/models.Horizon.html"><code>Horizon.from_data</code></a> and hands the recursion to the <a href="../../reference/models.ssoe.html"><code>ssoe</code></a> building block, the single-source-of-error recursion shared with the <a href="arma.html">ARMA</a> and <a href="exponential_smoothing_state_space.html">exponential smoothing</a> examples. <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> takes the driving series, an initial carry, a <a href="../../reference/typing.Array.html#numpyro_forecast.typing.Array.mean" class="gdls-link gdls-code">mean</a> function, an <code>update</code> function, and the innovation distribution. <code>mean(carry, x_t)</code> returns the one-step-ahead mean <span class="math inline">\hat{y}_t</span> and <code>update(carry, y_t, eps_t, x_t)</code> builds the next carry from the day’s value and its error; calling <a href="../../reference/typing.Array.html#numpyro_forecast.typing.Array.mean" class="gdls-link gdls-code">mean</a> again inside <code>update</code> (the same expression on the same inputs, so exactly the filter’s prediction) is what lets the lag filter above floor capped days at <span class="math inline">\hat{y}_t</span>. Rows carry the observation axis, so the two placeholder lags are <code>y[0]</code> with shape <code>(1,)</code>, the mean has shape <code>(1,)</code>, and a scalar state would emit <code>mu[None]</code>; the block checks these shapes. The block owns two scans, neither containing a sample site:</p>
+<p>The model is a plain NumPyro function <code>(covariates, data=None)</code> that derives its train/forecast split from the shapes with <a href="../../reference/models.Horizon.html"><code>Horizon.from_data</code></a> and hands the recursion to the <a href="../../reference/models.ssoe.html"><code>ssoe</code></a> building block, the single-source-of-error recursion shared with the <a href="arma.html">ARMA</a> and <a href="exponential_smoothing_state_space.html">exponential smoothing</a> examples. <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> takes the driving series, an initial carry, a <code>mean</code> function, an <code>update</code> function, and the innovation distribution. <code>mean(carry, x_t)</code> returns the one-step-ahead mean <span class="math inline">\hat{y}_t</span> and <code>update(carry, y_t, eps_t, x_t)</code> builds the next carry from the day’s value and its error; calling <code>mean</code> again inside <code>update</code> (the same expression on the same inputs, so exactly the filter’s prediction) is what lets the lag filter above floor capped days at <span class="math inline">\hat{y}_t</span>. Rows carry the observation axis, so the two placeholder lags are <code>y[0]</code> with shape <code>(1,)</code>, the mean has shape <code>(1,)</code>, and a scalar state would emit <code>mu[None]</code>; the block checks these shapes. The block owns two scans, neither containing a sample site:</p>
 <ol type="1">
-<li><strong>In sample.</strong> A deterministic <code>jax.lax.scan</code> runs <a href="../../reference/typing.Array.html#numpyro_forecast.typing.Array.mean" class="gdls-link gdls-code">mean</a> over the observed history, feeding each observation and its error <span class="math inline">\varepsilon_t = y_t - \hat{y}_t</span> through <code>update</code>, and returns the one-step-ahead means as <code>r.mu</code> (exposed as the deterministic site <code>"pred_mean"</code>); the <code>"obs"</code> site conditions the data on them through the censored likelihood. The AR(2) needs two lags, so the first two steps run on placeholder lags and are masked out of the likelihood.</li>
+<li><strong>In sample.</strong> A deterministic <code>jax.lax.scan</code> runs <code>mean</code> over the observed history, feeding each observation and its error <span class="math inline">\varepsilon_t = y_t - \hat{y}_t</span> through <code>update</code>, and returns the one-step-ahead means as <code>r.mu</code> (exposed as the deterministic site <code>"pred_mean"</code>); the <code>"obs"</code> site conditions the data on them through the censored likelihood. The AR(2) needs two lags, so the first two steps run on placeholder lags and are masked out of the likelihood.</li>
 <li><strong>Out of sample.</strong> When <code>h.future &gt; 0</code> the block draws the horizon innovations at the <code>"eps_future"</code> site (under its own <code>time_future</code> plate), rolls the recursion forward from the final filtered lags with each <em>sampled</em> value <span class="math inline">\hat{y}_t + \varepsilon_t</span> fed back through <code>update</code>, and returns the trajectory as <code>r.y_future</code>, which we register (clipped at zero, since demand is nonnegative) as the deterministic <code>"forecast"</code> site the package reads. Since <code>"eps_future"</code> does not exist during training, <code>Predictive</code> draws it from the prior at forecast time and the uncertainty compounds over the horizon exactly as the generative process says it should. The availability and censoring inputs are padded over the horizon with <a href="../../reference/arrays.pad_future.html"><code>pad_future</code></a> (available, uncensored), so no gate or cap applies there: the forecast is of latent demand-scale sales, unconstrained by the cap.</li>
 </ol>
 <p>One small difference from the blog post’s hand-rolled scans: the same <code>update</code> serves both scans, so the clip at zero now applies to the filtered lag in sample as well, which only matters on stockout days whose prediction is negative.</p>
@@ -2199,7 +2320,7 @@ Group: /
 <li>Replace the capped-day plug-in <span class="math inline">\max(y_t, \hat{y}_t)</span> in the lag filter with the censored conditional mean <span class="math inline">\hat{y}_t + \sigma \, \varphi(z_t) / \left(1 - \Phi(z_t)\right)</span> with <span class="math inline">z_t = (y_t - \hat{y}_t) / \sigma</span>, the exact expectation of the latent value given that it exceeds the cap.</li>
 <li>Let the capacity cap vary by day, read from inventory snapshots, instead of a single constant. <code>RightCensoredDistribution</code> censors at each <em>recorded</em> value, so only the data preparation changes, not the model.</li>
 <li>Swap the <span class="math inline">\text{Normal}</span> base for a strictly nonnegative observation model (for example a truncated <span class="math inline">\text{Normal}</span>), removing the predictive mass on negative sales visible in the in-sample bands.</li>
-<li>Replace the fixed train-test split with rolling-origin evaluation via the package’s <a href="../../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> helper, as in the <a href="croston.html">Croston example</a>.</li>
+<li>Replace the fixed train-test split with rolling-origin evaluation via the package’s <a href="../../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> helper, as in the <a href="croston.html">Croston example</a>.</li>
 </ul>
 </section>
 <section id="references" class="level1">
@@ -2208,7 +2329,7 @@ Group: /
 <li>Orduz, J. <a href="https://juanitorduz.github.io/demand/"><em>Demand Forecasting with Censored Likelihood</em></a>. The blog post this notebook ports.</li>
 <li>NumPyro documentation: <a href="https://num.pyro.ai/en/stable/distributions.html#censored-distributions">Censored distributions</a> (<code>RightCensoredDistribution</code> and friends, available from NumPyro <code>0.20.0</code>).</li>
 <li>Tobin, J. (1958). <a href="https://doi.org/10.2307/1907382"><em>Estimation of Relationships for Limited Dependent Variables</em></a>. Econometrica, 26(1), 24-36. The classic censored-regression (Tobit) model.</li>
-<li>The <a href="arma.html">ARMA example</a> in this documentation, which introduces the <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> building block for AR-on-observations models.</li>
+<li>The <a href="arma.html">ARMA example</a> in this documentation, which introduces the <a href="../../reference/models.ssoe.html" class="gdls-link gdls-code">ssoe</a> building block for AR-on-observations models.</li>
 <li>The <a href="availability_tsb.html">availability TSB example</a> and the <a href="fresh_retail_stockout.html">fresh retail stockout example</a> in this documentation: the sibling availability mechanisms compared above.</li>
 </ul>
 </section>
@@ -2633,41 +2754,49 @@ Group: /
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../../docs/examples/availability_tsb.html" class="pagination-link" aria-label="TSB with Availability Constraints for Intermittent Demand">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">TSB with Availability Constraints for Intermittent Demand</span>
+      <a href="../../docs/examples/censored_demand.ipynb" class="pagination-link" aria-label="Demand Forecasting with Censored Likelihood with `numpyro_forecast`">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Demand Forecasting with Censored Likelihood with <code>numpyro_forecast</code></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../../docs/examples/croston.html" class="pagination-link" aria-label="Croston's Method for Intermittent Demand">
-        <span class="nav-page-text">Croston’s Method for Intermittent Demand</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../../docs/examples/croston.ipynb" class="pagination-link" aria-label="Croston's Method for Intermittent Demand with `numpyro_forecast`">
+        <span class="nav-page-text">Croston’s Method for Intermittent Demand with <code>numpyro_forecast</code></span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <strong>Juan&nbsp;Orduz</strong>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../../github-widget.js"></script>
+<script src="../../repository-widget.js"></script>
 <script src="../../copy-page.js"></script>
 <script src="../../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../../sidebar-float.js"></script>
+<script src="../../sticky-sidebars.js"></script>
 <script src="../../sidebar-filter.js"></script>
 <script src="../../dark-mode-toggle.js"></script>
 <script src="../../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../../on-this-page.js"></script>
+<script src="../../wide-layout.js"></script>
 <script src="../../keyboard-nav.js"></script>
 <script src="../../copy-code.js"></script>
+<script src="../../heading-anchors.js"></script>
 <script src="../../details.js"></script>
 <script src="../../mermaid-renderer.js"></script>
 <script src="../../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'color-swatch.js';document.body.appendChild(s);})();</script>
+<script src="../../color-swatch.js"></script>
 <script src="../../responsive-tables.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'video-embed.js';document.body.appendChild(s);})();</script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../../video-embed.js"></script>
 <script src="../../version-selector.js"></script>
 <script src="../../navbar-widgets.js"></script>
 
