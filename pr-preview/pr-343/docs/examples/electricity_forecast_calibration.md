@@ -1,7 +1,4 @@
-# Electricity demand forecasting: prior calibration
-
-
-Electricity demand forecasting: prior calibration with `numpyro_forecast`
+# Electricity demand forecasting: prior calibration with `numpyro_forecast`
 
 This notebook ports the blog post [**Electricity Demand Forecast: Prior Calibration**](https://juanitorduz.github.io/electricity_forecast_with_priors/) to the [`numpyro_forecast`](https://github.com/juanitorduz/numpyro_forecast) package. It is a direct continuation of the [electricity demand forecasting example](electricity_forecast.md): we keep the exact same model (a varying-coefficient temperature effect via a Hilbert Space Gaussian Process, plus hour-of-day and day-of-week seasonality and a Student-t likelihood) and add a single new ingredient, a *calibration likelihood*.
 
@@ -9,9 +6,7 @@ The idea of calibration is to inject domain knowledge into the model as an extra
 
 Throughout the package, time lives at axis `-2` and the observation dimension at `-1`, and the forecast horizon is inferred from the covariates being longer than the data.
 
-
-# Prepare notebook
-
+## Prepare notebook
 
 ``` python
 import warnings
@@ -65,13 +60,11 @@ numpyro.set_host_device_count(n=4)
 rng_key = random.PRNGKey(seed=42)
 ```
 
-
-# Load data
+## Load data
 
 We load the data through the package helper [load_victoria_electricity](../../reference/datasets.load_victoria_electricity.md#numpyro_forecast.datasets.load_victoria_electricity), which returns the demand series (shape `(time, 1)`, the package convention) and the aligned temperature series. We reference the original comment from the TensorFlow Probability example:
 
 > *"Victoria electricity demand dataset, as presented at https://otexts.com/fpp2/scatterplots.html and downloaded from https://github.com/robjhyndman/fpp2-package/blob/master/data/elecdaily.rda . This series contains the first eight weeks (starting Jan 1). The original dataset was half-hourly data; here we've downsampled to hourly data by taking every other timestep."*
-
 
 ``` python
 demand, temperature = load_victoria_electricity()
@@ -88,13 +81,10 @@ print("demand shape:", demand.shape)
 print("temperature shape:", temperature.shape)
 ```
 
-
     demand shape: (1344, 1)
     temperature shape: (1344,)
 
-
 Let's visualize the data:
-
 
 ``` python
 fig, ax = plt.subplots(nrows=2, ncols=1, sharex=True, sharey=False, layout="constrained")
@@ -109,14 +99,9 @@ ax[1].xaxis.set_major_locator(demand_loc)
 ax[1].xaxis.set_major_formatter(demand_fmt)
 ```
 
-
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-4-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-4-output-1.png)
 
 As in the baseline example, there is a clear positive correlation between temperature and demand, and the relationship is non-linear. The scatter plot below motivates the calibration: at the high end of the temperature range the air-conditioning effect dominates and the per-degree effect on demand settles around a stable value. This is exactly the regime where we will anchor the model with domain knowledge.
-
 
 ``` python
 fig, ax = plt.subplots()
@@ -126,16 +111,11 @@ ax.legend()
 ax.set(title="Demand vs Temperature", xlabel="Temperature (°C)", ylabel="Demand (GW)");
 ```
 
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-5-output-1.png)
 
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-5-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
-
-# Training and test data
+## Training and test data
 
 We split the data as in the original example, holding out the last two weeks. We build the exogenous inputs the model needs and pack them into a single `covariates` array with time at axis `-2`: the temperature and a `day_of_week` index. The forecast horizon is inferred later from `covariates` being longer than the training data.
-
 
 ``` python
 num_forecast_steps = 24 * 7 * 2  # two weeks
@@ -157,13 +137,11 @@ print("data_test shape:", data_test.shape)
 print("covariates shape:", covariates.shape)
 ```
 
-
     data_train shape: (1008, 1)
     data_test shape: (336, 1)
     covariates shape: (1344, 2)
 
-
-# Model specification
+## Model specification
 
 The model is the same plain NumPyro model function as in the baseline example, built with the `numpyro_forecast` [predict](../../reference/models.predict.md#numpyro_forecast.models.predict) building block:
 
@@ -173,8 +151,7 @@ The model is the same plain NumPyro model function as in the baseline example, b
 
 The only addition is the **calibration likelihood**. We assume that, from domain knowledge, the effect of temperature on demand for temperatures over `32 °C` is stable at around `0.13`. We encode this as an extra observation on the latent Gaussian Process coefficient `beta_temperature`.
 
-
-## The calibration likelihood: index vs mask
+### The calibration likelihood: index vs mask
 
 In the standalone NumPyro model from the blog post, the calibration term is written by indexing the latent effect at the high-temperature timesteps:
 
@@ -191,11 +168,9 @@ In `numpyro_forecast` a single model handles both training and forecasting, so `
 
 These two formulations are mathematically identical at training time. `numpyro.handlers.mask` multiplies each element's `log_prob` by the `0/1` mask, so the calibration factor is the sum of `Normal(0.13, 0.01).log_prob(beta_temperature[t])` over exactly the timesteps where `temperature[t] > 32 °C`, the same terms the index version sums. The mask form has static shapes, works for both the in-sample fit and the forecast horizon, and during forecasting is harmless because `beta_temperature` is deterministic given the posterior and the forecast only reads the [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) site.
 
-
-## GP prior parameters
+### GP prior parameters
 
 As in the baseline example, we set the Gaussian Process amplitude and length-scale priors with `preliz` by assuming both come from an Inverse-Gamma distribution and specifying the support. We also pass `mass=0.94` explicitly, so the priors do not depend on the default of the installed preliz version.
-
 
 ``` python
 # For the amplitude, we set the values inspired on the range of the demand / temperature
@@ -203,11 +178,7 @@ As in the baseline example, we set the Gaussian Process amplitude and length-sca
 amplitude_params, ax = pz.maxent(pz.InverseGamma(), lower=0.1, upper=0.5, mass=0.94)
 ```
 
-
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-7-output-1.png" class="figure-img" width="1441" height="582" /></p>
-</figure>
-
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-7-output-1.png)
 
 ``` python
 # As we want to use the GP to model the temperature effect, we need to set the length
@@ -216,14 +187,9 @@ amplitude_params, ax = pz.maxent(pz.InverseGamma(), lower=0.1, upper=0.5, mass=0
 length_scale_params, ax = pz.maxent(pz.InverseGamma(), lower=3, upper=10, mass=0.94)
 ```
 
-
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-8-output-1.png" class="figure-img" width="1404" height="582" /></p>
-</figure>
-
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-8-output-1.png)
 
 These two `maxent` calls return the fitted Inverse-Gamma distributions, and the model below builds its amplitude and length-scale priors from their `alpha` and `beta` parameters, so the priors in the model are the priors in the plots above. The model is identical to the baseline, with the masked calibration likelihood added just after the `beta_temperature` deterministic site. The HSGP settings and the three calibration numbers (threshold, target mean, target scale) are module constants, so the plots below can read them back.
-
 
 ``` python
 ELL = 55.0  # HSGP boundary factor
@@ -313,9 +279,7 @@ def calibrated_electricity_model(covariates: Array, data: Array | None = None) -
     predict(h, dist.StudentT(df=nu, loc=0.0, scale=scale[..., None]), mu[..., None])
 ```
 
-
 The model function is a plain NumPyro model callable `(covariates, data=None)`, so we can render its structure directly. The rendered graph shows the new observed `temperature_prior` node next to the demand `obs` node.
-
 
 ``` python
 numpyro.render_model(
@@ -326,16 +290,11 @@ numpyro.render_model(
 )
 ```
 
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-10-output-1.svg)
 
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-10-output-1.svg" class="img-fluid figure-img" /></p>
-</figure>
+## Prior predictive checks
 
-
-# Prior predictive checks
-
-Before we fit the model, let's visualize the prior predictive distribution. The model function is a plain NumPyro model, so we hand it to `Predictive` directly. We draw the bands with ArviZ's `plot_lm`, which computes the 50\\ and 94\\ HDI internally; since the time axis is a `datetime64` array we pass it as matplotlib date numbers (`mdates.date2num`) and restore the date formatter on the returned axis.
-
+Before we fit the model, let's visualize the prior predictive distribution. The model function is a plain NumPyro model, so we hand it to `Predictive` directly. We draw the bands with ArviZ's `plot_lm`, which computes the $`50\%`$ and $`94\%`$ HDI internally; since the time axis is a `datetime64` array we pass it as matplotlib date numbers (`mdates.date2num`) and restore the date formatter on the returned axis.
 
 ``` python
 prior_predictive = Predictive(
@@ -380,16 +339,11 @@ ax.legend(handles=[band_94, band_50, train_line])
 ax.set(title="Prior Predictive Checks", ylabel="Demand (GW)", xlabel="Time");
 ```
 
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-11-output-1.png)
 
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-11-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
-
-# Inference with SVI
+## Inference with SVI
 
 We fit the model with plain NumPyro stochastic variational inference: an `AutoNormal` guide, `Adam`, and `SVI.run`, which returns the fitted `params` and the ELBO `losses`. As in the baseline example, the posterior is multimodal: the multiplicative `beta_temperature * temperature` term trades off against the overall level, so a guide initialized at random can settle on a monotonic temperature effect. We initialize the guide at a feasible point (`init_to_feasible`), which reliably recovers the heating-and-cooling (U-shaped) effect. We keep the same optimizer (`Adam(step_size=0.005)`) and number of steps (`50_000`) as the blog post.
-
 
 ``` python
 rng_key, rng_subkey = random.split(rng_key)
@@ -403,19 +357,13 @@ ax.set_yscale("log")
 ax.set_title("ELBO loss", fontsize=18, fontweight="bold");
 ```
 
-
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-12-output-1.png" class="figure-img" width="911" height="611" /></p>
-</figure>
-
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-12-output-1.png)
 
 The ELBO loss is decreasing as expected.
 
-
-# Posterior predictive checks
+## Posterior predictive checks
 
 We now draw posterior latents from the fitted guide with [draw_posterior](../../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior), push them through the model over the training window with [predict_in_sample](../../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample), and forecast the held-out two weeks with [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) and the full-horizon covariates. [draw_posterior](../../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) returns the deterministic sites along with the latents, so the posterior dictionary already carries `beta_temperature` for the calibrated temperature-effect plot later.
-
 
 ``` python
 num_posterior_samples = 5_000
@@ -426,11 +374,9 @@ train_pp = predict_in_sample(key_pp, calibrated_electricity_model, posterior, co
 forecast_draws = forecast(key_fc, calibrated_electricity_model, posterior, data_train, covariates)
 ```
 
+### Forecast evaluation
 
-## Forecast evaluation
-
-We score the train and test forecasts with [evaluate_forecast](../../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast), which reports several metrics at once: CRPS (the [Continuous Ranked Probability Score](https://en.wikipedia.org/wiki/Scoring_rule#Continuous_ranked_probability_score)), mean absolute error, root mean squared error, and the empirical coverage of the central 90\\ prediction interval. The scores should land close to the uncalibrated baseline: the calibration term refines the temperature effect in the high-temperature regime without hurting overall forecast accuracy.
-
+We score the train and test forecasts with [evaluate_forecast](../../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast), which reports several metrics at once: CRPS (the [Continuous Ranked Probability Score](https://en.wikipedia.org/wiki/Scoring_rule#Continuous_ranked_probability_score)), mean absolute error, root mean squared error, and the empirical coverage of the central $`90\%`$ prediction interval. The scores should land close to the uncalibrated baseline: the calibration term refines the temperature effect in the high-temperature regime without hurting overall forecast accuracy.
 
 ``` python
 train_metrics = evaluate_forecast(train_pp, data_train)
@@ -440,14 +386,12 @@ metrics_table = pd.DataFrame({"train": train_metrics, "test": test_metrics})
 metrics_table
 ```
 
-
 |          | train    | test     |
 |----------|----------|----------|
 | mae      | 0.389398 | 0.263977 |
 | rmse     | 0.520501 | 0.334188 |
 | crps     | 0.280635 | 0.192166 |
 | coverage | 0.917659 | 0.994048 |
-
 
 ``` python
 train_obs = train_pp[..., 0]
@@ -526,16 +470,11 @@ fig = pc.viz["figure"].item()
 fig.suptitle("Posterior Predictive Checks", fontsize=18, fontweight="bold");
 ```
 
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-15-output-1.png)
 
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-15-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
-
-## Temperature effect on demand
+### Temperature effect on demand
 
 This is where the calibration shows up. We plot the posterior distribution of the Gaussian Process component `beta_temperature` against temperature, sorting by temperature so the HDI band reads cleanly. The vertical line marks the `32 °C` threshold and the shaded band shows the calibration target of `0.13 ± 0.01` for temperatures above it.
-
 
 ``` python
 temperature_train = np.asarray(temperature[:t_train])
@@ -592,18 +531,13 @@ ax.set(
 );
 ```
 
-
-<figure class="figure">
-<p><img src="electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-16-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
+![](electricity_forecast_calibration_files/figure-html/_src-electricity_forecast_calibration-cell-16-output-1.png)
 
 The overall shape of the curve resembles the one in the baseline uncalibrated [electricity demand example](electricity_forecast.md): the temperature effect increases at both extremes of the common temperature range, reflecting the heating and cooling effects noted by Hyndman and Athanasopoulos. The difference is at the high end: the calibration likelihood pulls the estimate for temperatures over `32 °C` toward the expected value of `0.13`, with somewhat tighter credible bands than in the uncalibrated model.
 
 This opens up nice opportunities to calibrate forecasting models with domain knowledge, possibly extracted from experimental or observational data. The mechanism is general: any latent quantity in a model function can be anchored with an extra observed `numpyro.sample` site, optionally masked to the region where the domain knowledge applies.
 
-
-# References
+## References
 
 - Orduz, J. [*Electricity Demand Forecast: Prior Calibration*](https://juanitorduz.github.io/electricity_forecast_with_priors/).
 - Orduz, J. [*Electricity Demand Forecast: Dynamic Time-Series Model*](https://juanitorduz.github.io/electricity_forecast/) (the uncalibrated baseline this notebook extends).

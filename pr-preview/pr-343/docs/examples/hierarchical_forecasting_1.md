@@ -1,15 +1,10 @@
-# Hierarchical forecasting I
-
-
-Hierarchical forecasting I with `numpyro_forecast`
+# Hierarchical forecasting I with `numpyro_forecast`
 
 This notebook ports the blog post [**Hierarchical forecasting with NumPyro (part I)**](https://juanitorduz.github.io/numpyro_hierarchical_forecasting_1/) to the [`numpyro_forecast`](https://github.com/juanitorduz/numpyro_forecast) package. This example is by itself a port of the first part of the original Pyro example: [**Forecasting III: hierarchical models**](https://pyro.ai/examples/forecasting_iii.html). It generalizes the [univariate notebook](forecasting_univariate.md) from a single series to many: we forecast hourly **BART arrivals to one destination** (`EMBR`, Embarcadero) from all `50` origin stations at once. Each origin keeps its own random-walk level and weekly seasonality, but they share global hyperparameters and a single observation scale, which lets information pool across the series.
 
 > **Note on reproducibility.** We match the blog's data, seed, optimizer and step counts. Results reproduce the blog's behavior and CRPS magnitude but are not bit-for-bit identical: the forecast horizon uses the package's separate-`_future`-site mechanism rather than re-running the guide over the full covariates.
 
-
-# Prepare notebook
-
+## Prepare notebook
 
 ``` python
 import arviz as az
@@ -56,11 +51,9 @@ rng_key = random.PRNGKey(seed=42)
 %config InlineBackend.figure_format = "retina"
 ```
 
-
-# Read data
+## Read data
 
 We load the windowed origin-destination panel (`log1p` counts, `90` training days plus `2` test weeks) and select arrivals to `EMBR` from every origin. The `log1p` transform tames the multiplicative growth while staying defined at zero rides, which matters for hourly counts. The result is a `(time, n_series)` array where each of the `50` origins is one series, time is at axis `-2`, and the series dimension is at axis `-1`.
-
 
 ``` python
 y_full, split, stations = load_bart_hierarchical()
@@ -76,19 +69,13 @@ ax.legend(ncol=4, fontsize=8)
 ax.set(title="Arrivals to EMBR (log1p), 8 origins", xlabel="hour", ylabel="log1p(# rides)");
 ```
 
-
     data shape: (2496, 50) | split: 2160
 
+![](hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-3-output-2.png)
 
-<figure class="figure">
-<p><img src="hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-3-output-2.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
-
-# Train-test split
+## Train-test split
 
 We hold out the last two weeks (`336` hours) for testing. The model learns seasonality internally from the time index, so the covariates here are just dummy zeros: only their shape (the duration) is read, to tell training from forecasting.
-
 
 ``` python
 T0 = 0
@@ -112,19 +99,14 @@ christmas_index = int(christmas[0]) if len(christmas) else None
 print("christmas index:", christmas_index)
 ```
 
-
     train: (2160, 50) test: (336, 50)
     christmas index: 2328
 
+## Model specification
 
-# Model specification
-
-This is the univariate model lifted to a panel. Each series s gets its own random-walk level \ell\_{t,s} and its own weekly seasonal profile (one value per hour-of-week, `168` in total), and all series share the same global drift scale and observation scale \sigma:
-
-\begin{align\*} \mu\_{t,s} & = \ell\_{t,s} + \text{seasonal}\_{(t \bmod \text{period}),\\s} \\ \ell\_{t,s} & = \ell\_{t-1,s} + \delta\_{t,s} \\ \delta\_{t,s} & \sim \text{Normal}(0, \sigma\_\text{drift}) \\ y\_{t,s} & \sim \text{Normal}(\mu\_{t,s}, \sigma). \end{align\*}
+This is the univariate model lifted to a panel. Each series $`s`$ gets its own random-walk level $`\ell_{t,s}`$ and its own weekly seasonal profile (one value per hour-of-week, `168` in total), and all series share the same global drift scale and observation scale $`\sigma`$:
 
 The hierarchy is expressed with `numpyro.plate`. We call the [innovations](../../reference/models.innovations.md#numpyro_forecast.models.innovations) building block inside an `n_series` plate (it opens its own `time` plate at axis `-2`), so the drift and its forecast companion `drift_future` are sampled per series. The weekly seasonal lives under the `n_series` and `hour_of_week` plates, so it is estimated once per hour-of-week per series, then tiled across the full horizon with [periodic_repeat](../../reference/features.periodic_repeat.md#numpyro_forecast.features.periodic_repeat). Sharing the global hyperparameters across the plate is what couples the series together. The model is a plain NumPyro model function `(covariates, data=None)`; because the seasonal period is a modeling choice, a small factory closes over it and returns the function.
-
 
 ``` python
 def make_multi_series_model(period: int = 24 * 7) -> ForecastModel:
@@ -158,9 +140,7 @@ def make_multi_series_model(period: int = 24 * 7) -> ForecastModel:
     return multi_series_model
 ```
 
-
 Let's visualize the model:
-
 
 ``` python
 period = 24 * 7  # weekly seasonality (hours)
@@ -173,16 +153,11 @@ numpyro.render_model(
 )
 ```
 
+![](hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-6-output-1.svg)
 
-<figure class="figure">
-<p><img src="hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-6-output-1.svg" class="img-fluid figure-img" /></p>
-</figure>
+## Prior predictive checks
 
-
-# Prior predictive checks
-
-As usual (highly recommended!), we run prior predictive checks before fitting. We draw from the prior over the training window and overlay the 50\\ and 94\\ HDI bands on the last three weeks of training data for eight origins. The ranges look reasonable: wide enough to admit the data without being absurd.
-
+As usual (highly recommended!), we run prior predictive checks before fitting. We draw from the prior over the training window and overlay the $`50\%`$ and $`94\%`$ HDI bands on the last three weeks of training data for eight origins. The ranges look reasonable: wide enough to admit the data without being absurd.
 
 ``` python
 n_plot = 8  # origins shown in the facet grid
@@ -265,16 +240,11 @@ fig.suptitle("Prior predictive check (last 3 train weeks)", fontsize=14)
 fig.tight_layout();
 ```
 
+![](hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-7-output-1.png)
 
-<figure class="figure">
-<p><img src="hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-7-output-1.png" class="figure-img" width="1377" height="990" /></p>
-</figure>
-
-
-# Inference with SVI
+## Inference with SVI
 
 We fit the model with plain NumPyro SVI: an `AutoNormal` guide, `Adam`, and `SVI.run`. Plotting the ELBO on a log scale makes the convergence easy to read.
-
 
 ``` python
 rng_key, rng_subkey = random.split(rng_key)
@@ -288,16 +258,11 @@ ax.set_yscale("log")
 ax.set(title="ELBO loss", xlabel="SVI step", ylabel="loss");
 ```
 
+![](hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-8-output-1.png)
 
-<figure class="figure">
-<p><img src="hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-8-output-1.png" class="figure-img" width="1211" height="711" /></p>
-</figure>
-
-
-# Posterior predictive check
+## Posterior predictive check
 
 We draw `1_500` posterior samples from the fitted guide with [draw_posterior](../../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior), push them through the model over the train window with [predict_in_sample](../../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) and over the test horizon with [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast), then score both with CRPS. Since the data live on the `log1p` scale, which is non-negative, we clip the predictions at zero before scoring.
-
 
 ``` python
 rng_key, key_post, key_pp, key_fc = random.split(rng_key, 4)
@@ -315,17 +280,14 @@ print(f"Train CRPS: {crps_train:.4f}")
 print(f"Test CRPS:  {crps_test:.4f}")
 ```
 
-
     Train CRPS: 0.2077
     Test CRPS:  0.3675
 
+## Forecast visualization
 
-# Forecast visualization
-
-Eight origins arriving at `EMBR`: the in-sample posterior predictive (blue, last three train weeks) and the forecast (orange) with 50\\ and 94\\ HDI bands, the train/test split, and the observed series in black. The shaded band marks Christmas day.
+Eight origins arriving at `EMBR`: the in-sample posterior predictive (blue, last three train weeks) and the forecast (orange) with $`50\%`$ and $`94\%`$ HDI bands, the train/test split, and the observed series in black. The shaded band marks Christmas day.
 
 The model does quite well on most of the test window, but it clearly struggles around Christmas: ridership collapses on the holiday and the forecast, which only knows about the weekly cycle, does not see it coming. This is the expected failure mode of a model without holiday information. The fixes are to feed it more history (so it has seen past Christmases) or to add explicit holiday features, for example dummy variables or Gaussian bump functions around special dates.
-
 
 ``` python
 t_test = time_test.astype(float)
@@ -430,18 +392,13 @@ fig.suptitle(
 );
 ```
 
+![](hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-10-output-1.png)
 
-<figure class="figure">
-<p><img src="hierarchical_forecasting_1_files/figure-html/_src-hierarchical_forecasting_1-cell-10-output-1.png" class="figure-img" width="1511" height="1869" /></p>
-</figure>
-
-
-# Next steps
+## Next steps
 
 Here we pooled `50` origins into a single destination. In [part II](hierarchical_forecasting_2.md) we model the full `50x50` origin-destination panel at once, adding a static pairwise station affinity and separate origin and destination noise scales.
 
-
-# References
+## References
 
 - Orduz, J. [*Hierarchical forecasting with NumPyro (part I)*](https://juanitorduz.github.io/numpyro_hierarchical_forecasting_1/).
 - Pyro. [*Forecasting III: Hierarchical Models*](https://pyro.ai/examples/forecasting_iii.html).

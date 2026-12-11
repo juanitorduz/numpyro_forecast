@@ -2,16 +2,14 @@
 
 Thanks for your interest in `numpyro_forecast`!
 
-
-# Development setup
+## Development setup
 
 ``` bash
 uv sync --extra all
 prek install
 ```
 
-
-# Workflow
+## Workflow
 
 - **Lint & format:** `uv run ruff check .` and `uv run ruff format .`
 - **Type check:** `uv run ty check`
@@ -20,8 +18,7 @@ prek install
 - **Docs site:** `make docs` (build) or `make docs-preview` (live preview)
 - **All hooks:** `prek run --all-files`
 
-
-# Example notebooks
+## Example notebooks
 
 Example notebooks live in `docs/examples/` (only the executed `.ipynb` is committed; see `AGENTS.md` for the jupytext authoring workflow). The docs build generates a `.qmd` wrapper page per notebook, and the Examples index renders each page as a card with a thumbnail image and a short description. Both are derived from the notebook itself by `scripts/build_docs.py`:
 
@@ -41,8 +38,7 @@ nbformat.write(nb, "docs/examples/my_example.ipynb")
 
 If they are missing, the build falls back to the first sentence of the notebook's intro paragraph and to the first figure in the notebook, so set them explicitly to control how the card reads and looks. Check the result on the Examples index with `make docs-preview`.
 
-
-# Guidelines
+## Guidelines
 
 - Every function (public and private) must have complete input and return type hints. Type checking is enforced with `ty`.
 - Every public function and class must have a NumPy-style docstring. Cross references, math and code blocks use the great-docs Markdown dialect described in `AGENTS.md` (Docstring markup); `tests/test_docstring_markup.py` enforces it.
