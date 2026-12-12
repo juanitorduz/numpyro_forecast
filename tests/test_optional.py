@@ -16,40 +16,27 @@ def test_require_missing_module_message() -> None:
     assert "pip install numpyro_forecast[blackjax]" in msg
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(
+            ImportError("extension ABI mismatch", name="available_plugin"),
+            id="initialization-error",
+        ),
+        pytest.param(
+            ModuleNotFoundError("No module named 'inner_dep'", name="inner_dep"),
+            id="missing-transitive-dependency",
+        ),
+        pytest.param(ModuleNotFoundError("module lookup failed", name=None), id="no-name"),
+    ],
+)
 def test_require_preserves_import_error_from_installed_module(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, failure: ImportError
 ) -> None:
-    """require() preserves an ImportError raised while an installed module initializes."""
-    failure = ImportError("extension ABI mismatch")
+    """require() re-raises an import error that does not say the requested module is absent."""
     monkeypatch.setattr(optional.importlib, "import_module", Mock(side_effect=failure))
 
-    with pytest.raises(ImportError, match="extension ABI mismatch") as excinfo:
-        optional.require("available_plugin", extra="demo")
-
-    assert excinfo.value is failure
-
-
-def test_require_preserves_missing_transitive_dependency(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """require() preserves a missing dependency imported by the requested module."""
-    failure = ModuleNotFoundError("No module named 'inner_dep'", name="inner_dep")
-    monkeypatch.setattr(optional.importlib, "import_module", Mock(side_effect=failure))
-
-    with pytest.raises(ModuleNotFoundError, match="inner_dep") as excinfo:
-        optional.require("available_plugin", extra="demo")
-
-    assert excinfo.value is failure
-
-
-def test_require_preserves_module_not_found_error_without_name(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """require() preserves a ModuleNotFoundError without a structured name."""
-    failure = ModuleNotFoundError("module lookup failed", name=None)
-    monkeypatch.setattr(optional.importlib, "import_module", Mock(side_effect=failure))
-
-    with pytest.raises(ModuleNotFoundError, match="module lookup failed") as excinfo:
+    with pytest.raises(ImportError) as excinfo:
         optional.require("available_plugin", extra="demo")
 
     assert excinfo.value is failure

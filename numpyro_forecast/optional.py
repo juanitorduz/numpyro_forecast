@@ -40,12 +40,10 @@ def require(module: str, *, extra: str) -> ModuleType:
     """
     try:
         return importlib.import_module(module)
-    except ImportError as exc:
+    except ModuleNotFoundError as exc:
         missing = exc.name
-        requested_module_is_missing = (
-            isinstance(exc, ModuleNotFoundError)
-            and missing is not None
-            and (module == missing or module.startswith(f"{missing}."))
+        requested_module_is_missing = missing is not None and (
+            module == missing or module.startswith(f"{missing}.")
         )
         if not requested_module_is_missing:
             raise
