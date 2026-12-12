@@ -1224,6 +1224,36 @@ def test_backtest_rejects_too_few_samples_before_any_fit(
         )
 
 
+def test_backtest_rejects_bool_data_before_any_fit(rng_key: Array) -> None:
+    with pytest.raises(ValueError, match=r"data\.astype\('int32'\)"):
+        backtest(
+            rng_key,
+            _never_model_fn,
+            jnp.ones((24, 1), dtype=jnp.bool_),
+            jnp.zeros((24, 0)),
+            forecast_fn=_never_called,
+            test_window=4,
+            min_train_window=12,
+            stride=4,
+        )
+
+
+def test_backtest_scores_bool_data_through_a_casting_transform(rng_key: Array) -> None:
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        jnp.ones((24, 1), dtype=jnp.bool_),
+        jnp.zeros((24, 0)),
+        forecast_fn=_canned_forecast_fn,
+        metrics={"mae": eval_mae},
+        transform=lambda pred, truth: (pred, truth.astype(jnp.float32)),
+        test_window=4,
+        min_train_window=12,
+        stride=4,
+    )
+    assert len(results) == 3
+
+
 def test_backtest_accepts_one_sample_without_crps(rng_key: Array) -> None:
     data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
     covariates = jnp.zeros((24, 0))

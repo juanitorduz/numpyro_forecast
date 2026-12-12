@@ -534,15 +534,25 @@ def test_predict_rejects_link_that_returns_no_distribution() -> None:
         trace(seed(model, random.PRNGKey(1))).get_trace(empty_covariates(12), jnp.zeros((12, 1)))
 
 
-def test_predict_rejects_float_data_for_discrete_obs() -> None:
-    def poisson_body(h: Horizon, covariates: Array) -> None:
+@pytest.mark.parametrize(
+    ("link", "dtype"),
+    [
+        pytest.param(lambda eta: dist.Poisson(jnp.exp(eta)), "float32", id="poisson-float"),
+        pytest.param(lambda eta: dist.Poisson(jnp.exp(eta)), "bool", id="poisson-bool"),
+        pytest.param(lambda eta: dist.Bernoulli(logits=eta), "float32", id="bernoulli-float"),
+    ],
+)
+def test_predict_rejects_data_dtype_outside_discrete_support(
+    link: Callable[[Array], dist.Distribution], dtype: str
+) -> None:
+    def body(h: Horizon, covariates: Array) -> None:
         rate = innovations(h, "log_rate", dist.Normal(0.0, 1.0))
-        predict(h, lambda eta: dist.Poisson(jnp.exp(eta)), jnp.cumsum(rate, axis=-2))
+        predict(h, link, jnp.cumsum(rate, axis=-2))
 
-    model = as_model(poisson_body)
-    float_data = jnp.abs(random.normal(random.PRNGKey(0), (12, 1)))
+    model = as_model(body)
+    data = jnp.ones((12, 1), dtype=dtype)
     with pytest.raises(ValueError, match="discrete support"):
-        trace(seed(model, random.PRNGKey(1))).get_trace(empty_covariates(12), float_data)
+        trace(seed(model, random.PRNGKey(1))).get_trace(empty_covariates(12), data)
 
 
 class _UndeterminedSupportNormal(dist.Normal):
@@ -583,7 +593,7 @@ def test_predict_accepts_integer_data_for_discrete_obs() -> None:
 
 
 @pytest.mark.parametrize("future", [0, 4])
-@pytest.mark.parametrize("link_source", ["fixed_logits", "fixed_probs", "eta_logits"])
+@pytest.mark.parametrize("link_source", ["logits", "probs"])
 @pytest.mark.parametrize("wrapper", ["plain", "independent", "masked", "expanded"])
 def test_predict_accepts_bool_data_for_boolean_support(
     future: int, link_source: str, wrapper: str
@@ -595,23 +605,22 @@ def test_predict_accepts_bool_data_for_boolean_support(
         predictor = jnp.zeros((h.duration, 2))
 
         def likelihood(eta: Array) -> dist.Distribution:
-            parameter = predictor if link_source != "eta_logits" else eta
             base: dist.Distribution = (
-                dist.Bernoulli(probs=jnp.full_like(parameter, 0.5))
-                if link_source == "fixed_probs"
-                else dist.Bernoulli(logits=parameter)
+                dist.Bernoulli(probs=jnp.full_like(eta, 0.5))
+                if link_source == "probs"
+                else dist.Bernoulli(logits=eta)
             )
             if wrapper == "independent":
                 return base.to_event(1)
             if wrapper == "masked":
-                return base.mask(jnp.ones_like(parameter, dtype=jnp.bool_))
+                return base.mask(jnp.ones_like(eta, dtype=jnp.bool_))
             if wrapper == "expanded":
                 scalar_obs = (
-                    dist.Bernoulli(probs=jnp.full_like(parameter[..., :1], 0.5))
-                    if link_source == "fixed_probs"
-                    else dist.Bernoulli(logits=parameter[..., :1])
+                    dist.Bernoulli(probs=jnp.full_like(eta[..., :1], 0.5))
+                    if link_source == "probs"
+                    else dist.Bernoulli(logits=eta[..., :1])
                 )
-                return scalar_obs.expand(parameter.shape)
+                return scalar_obs.expand(eta.shape)
             return base
 
         predict(h, likelihood, predictor)
@@ -628,42 +637,6 @@ def test_predict_accepts_bool_data_for_boolean_support(
         assert jnp.issubdtype(obs_future.dtype, jnp.integer)
         assert bool(jnp.all((obs_future == 0) | (obs_future == 1)))
         assert jnp.array_equal(tr["forecast"]["value"], obs_future)
-
-
-def test_predict_rejects_bool_data_for_count_support() -> None:
-    """Boolean data remains invalid for a count distribution."""
-
-    def poisson_body(h: Horizon, covariates: Array) -> None:
-        del covariates
-        rate = jnp.ones((h.duration, 1))
-        predict(h, lambda eta: dist.Poisson(eta), rate)
-
-    model = as_model(poisson_body)
-    with pytest.raises(
-        ValueError,
-        match="Bool data is accepted only by boolean-support families such as Bernoulli",
-    ):
-        trace(seed(model, random.PRNGKey(1))).get_trace(
-            empty_covariates(8), jnp.ones((8, 1), dtype=jnp.bool_)
-        )
-
-
-def test_predict_rejects_float_data_for_boolean_support() -> None:
-    """Floating zero-one data remains invalid for a Bernoulli distribution."""
-
-    def bernoulli_body(h: Horizon, covariates: Array) -> None:
-        del covariates
-        logits = jnp.zeros((h.duration, 1))
-        predict(h, lambda eta: dist.Bernoulli(logits=eta), logits)
-
-    model = as_model(bernoulli_body)
-    with pytest.raises(
-        ValueError,
-        match=r"integer-dtyped or bool-dtyped.*astype\('int32'\).*astype\('bool'\)",
-    ):
-        trace(seed(model, random.PRNGKey(1))).get_trace(
-            empty_covariates(8), jnp.ones((8, 1), dtype=jnp.float32)
-        )
 
 
 def test_poisson_local_level_end_to_end() -> None:

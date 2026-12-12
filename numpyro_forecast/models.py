@@ -1284,28 +1284,16 @@ def predict(
         raise TypeError(msg)
     _require_obs_layout(h, full_dist)
     if h.data is not None and _has_discrete_support(full_dist):
-        integer_data = jnp.issubdtype(h.data.dtype, jnp.integer)
-        boolean_data = jnp.issubdtype(h.data.dtype, jnp.bool_)
-        boolean_support = _has_boolean_support(full_dist)
-        if not integer_data and not (boolean_data and boolean_support):
-            if boolean_data:
-                msg = (
-                    "the observation distribution has discrete support, so data must "
-                    f"be integer-dtyped, got dtype {h.data.dtype}. Bool data is accepted "
-                    "only by boolean-support families such as Bernoulli."
-                )
-            elif boolean_support:
-                msg = (
-                    "the observation distribution has discrete support, so data must "
-                    f"be integer-dtyped or bool-dtyped, got dtype {h.data.dtype}. Cast "
-                    "with e.g. data.astype('int32') or data.astype('bool')."
-                )
-            else:
-                msg = (
-                    "the observation distribution has discrete support, so data must "
-                    f"be integer-dtyped, got dtype {h.data.dtype}. Cast counts with "
-                    "e.g. data.astype('int32')."
-                )
+        dtype = h.data.dtype
+        if not (
+            jnp.issubdtype(dtype, jnp.integer)
+            or (dtype == jnp.bool_ and _has_boolean_support(full_dist))
+        ):
+            msg = (
+                "the observation distribution has discrete support, so data must be "
+                "integer-dtyped (or bool-dtyped for a boolean-support family such as "
+                f"Bernoulli), got dtype {dtype}. Cast with e.g. data.astype('int32')."
+            )
             raise ValueError(msg)
     if h.future == 0:
         numpyro.sample(Site.OBS, full_dist, obs=h.data)
