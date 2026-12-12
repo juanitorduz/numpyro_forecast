@@ -2323,6 +2323,22 @@ def test_predictions_to_datatree_rejects_reserved_group(group: str) -> None:
         predictions_to_datatree(predictions, x, labels, group=group)
 
 
+@pytest.mark.parametrize("group", ["", "/", "a/b", "/posterior_predictive", ".", ".."])
+def test_predictions_to_datatree_rejects_non_child_group(group: str) -> None:
+    """A path-like group cannot misplace draws outside the requested direct child."""
+    predictions, x, labels = _prediction_draws()
+    with pytest.raises(ValueError, match="group must be a non-empty direct-child name"):
+        predictions_to_datatree(predictions, x, labels, group=group)
+
+
+def test_predictions_to_datatree_accepts_custom_group_with_spaces() -> None:
+    predictions, x, labels = _prediction_draws()
+    group = "custom predictions"
+    tree = predictions_to_datatree(predictions, x, labels, group=group)
+    assert group in tree.children
+    assert tree[group]["obs"].sizes["draw"] == predictions.shape[0]
+
+
 def test_predictions_to_datatree_accepts_jax_arrays() -> None:
     predictions, x, labels = _prediction_draws()
     tree = predictions_to_datatree(jnp.asarray(predictions), jnp.asarray(x), labels)
