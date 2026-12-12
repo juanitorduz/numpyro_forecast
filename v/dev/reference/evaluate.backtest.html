@@ -253,7 +253,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L881-L1153" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L886-L1168" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">backtest</span>(</span>
@@ -423,7 +423,7 @@ One result per backtest window.
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-<p>If <code>data</code> or <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>), if their durations differ, if <code>eval_train=True</code> but <code>in_sample_fn</code> is <code>None</code>, or if <code>num_samples</code> is too small (see <code>num_samples</code>). Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see <a href="../reference/evaluate.evaluate_forecast.html#numpyro_forecast.evaluate.evaluate_forecast" class="gdls-link gdls-code">evaluate_forecast()</a>): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit.</p>
+<p>If <code>data</code> or <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>), if their durations differ, if <code>eval_train=True</code> but <code>in_sample_fn</code> is <code>None</code>, if <code>num_samples</code> is too small (see <code>num_samples</code>), or if <code>data</code> is bool-dtyped and <code>transform</code> is <code>None</code>: the metrics take real truth, so cast with <code>data.astype('int32')</code>. With a <code>transform</code>, a bool truth that it does not cast fails when the first window is scored, after its fit. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see <a href="../reference/evaluate.evaluate_forecast.html#numpyro_forecast.evaluate.evaluate_forecast" class="gdls-link gdls-code">evaluate_forecast()</a>): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit.</p>
 </dd>
 <dt><code> <span class="doc-parameter-annotation">BacktestWindowError</span></code></dt>
 <dd>

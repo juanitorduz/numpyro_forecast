@@ -4,7 +4,7 @@ Empirical coverage of the central `alpha` prediction interval.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L273-L336)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L276-L339)
 
 ``` python
 evaluate.eval_coverage(
@@ -40,4 +40,4 @@ The fraction of ground truth inside the central `alpha` interval, as a scalar ar
 ## Raises
 
 `ValueError`  
-If `alpha` is not strictly inside `(0, 1)`, or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)).
+If `alpha` is not strictly inside `(0, 1)`, `pred` has no forecast samples, or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)).

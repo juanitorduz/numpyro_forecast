@@ -37,7 +37,7 @@ Elementwise CRPS, one value per `batch` location.
 ## Raises
 
 `ValueError`  
-If `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)), or `pred` has fewer than 2 samples.
+If `pred` has no forecast samples, `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)), or `pred` has only 1 sample.
 
 ## References
 

@@ -4,7 +4,7 @@ Build a Mean Absolute Scaled Error metric scaled by `train_data`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L239-L323)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L239-L324)
 
 ``` python
 metrics.make_mase(
@@ -27,7 +27,7 @@ Seasonal period (`>= 1`); `1` is the random-walk naive baseline.
 ## Returns
 
 `Metric`  
-A `(pred, truth)` callable computing MASE as a scalar array. It raises `ValueError` if `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)).
+A `(pred, truth)` callable computing MASE as a scalar array. It raises `ValueError` if `pred` has no forecast samples or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)).
 
 ## Raises
 

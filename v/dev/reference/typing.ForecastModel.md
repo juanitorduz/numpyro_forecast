@@ -4,7 +4,7 @@ A NumPyro forecasting model: a callable `(covariates, data=None) -> None`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L128-L151)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L129-L152)
 
 ``` python
 typing.ForecastModel()
@@ -26,7 +26,7 @@ Run the forecasting model against `covariates` and optional `data`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L150-L151)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L151-L152)
 
 ``` python
 __call__(

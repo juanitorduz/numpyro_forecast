@@ -36,4 +36,4 @@ The mean pinball loss as a scalar array.
 ## Raises
 
 `ValueError`  
-If `quantile` is not strictly inside `(0, 1)`, or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)).
+If `quantile` is not strictly inside `(0, 1)`, `pred` has no forecast samples, or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)).

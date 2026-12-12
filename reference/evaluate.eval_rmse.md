@@ -4,7 +4,7 @@ Root mean squared error using the forecast sample mean as point estimate.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L97-L125)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L98-L127)
 
 ``` python
 evaluate.eval_rmse(
@@ -31,4 +31,4 @@ The root mean squared error as a scalar array.
 ## Raises
 
 `ValueError`  
-If `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)).
+If `pred` has no forecast samples or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)).

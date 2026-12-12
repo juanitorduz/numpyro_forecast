@@ -607,11 +607,14 @@ time-axis surgery: it trains, but forecasting it raises
     a ``(duration,)`` term added to a ``(duration, 1)`` predictor, a
     ``(duration,)`` noise scale, a second ``[..., None]``, or a predictor
     built from a posterior drawn for a shorter training window); or if the
-    observation distribution has discrete support but ``h.data`` is not
-    integer-dtyped (the usual mistake for count models). The shape checks
-    cannot tell a ``(duration,)`` term from a per-series one when ``h.data``
-    has ``h.duration`` series (a square panel in training), and they reject
-    a model whose discrete latents are enumerated (for example ``NUTS`` with
+    observation distribution has discrete support but ``h.data`` is neither
+    integer-dtyped nor, for a boolean-support distribution such as
+    ``Bernoulli``, boolean-dtyped (the usual mistake is floating data for a
+    count model). Cast accepted boolean data to integer before scoring it
+    with package metrics or evaluation drivers. The shape checks cannot tell
+    a ``(duration,)`` term from a per-series one when ``h.data`` has
+    ``h.duration`` series (a square panel in training), and they reject a
+    model whose discrete latents are enumerated (for example ``NUTS`` with
     funsor installed), because the enumeration axes look like repeated
     observations.
 
@@ -2359,8 +2362,12 @@ def forecast_fn(
 
 :   If ``data`` or ``covariates`` has fewer than two axes (time must be at
     axis ``-2``), if their durations differ, if ``eval_train=True`` but
-    ``in_sample_fn`` is ``None``, or if ``num_samples`` is too small (see
-    ``num_samples``). Also if a metric returns a value that is not 0-d or
+    ``in_sample_fn`` is ``None``, if ``num_samples`` is too small (see
+    ``num_samples``), or if ``data`` is bool-dtyped and ``transform`` is
+    ``None``: the metrics take real truth, so cast with
+    ``data.astype('int32')``. With a ``transform``, a bool truth that it
+    does not cast fails when the first window is scored, after its fit.
+    Also if a metric returns a value that is not 0-d or
     does not have a bool, integer or floating dtype (see
     `evaluate_forecast()`): the error names the metric and comes when the
     first window is scored, after its fit, because a metric may run on the
@@ -2774,10 +2781,12 @@ evaluate_forecast(pred, truth, metrics=metrics)
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`). The
-    check runs here once, so a custom metric in ``metrics`` never sees a mismatched pair. Also
-    if a metric returns a value that is not 0-d or does not have a bool, integer or floating
-    dtype; the message names the metric and gives the shape and dtype it returned.
+:   If ``pred`` has no forecast samples or ``truth.shape`` is not ``pred.shape[1:]`` (see
+    `~~numpyro_forecast.typing.Metric`). With the default metrics, `eval_crps()` also
+    requires at least 2 forecast samples. The shape check runs here once, so a custom metric
+    in ``metrics`` never sees an invalid pair. Also if a metric returns a value that is not
+    0-d or does not have a bool, integer or floating dtype; the message names the metric and
+    gives the shape and dtype it returned.
 :::
 
 results_to_dataframe(results: Sequence[BacktestResult] | VectorizedBacktestResult) -> pd.DataFrame
@@ -2878,7 +2887,8 @@ default float dtype (`~~numpyro_forecast.offload.float_view()`), one
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+:   If ``pred`` has fewer than 2 forecast samples or ``truth.shape`` is not
+    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
 :::
 
 eval_mae(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch']) -> Array
@@ -2920,7 +2930,8 @@ float dtype in the same step.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+:   If ``pred`` has no forecast samples or ``truth.shape`` is not
+    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
 :::
 
 eval_rmse(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch']) -> Array
@@ -2962,7 +2973,8 @@ float dtype in the same step.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+:   If ``pred`` has no forecast samples or ``truth.shape`` is not
+    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
 :::
 
 eval_coverage(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, alpha: float = 0.9, batch_size: int | None = None) -> Array
@@ -3024,8 +3036,8 @@ time on the chunked path.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``alpha`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+:   If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
 :::
 
 crps_empirical(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch']) -> Float[Array, ' *batch']
@@ -3077,8 +3089,8 @@ using the sorted-sample $O(n \log n)$ identity.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or
-    ``pred`` has fewer than 2 samples.
+:   If ``pred`` has no forecast samples, ``truth.shape`` is not ``pred.shape[1:]`` (see
+    `~~numpyro_forecast.typing.Metric`), or ``pred`` has only 1 sample.
 :::
 
 ## References {.doc-references}
@@ -3134,8 +3146,8 @@ float dtype in the same step.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``quantile`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+:   If ``quantile`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
 :::
 
 eval_interval_score(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, alpha: float = 0.9) -> Array
@@ -3187,8 +3199,8 @@ float dtype in the same step.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``alpha`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+:   If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
 :::
 
 make_mase(train_data: Real[ArrayLike, ' *batch time obs_dim'], *, seasonality: int = 1) -> Metric
@@ -3234,7 +3246,8 @@ the ``int16`` minimum stays negative.
 <code> [Metric]{.doc-parameter-annotation}</code>
 
 :   A ``(pred, truth)`` callable computing MASE as a scalar array. It raises ``ValueError`` if
-    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+    ``pred`` has no forecast samples or ``truth.shape`` is not ``pred.shape[1:]`` (see
+    `~~numpyro_forecast.typing.Metric`).
 :::
 
 ## Raises {.doc-raises}
@@ -3805,16 +3818,20 @@ rather than vmapping a per-chain call, and the ``jax.random.split`` inside ``ini
 rejects a non-scalar key with a ``ValueError`` (pinned by the test suite).
 ``chain_method="parallel"`` is likewise unsupported: it is not exercised by this
 package and shares the same single-key assumption.
-Each chain of a sequential run calls `_BlackjaxKernel.init()` and runs its own
-adaptation. The tuned parameters are part of the sampler state and
+Each chain of a sequential run without a carried state calls
+`_BlackjaxKernel.init()` and runs its own adaptation. The tuned parameters are
+part of the sampler state and
 `_BlackjaxKernel.sample()` builds the log density from the model arguments of
 the current run, so the chains are independent runs and a second ``mcmc.run``
-on new data (also with ``jit_model_args=True``) samples the new posterior. A run
-that continues from ``mcmc.post_warmup_state`` runs the adaptation again and
-discards the result, and starts from the blackjax state of the earlier data,
-which holds the log density of that data: on new data every proposal then loses
-against that stale value and the chain freezes on one point, with no warning.
-Leave ``post_warmup_state`` unset for a run on new data.
+on new data (also with ``jit_model_args=True``) samples the new posterior. On
+a continuation from a carried state, the adaptation is skipped when the same kernel
+instance already ran ``init()``, for example in an earlier run or warmup of the same
+MCMC. A continuation keeps the tuned parameters in the carried state. A new kernel
+instance given a carried state still runs adaptation once per chain, and NumPyro
+discards its result. The carried
+blackjax state holds the log density of the earlier data: on new data every proposal
+then loses against that stale value and the chain freezes on one point, with no
+warning. Leave ``post_warmup_state`` unset for a run on new data.
 Also pass **``num_warmup=0``**: adaptation runs once inside `_BlackjaxKernel.init()`
 (via ``blackjax.window_adaptation``), so any NumPyro-driven warmup steps on top
 of that are simply discarded work, not additional tuning.
@@ -3856,16 +3873,20 @@ rather than vmapping a per-chain call, and the ``jax.random.split`` inside ``ini
 rejects a non-scalar key with a ``ValueError`` (pinned by the test suite).
 ``chain_method="parallel"`` is likewise unsupported: it is not exercised by this
 package and shares the same single-key assumption.
-Each chain of a sequential run calls `_BlackjaxKernel.init()` and runs its own
-tuning. The tuned parameters are part of the sampler state and
+Each chain of a sequential run without a carried state calls
+`_BlackjaxKernel.init()` and runs its own tuning. The tuned parameters are part
+of the sampler state and
 `_BlackjaxKernel.sample()` builds the log density from the model arguments of
 the current run, so the chains are independent runs and a second ``mcmc.run``
-on new data (also with ``jit_model_args=True``) samples the new posterior. A run
-that continues from ``mcmc.post_warmup_state`` runs the tuning again and discards
-the result, and keeps the tuned parameters of the earlier run: on new data the
-chain samples the new posterior with the step size, ``L`` and mass matrix tuned
-on the old data, with no warning. Leave ``post_warmup_state`` unset for a run on
-new data.
+on new data (also with ``jit_model_args=True``) samples the new posterior. On a
+continuation from a carried state, tuning is skipped when the same kernel instance
+already ran ``init()``, for example in an earlier run or warmup of the same MCMC. A
+continuation keeps the tuned parameters in the carried state. A new kernel instance
+given a carried state still runs tuning once per chain, and NumPyro discards its
+result. On new data the chain starts from
+the blackjax state of the earlier data and samples the new posterior with the step
+size, ``L`` and mass matrix tuned on the old data, with no warning. Leave
+``post_warmup_state`` unset for a run on new data.
 Also pass **``num_warmup=0``**: tuning runs once inside `_BlackjaxKernel.init()`
 (via ``blackjax.mclmc_find_L_and_step_size``), so any NumPyro-driven warmup steps
 on top of that are simply discarded work, not additional tuning.
@@ -3947,16 +3968,20 @@ rather than vmapping a per-chain call, and the ``jax.random.split`` inside ``ini
 rejects a non-scalar key with a ``ValueError`` (pinned by the test suite).
 ``chain_method="parallel"`` is likewise unsupported: it is not exercised by this
 package and shares the same single-key assumption.
-Each chain of a sequential run calls `_BlackjaxKernel.init()` and so ``build_fn``.
-The ``params`` it returns are part of the sampler state and
+Each chain of a sequential run without a carried state calls
+`_BlackjaxKernel.init()` and so ``build_fn``. The ``params`` it returns are part
+of the sampler state and
 `_BlackjaxKernel.sample()` builds the log density from the model arguments of
 the current run, so the chains are independent runs and a second ``mcmc.run`` on
-new data (also with ``jit_model_args=True``) samples the new posterior. A run
-that continues from ``mcmc.post_warmup_state`` calls ``build_fn`` again and
-discards the result, and starts from the blackjax state and the ``params`` of the
-earlier run, with no warning: on new data a sampler whose state holds the log
-density of the old data (NUTS, for example) can freeze on one point. Leave
-``post_warmup_state`` unset for a run on new data.
+new data (also with ``jit_model_args=True``) samples the new posterior. On a
+continuation from a carried state, ``build_fn`` is skipped when the same kernel
+instance already ran ``init()``, for example in an earlier run or warmup of the same
+MCMC. A continuation keeps the ``params`` in the carried state. A new kernel instance
+given a carried state still calls ``build_fn`` once per chain, and NumPyro discards
+its result. On new data the continuation starts from the blackjax state of the
+earlier run, with no warning, and a sampler whose state holds the log density of the
+old data (NUTS, for example) can freeze on one point. Leave ``post_warmup_state``
+unset for a run on new data.
 Also pass **``num_warmup=0``**: whatever adaptation ``build_fn`` performs runs
 once inside `_BlackjaxKernel.init()`, so any NumPyro-driven warmup steps
 on top of that are simply discarded work, not additional tuning.
@@ -5115,10 +5140,11 @@ through without an error. A custom metric should follow the same rule, so that
 a NaN in a backtest table marks a window with missing input for every metric.
 
 ``pred`` and ``truth`` may have any real dtype. A count model (a discrete
-observation family in `~~numpyro_forecast.models.predict()`) needs integer
-data, so its forecast draws are integers. The built-in metrics cast an integer
-operand to the default float dtype (``float32``, or ``float64`` with x64
-enabled) before they compute, and keep a floating operand in its own dtype.
+observation family in `~~numpyro_forecast.models.predict()`) needs integer data
+(a Bernoulli also accepts bool data, which must be cast to an integer dtype
+before scoring), and its forecast draws are integers. The built-in metrics cast
+an integer operand to the default float dtype (``float32``, or ``float64`` with
+x64 enabled) before they compute, and keep a floating operand in its own dtype.
 ``float32`` holds every integer up to $2^{24}$ exactly; larger counts round
 unless x64 is enabled.
 `~~numpyro_forecast.evaluate.evaluate_forecast()` (and with it

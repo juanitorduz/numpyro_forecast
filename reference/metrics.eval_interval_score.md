@@ -36,4 +36,4 @@ The mean interval score as a scalar array. NaN when a `truth` value or a forecas
 ## Raises
 
 `ValueError`  
-If `alpha` is not strictly inside `(0, 1)`, or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)).
+If `alpha` is not strictly inside `(0, 1)`, `pred` has no forecast samples, or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md)).

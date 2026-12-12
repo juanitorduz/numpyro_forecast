@@ -4,7 +4,7 @@ Fit a forecasting model with multi-path BlackJAX Pathfinder and PSIS resampling.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L1030-L1222)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L1047-L1239)
 
 ``` python
 contrib.blackjax.fit_multipathfinder(

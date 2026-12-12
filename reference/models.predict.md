@@ -4,7 +4,7 @@ Register the observation and forecast sites for the model.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L1160-L1288)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L1174-L1309)
 
 ``` python
 models.predict(
@@ -36,7 +36,7 @@ If `obs_dist` is a callable that does not return a distribution (for example a l
 If forecasting (`future > 0`) but no observed data is available.
 
 `ValueError`  
-If `prediction` has shape `(duration,)` (for example `covariates @ beta`, which needs `[..., None]`); if the observation distribution has fewer than two axes (as a bare `MultivariateNormal` over time does: its `(time,)` event has no observation axis); if `h.data` is given and the observation distribution does not broadcast against it or would score each observation more than once (for example a `(duration,)` term added to a `(duration, 1)` predictor, a `(duration,)` noise scale, a second `[..., None]`, or a predictor built from a posterior drawn for a shorter training window); or if the observation distribution has discrete support but `h.data` is not integer-dtyped (the usual mistake for count models). The shape checks cannot tell a `(duration,)` term from a per-series one when `h.data` has `h.duration` series (a square panel in training), and they reject a model whose discrete latents are enumerated (for example `NUTS` with funsor installed), because the enumeration axes look like repeated observations.
+If `prediction` has shape `(duration,)` (for example `covariates @ beta`, which needs `[..., None]`); if the observation distribution has fewer than two axes (as a bare `MultivariateNormal` over time does: its `(time,)` event has no observation axis); if `h.data` is given and the observation distribution does not broadcast against it or would score each observation more than once (for example a `(duration,)` term added to a `(duration, 1)` predictor, a `(duration,)` noise scale, a second `[..., None]`, or a predictor built from a posterior drawn for a shorter training window); or if the observation distribution has discrete support but `h.data` is neither integer-dtyped nor, for a boolean-support distribution such as `Bernoulli`, boolean-dtyped (the usual mistake is floating data for a count model). Cast accepted boolean data to integer before scoring it with package metrics or evaluation drivers. The shape checks cannot tell a `(duration,)` term from a per-series one when `h.data` has `h.duration` series (a square panel in training), and they reject a model whose discrete latents are enumerated (for example `NUTS` with funsor installed), because the enumeration axes look like repeated observations.
 
 `MVNLayoutError`  
 If forecasting and the observation distribution, inside any `Independent` wrappers, is a `MultivariateNormal` whose event is the observation axis: correlated across the series and independent over time, for example `lambda mu: dist.MultivariateNormal(mu, cov)` or the noise `dist.MultivariateNormal(jnp.zeros((h.duration, n)), cov)` with a `(duration, n)` predictor. The time-axis surgery reads the event as time. Replace the [predict()](../reference/models.predict.md) call with `"obs"`, `"obs_future"` and `"forecast"` sites in the model. Also raised by [shift_loc()](../reference/surgery.shift_loc.md) for MVN noise with an unsupported layout.

@@ -4,7 +4,7 @@ A closure that fits a model on a training window and scores its in-sample fit.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L218-L240)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L219-L241)
 
 ``` python
 typing.InSampleFn()
@@ -24,7 +24,7 @@ Fit on the training window and return in-sample predictive draws.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L229-L240)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L230-L241)
 
 ``` python
 __call__(

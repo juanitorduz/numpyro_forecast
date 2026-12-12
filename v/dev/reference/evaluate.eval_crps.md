@@ -4,7 +4,7 @@ Empirical CRPS averaged over all data elements.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L200-L253)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L202-L256)
 
 ``` python
 evaluate.eval_crps(
@@ -36,4 +36,4 @@ The mean empirical CRPS as a scalar array.
 ## Raises
 
 `ValueError`  
-If `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)).
+If `pred` has fewer than 2 forecast samples or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)).

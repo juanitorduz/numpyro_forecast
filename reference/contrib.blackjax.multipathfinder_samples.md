@@ -4,7 +4,7 @@ Draw `num_samples` posterior samples from a fitted multipath Pathfinder fit.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L1229-L1440)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L1246-L1457)
 
 ``` python
 contrib.blackjax.multipathfinder_samples(

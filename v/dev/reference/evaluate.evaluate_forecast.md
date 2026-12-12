@@ -4,7 +4,7 @@ Evaluate forecast samples against ground truth for several metrics at once.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L368-L445)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L371-L450)
 
 ``` python
 evaluate.evaluate_forecast(
@@ -45,4 +45,4 @@ Each metric name mapped to its value. A bool, integer, `float8` or `float4` metr
 ## Raises
 
 `ValueError`  
-If `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)). The check runs here once, so a custom metric in `metrics` never sees a mismatched pair. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype; the message names the metric and gives the shape and dtype it returned.
+If `pred` has no forecast samples or `truth.shape` is not `pred.shape[1:]` (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)). With the default metrics, [eval_crps()](../reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) also requires at least 2 forecast samples. The shape check runs here once, so a custom metric in `metrics` never sees an invalid pair. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype; the message names the metric and gives the shape and dtype it returned.
