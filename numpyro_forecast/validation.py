@@ -222,15 +222,15 @@ def drop_obs_site(posterior: Mapping[str, ArrayLike]) -> dict[str, ArrayLike]:
 
 
 def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
-    """Raise when ``truth.shape`` is not ``pred.shape[1:]``.
+    """Raise when ``pred`` has no samples or ``truth.shape`` is not ``pred.shape[1:]``.
 
-    Every metric scores ``pred`` of shape ``(sample, *batch)`` against
-    ``truth`` of shape ``(*batch)``. The jaxtyping annotations check this only
-    while the runtime type hook is on; with ``JAXTYPING_DISABLE=1`` a
-    mismatched ``truth`` (for example ``(f,)`` against ``(sample, f, 1)``)
-    broadcasts into a wrong grid and returns a silently wrong value. The check
-    reads static shapes only, so it costs nothing and also works on tracers
-    under ``jit`` and ``vmap``.
+    Every metric scores at least one sample from ``pred`` of shape
+    ``(sample, *batch)`` against ``truth`` of shape ``(*batch)``. The
+    jaxtyping annotations check the shapes only while the runtime type hook is
+    on; with ``JAXTYPING_DISABLE=1`` a mismatched ``truth`` (for example
+    ``(f,)`` against ``(sample, f, 1)``) broadcasts into a wrong grid and
+    returns a silently wrong value. The check reads static shapes only, so it
+    costs nothing and also works on tracers under ``jit`` and ``vmap``.
 
     Parameters
     ----------
@@ -242,13 +242,20 @@ def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
     Raises
     ------
     ValueError
-        If ``pred`` has no sample axis or ``truth.shape != pred.shape[1:]``.
+        If ``pred`` has no sample axis, its sample axis is empty, or
+        ``truth.shape != pred.shape[1:]``.
     """
     pred_shape, truth_shape = np.shape(pred), np.shape(truth)
     if not pred_shape:
         msg = (
             "pred must have the sample axis first, shape (sample, *batch), got a scalar; "
             "pass the forecast draws, not a point forecast"
+        )
+        raise ValueError(msg)
+    if pred_shape[0] == 0:
+        msg = (
+            f"pred has no forecast samples: its sample axis (the first axis) has length 0, "
+            f"shape {pred_shape}; pass at least one draw"
         )
         raise ValueError(msg)
     if pred_shape[1:] != truth_shape:

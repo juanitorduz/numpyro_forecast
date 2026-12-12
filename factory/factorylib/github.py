@@ -133,6 +133,22 @@ class GitHub:
         return self._gh_list("issue", "list", "--label", label, "--assignee", "@me", "--state", "open",
                              "--limit", "200", "--json", "number,title")
 
+    def open_issues(self) -> list[Issue]:
+        """List the newest open issues, with no filter, so without GitHub's search index and its delay.
+
+        Returns
+        -------
+        list[Issue]
+            Up to 200 issues, newest first, each with ``number``, ``title``,
+            ``url``, ``body`` and ``author``.
+        """
+        return self._gh_list("issue", "list", "--state", "open", "--limit", "200",
+                             "--json", "number,title,url,body,author")
+
+    def issue_state(self, number: int) -> str:
+        """Return the state of an issue: ``OPEN`` or ``CLOSED``."""
+        return self._gh_json("issue", "view", str(number), "--json", "state")["state"]
+
     def comment(self, kind: str, number: int, body: str) -> None:
         """Post a factory comment, marked with `MARKER`.
 
@@ -158,6 +174,37 @@ class GitHub:
             The text to post as it is.
         """
         self._gh("issue", "comment", str(number), "--body", body)
+
+    def create_issue(self, title: str, body: str) -> str:
+        """Open an issue with no label and no assignee.
+
+        Parameters
+        ----------
+        title : str
+            The title of the issue.
+        body : str
+            Its description.
+
+        Returns
+        -------
+        str
+            The URL of the new issue, which ``gh`` prints last.
+        """
+        return self._gh("issue", "create", "--title", title, "--body", body).strip().splitlines()[-1]
+
+    def edit_issue(self, number: int, title: str, body: str) -> None:
+        """Replace the title and the description of an issue.
+
+        Parameters
+        ----------
+        number : int
+            The issue number.
+        title : str
+            The new title.
+        body : str
+            The new description.
+        """
+        self._gh("issue", "edit", str(number), "--title", title, "--body", body)
 
     def label(self, kind: str, number: int, add: str | None = None, remove: str | None = None) -> None:
         """Add or remove labels. The call is safe to repeat.

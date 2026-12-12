@@ -262,6 +262,8 @@
 <footer>
   <span>/factory run</span>
   <span>/factory run &lt;n&gt;</span>
+  <span>/factory prune</span>
+  <span>/factory groom &lt;in&gt;</span>
   <span>/factory &lt;anything&gt;</span>
   <span id="totals"></span>
 </footer>
@@ -446,14 +448,14 @@ async function poll() {
   }
 }
 
-// factory/bin/job writes each jobs/<id>/job.json.
+// factory/bin/job writes each jobs/<id>/job.json. jobs/grooms/ holds the grooms, which are not jobs.
 async function loadJobs() {
   let listing
   try { listing = await fetchText('jobs/') } catch { return [] }
   const doc = new DOMParser().parseFromString(listing, 'text/html')
   const ids = [...doc.querySelectorAll('a')]
     .map((a) => decodeURIComponent(a.getAttribute('href')))
-    .filter((h) => h.endsWith('/'))
+    .filter((h) => h.endsWith('/') && h !== 'grooms/')
     .map((h) => h.slice(0, -1))
     .sort()
   return Promise.all(ids.map(async (id) => JSON.parse(await fetchText(`jobs/${id}/job.json`))))
