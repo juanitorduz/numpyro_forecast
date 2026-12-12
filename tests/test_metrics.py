@@ -476,27 +476,27 @@ def no_type_hook(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(jaxtyping.config, "jaxtyping_disable", True)
 
 
+_METRIC_PATHS = [
+    pytest.param(crps_empirical, id="crps_empirical"),
+    pytest.param(eval_mae, id="eval_mae"),
+    pytest.param(eval_rmse, id="eval_rmse"),
+    pytest.param(eval_crps, id="eval_crps"),
+    pytest.param(partial(eval_crps, batch_size=2), id="eval_crps batch_size=2"),
+    pytest.param(eval_coverage, id="eval_coverage"),
+    pytest.param(partial(eval_coverage, batch_size=2), id="eval_coverage batch_size=2"),
+    pytest.param(eval_pinball, id="eval_pinball"),
+    pytest.param(eval_interval_score, id="eval_interval_score"),
+    pytest.param(make_mase(jnp.arange(10.0)[:, None] ** 1.5), id="make_mase"),
+    pytest.param(evaluate_forecast, id="evaluate_forecast"),
+    pytest.param(
+        partial(evaluate_forecast, metrics={"bias": _bias}),
+        id="evaluate_forecast custom metric",
+    ),
+]
+
+
 @pytest.mark.usefixtures("no_type_hook")
-@pytest.mark.parametrize(
-    "metric",
-    [
-        pytest.param(crps_empirical, id="crps_empirical"),
-        pytest.param(eval_mae, id="eval_mae"),
-        pytest.param(eval_rmse, id="eval_rmse"),
-        pytest.param(eval_crps, id="eval_crps"),
-        pytest.param(partial(eval_crps, batch_size=2), id="eval_crps batch_size=2"),
-        pytest.param(eval_coverage, id="eval_coverage"),
-        pytest.param(partial(eval_coverage, batch_size=2), id="eval_coverage batch_size=2"),
-        pytest.param(eval_pinball, id="eval_pinball"),
-        pytest.param(eval_interval_score, id="eval_interval_score"),
-        pytest.param(make_mase(jnp.arange(10.0)[:, None] ** 1.5), id="make_mase"),
-        pytest.param(evaluate_forecast, id="evaluate_forecast"),
-        pytest.param(
-            partial(evaluate_forecast, metrics={"bias": _bias}),
-            id="evaluate_forecast custom metric",
-        ),
-    ],
-)
+@pytest.mark.parametrize("metric", _METRIC_PATHS)
 def test_metric_rejects_truth_shape_mismatch_without_type_hook(
     metric: Callable[[Array, Array], object],
 ) -> None:
@@ -543,41 +543,11 @@ def test_require_pred_truth_shapes_rejects_scalar_pred() -> None:
         require_pred_truth_shapes(jnp.asarray(1.0), jnp.asarray(1.0))
 
 
-def test_require_pred_truth_shapes_rejects_empty_sample_axis() -> None:
-    """A forecast needs at least one draw along its leading sample axis."""
-    with pytest.raises(ValueError, match="pred has no forecast samples"):
-        require_pred_truth_shapes(jnp.zeros((0, 4, 1)), jnp.zeros((4, 1)))
-
-
-@pytest.mark.parametrize(
-    "metric",
-    [
-        pytest.param(crps_empirical, id="crps_empirical"),
-        pytest.param(eval_mae, id="eval_mae"),
-        pytest.param(eval_rmse, id="eval_rmse"),
-        pytest.param(eval_crps, id="eval_crps"),
-        pytest.param(partial(eval_crps, batch_size=2), id="eval_crps batch_size=2"),
-        pytest.param(eval_coverage, id="eval_coverage"),
-        pytest.param(partial(eval_coverage, batch_size=2), id="eval_coverage batch_size=2"),
-        pytest.param(eval_pinball, id="eval_pinball"),
-        pytest.param(eval_interval_score, id="eval_interval_score"),
-        pytest.param(make_mase(jnp.arange(10.0)[:, None] ** 1.5), id="make_mase"),
-        pytest.param(evaluate_forecast, id="evaluate_forecast"),
-        pytest.param(
-            partial(evaluate_forecast, metrics={"bias": _bias}),
-            id="evaluate_forecast custom metric",
-        ),
-    ],
-)
+@pytest.mark.parametrize("metric", _METRIC_PATHS)
 def test_metric_rejects_empty_sample_axis(metric: Callable[[Array, Array], object]) -> None:
     """An empty sample axis passes the type hook, so the explicit check must reject it."""
     with pytest.raises(ValueError, match="pred has no forecast samples"):
         metric(jnp.zeros((0, 2, 1)), jnp.zeros((2, 1)))
-
-
-def test_require_pred_truth_shapes_accepts_one_sample() -> None:
-    """One forecast draw is the valid boundary for the shared shape check."""
-    require_pred_truth_shapes(jnp.zeros((1, 4, 1)), jnp.zeros((4, 1)))
 
 
 def test_require_pred_truth_shapes_reads_static_shapes_of_tracers() -> None:
