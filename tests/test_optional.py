@@ -1,5 +1,7 @@
 """Tests for the optional-dependency gating helpers."""
 
+from unittest.mock import Mock
+
 import pytest
 
 from numpyro_forecast import optional
@@ -12,6 +14,43 @@ def test_require_missing_module_message() -> None:
     msg = str(excinfo.value)
     assert "blackjax" in msg
     assert "pip install numpyro_forecast[blackjax]" in msg
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(
+            ImportError("extension ABI mismatch", name="available_plugin"),
+            id="initialization-error",
+        ),
+        pytest.param(
+            ModuleNotFoundError("No module named 'inner_dep'", name="inner_dep"),
+            id="missing-transitive-dependency",
+        ),
+        pytest.param(ModuleNotFoundError("module lookup failed", name=None), id="no-name"),
+    ],
+)
+def test_require_preserves_import_error_from_installed_module(
+    monkeypatch: pytest.MonkeyPatch, failure: ImportError
+) -> None:
+    """require() re-raises an import error that does not say the requested module is absent."""
+    monkeypatch.setattr(optional.importlib, "import_module", Mock(side_effect=failure))
+
+    with pytest.raises(ImportError) as excinfo:
+        optional.require("available_plugin", extra="demo")
+
+    assert excinfo.value is failure
+
+
+def test_require_missing_parent_package_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    """require() reports the extra when a requested submodule's parent is missing."""
+    failure = ModuleNotFoundError("No module named 'pkg'", name="pkg")
+    monkeypatch.setattr(optional.importlib, "import_module", Mock(side_effect=failure))
+
+    with pytest.raises(ImportError) as excinfo:
+        optional.require("pkg.sub", extra="demo")
+
+    assert "pip install numpyro_forecast[demo]" in str(excinfo.value)
 
 
 def test_api_canary_missing_attr_message() -> None:
