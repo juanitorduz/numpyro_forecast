@@ -1592,7 +1592,7 @@ def test_results_to_dataframe_missing_pandas(monkeypatch: pytest.MonkeyPatch) ->
 
     def fake_import(name: str, package: str | None = None) -> object:
         if name == "pandas":
-            raise ImportError("no pandas")
+            raise ModuleNotFoundError("No module named 'pandas'", name="pandas")
         return real_import(name, package)
 
     monkeypatch.setattr(importlib, "import_module", fake_import)

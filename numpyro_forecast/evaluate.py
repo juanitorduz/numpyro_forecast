@@ -82,7 +82,8 @@ def eval_mae(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " *
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``pred`` has no forecast samples or ``truth.shape`` is not
+        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
     """
     require_pred_truth_shapes(pred, truth)
     return _eval_mae(float_view(pred), float_view(truth))
@@ -119,7 +120,8 @@ def eval_rmse(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " 
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``pred`` has no forecast samples or ``truth.shape`` is not
+        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
     """
     require_pred_truth_shapes(pred, truth)
     return _eval_rmse(float_view(pred), float_view(truth))
@@ -240,7 +242,8 @@ def eval_crps(
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``pred`` has fewer than 2 forecast samples or ``truth.shape`` is not
+        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
     """
     require_pred_truth_shapes(pred, truth)
     if batch_size is None or batch_size >= np.size(truth):
@@ -317,8 +320,8 @@ def eval_coverage(
     Raises
     ------
     ValueError
-        If ``alpha`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
     """
     require_pred_truth_shapes(pred, truth)
     if not 0.0 < alpha < 1.0:
@@ -418,10 +421,12 @@ def evaluate_forecast(
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`). The
-        check runs here once, so a custom metric in ``metrics`` never sees a mismatched pair. Also
-        if a metric returns a value that is not 0-d or does not have a bool, integer or floating
-        dtype; the message names the metric and gives the shape and dtype it returned.
+        If ``pred`` has no forecast samples or ``truth.shape`` is not ``pred.shape[1:]`` (see
+        `~~numpyro_forecast.typing.Metric`). With the default metrics, `eval_crps()` also
+        requires at least 2 forecast samples. The shape check runs here once, so a custom metric
+        in ``metrics`` never sees an invalid pair. Also if a metric returns a value that is not
+        0-d or does not have a bool, integer or floating dtype; the message names the metric and
+        gives the shape and dtype it returned.
     """
     require_pred_truth_shapes(pred, truth)
     metrics = DEFAULT_METRICS if metrics is None else metrics

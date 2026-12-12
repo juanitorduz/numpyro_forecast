@@ -34,11 +34,19 @@ def require(module: str, *, extra: str) -> ModuleType:
     Raises
     ------
     ImportError
-        If ``module`` is not importable, with an actionable install hint.
+        If ``module`` or one of its parent packages is not installed, with an
+        actionable install hint. An import error raised inside an installed
+        module, including a missing transitive dependency, is preserved.
     """
     try:
         return importlib.import_module(module)
-    except ImportError as exc:
+    except ModuleNotFoundError as exc:
+        missing = exc.name
+        requested_module_is_missing = missing is not None and (
+            module == missing or module.startswith(f"{missing}.")
+        )
+        if not requested_module_is_missing:
+            raise
         msg = (
             f"{module!r} is required for this feature; install it with "
             f"'pip install numpyro_forecast[{extra}]'."

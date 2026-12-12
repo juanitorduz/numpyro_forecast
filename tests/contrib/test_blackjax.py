@@ -12,6 +12,7 @@ import warnings
 from collections import namedtuple
 from collections.abc import Callable
 from typing import cast
+from unittest import mock
 
 import jax
 import jax.numpy as jnp
@@ -232,7 +233,9 @@ def test_blackjax_custom_kernel_untraceable_params_raise(params: object) -> None
 
     A step function in place of the tuned parameters is the old ``build_fn``
     contract; a Python or NumPy integer such as ``max_num_doublings`` is a static
-    blackjax setting that would fail as a traced shape deep inside the loop.
+    blackjax setting that would fail as a traced shape deep inside the loop. The
+    failed init leaves ``_sample_fn`` unset, so NumPyro initializes the kernel again
+    on the next run, also on a continuation from a carried state.
     """
 
     def build_fn(
@@ -241,8 +244,9 @@ def test_blackjax_custom_kernel_untraceable_params_raise(params: object) -> None
         return _State(position=position), params
 
     data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), (25, 1)), axis=-2)
+    kernel = BlackjaxCustomKernel(rw_model, build_fn=build_fn, step_fn=_identity_step_fn)
     mcmc = MCMC(
-        BlackjaxCustomKernel(rw_model, build_fn=build_fn, step_fn=_identity_step_fn),
+        kernel,
         num_warmup=0,
         num_samples=10,
         chain_method="sequential",
@@ -250,6 +254,7 @@ def test_blackjax_custom_kernel_untraceable_params_raise(params: object) -> None
     )
     with pytest.raises(TypeError, match="pytree of numeric arrays"):
         mcmc.run(random.PRNGKey(1), _empty_covariates(25), data)
+    assert kernel._sample_fn is None
 
 
 def test_blackjax_custom_kernel_chains_step_with_their_own_params() -> None:
@@ -304,6 +309,58 @@ _BUILTIN_KERNELS = {
     "nuts": lambda: BlackjaxNUTSKernel(mean_scale_model, num_adaptation_steps=50),
     "mclmc": lambda: BlackjaxMCLMCKernel(mean_scale_model, num_tuning_steps=100),
 }
+
+
+@pytest.mark.parametrize("kernel_name", sorted(_BUILTIN_KERNELS))
+def test_blackjax_continuation_skips_builtin_build(
+    kernel_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A carried post-warmup state skips the adaptation of each sequential chain."""
+    kernel = _BUILTIN_KERNELS[kernel_name]()
+    build = mock.Mock(wraps=kernel._build)
+    monkeypatch.setattr(kernel, "_build", build)
+    data = random.normal(random.PRNGKey(0), (20, 1))
+    mcmc = MCMC(
+        kernel,
+        num_warmup=0,
+        num_samples=5,
+        num_chains=2,
+        chain_method="sequential",
+        progress_bar=False,
+    )
+    mcmc.run(random.PRNGKey(1), _empty_covariates(20), data)
+    assert build.call_count == 2
+
+    mcmc.post_warmup_state = mcmc.last_state
+    mcmc.run(random.PRNGKey(2), _empty_covariates(20), data)
+    assert build.call_count == 2
+    for sample in mcmc.get_samples(group_by_chain=True).values():
+        assert sample.shape == (2, 5)
+        assert bool(jnp.all(jnp.isfinite(sample)))
+
+
+def test_blackjax_new_kernel_with_carried_state_builds_then_matches_continuation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A new kernel builds once but NumPyro continues from the carried state."""
+    data = random.normal(random.PRNGKey(0), (20, 1))
+    covariates = _empty_covariates(20)
+    mcmc = MCMC(_BUILTIN_KERNELS["nuts"](), num_warmup=0, num_samples=5, progress_bar=False)
+    mcmc.run(random.PRNGKey(1), covariates, data)
+    carried_state = mcmc.last_state
+    mcmc.post_warmup_state = carried_state
+    mcmc.run(random.PRNGKey(2), covariates, data)
+    continued_samples = mcmc.get_samples()
+
+    new_kernel = _BUILTIN_KERNELS["nuts"]()
+    new_build = mock.Mock(wraps=new_kernel._build)
+    monkeypatch.setattr(new_kernel, "_build", new_build)
+    new_mcmc = MCMC(new_kernel, num_warmup=0, num_samples=5, progress_bar=False)
+    new_mcmc.post_warmup_state = carried_state
+    new_mcmc.run(random.PRNGKey(2), covariates, data)
+    assert new_build.call_count == 1
+    for name, draws in continued_samples.items():
+        np.testing.assert_allclose(draws, new_mcmc.get_samples()[name], rtol=1e-5)
 
 
 @pytest.mark.parametrize("kernel_name", sorted(_BUILTIN_KERNELS))
