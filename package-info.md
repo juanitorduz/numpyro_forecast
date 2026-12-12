@@ -52,7 +52,7 @@ Includes the [`blackjax`](#blackjax), [`cuda`](#cuda), [`dataframes`](#dataframe
 | `preliz`          | `>=0.16`           | 2026-09-07     |      |
 | `pytest-cov`      | `>=5.0`            | 2026-03-21     |      |
 | `pytest-split`    | `>=0.10`           | 2026-02-03     |      |
-| `pytest-xdist`    | --                  | 2025-07-01     |      |
+| `pytest-xdist`    | --                  | 2026-12-11     |      |
 | `pytest`          | `>=8.0`            | 2026-10-27     |      |
 | `ruff`            | `==0.17.6`         | 2026-12-10     |      |
 | `ty`              | `==1.3.0`          | 2026-12-10     |      |

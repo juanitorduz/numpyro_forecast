@@ -4,7 +4,7 @@ Import an optional dependency, or raise a targeted `ImportError`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/optional.py#L14-L46)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/optional.py#L14-L54)
 
 ``` python
 optional.require(
@@ -32,4 +32,4 @@ The imported module.
 ## Raises
 
 `ImportError`  
-If `module` is not importable, with an actionable install hint.
+If `module` or one of its parent packages is not installed, with an actionable install hint. An import error raised inside an installed module, including a missing transitive dependency, is preserved.

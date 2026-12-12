@@ -6519,7 +6519,9 @@ the backing module lazily at first use and, when it is missing, raises an
 ::: {.doc-definition-items}
 <code> [ImportError]{.doc-parameter-annotation}</code>
 
-:   If ``module`` is not importable, with an actionable install hint.
+:   If ``module`` or one of its parent packages is not installed, with an
+    actionable install hint. An import error raised inside an installed
+    module, including a missing transitive dependency, is preserved.
 :::
 
 

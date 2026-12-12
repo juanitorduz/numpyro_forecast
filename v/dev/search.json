@@ -407,7 +407,7 @@
     "href": "reference/optional.require.html#raises",
     "title": "optional.require()",
     "section": "Raises",
-    "text": "Raises\n\n\n ImportError\n\nIf module is not importable, with an actionable install hint.",
+    "text": "Raises\n\n\n ImportError\n\nIf module or one of its parent packages is not installed, with an actionable install hint. An import error raised inside an installed module, including a missing transitive dependency, is preserved.",
     "crumbs": [
       "Reference",
       "Optional dependencies",
@@ -3528,7 +3528,7 @@
     "href": "package-info.html#dev",
     "title": "Package Info",
     "section": "dev",
-    "text": "dev\n\n\n\n\nPackage\n\n\nVersion Constraint\n\n\nLast Published\n\n\nPyPI\n\n\n\n\n\n\ngraphviz\n\n\n&gt;=0.20\n\n\n2025-06-15\n\n\n\n\n\n\n\nmatplotlib\n\n\n&lt;3.11,&gt;=3.8\n\n\n2026-09-11\n\n\n\n\n\n\n\nipykernel\n\n\n&gt;=6.29\n\n\n2026-09-29\n\n\n\n\n\n\n\njupytext\n\n\n&gt;=1.16\n\n\n2026-12-06\n\n\n\n\n\n\n\nnbmake\n\n\n&gt;=1.5\n\n\n2024-12-23\n\n\n\n\n\n\n\nprek\n\n\n&gt;=0.4.5\n\n\n2026-12-07\n\n\n\n\n\n\n\npreliz\n\n\n&gt;=0.16\n\n\n2026-09-07\n\n\n\n\n\n\n\npytest-cov\n\n\n&gt;=5.0\n\n\n2026-03-21\n\n\n\n\n\n\n\npytest-split\n\n\n&gt;=0.10\n\n\n2026-02-03\n\n\n\n\n\n\n\npytest-xdist\n\n\n—\n\n\n2025-07-01\n\n\n\n\n\n\n\npytest\n\n\n&gt;=8.0\n\n\n2026-10-27\n\n\n\n\n\n\n\nruff\n\n\n==0.17.6\n\n\n2026-12-10\n\n\n\n\n\n\n\nty\n\n\n==1.3.0\n\n\n2026-12-10\n\n\n\n\n\n\n\noptax\n\n\n&gt;=0.2\n\n\n2026-11-11\n\n\n\n\n\n\n\nblackjax\n\n\n&lt;2,&gt;=1.6\n\n\n2026-10-02\n\n\n\n\n\n\n\nhuggingface-hub\n\n\n&gt;=1.22.0\n\n\n2026-12-10\n\n\n\n\n\n\n\nscikit-learn\n\n\n&gt;=1.6\n\n\n2026-12-09"
+    "text": "dev\n\n\n\n\nPackage\n\n\nVersion Constraint\n\n\nLast Published\n\n\nPyPI\n\n\n\n\n\n\ngraphviz\n\n\n&gt;=0.20\n\n\n2025-06-15\n\n\n\n\n\n\n\nmatplotlib\n\n\n&lt;3.11,&gt;=3.8\n\n\n2026-09-11\n\n\n\n\n\n\n\nipykernel\n\n\n&gt;=6.29\n\n\n2026-09-29\n\n\n\n\n\n\n\njupytext\n\n\n&gt;=1.16\n\n\n2026-12-06\n\n\n\n\n\n\n\nnbmake\n\n\n&gt;=1.5\n\n\n2024-12-23\n\n\n\n\n\n\n\nprek\n\n\n&gt;=0.4.5\n\n\n2026-12-07\n\n\n\n\n\n\n\npreliz\n\n\n&gt;=0.16\n\n\n2026-09-07\n\n\n\n\n\n\n\npytest-cov\n\n\n&gt;=5.0\n\n\n2026-03-21\n\n\n\n\n\n\n\npytest-split\n\n\n&gt;=0.10\n\n\n2026-02-03\n\n\n\n\n\n\n\npytest-xdist\n\n\n—\n\n\n2026-12-11\n\n\n\n\n\n\n\npytest\n\n\n&gt;=8.0\n\n\n2026-10-27\n\n\n\n\n\n\n\nruff\n\n\n==0.17.6\n\n\n2026-12-10\n\n\n\n\n\n\n\nty\n\n\n==1.3.0\n\n\n2026-12-10\n\n\n\n\n\n\n\noptax\n\n\n&gt;=0.2\n\n\n2026-11-11\n\n\n\n\n\n\n\nblackjax\n\n\n&lt;2,&gt;=1.6\n\n\n2026-10-02\n\n\n\n\n\n\n\nhuggingface-hub\n\n\n&gt;=1.22.0\n\n\n2026-12-10\n\n\n\n\n\n\n\nscikit-learn\n\n\n&gt;=1.6\n\n\n2026-12-09"
   },
   {
     "objectID": "package-info.html#docs",
