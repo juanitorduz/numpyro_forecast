@@ -357,10 +357,35 @@ def test_sample_axis_size_rejects_empty() -> None:
         _sample_axis_size({})
 
 
+def test_sample_axis_size_rejects_zero_draws() -> None:
+    with pytest.raises(ValueError, match=r"^posterior leaves must contain at least one draw"):
+        _sample_axis_size({"a": jnp.zeros((0, 1)), "b": jnp.zeros((0, 3))})
+
+
 def test_sample_axis_size_rejects_ragged_sample_axis() -> None:
     posterior = {"a": jnp.zeros((5, 1)), "b": jnp.zeros((6, 1))}
     with pytest.raises(ValueError, match="disagree on the sample axis"):
         _sample_axis_size(posterior)
+
+
+@pytest.mark.parametrize("batch_size", [None, 2])
+def test_forecast_rejects_zero_draw_posterior(batch_size: int | None) -> None:
+    posterior = {"drift": jnp.zeros((0, 5, 1))}
+    with pytest.raises(ValueError, match=r"^posterior leaves must contain at least one draw"):
+        forecast(
+            random.PRNGKey(0),
+            rw_model,
+            posterior,
+            jnp.zeros((5, 1)),
+            empty_covariates(8),
+            batch_size=batch_size,
+        )
+
+
+def test_predict_in_sample_rejects_zero_draw_posterior() -> None:
+    posterior = {"drift": jnp.zeros((0, 5, 1))}
+    with pytest.raises(ValueError, match=r"^posterior leaves must contain at least one draw"):
+        predict_in_sample(random.PRNGKey(0), rw_model, posterior, empty_covariates(5))
 
 
 def test_sample_axis_size_rejects_leaves_without_sample_axis() -> None:
