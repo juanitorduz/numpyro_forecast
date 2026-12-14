@@ -1013,10 +1013,12 @@ def to_datatree(
     ValueError
         If ``data`` or ``covariates`` has fewer than two axes (time must be at
         axis ``-2``), if ``data`` has no time steps, if ``covariates`` is
-        shorter than ``data`` along the time axis, if a ``posterior`` leaf has
-        no sample axis, if a forecast-horizon key of ``posterior`` (one that
-        ends in ``"_future"`` or contains ``"_future_"``, or ``"forecast"``)
-        has a non-empty leaf, if ``"obs"`` is the only key of ``posterior``, if
+        shorter than ``data`` along the time axis, if ``posterior`` is empty,
+        a ``posterior`` leaf has no sample axis, the shared sample axis has no
+        draws, or the leaves disagree on the sample-axis length, if a
+        forecast-horizon key of ``posterior`` (one that ends in ``"_future"``
+        or contains ``"_future_"``, or ``"forecast"``) has a non-empty leaf, if
+        ``"obs"`` is the only key of ``posterior``, if
         a ``posterior`` key contains ``"/"`` (a site scoped with the default
         divider of `numpyro.handlers.scope`; an empty forecast-horizon key
         counts, because the export keeps it as a variable; see ``posterior``
@@ -1473,7 +1475,8 @@ def predictions_to_datatree(
         Predictive group to store the draws under, ``"posterior_predictive"`` by
         default (also ``"prior_predictive"`` or ``"predictions"``). ``"observed_data"`` and
         ``"constant_data"`` are reserved: the function always writes those two
-        groups.
+        groups. The name must be a direct child of the tree: not empty, without
+        ``"/"``, and not ``"."`` or ``".."``.
     observed
         Optional observations, shape ``(time, series)``, stored in
         ``observed_data``; when ``None`` a zeros placeholder is stored instead.
@@ -1491,7 +1494,9 @@ def predictions_to_datatree(
     ------
     ValueError
         If ``group`` is ``"observed_data"`` or ``"constant_data"`` (reserved
-        names), if ``series`` is not a one-dimensional collection of labels
+        names), if ``group`` is empty, contains ``"/"``, or is ``"."`` or
+        ``".."`` (the draws would not be stored in a direct child named
+        ``group``), if ``series`` is not a one-dimensional collection of labels
         (a set, a dict, a scalar, a 2-D array, ragged input) or is a
         ``pd.MultiIndex``, or if ``series`` does not have one label per
         series in ``predictions``.
@@ -1501,6 +1506,12 @@ def predictions_to_datatree(
             f"group={group!r} is reserved: predictions_to_datatree() always writes the "
             "'observed_data' and 'constant_data' groups. Store the draws under another "
             "name, for example 'posterior_predictive', 'prior_predictive' or 'predictions'"
+        )
+        raise ValueError(msg)
+    if group in {"", ".", ".."} or "/" in group:
+        msg = (
+            "group must be a non-empty direct-child name without '/' and cannot be '.' or '..'; "
+            f"got {group!r}"
         )
         raise ValueError(msg)
     preds = np.asarray(predictions)[None]
