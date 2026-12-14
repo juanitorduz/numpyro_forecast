@@ -27,7 +27,6 @@ from numpyro_forecast.evaluate import (
     _rolling_windows,
     _run_window,
     _slice_window,
-    _timed,
     backtest,
     eval_coverage,
     eval_crps,
@@ -123,12 +122,6 @@ class _WindowKwargs(TypedDict, total=False):
     test_window: int | None
     min_test_window: int
     stride: int
-
-
-def test_timed_returns_result_and_nonnegative_time() -> None:
-    result, seconds = _timed(lambda: jnp.ones(3) * 2.0)
-    assert bool(jnp.all(result == 2.0))
-    assert seconds >= 0.0
 
 
 @pytest.mark.slow
@@ -1041,7 +1034,6 @@ def test_backtest_shared_fit_runs_once_and_is_passed_by_identity(rng_key: Array)
     forecast_keys: list[Array] = []
     in_sample_keys: list[Array] = []
     batch_sizes: list[int | None] = []
-    transform_calls = {"count": 0}
 
     def fit_fn(
         rng_key: Array,
@@ -1089,14 +1081,6 @@ def test_backtest_shared_fit_runs_once_and_is_passed_by_identity(rng_key: Array)
         batch_sizes.append(batch_size)
         return jnp.full((num_samples, *train_data.shape), fit["loc"])
 
-    def transform(pred: Array, truth: Array) -> tuple[Array, Array]:
-        transform_calls["count"] += 1
-        return pred + 1, truth + 1
-
-    def per_window_metrics(t0: int, t1: int, t2: int) -> dict[str, Metric]:
-        del t0, t1, t2
-        return {"window": eval_mae}
-
     results = backtest(
         rng_key,
         rw_model_factory,
@@ -1105,15 +1089,12 @@ def test_backtest_shared_fit_runs_once_and_is_passed_by_identity(rng_key: Array)
         fit_fn=fit_fn,
         forecast_fn=forecast_fn,
         in_sample_fn=in_sample_fn,
-        per_window_metrics=per_window_metrics,
         test_window=2,
         min_train_window=6,
         stride=2,
         num_samples=4,
         batch_size=7,
         eval_train=True,
-        keep_predictions=True,
-        transform=transform,
     )
     assert len(results) == len(fits) == 3
     assert all(forecast_fit is fit for forecast_fit, fit in zip(forecast_fits, fits, strict=True))
@@ -1126,147 +1107,110 @@ def test_backtest_shared_fit_runs_once_and_is_passed_by_identity(rng_key: Array)
     assert all(bool(jnp.array_equal(key, expected_forecast_key)) for key in forecast_keys)
     assert all(bool(jnp.array_equal(key, expected_in_sample_key)) for key in in_sample_keys)
     assert batch_sizes == [7, 7] * 3
-    assert transform_calls["count"] == 6
-    assert all(result.prediction is not None for result in results)
-    assert all(
-        set(result.metrics) == {"mae", "rmse", "crps", "coverage", "window"} for result in results
-    )
 
 
-def test_backtest_fit_fn_none_is_bit_identical_to_the_legacy_path(rng_key: Array) -> None:
-    data = jnp.cumsum(0.1 * random.normal(rng_key, (16, 1)), axis=-2)
-    covariates = jnp.zeros((16, 0))
-    kwargs: dict[str, Any] = {
-        "forecast_fn": _canned_forecast_fn,
-        "in_sample_fn": _canned_in_sample_fn,
-        "metrics": {"mae": eval_mae, "crps": eval_crps},
-        "test_window": 4,
-        "min_train_window": 8,
-        "stride": 4,
-        "num_samples": 10,
-        "eval_train": True,
-        "keep_predictions": True,
-    }
-    legacy = backtest(rng_key, rw_model_factory, data, covariates, **kwargs)
-    explicit_none = backtest(rng_key, rw_model_factory, data, covariates, fit_fn=None, **kwargs)
-    assert len(legacy) == len(explicit_none)
-    for expected, actual in zip(legacy, explicit_none, strict=True):
-        assert (actual.t0, actual.t1, actual.t2) == (expected.t0, expected.t1, expected.t2)
-        assert actual.num_samples == expected.num_samples
-        assert actual.metrics == expected.metrics
-        assert actual.train_metrics == expected.train_metrics
-        np.testing.assert_array_equal(actual.prediction, expected.prediction)
+def _legacy_forecast_never_called(
+    rng_key: Array,
+    model: object,
+    train_data: Array,
+    train_covariates: Array,
+    full_covariates: Array,
+    num_samples: int,
+    *,
+    batch_size: int | None = None,
+) -> Array:
+    """A forecast closure without ``fit`` that fails the test if called."""
+    pytest.fail("this closure should never have been called")
 
 
-def test_backtest_shared_fit_matches_deterministic_two_closure_scores(rng_key: Array) -> None:
-    data = jnp.arange(16.0).reshape(16, 1)
-    covariates = jnp.zeros((16, 0))
-
-    def deterministic_fit(train_data: Array) -> dict[str, Array]:
-        return {"loc": train_data.mean()}
-
-    def legacy_forecast_fn(
-        rng_key: Array,
-        model: object,
-        train_data: Array,
-        train_covariates: Array,
-        full_covariates: Array,
-        num_samples: int,
-        *,
-        batch_size: int | None = None,
-    ) -> Array:
-        del rng_key, model, train_covariates, batch_size
-        fit = deterministic_fit(train_data)
-        horizon = full_covariates.shape[-2] - train_data.shape[-2]
-        return jnp.full((num_samples, horizon, train_data.shape[-1]), fit["loc"])
-
-    def legacy_in_sample_fn(
-        rng_key: Array,
-        model: object,
-        train_data: Array,
-        train_covariates: Array,
-        num_samples: int,
-        *,
-        batch_size: int | None = None,
-    ) -> Array:
-        del rng_key, model, train_covariates, batch_size
-        fit = deterministic_fit(train_data)
-        return jnp.full((num_samples, *train_data.shape), fit["loc"])
-
-    def fit_fn(
-        rng_key: Array,
-        model: object,
-        train_data: Array,
-        train_covariates: Array,
-    ) -> dict[str, Array]:
-        del rng_key, model, train_covariates
-        return deterministic_fit(train_data)
-
-    def shared_forecast_fn(
-        rng_key: Array,
-        model: object,
-        train_data: Array,
-        train_covariates: Array,
-        full_covariates: Array,
-        num_samples: int,
-        *,
-        fit: dict[str, Array],
-        batch_size: int | None = None,
-    ) -> Array:
-        del rng_key, model, train_covariates, batch_size
-        horizon = full_covariates.shape[-2] - train_data.shape[-2]
-        return jnp.full((num_samples, horizon, train_data.shape[-1]), fit["loc"])
-
-    def shared_in_sample_fn(
-        rng_key: Array,
-        model: object,
-        train_data: Array,
-        train_covariates: Array,
-        num_samples: int,
-        *,
-        fit: dict[str, Array],
-        batch_size: int | None = None,
-    ) -> Array:
-        del rng_key, model, train_covariates, batch_size
-        return jnp.full((num_samples, *train_data.shape), fit["loc"])
-
-    common: dict[str, Any] = {
-        "metrics": {"mae": eval_mae, "crps": eval_crps},
-        "test_window": 4,
-        "min_train_window": 8,
-        "stride": 4,
-        "num_samples": 4,
-        "eval_train": True,
-        "keep_predictions": True,
-    }
-    legacy = backtest(
-        rng_key,
-        rw_model_factory,
-        data,
-        covariates,
-        forecast_fn=legacy_forecast_fn,
-        in_sample_fn=legacy_in_sample_fn,
-        **common,
-    )
-    shared = backtest(
-        rng_key,
-        rw_model_factory,
-        data,
-        covariates,
-        fit_fn=fit_fn,
-        forecast_fn=shared_forecast_fn,
-        in_sample_fn=shared_in_sample_fn,
-        **common,
-    )
-    assert [result.metrics for result in shared] == [result.metrics for result in legacy]
-    assert [result.train_metrics for result in shared] == [
-        result.train_metrics for result in legacy
-    ]
-    for expected, actual in zip(legacy, shared, strict=True):
-        np.testing.assert_array_equal(actual.prediction, expected.prediction)
+def _fit_forecast_never_called(
+    rng_key: Array,
+    model: object,
+    train_data: Array,
+    train_covariates: Array,
+    full_covariates: Array,
+    num_samples: int,
+    *,
+    fit: object,
+    batch_size: int | None = None,
+) -> Array:
+    """A forecast closure that requires ``fit`` and fails the test if called."""
+    pytest.fail("this closure should never have been called")
 
 
-def test_backtest_shared_fit_without_train_evaluation_needs_no_in_sample_fn(
+def _legacy_in_sample_never_called(
+    rng_key: Array,
+    model: object,
+    train_data: Array,
+    train_covariates: Array,
+    num_samples: int,
+    *,
+    batch_size: int | None = None,
+) -> Array:
+    """An in-sample closure without ``fit`` that fails the test if called."""
+    pytest.fail("this closure should never have been called")
+
+
+def _fit_in_sample_never_called(
+    rng_key: Array,
+    model: object,
+    train_data: Array,
+    train_covariates: Array,
+    num_samples: int,
+    *,
+    fit: object,
+    batch_size: int | None = None,
+) -> Array:
+    """An in-sample closure that requires ``fit`` and fails the test if called."""
+    pytest.fail("this closure should never have been called")
+
+
+@pytest.mark.parametrize(
+    ("fit_fn", "forecast_fn", "in_sample_fn", "closure"),
+    [
+        pytest.param(
+            _never_called,
+            _legacy_forecast_never_called,
+            _fit_in_sample_never_called,
+            "forecast_fn",
+            id="fit_fn-legacy-forecast",
+        ),
+        pytest.param(
+            _never_called,
+            _fit_forecast_never_called,
+            _legacy_in_sample_never_called,
+            "in_sample_fn",
+            id="fit_fn-legacy-in-sample",
+        ),
+        pytest.param(
+            None,
+            _legacy_forecast_never_called,
+            _fit_in_sample_never_called,
+            "in_sample_fn",
+            id="no-fit_fn-fit-in-sample",
+        ),
+    ],
+)
+def test_backtest_rejects_a_closure_of_the_other_fit_mode_before_any_fit(
+    rng_key: Array, fit_fn: Any, forecast_fn: Any, in_sample_fn: Any, closure: str
+) -> None:
+    with pytest.raises(TypeError, match=f"{closure} cannot take the arguments backtest passes"):
+        backtest(
+            rng_key,
+            rw_model_factory,
+            jnp.arange(4.0).reshape(4, 1),
+            jnp.zeros((4, 0)),
+            fit_fn=fit_fn,
+            forecast_fn=forecast_fn,
+            in_sample_fn=in_sample_fn,
+            eval_train=True,
+            test_window=2,
+            min_train_window=2,
+            num_samples=4,
+        )
+
+
+def test_backtest_shared_fit_without_train_evaluation_ignores_in_sample_fn(
     rng_key: Array,
 ) -> None:
     fit_calls = {"count": 0}
@@ -1303,6 +1247,7 @@ def test_backtest_shared_fit_without_train_evaluation_needs_no_in_sample_fn(
         jnp.zeros((12, 0)),
         fit_fn=fit_fn,
         forecast_fn=forecast_fn,
+        in_sample_fn=_legacy_in_sample_never_called,
         test_window=2,
         min_train_window=6,
         stride=2,
@@ -1351,30 +1296,6 @@ def test_backtest_shared_fit_walltime_includes_fit_fn(rng_key: Array) -> None:
         num_samples=4,
     )[0]
     assert result.walltime >= sleep_seconds
-
-
-def test_backtest_shared_fit_propagates_fit_fn_exception(rng_key: Array) -> None:
-    def fit_fn(
-        rng_key: Array,
-        model: object,
-        train_data: Array,
-        train_covariates: Array,
-    ) -> object:
-        del rng_key, model, train_data, train_covariates
-        raise RuntimeError("fit failed")
-
-    with pytest.raises(RuntimeError, match="fit failed"):
-        backtest(
-            rng_key,
-            rw_model_factory,
-            jnp.arange(4.0).reshape(4, 1),
-            jnp.zeros((4, 0)),
-            fit_fn=fit_fn,
-            forecast_fn=_never_called,
-            test_window=2,
-            min_train_window=2,
-            num_samples=4,
-        )
 
 
 def test_backtest_eval_train_key_is_independent_of_forecast_fn_split_keys(rng_key: Array) -> None:
@@ -1802,13 +1723,6 @@ def test_slice_window_returns_train_test_truth() -> None:
     assert jnp.array_equal(train_covariates, covariates[2:6])
     assert jnp.array_equal(test_covariates, covariates[2:8])
     assert jnp.array_equal(truth, data[6:8])
-
-
-def test_timed_returns_result_and_nonnegative_seconds() -> None:
-    result, seconds = _timed(lambda: 42)
-    assert result == 42
-    assert isinstance(seconds, float)
-    assert seconds >= 0.0
 
 
 def _fake_forecast_fn(

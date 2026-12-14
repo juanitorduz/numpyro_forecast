@@ -197,8 +197,10 @@ class ForecastFn(Protocol):
     on-device avoid that hop for the metrics scored every window. The
     parameters are positional-only so a closure keeps its own parameter names.
     At runtime the beartype hook only checks that the value is callable
-    (Python protocols never inspect signatures); ``ty`` checks the signature
-    structurally at the ``backtest`` call site.
+    (Python protocols never inspect signatures). At the ``backtest`` call site
+    ``ty`` checks that the closure matches this Protocol or `FitForecastFn`,
+    but not that it matches the ``fit_fn`` mode: ``backtest`` checks that
+    before the first fit.
     """
 
     def __call__(
@@ -228,7 +230,9 @@ class FitFn(Protocol):
     parameters are positional-only so a closure keeps its own parameter names.
     At runtime the beartype hook only checks that the value is callable
     (Python protocols never inspect signatures); ``ty`` checks the signature
-    structurally at the ``backtest`` call site.
+    structurally at the ``backtest`` call site. Neither checks that the
+    predictive closures accept ``fit``: ``backtest`` checks that before the
+    first fit.
     """
 
     def __call__(

@@ -9,6 +9,7 @@ user-supplied fitting and predictive closures (see `~~numpyro_forecast.typing.Fo
 """
 
 import copy
+import inspect
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from functools import partial
@@ -522,19 +523,6 @@ def _fields_view(result: "BacktestResult | VectorizedBacktestResult") -> dict[st
     return view
 
 
-def _timed[T](fn: Callable[[], T]) -> tuple[T, float]:
-    """Run ``fn``, block until its result is ready, and return ``(result, seconds)``.
-
-    The ``jax.block_until_ready`` call folds asynchronous compute time into the
-    measurement so reported walltimes reflect real work rather than dispatch
-    time; array results are awaited directly.
-    """
-    start = perf_counter()
-    result = fn()
-    jax.block_until_ready(result)
-    return result, perf_counter() - start
-
-
 WindowType = Literal["expanding", "rolling"]
 """Backtest windowing strategy: an expanding (``t0=0``) or fixed-size rolling window."""
 
@@ -785,8 +773,20 @@ def _require_num_samples_for_metrics(num_samples: int, metrics: Mapping[str, Met
         raise ValueError(msg)
 
 
-_NO_SHARED_FIT = object()
-"""Sentinel for the legacy in-sample closure path, where no ``fit`` keyword is passed."""
+def _require_closure_signature(
+    name: str, fn: Callable[..., object], num_positional: int, fit_probe: Mapping[str, None]
+) -> None:
+    """Raise ``TypeError`` before any fit if ``fn`` cannot take the call that `backtest()` makes."""
+    try:
+        signature = inspect.signature(fn)
+    except ValueError:  # no readable signature (some C callables): the call itself will tell
+        return
+    try:
+        signature.bind(*[None] * num_positional, **fit_probe, batch_size=None)
+    except TypeError as err:
+        mode = "set" if fit_probe else "None"
+        msg = f"{name} cannot take the arguments backtest passes (fit_fn={mode}): {err}"
+        raise TypeError(msg) from err
 
 
 def _eval_train_window(
@@ -800,27 +800,23 @@ def _eval_train_window(
     batch_size: int | None,
     metrics: Mapping[str, Metric],
     transform: Callable[[Array, Array], tuple[Array, Array]] | None,
-    fit: Any = _NO_SHARED_FIT,
+    fit_kwargs: Mapping[str, Any],
 ) -> dict[str, float]:
     """Score the in-sample posterior predictive over one training window.
 
     A thin call into the user-supplied in-sample closure, which either owns the
-    fit or receives the shared fitted state from `~~numpyro_forecast.typing.FitFn`.
+    fit or receives the shared fitted state of `~~numpyro_forecast.typing.FitFn`
+    through ``fit_kwargs``.
     """
-    if fit is _NO_SHARED_FIT:
-        train_pred = cast("InSampleFn", in_sample_fn)(
-            rng_key, model, train_data, train_covariates, num_samples, batch_size=batch_size
-        )
-    else:
-        train_pred = cast("FitInSampleFn", in_sample_fn)(
-            rng_key,
-            model,
-            train_data,
-            train_covariates,
-            num_samples,
-            fit=fit,
-            batch_size=batch_size,
-        )
+    train_pred = in_sample_fn(
+        rng_key,
+        model,
+        train_data,
+        train_covariates,
+        num_samples,
+        **fit_kwargs,
+        batch_size=batch_size,
+    )
     train_truth = train_data
     if transform is not None:
         # A host forecast closure may return NumPy (no CPU backend); a transform
@@ -863,37 +859,25 @@ def _run_window(
     # train_key, and the split does not depend on eval_train, so enabling in-sample
     # scoring never changes the out-of-sample draws.
     forecast_key, train_key = random.split(rng_key)
-    if fit_fn is None:
-        pred, walltime = _timed(
-            lambda: cast("ForecastFn", forecast_fn)(
-                forecast_key,
-                model,
-                train_data,
-                train_covariates,
-                full_covariates,
-                num_samples,
-                batch_size=batch_size,
-            )
-        )
-        fit: Any = _NO_SHARED_FIT
-    else:
-        # Keep the two legacy split keys unchanged; fold in a new stream for fitting.
-        fit_key = random.fold_in(rng_key, 2)
-        start = perf_counter()
-        fit = fit_fn(fit_key, model, train_data, train_covariates)
-        jax.block_until_ready(fit)
-        pred = cast("FitForecastFn", forecast_fn)(
-            forecast_key,
-            model,
-            train_data,
-            train_covariates,
-            full_covariates,
-            num_samples,
-            fit=fit,
-            batch_size=batch_size,
-        )
-        jax.block_until_ready(pred)
-        walltime = perf_counter() - start
+    start = perf_counter()
+    # Empty without fit_fn, so the two-closure path calls the closures as before.
+    fit_kwargs: dict[str, Any] = {}
+    if fit_fn is not None:
+        # A third stream: fold_in leaves forecast_key and train_key unchanged.
+        fit_kwargs["fit"] = fit_fn(random.fold_in(rng_key, 2), model, train_data, train_covariates)
+    pred = forecast_fn(
+        forecast_key,
+        model,
+        train_data,
+        train_covariates,
+        full_covariates,
+        num_samples,
+        **fit_kwargs,
+        batch_size=batch_size,
+    )
+    # Wait for the asynchronous compute, so the walltime measures work and not dispatch.
+    jax.block_until_ready((fit_kwargs, pred))
+    walltime = perf_counter() - start
 
     if transform is not None:
         pred, truth = transform(cast("Array", pred), truth)
@@ -912,7 +896,7 @@ def _run_window(
             batch_size=batch_size,
             metrics=metrics,
             transform=transform,
-            fit=fit,
+            fit_kwargs=fit_kwargs,
         )
 
     return BacktestResult(
@@ -992,21 +976,6 @@ def backtest(
     fit_fn(rng_key, model, train_data, train_covariates) -> fit
     forecast_fn(..., num_samples, *, fit, batch_size=None) -> draws
     in_sample_fn(..., num_samples, *, fit, batch_size=None) -> draws
-    ```
-
-    For example, a posterior dictionary can be fitted once and reused:
-
-    ```python
-    results = backtest(
-        rng_key,
-        model_fn,
-        data,
-        covariates,
-        fit_fn=fit_fn,
-        forecast_fn=forecast_from_fit,
-        in_sample_fn=in_sample_from_fit,
-        eval_train=True,
-    )
     ```
 
     ``batch_size`` is forwarded unchanged into both closures so a chunked
@@ -1161,11 +1130,6 @@ def backtest(
         windows use `backtest_vectorized()`. Kept for API stability: it only
         matters for a ``model_fn`` that is expensive or stateful.
 
-    ``BacktestResult.walltime`` covers only ``forecast_fn`` in the original
-    two-closure mode. In shared-fit mode it covers ``fit_fn`` plus
-    ``forecast_fn``. It excludes ``in_sample_fn``, transforms, and metric
-    scoring in both modes.
-
     Returns
     -------
     list[BacktestResult]
@@ -1190,6 +1154,12 @@ def backtest(
         If ``window_type`` and ``train_window`` disagree (``"rolling"`` without a
         ``train_window``, or ``"expanding"`` with one), if a window size or
         ``stride`` is below 1, or if there is no room for a single window.
+    TypeError
+        Before the first fit, if ``forecast_fn``, or ``in_sample_fn`` when
+        ``eval_train=True``, cannot take the arguments that ``backtest`` passes:
+        with ``fit_fn`` set, both must accept the keyword-only ``fit``; without
+        it, neither may require ``fit``. A callable without a readable
+        signature is not checked.
     """
     if eval_train and in_sample_fn is None:
         msg = "eval_train=True requires in_sample_fn to be set"
@@ -1217,6 +1187,10 @@ def backtest(
     )
     metrics = DEFAULT_METRICS if metrics is None else metrics
     _require_num_samples_for_metrics(num_samples, metrics)
+    fit_probe: dict[str, None] = {} if fit_fn is None else {"fit": None}
+    _require_closure_signature("forecast_fn", forecast_fn, 6, fit_probe)
+    if eval_train and in_sample_fn is not None:
+        _require_closure_signature("in_sample_fn", in_sample_fn, 5, fit_probe)
 
     shared_model: ForecastModel | None = None
     if reuse_model and window_type == "rolling" and train_window is not None:
