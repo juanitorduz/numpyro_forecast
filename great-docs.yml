@@ -244,10 +244,16 @@ reference:
 
 # Example notebooks live in docs/examples/. The .qmd wrapper pages that embed
 # their stored outputs are generated at build time by scripts/build_docs.py
-# (no re-execution), so only the notebooks themselves are committed.
+# (no re-execution), so only the notebooks themselves are committed. The script
+# generates the gitignored docs/example_pages/ (the wrappers, their _src/
+# notebook copies and the card thumbnails) and removes it after the build;
+# `output` keeps the published URLs at docs/examples/. Never point the section
+# at docs/examples/: great-docs 0.18.0 publishes every notebook in a section's
+# dir, so each example would get a second page.
 sections:
   - title: Examples
-    dir: docs/examples
+    dir: docs/example_pages
+    output: docs/examples
     index: true
     index_columns: 2
 

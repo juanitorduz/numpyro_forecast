@@ -1,12 +1,17 @@
 """Build the documentation site, generating the example pages on the fly.
 
-great-docs renders ``.qmd``/``.md`` files as documentation pages but does not
-render Jupyter notebooks directly, and it only stages a section's ``.qmd`` pages
-and asset *subdirectories* into its build tree (never a loose top-level
-notebook). Each notebook in ``docs/examples/`` is therefore shown through a thin
-``.qmd`` wrapper that embeds the notebook's stored outputs from a transient
-``_src/`` subdirectory. The wrappers set ``notebook-view: false``, so Quarto renders no
-separate notebook preview pages under ``_src/``.
+Each notebook in ``docs/examples/`` is shown through a thin ``.qmd`` wrapper that
+embeds the notebook's stored outputs (no re-execution) from a transient ``_src/``
+copy. The wrappers set ``notebook-view: false``, so Quarto renders no separate
+notebook preview pages under ``_src/``.
+
+great-docs 0.18.0 publishes every ``.qmd``, ``.md`` and ``.ipynb`` file at any
+depth of a section's ``dir`` as a page, except paths with a ``_``- or
+``.``-prefixed component, so a wrapper next to its notebook would give two pages
+per example. The wrappers, ``_src/`` and ``thumbnails/`` are therefore staged in
+the gitignored ``docs/example_pages/``, the Examples section's ``dir`` in
+``great-docs.yml``, and the section's ``output: docs/examples`` keeps the
+published URLs at ``docs/examples/<name>.html``.
 
 The section index that great-docs auto-generates renders pages as image cards
 when their front matter carries ``description`` and ``image`` fields, so each
@@ -61,20 +66,19 @@ from typing import Any
 
 import yaml
 
-EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "docs" / "examples"
-# Notebooks are copied here at build time so great-docs stages them for the
-# embed shortcode; the leading underscore stops Quarto rendering them as pages.
-EMBED_DIR = EXAMPLES_DIR / "_src"
-# Card thumbnails extracted from the notebooks' stored outputs; great-docs
-# stages the whole directory as a section asset.
-THUMBNAILS_DIR = EXAMPLES_DIR / "thumbnails"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+# The committed notebooks; the build reads them and writes nothing here.
+EXAMPLES_DIR = REPO_ROOT / "docs" / "examples"
+# Build-time staging directory, the Examples section's `dir` in great-docs.yml:
+# the wrappers, the notebook copies in `_src/` (the leading underscore stops
+# great-docs publishing them as pages) and the card thumbnails in `thumbnails/`.
+PAGES_DIR = REPO_ROOT / "docs" / "example_pages"
 # Notebook headings follow "<Title> with `numpyro_forecast`"; drop the suffix.
 TITLE_SUFFIX = " with `numpyro_forecast`"
 # Cell tag marking the figure to use as the notebook's index-card thumbnail.
 THUMBNAIL_TAG = "thumbnail"
 # Site config (source of `site_url`) and the built site with the /v/<alias>/
 # redirect stubs that need absolute targets on a GitHub Pages project site.
-REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO_ROOT / "great-docs.yml"
 SITE_DIR = REPO_ROOT / "great-docs" / "_site"
 ALIAS_STUBS = ("latest", "stable")
@@ -257,18 +261,24 @@ def extract_thumbnail(notebook: dict[str, Any], dest: Path) -> bool:
 def generate_pages() -> list[Path]:
     """Stage the notebooks and write a ``.qmd`` wrapper for each.
 
+    The staging directory is emptied first, so a wrapper left by a hard-killed
+    build cannot publish a second page.
+
     Returns
     -------
     list[pathlib.Path]
-        The wrapper files that were created (the ``_src/`` and ``thumbnails/``
-        directories are removed wholesale by `clean_pages()`).
+        The wrapper files that were created (the staging directory is removed
+        wholesale by `clean_pages()`).
     """
-    EMBED_DIR.mkdir(exist_ok=True)
-    THUMBNAILS_DIR.mkdir(exist_ok=True)
+    clean_pages()
+    embed_dir = PAGES_DIR / "_src"
+    thumbnails_dir = PAGES_DIR / "thumbnails"
+    embed_dir.mkdir(parents=True)
+    thumbnails_dir.mkdir()
     created: list[Path] = []
     for path in sorted(EXAMPLES_DIR.glob("*.ipynb")):
         notebook = load_notebook(path)
-        shutil.copy2(path, EMBED_DIR / path.name)
+        shutil.copy2(path, embed_dir / path.name)
         front_matter = [
             f"title: {json.dumps(notebook_title(notebook, path))}",
             # Without this, the embed shortcode also renders a `_src/<name>-preview.html` copy
@@ -279,9 +289,9 @@ def generate_pages() -> list[Path]:
         description = notebook_description(notebook)
         if description:
             front_matter.append(f"description: {json.dumps(description)}")
-        if extract_thumbnail(notebook, THUMBNAILS_DIR / f"{path.stem}.png"):
+        if extract_thumbnail(notebook, thumbnails_dir / f"{path.stem}.png"):
             front_matter.append(f"image: thumbnails/{path.stem}.png")
-        wrapper = EXAMPLES_DIR / f"{path.stem}.qmd"
+        wrapper = PAGES_DIR / f"{path.stem}.qmd"
         wrapper.write_text(
             "---\n"
             + "\n".join(front_matter)
@@ -292,18 +302,9 @@ def generate_pages() -> list[Path]:
     return created
 
 
-def clean_pages(wrappers: list[Path]) -> None:
-    """Delete generated wrappers and the transient ``_src``/``thumbnails`` copies.
-
-    Parameters
-    ----------
-    wrappers
-        Wrapper files to remove.
-    """
-    for wrapper in wrappers:
-        wrapper.unlink(missing_ok=True)
-    shutil.rmtree(EMBED_DIR, ignore_errors=True)
-    shutil.rmtree(THUMBNAILS_DIR, ignore_errors=True)
+def clean_pages() -> None:
+    """Delete the staging directory: the wrappers and the ``_src``/``thumbnails`` copies."""
+    shutil.rmtree(PAGES_DIR, ignore_errors=True)
 
 
 def newest_semver(tags: list[str]) -> str | None:
@@ -536,7 +537,7 @@ def main() -> int:
     args = [arg for arg in sys.argv[1:] if arg != "--unversioned"]
     unversioned = len(args) != len(sys.argv) - 1
     command = args[0] if args else "build"
-    wrappers = generate_pages()
+    generate_pages()
     original_config = CONFIG_PATH.read_text(encoding="utf-8")
     patched = False
     try:
@@ -558,7 +559,7 @@ def main() -> int:
             write_reference_redirects(SITE_DIR, MOVED_REFERENCE_PAGES)
         return code
     finally:
-        clean_pages(wrappers)
+        clean_pages()
         if patched:
             CONFIG_PATH.write_text(original_config, encoding="utf-8")
 
