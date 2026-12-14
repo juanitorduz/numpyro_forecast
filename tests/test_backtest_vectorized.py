@@ -858,6 +858,7 @@ def _trimmed_mae(pred: Array, truth: Array) -> Array:
             ValueError,
             "crps_empirical needs at least 2 samples, got 1",
         ),
+        ({"crps_by_step": partial(eval_crps, by=-2)}, 10, ValueError, "'crps_by_step'"),
     ],
     ids=[
         "per_cell",
@@ -867,6 +868,7 @@ def _trimmed_mae(pred: Array, truth: Array) -> Array:
         "host_float",
         "jit_incompatible_constant",
         "jit_wrapped_crps",
+        "crps_by_step",
     ],
 )
 def test_metric_errors_raise_before_the_fit(

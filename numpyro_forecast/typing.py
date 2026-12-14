@@ -91,6 +91,23 @@ name, shape and dtype of the metric.
 window inside its ``vmap``, and traces the scoring on the window shapes
 before the fit, so the error comes before any window is fitted.
 
+A `Metric` returns one 0-d value in every driver. The six metric functions
+(`~~numpyro_forecast.evaluate.eval_mae()`,
+`~~numpyro_forecast.evaluate.eval_rmse()`,
+`~~numpyro_forecast.evaluate.eval_crps()`,
+`~~numpyro_forecast.evaluate.eval_coverage()`,
+`~~numpyro_forecast.metrics.eval_pinball()` and
+`~~numpyro_forecast.metrics.eval_interval_score()`) take ``by``, the axes of
+``truth`` to keep, and `~~numpyro_forecast.metrics.make_mase()` binds ``by``
+to its metric when it builds it. With ``by`` set they return an array over the ``by`` axes,
+one value per slice (for example one score per forecast step for
+``by=-2``), so they are not a `Metric`, and the drivers reject them by name:
+`~~numpyro_forecast.evaluate.evaluate_forecast()` when it checks the result,
+`~~numpyro_forecast.evaluate.backtest()` before the first fit for a
+``functools.partial`` that binds ``by`` (after the fit otherwise), and
+`~~numpyro_forecast.evaluate.backtest_vectorized()` before the fit. Call
+them with ``by`` on the forecasts directly.
+
 The built-in metrics and `~~numpyro_forecast.evaluate.evaluate_forecast()`
 check that ``truth.shape`` is ``pred.shape[1:]`` and raise ``ValueError``
 otherwise. With the runtime type hook on (the default), the jaxtyping
