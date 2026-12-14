@@ -1140,7 +1140,8 @@ def backtest(
     ``data[..., r.t1:r.t2, :]``:
 
     ```python
-    results = backtest(..., test_window=8, stride=8, keep_predictions=True)
+    test_window = 8
+    results = backtest(..., test_window=test_window, stride=test_window, keep_predictions=True)
     crps = np.stack(
         [eval_crps(r.prediction, data[..., r.t1 : r.t2, :], by=-2) for r in results]
     )  # (window, step)
@@ -1171,11 +1172,14 @@ def backtest(
     the `numpy.nanmean()` of the squares.
 
     One scalar metric per step gives the same scores without kept
-    predictions:
+    predictions. Take the range from ``test_window``: JAX clamps an index past
+    the end of the window, so a longer range repeats the last step without an
+    error.
 
     ```python
     metrics = {
-        f"crps_{i + 1}": lambda p, t, i=i: eval_crps(p[..., i, :], t[..., i, :]) for i in range(8)
+        f"crps_{i + 1}": lambda p, t, i=i: eval_crps(p[..., i, :], t[..., i, :])
+        for i in range(test_window)
     }
     ```
 
