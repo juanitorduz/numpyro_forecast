@@ -224,8 +224,9 @@ uv.lock
 **/.quarto/
 **/*.quarto_ipynb
 
-# great-docs ephemeral build output
+# great-docs ephemeral build output (great-docs-dev/ holds the /v/dev/ build tree)
 /great-docs/
+/great-docs-dev/
 # great-docs versioned-build staging, snapshot autosaves, and introspection cache
 /_great_docs_build/
 /.great-docs/
