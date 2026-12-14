@@ -89,27 +89,16 @@ def eval_mae(
     truth
         Ground-truth values (matching ``pred`` without the sample axis).
     by
-        Axes of ``truth`` to keep: one axis or a sequence of axes, a negative
-        axis counted from the end of ``truth``. The absolute errors are
-        averaged over the other axes, so ``by=-2`` gives one MAE per forecast
-        step and ``by=(-3, -2)`` one MAE per series and step of a
-        ``(series, time, obs)`` panel. Every slice holds the same number of
-        cells, so the plain mean of the ``by`` scores is the score with
-        ``by=None``. A NaN cell makes only the slices that hold it NaN.
-        ``by`` must be static under ``jax.jit``: bind it with
-        `functools.partial()` or pass ``static_argnames="by"``. With ``by``
-        set the function is not a `~~numpyro_forecast.typing.Metric`:
-        `evaluate_forecast()` raises ``ValueError`` when it checks the result,
-        `backtest()` raises it before the first fit for a
-        `functools.partial()` that binds ``by``, and `backtest_vectorized()`
-        raises it before the fit. ``None`` (default) averages over every cell.
+        Axes of ``truth`` to keep. The absolute errors are averaged over the
+        other axes, so ``by=-2`` gives one MAE per forecast step; a NaN cell
+        makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
         The mean absolute error: a 0-d array for ``by=None``, else one value
-        per slice, with one axis per ``by`` axis in the order given (shape
-        ``(truth.shape[-2],)`` for ``by=-2``).
+        per slice, with the ``by`` axes in the order given.
 
     Raises
     ------
@@ -158,27 +147,17 @@ def eval_rmse(
     truth
         Ground-truth values (matching ``pred`` without the sample axis).
     by
-        Axes of ``truth`` to keep: one axis or a sequence of axes, a negative
-        axis counted from the end of ``truth``. The squared errors are
-        averaged over the other axes and the root is taken after the mean, so
-        ``by=-2`` gives one RMSE per forecast step. Every slice holds the same
-        number of cells, so the root of the mean of the squared ``by`` scores
-        is the score with ``by=None``; their plain mean is not. A NaN cell
-        makes only the slices that hold it NaN. ``by`` must be static under
-        ``jax.jit``: bind it with `functools.partial()` or pass
-        ``static_argnames="by"``. With ``by`` set the function is not a
-        `~~numpyro_forecast.typing.Metric`: `evaluate_forecast()` raises
-        ``ValueError`` when it checks the result, `backtest()` raises it
-        before the first fit for a `functools.partial()` that binds ``by``,
-        and `backtest_vectorized()` raises it before the fit. ``None``
-        (default) averages over every cell.
+        Axes of ``truth`` to keep. The squared errors are averaged over the
+        other axes and the root is taken after the mean, so ``by=-2`` gives
+        one RMSE per forecast step; a NaN cell makes only its slices NaN. With
+        ``by`` set the function is not a `~~numpyro_forecast.typing.Metric`
+        (see there for the ``by`` rules).
 
     Returns
     -------
     Array
         The root mean squared error: a 0-d array for ``by=None``, else one
-        value per slice, with one axis per ``by`` axis in the order given
-        (shape ``(truth.shape[-2],)`` for ``by=-2``).
+        value per slice, with the ``by`` axes in the order given.
 
     Raises
     ------
@@ -314,28 +293,17 @@ def eval_crps(
         with ``by`` too: the chunked path averages the per-cell values over
         the axes not in ``by`` on the host.
     by
-        Axes of ``truth`` to keep: one axis or a sequence of axes, a negative
-        axis counted from the end of ``truth``. The per-cell CRPS values
+        Axes of ``truth`` to keep. The per-cell CRPS values
         (`~~numpyro_forecast.metrics.crps_empirical()`) are averaged over the
-        other axes, so ``by=-2`` gives one CRPS per forecast step and
-        ``by=(-3, -2)`` one CRPS per series and step of a
-        ``(series, time, obs)`` panel. Every slice holds the same number of
-        cells, so the plain mean of the ``by`` scores is the score with
-        ``by=None``. A NaN cell makes only the slices that hold it NaN.
-        ``by`` must be static under ``jax.jit``: bind it with
-        `functools.partial()` or pass ``static_argnames="by"``. With ``by``
-        set the function is not a `~~numpyro_forecast.typing.Metric`:
-        `evaluate_forecast()` raises ``ValueError`` when it checks the result,
-        `backtest()` raises it before the first fit for a
-        `functools.partial()` that binds ``by``, and `backtest_vectorized()`
-        raises it before the fit. ``None`` (default) averages over every cell.
+        other axes, so ``by=-2`` gives one CRPS per forecast step; a NaN cell
+        makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
         The mean empirical CRPS: a 0-d array for ``by=None``, else one value
-        per slice, with one axis per ``by`` axis in the order given (shape
-        ``(truth.shape[-2],)`` for ``by=-2``).
+        per slice, with the ``by`` axes in the order given.
 
     Raises
     ------
@@ -416,29 +384,19 @@ def eval_coverage(
         the chunked path averages the indicators over the axes not in ``by``
         on the host, in ``float64``.
     by
-        Axes of ``truth`` to keep: one axis or a sequence of axes, a negative
-        axis counted from the end of ``truth``. The 0/1 indicators are
-        averaged over the other axes, so ``by=-2`` gives one coverage per
-        forecast step and ``by=(-3, -2)`` one coverage per series and step of
-        a ``(series, time, obs)`` panel. Every slice holds the same number of
-        cells, so the plain mean of the ``by`` scores is the score with
-        ``by=None``. A NaN cell makes only the slices that hold it NaN.
-        ``by`` must be static under ``jax.jit``: bind it with
-        `functools.partial()` or pass ``static_argnames="by"``. With ``by``
-        set the function is not a `~~numpyro_forecast.typing.Metric`:
-        `evaluate_forecast()` raises ``ValueError`` when it checks the result,
-        `backtest()` raises it before the first fit for a
-        `functools.partial()` that binds ``by``, and `backtest_vectorized()`
-        raises it before the fit. ``None`` (default) averages over every cell.
+        Axes of ``truth`` to keep. The 0/1 indicators are averaged over the
+        other axes, so ``by=-2`` gives one coverage per forecast step; a NaN
+        cell makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
         The fraction of ground truth inside the central ``alpha`` interval: a
-        0-d array for ``by=None``, else one value per slice, with one axis per
-        ``by`` axis in the order given (shape ``(truth.shape[-2],)`` for
-        ``by=-2``). NaN when a ``truth`` value or a forecast draw is NaN (see
-        `DEFAULT_METRICS`), instead of counting that cell as a miss.
+        0-d array for ``by=None``, else one value per slice, with the ``by``
+        axes in the order given. NaN when a ``truth`` value or a forecast draw
+        is NaN (see `DEFAULT_METRICS`), instead of counting that cell as a
+        miss.
 
     Raises
     ------
@@ -538,9 +496,9 @@ def evaluate_forecast(
         function such as `~~numpyro_forecast.metrics.crps_empirical()` is not
         a metric: use `eval_crps()`, its mean over the cells. A metric
         function called with ``by`` (for example
-        ``partial(eval_crps, by=-2)``) is not a metric either: it returns one
-        value per slice, so the check of its result raises ``ValueError``.
-        Call it with ``by`` on the forecast directly instead.
+        ``partial(eval_crps, by=-2)``) is not a metric either, so the check of
+        its result raises ``ValueError`` (see
+        `~~numpyro_forecast.typing.Metric`).
 
     Returns
     -------
@@ -1161,8 +1119,8 @@ def backtest(
 
     - the value of a step in one window on one series is one cell, so a
       profile from few windows is noisy;
-    - with ``stride`` below the step, the values of that step overlap
-      between windows;
+    - with ``stride`` below the step, nearby windows forecast that step over
+      mostly the same dates, so their values are correlated;
     - position ``i`` is scored on the dates ``t1 + i`` only, so with
       ``stride`` a multiple of the seasonal period each step sees one season.
 
@@ -1222,15 +1180,8 @@ def backtest(
         floating arrays. ``transform`` receives the draws as ``forecast_fn``
         returned them; ``keep_predictions`` stores them after ``transform``.
         A metric function called with ``by`` returns one value per slice and
-        is not a metric (see above for scores per step): a
-        `functools.partial()` of `eval_mae()`, `eval_rmse()`, `eval_crps()`,
-        `eval_coverage()`, `~~numpyro_forecast.metrics.eval_pinball()` or
-        `~~numpyro_forecast.metrics.eval_interval_score()` that binds ``by``
-        to a value other than ``None`` raises ``ValueError`` before the first
-        fit. A ``by`` inside a ``lambda``, in a
-        `~~numpyro_forecast.metrics.make_mase()` metric or from
-        ``per_window_metrics`` raises only when the first window is scored,
-        after its fit.
+        is not a metric: see above for scores per step, and Raises for when
+        it fails.
     per_window_metrics
         Optional ``(t0, t1, t2) -> Mapping[str, Metric]`` callable producing
         extra metrics merged over ``metrics`` for each window. Use it for
@@ -1318,11 +1269,15 @@ def backtest(
         `evaluate_forecast()`): the error names the metric and comes when the
         first window is scored, after its fit, because a metric may run on the
         host here and so is not traced before the fit. A `functools.partial()`
-        of a metric function that binds ``by`` (see ``metrics``) raises before
-        the first fit, with the name of the metric; a ``by`` inside a
-        ``lambda``, in a `~~numpyro_forecast.metrics.make_mase()` metric or
-        from ``per_window_metrics`` raises only when the first window is
-        scored, after its fit.
+        of one of the six metric functions (`eval_mae()`, `eval_rmse()`,
+        `eval_crps()`, `eval_coverage()`,
+        `~~numpyro_forecast.metrics.eval_pinball()`,
+        `~~numpyro_forecast.metrics.eval_interval_score()`) that binds ``by``
+        to a value other than ``None`` raises before the first fit, with the
+        name of the metric; a ``by`` inside a ``lambda``, in a
+        `~~numpyro_forecast.metrics.make_mase()` metric or from
+        ``per_window_metrics`` raises only when the first window is scored,
+        after its fit.
     BacktestWindowError
         If ``window_type`` and ``train_window`` disagree (``"rolling"`` without a
         ``train_window``, or ``"expanding"`` with one), if a window size or

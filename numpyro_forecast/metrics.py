@@ -146,29 +146,16 @@ def eval_pinball(
     quantile
         Target quantile in ``(0, 1)``.
     by
-        Axes of ``truth`` to keep: one axis or a sequence of axes, a negative
-        axis counted from the end of ``truth``. The per-cell losses are
-        averaged over the other axes, so ``by=-2`` gives one loss per forecast
-        step and ``by=(-3, -2)`` one loss per series and step of a
-        ``(series, time, obs)`` panel. Every slice holds the same number of
-        cells, so the plain mean of the ``by`` scores is the score with
-        ``by=None``. A NaN cell makes only the slices that hold it NaN.
-        ``by`` must be static under ``jax.jit``: bind it with
-        `functools.partial()` or pass ``static_argnames="by"``. With ``by``
-        set the function is not a `~~numpyro_forecast.typing.Metric`:
-        `~~numpyro_forecast.evaluate.evaluate_forecast()` raises
-        ``ValueError`` when it checks the result,
-        `~~numpyro_forecast.evaluate.backtest()` raises it before the first
-        fit for a `functools.partial()` that binds ``by``, and
-        `~~numpyro_forecast.evaluate.backtest_vectorized()` raises it before
-        the fit. ``None`` (default) averages over every cell.
+        Axes of ``truth`` to keep. The per-cell losses are averaged over the
+        other axes, so ``by=-2`` gives one loss per forecast step; a NaN cell
+        makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
         The mean pinball loss: a 0-d array for ``by=None``, else one value per
-        slice, with one axis per ``by`` axis in the order given (shape
-        ``(truth.shape[-2],)`` for ``by=-2``).
+        slice, with the ``by`` axes in the order given.
 
     Raises
     ------
@@ -240,30 +227,18 @@ def eval_interval_score(
     alpha
         Nominal interval level in ``(0, 1)``.
     by
-        Axes of ``truth`` to keep: one axis or a sequence of axes, a negative
-        axis counted from the end of ``truth``. The per-cell scores are
-        averaged over the other axes, so ``by=-2`` gives one score per
-        forecast step and ``by=(-3, -2)`` one score per series and step of a
-        ``(series, time, obs)`` panel. Every slice holds the same number of
-        cells, so the plain mean of the ``by`` scores is the score with
-        ``by=None``. A NaN cell makes only the slices that hold it NaN.
-        ``by`` must be static under ``jax.jit``: bind it with
-        `functools.partial()` or pass ``static_argnames="by"``. With ``by``
-        set the function is not a `~~numpyro_forecast.typing.Metric`:
-        `~~numpyro_forecast.evaluate.evaluate_forecast()` raises
-        ``ValueError`` when it checks the result,
-        `~~numpyro_forecast.evaluate.backtest()` raises it before the first
-        fit for a `functools.partial()` that binds ``by``, and
-        `~~numpyro_forecast.evaluate.backtest_vectorized()` raises it before
-        the fit. ``None`` (default) averages over every cell.
+        Axes of ``truth`` to keep. The per-cell scores are averaged over the
+        other axes, so ``by=-2`` gives one score per forecast step; a NaN cell
+        makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
         The mean interval score: a 0-d array for ``by=None``, else one value
-        per slice, with one axis per ``by`` axis in the order given (shape
-        ``(truth.shape[-2],)`` for ``by=-2``). NaN when a ``truth`` value or a
-        forecast draw is NaN (see `~~numpyro_forecast.evaluate.DEFAULT_METRICS`).
+        per slice, with the ``by`` axes in the order given. NaN when a
+        ``truth`` value or a forecast draw is NaN (see
+        `~~numpyro_forecast.evaluate.DEFAULT_METRICS`).
 
     Raises
     ------
@@ -331,10 +306,9 @@ def make_mase(
     seasonality
         Seasonal period (``>= 1``); ``1`` is the random-walk naive baseline.
     by
-        Axes of ``truth`` to keep, bound when the metric is built: one axis or
-        a sequence of axes, a negative axis counted from the end. It is
-        checked against the axes of ``train_data``, which ``truth`` must have.
-        With ``by`` set, each slice gets its own seasonal-naive scale: the sum
+        Axes of ``truth`` to keep, bound when the metric is built and checked
+        against the axes of ``train_data``, which ``truth`` must have. With
+        ``by`` set, each slice gets its own seasonal-naive scale: the sum
         of ``|y_t - y_{t-seasonality}|`` over the count of observed pairs
         (both values non-NaN), with the sum and the count taken over the time
         axis and over every axis not in ``by``. The scale never keeps the time
@@ -355,10 +329,9 @@ def make_mase(
           columns), not ``by=-2``, which divides every series by the pooled
           scale.
 
-        With ``by`` set the metric is not a `~~numpyro_forecast.typing.Metric`:
-        the drivers raise ``ValueError`` when they check its result (see
-        `~~numpyro_forecast.evaluate.eval_mae()` for the other ``by`` rules).
-        ``None`` (default) uses one pooled scale and returns a 0-d array.
+        With ``by`` set the metric is not a `~~numpyro_forecast.typing.Metric`
+        (see there for the ``by`` rules). ``None`` (default) uses one pooled
+        scale and returns a 0-d array.
 
     Returns
     -------
