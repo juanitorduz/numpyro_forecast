@@ -252,13 +252,13 @@ Public type contracts.
 A NumPyro forecasting model: a callable `(covariates, data=None) -> None`.
 
 [typing.ForecastFn](typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn)  
-A closure that fits a model on a training window and forecasts its test horizon.
+A closure that forecasts a model's test horizon and may fit the model first.
 
 [typing.Guide](typing.Guide.md#numpyro_forecast.typing.Guide)  
 A NumPyro guide for a [ForecastModel](../reference/typing.ForecastModel.md): a callable with the model's signature.
 
 [typing.InSampleFn](typing.InSampleFn.md#numpyro_forecast.typing.InSampleFn)  
-A closure that fits a model on a training window and scores its in-sample fit.
+A closure that draws in-sample predictions and may fit the model first.
 
 [typing.Metric](typing.Metric.md#numpyro_forecast.typing.Metric)  
 A metric maps `(pred, truth)` forecast samples and ground truth to a scalar array.

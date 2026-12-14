@@ -644,6 +644,15 @@
       "dev",
       "0.5.0"
     ],
+    "reference/typing.FitFn.html": [
+      "dev"
+    ],
+    "reference/typing.FitForecastFn.html": [
+      "dev"
+    ],
+    "reference/typing.FitInSampleFn.html": [
+      "dev"
+    ],
     "reference/typing.ForecastFn.html": [
       "dev",
       "0.5.0"

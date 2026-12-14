@@ -4,7 +4,7 @@ Backtest a forecasting model on a moving window of `(train, test)` data.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L886-L1168)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L914-L1232)
 
 ``` python
 evaluate.backtest(
@@ -15,6 +15,7 @@ evaluate.backtest(
     *,
     forecast_fn,
     in_sample_fn=None,
+    fit_fn=None,
     metrics=None,
     per_window_metrics=None,
     transform=None,
@@ -32,7 +33,7 @@ evaluate.backtest(
 )
 ```
 
-Fitting and forecasting are delegated entirely to user-supplied closures rather than an OOP forecaster: `forecast_fn` fits `model` on the training window and forecasts the test horizon, and the optional `in_sample_fn` fits and scores the in-sample fit. Both closures own their own inference backend (SVI, MCMC, or anything else), so [backtest](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) itself has no dependency on how a model is fit.
+Fitting and forecasting are delegated entirely to user-supplied closures rather than an OOP forecaster. By default, `forecast_fn` and the optional `in_sample_fn` may each fit `model` themselves, preserving the original API. When `fit_fn` is set, it runs once per window and its return value is passed unchanged to both predictive closures as the keyword-only `fit` argument. The shared-fit mode gives both scores the same fitted state and avoids a second fit when `eval_train=True`. The closures own their inference backend (SVI, MCMC, or anything else), so [backtest](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) itself has no dependency on how a model is fit.
 
 `forecast_fn` has the call signature (see [ForecastFn](../reference/typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn)):
 
@@ -49,6 +50,14 @@ where `full_covariates` spans the *full* window, `covariates[..., t0:t2, :]` (tr
 in_sample_fn(
     rng_key, model, train_data, train_covariates, num_samples, *, batch_size=None,
 ) -> draws  # shape (num_samples, *batch, t1 - t0, obs)
+```
+
+With a shared fit, the closures instead have these signatures (see [FitFn](../reference/typing.FitFn.md#numpyro_forecast.typing.FitFn), [FitForecastFn](../reference/typing.FitForecastFn.md#numpyro_forecast.typing.FitForecastFn), and [FitInSampleFn](../reference/typing.FitInSampleFn.md#numpyro_forecast.typing.FitInSampleFn)):
+
+``` python
+fit_fn(rng_key, model, train_data, train_covariates) -> fit
+forecast_fn(..., num_samples, *, fit, batch_size=None) -> draws
+in_sample_fn(..., num_samples, *, fit, batch_size=None) -> draws
 ```
 
 `batch_size` is forwarded unchanged into both closures so a chunked implementation can bound its own device memory. A closure may return draws committed to host memory (e.g. via `device="host"`, to cap peak accelerator usage): every metric in [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS) accepts a host-committed `pred` or `truth` (or both), in any mix and regardless of `batch_size`, moving a host-committed operand to device memory first where needed. Returning draws already on-device still avoids the extra host-to-device hop for metrics scored every window.
@@ -86,7 +95,7 @@ def forecast_fn(
 ## Parameters
 
 `rng_key: Array`  
-Base PRNG key, used for every window (matching Pyro). Each window splits it once, `forecast_key, train_key = random.split(rng_key)`: `forecast_fn` receives `forecast_key` and `in_sample_fn` receives `train_key`. The split does not depend on `eval_train`, so turning in-sample scoring on does not change the out-of-sample draws.
+Base PRNG key, used for every window (matching Pyro). Each window splits it once, `forecast_key, train_key = random.split(rng_key)`: `forecast_fn` receives `forecast_key` and `in_sample_fn` receives `train_key`. The split does not depend on `eval_train`, so turning in-sample scoring on does not change the out-of-sample draws. In shared-fit mode, `fit_fn` receives `random.fold_in(rng_key, 2)`; deriving this key separately leaves both existing closure keys bit-identical to the original path.
 
 `model_fn: ModelFactory`  
 Factory returning a fresh [ForecastModel](../reference/typing.ForecastModel.md#numpyro_forecast.typing.ForecastModel) per window.
@@ -97,11 +106,14 @@ Dataset with time at axis `-2`.
 `covariates: Array`  
 Covariates with time at axis `-2` (same duration as `data`).
 
-`forecast_fn: ForecastFn`  
-Closure that fits `model` on the training window and forecasts the test horizon (see [ForecastFn](../reference/typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn) and the contract above).
+`forecast_fn: ForecastFn | FitForecastFn`  
+Closure that forecasts the test horizon and may fit `model` on the training window (see [ForecastFn](../reference/typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn) and the contract above). When `fit_fn` is set, it must instead follow [FitForecastFn](../reference/typing.FitForecastFn.md#numpyro_forecast.typing.FitForecastFn) and accept `fit`.
 
-`in_sample_fn: InSampleFn | None = None`  
-Optional closure that fits `model` on the training window and scores its in-sample fit (see [InSampleFn](../reference/typing.InSampleFn.md#numpyro_forecast.typing.InSampleFn) and the contract above). Required when `eval_train=True`. It receives its own child of `rng_key` (see `rng_key`), never a key that `forecast_fn` can derive from its own.
+`in_sample_fn: InSampleFn | FitInSampleFn | None = None`  
+Optional closure that draws the in-sample predictive and may fit `model` (see [InSampleFn](../reference/typing.InSampleFn.md#numpyro_forecast.typing.InSampleFn) and the contract above). Required when `eval_train=True`. When `fit_fn` is set, it must instead follow [FitInSampleFn](../reference/typing.FitInSampleFn.md#numpyro_forecast.typing.FitInSampleFn) and accept the same `fit` object as `forecast_fn`. It receives its own child of `rng_key` (see `rng_key`), never a key that `forecast_fn` can derive from its own.
+
+`fit_fn: FitFn | None = None`  
+Optional closure that fits `model` once per training window and returns any fitted state (see [FitFn](../reference/typing.FitFn.md#numpyro_forecast.typing.FitFn)). Its result is passed by identity to `forecast_fn` and, when `eval_train=True`, `in_sample_fn`.
 
 `metrics: Mapping[str, Metric] | None = None`  
 Mapping of metric name to function; defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS). Each function takes `(pred, truth)` and returns a scalar array (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)); bind any metric-specific parameters with `functools.partial()`, e.g. `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.8)}`. Each window is scored through [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast), so the integer draws of a count model need no cast and every metric receives floating arrays. `transform` receives the draws as `forecast_fn` returned them; `keep_predictions` stores them after `transform`.
@@ -157,3 +169,6 @@ If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), i
 
 `BacktestWindowError`  
 If `window_type` and `train_window` disagree (`"rolling"` without a `train_window`, or `"expanding"` with one), if a window size or `stride` is below 1, or if there is no room for a single window.
+
+`TypeError`  
+Before the first fit, if `forecast_fn`, or `in_sample_fn` when `eval_train=True`, cannot take the arguments that [backtest](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) passes: with `fit_fn` set, both must accept the keyword-only `fit`; without it, neither may require `fit`. A callable without a readable signature is not checked.

@@ -329,7 +329,7 @@ Group: /
 │           sigma    (chain, draw) float32 16kB 0.4142 0.4574 0.4017 ... 0.4904 0.4828
 │           theta    (chain, draw) float32 16kB 0.48 0.4315 0.3439 ... 0.5847 0.5859
 │       Attributes:
-│           created_at:                 2026-11-07T19:34:00.076753+00:00
+│           created_at:                 2026-12-14T12:57:32.671626+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
@@ -344,7 +344,7 @@ Group: /
 │       Data variables:
 │           obs      (chain, draw, time, obs_dim) float32 2MB -1.003 0.3323 ... -1.009
 │       Attributes:
-│           created_at:                 2026-11-07T19:34:00.186302+00:00
+│           created_at:                 2026-12-14T12:57:32.777845+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
@@ -357,7 +357,7 @@ Group: /
 │       Data variables:
 │           obs      (time, obs_dim) float32 400B 0.6115 0.06982 ... -0.1484 -0.1441
 │       Attributes:
-│           created_at:                 2026-11-07T19:34:00.186558+00:00
+│           created_at:                 2026-12-14T12:57:32.778140+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
@@ -370,7 +370,7 @@ Group: /
         Data variables:
             covariates     (time, covariate_dim) float32 400B 0.6115 0.06982 ... -0.1441
         Attributes:
-            created_at:                 2026-11-07T19:34:00.186742+00:00
+            created_at:                 2026-12-14T12:57:32.778327+00:00
             creation_library:           ArviZ
             creation_library_version:   1.3.1
             creation_library_language:  Python
@@ -502,19 +502,19 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-07T19:34:00.076753+00:00
+created_at  
+2026-12-14T12:57:32.671626+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 /posterior_predictive(10)
@@ -592,19 +592,19 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-07T19:34:00.186302+00:00
+created_at  
+2026-12-14T12:57:32.777845+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 /observed_data(8)
@@ -656,19 +656,19 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-07T19:34:00.186558+00:00
+created_at  
+2026-12-14T12:57:32.778140+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \[\]
 
 /constant_data(8)
@@ -720,30 +720,30 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-07T19:34:00.186742+00:00
+created_at  
+2026-12-14T12:57:32.778327+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \[\]
 
 Attributes: (3)
 
-inference_library :  
+inference_library  
 numpyro
 
-creation_library :  
+creation_library  
 numpyro_forecast
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 ## Diagnostics and parameter recovery
@@ -856,7 +856,7 @@ ax.set(
 
 ## Expanding-window cross-validation
 
-A single split tells us how the model does on one held-out window. A more honest picture comes from *expanding-window* time-slice cross-validation: we repeatedly move the train/test boundary forward, refit from scratch, and forecast the next window, so every later part of the series is scored out-of-sample exactly once. [numpyro_forecast.backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) runs this loop for us; the fitting and forecasting inside each fold are delegated to two closures we write, `forecast_fn` and `in_sample_fn`, so [backtest](../../reference/evaluate.backtest.md) itself has no opinion about the inference engine. Both closures call `fit_nuts` on the fold's training window and then hand the draws to the package's [`forecast`](../../reference/predictive.forecast.md) and [`predict_in_sample`](../../reference/predictive.predict_in_sample.md) drivers. Because `eval_train=True` scores the in-sample fit too, each fold fits the sampler twice (once per closure).
+A single split tells us how the model does on one held-out window. A more honest picture comes from *expanding-window* time-slice cross-validation: we repeatedly move the train/test boundary forward, refit from scratch, and forecast the next window, so every later part of the series is scored out-of-sample exactly once. [numpyro_forecast.backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) runs this loop for us; the fitting and forecasting inside each fold are delegated to functions we write, so [backtest](../../reference/evaluate.backtest.md) itself has no opinion about the inference engine. We pass `fit_nuts` as `fit_fn`: [backtest](../../reference/evaluate.backtest.md) calls it once on the training window of each fold and passes the draws as the `fit` argument to two closures, `forecast_fn` and `in_sample_fn`. These closures only call the package's [`forecast`](../../reference/predictive.forecast.md) and [`predict_in_sample`](../../reference/predictive.predict_in_sample.md) drivers. The in-sample and out-of-sample scores of a fold therefore come from one posterior, and `eval_train=True` adds no second fit.
 
 We size the folds at roughly $`10\%`$ of the series: each fold forecasts the next `10` steps (`test_window=10`), stepping forward `10` steps at a time (`stride=10`) so the folds do not overlap, and the first `50` observations (half the series) seed the initial training window (`min_train_window=50`). That yields five folds with split points at $`t = 50, 60, 70, 80, 90`$. With `eval_train=True` each fold also scores its in-sample one-step-ahead posterior predictive with the same metrics (this is what the series-as-covariates design buys us), and `keep_predictions=True` retains the out-of-sample forecast samples so we can plot them. `num_samples` records the ensemble size the closures return: $`4`$ chains of $`1{,}000`$ draws, so `4_000` forecast paths per fold. Alongside the CRPS we track the empirical **coverage** of the central $`50\%`$ and $`94\%`$ intervals: a well-calibrated forecast covers close to its nominal level.
 
@@ -869,14 +869,11 @@ def forecast_fn(
     full_covariates: Array,
     num_samples: int,
     *,
+    fit: dict[str, Array],
     batch_size: int | None = None,
 ) -> Array | np.ndarray:
-    """Fit ``model`` on the training window with NUTS and forecast the test horizon."""
-    key_fit, key_fc = random.split(rng_key)
-    fold_posterior = fit_nuts(key_fit, model, train_data, train_covariates)
-    return forecast(
-        key_fc, model, fold_posterior, train_data, full_covariates, batch_size=batch_size
-    )
+    """Forecast the test horizon from the NUTS draws of the fold."""
+    return forecast(rng_key, model, fit, train_data, full_covariates, batch_size=batch_size)
 
 
 def in_sample_fn(
@@ -886,14 +883,11 @@ def in_sample_fn(
     train_covariates: Array,
     num_samples: int,
     *,
+    fit: dict[str, Array],
     batch_size: int | None = None,
 ) -> Array | np.ndarray:
-    """Fit ``model`` on the training window with NUTS and score its in-sample fit."""
-    key_fit, key_pred = random.split(rng_key)
-    fold_posterior = fit_nuts(key_fit, model, train_data, train_covariates)
-    return predict_in_sample(
-        key_pred, model, fold_posterior, train_covariates, batch_size=batch_size
-    )
+    """Draw the in-sample predictive from the NUTS draws of the fold."""
+    return predict_in_sample(rng_key, model, fit, train_covariates, batch_size=batch_size)
 
 
 metrics = {
@@ -908,6 +902,7 @@ results = backtest(
     lambda: arma_1_1,
     data,  # full dataset, no train/test split
     covariates,  # the series itself, sliced per fold by backtest
+    fit_fn=fit_nuts,  # one NUTS fit per fold, shared by both closures
     forecast_fn=forecast_fn,
     in_sample_fn=in_sample_fn,
     metrics=metrics,
@@ -1041,7 +1036,7 @@ ax.set(xlabel="train/test split point", ylabel="CRPS", title="CRPS per cross-val
 
 ![](arma_files/figure-html/_src-arma-cell-14-output-1.png)
 
-The out-of-sample CRPS lies above the in-sample CRPS on every fold, as the horizon argument predicts, but by less than it predicts. With a mean in-sample CRPS of $`0.240`$, the ratios above give an expected out-of-sample CRPS of about $`0.32`$ (posterior means) to $`0.36`$ (true parameters), while the folds score between $`0.268`$ and $`0.334`$ (mean $`0.289`$). The gap is about $`0.03`$ for the first three folds and grows to $`0.055`$ and $`0.097`$ in the last two. The in-sample CRPS changes little ($`0.234`$ to $`0.249`$), so the growth comes mostly from the out-of-sample scores. Each out-of-sample score averages only $`10`$ correlated observations from one forecast origin, so a single test window moves it a lot, and the larger gap at the last fold is consistent with that noise. Scores below the expectation mean that the realized test values fell closer to the forecast means than a calibrated forecast expects; with $`50`$ correlated test points this can be chance, and the coverage below points the same way.
+The out-of-sample CRPS lies above the in-sample CRPS on every fold, as the horizon argument predicts, but by less than it predicts. With a mean in-sample CRPS of $`0.241`$, the ratios above give an expected out-of-sample CRPS of about $`0.33`$ (posterior means) to $`0.36`$ (true parameters), while the folds score between $`0.271`$ and $`0.334`$ (mean $`0.290`$). The gap is about $`0.03`$ for the first three folds and grows to $`0.057`$ and $`0.097`$ in the last two. The in-sample CRPS changes little ($`0.234`$ to $`0.249`$), so the growth comes mostly from the out-of-sample scores. Each out-of-sample score averages only $`10`$ correlated observations from one forecast origin, so a single test window moves it a lot, and the larger gap at the last fold is consistent with that noise. Scores below the expectation mean that the realized test values fell closer to the forecast means than a calibrated forecast expects; with $`50`$ correlated test points this can be chance, and the coverage below points the same way.
 
 ### Forecast calibration
 
@@ -1082,7 +1077,7 @@ ax.set(
 
 ![](arma_files/figure-html/_src-arma-cell-15-output-1.png)
 
-The $`94\%`$ interval covers every test point in every fold, $`50`$ of $`50`$ in total, and the $`50\%`$ interval covers $`30`$ of $`50`$ points (fold values from $`0.4`$ to $`0.8`$, mean $`0.60`$). A single fold at $`1.0`$ is the most likely result for a calibrated $`94\%`$ interval ($`0.94^{10} \approx 0.54`$), so only the total carries information. If the $`50`$ points were independent, a calibrated interval would cover all of them with probability $`0.94^{50} \approx 0.045`$. The points are not independent: errors within a fold share the same forecast origin and are positively correlated, so the real probability is higher and $`0.045`$ is a lower bound. The full coverage therefore points to intervals that are slightly too wide, or to chance on $`50`$ correlated points, as the low out-of-sample CRPS above also suggests; five folds of $`10`$ points cannot tell the two apart. The $`50\%`$ coverage of $`0.60`$ is about $`1.4`$ binomial standard deviations above $`0.5`$ for independent points (fewer once the within-fold correlation is counted) and is not evidence on its own.
+The $`94\%`$ interval covers every test point in every fold, $`50`$ of $`50`$ in total, and the $`50\%`$ interval covers $`29`$ of $`50`$ points (fold values from $`0.4`$ to $`0.8`$, mean $`0.58`$). A single fold at $`1.0`$ is the most likely result for a calibrated $`94\%`$ interval ($`0.94^{10} \approx 0.54`$), so only the total carries information. If the $`50`$ points were independent, a calibrated interval would cover all of them with probability $`0.94^{50} \approx 0.045`$. The points are not independent: errors within a fold share the same forecast origin and are positively correlated, so the real probability is higher and $`0.045`$ is a lower bound. The full coverage therefore points to intervals that are slightly too wide, or to chance on $`50`$ correlated points, as the low out-of-sample CRPS above also suggests; five folds of $`10`$ points cannot tell the two apart. The $`50\%`$ coverage of $`0.58`$ is about $`1.1`$ binomial standard deviations above $`0.5`$ for independent points (fewer once the within-fold correlation is counted) and is not evidence on its own.
 
 ## References
 

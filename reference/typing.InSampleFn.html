@@ -8,7 +8,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="A closure that fits a model on a training window and scores its in-sample fit.">
+<meta name="description" content="A closure that draws in-sample predictions and may fit the model first.">
 
 <title>typing.InSampleFn | numpyro_forecast</title>
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "typing.InSampleFn - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/typing.InSampleFn.html"}]</script>
@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4662582e0a415e24cad6831e0839e2fd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -135,10 +135,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <meta property="og:title" content="typing.InSampleFn | numpyro_forecast">
-<meta property="og:description" content="A closure that fits a model on a training window and scores its in-sample fit.">
+<meta property="og:description" content="A closure that draws in-sample predictions and may fit the model first.">
 <meta property="og:site_name" content="numpyro_forecast">
 <meta name="twitter:title" content="typing.InSampleFn | numpyro_forecast">
-<meta name="twitter:description" content="A closure that fits a model on a training window and scores its in-sample fit.">
+<meta name="twitter:description" content="A closure that draws in-sample predictions and may fit the model first.">
 <meta name="twitter:card" content="summary">
 </head>
 
@@ -250,11 +250,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 </div>
 <div class="doc-subject">
-<p>A closure that fits a model on a training window and scores its in-sample fit.</p>
+<p>A closure that draws in-sample predictions and may fit the model first.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L219-L241" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L275-L297" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-class">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">typing</span><span class="op">.</span><span class="fu">InSampleFn</span>()</span></code></pre></div>
@@ -274,7 +274,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#numpyro_forecast.typing.InSampleFn.__call__" class="doc-function doc-label doc-label-method">__call__()</a></td>
-<td>Fit on the training window and return in-sample predictive draws.</td>
+<td>Return in-sample predictive draws, fitting the model if needed.</td>
 </tr>
 </tbody>
 </table>
@@ -284,11 +284,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="call__" class="level3">
 <h3 class="anchored" data-anchor-id="call__"><span class="doc-object-name doc-function doc-label doc-label-method">__call__()</span></h3>
 <div class="doc-subject">
-<p>Fit on the training window and return in-sample predictive draws.</p>
+<p>Return in-sample predictive draws, fitting the model if needed.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L230-L241" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L286-L297" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb2"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">__call__</span>(</span>

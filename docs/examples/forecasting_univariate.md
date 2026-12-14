@@ -246,7 +246,7 @@ ax.set(
 
 ![](forecasting_univariate_files/figure-html/_src-forecasting_univariate-cell-9-output-1.png)
 
-The loss falls steeply over the first `1,000` or so steps, declines slowly until about step `16,000`, drops again between steps `16,000` and `20,000`, and stays flat from there to step `50,000`, so the step budget is enough for this guide. The title gives the wall time of the fit: `5.9` s for the `50,000` steps on CPU, compilation included.
+The loss falls steeply over the first `1,000` or so steps, declines slowly until about step `16,000`, drops again between steps `16,000` and `20,000`, and stays flat from there to step `50,000`, so the step budget is enough for this guide. The title gives the wall time of the fit: `6.4` s for the `50,000` steps on CPU, compilation included.
 
 ### Time-axis reparameterization
 
@@ -288,7 +288,7 @@ fig.suptitle(f"ELBO loss of the two {num_steps:,}-step fits", fontsize=16, fontw
 
 ![](forecasting_univariate_files/figure-html/_src-forecasting_univariate-cell-10-output-1.png)
 
-The reparameterized fit ends lower: the mean of the last `200` losses is about `-460` against `-422` for the plain guide. The two fits take a similar wall time, `5.9` s for the plain guide and `4.9` s with the DCT, each including the compilation of its own model. [time_reparam](../../reference/reparam.time_reparam.md) is a change of coordinates with unit Jacobian, so this is the same model and the same posterior; only the geometry the mean-field guide sees changes, from correlated increments to nearly independent cosine coefficients, with the guide now sampling the auxiliary site `drift_decentered_dct` while `drift` is a deterministic site. The DCT run drops much faster in the first few thousand steps, then spends the middle of the run above the baseline before overtaking it near the end, so the gain here is a lower loss at the end of the step budget rather than a uniformly faster path.
+The reparameterized fit ends lower: the mean of the last `200` losses is about `-460` against `-422` for the plain guide. The two fits take a similar wall time, `6.4` s for the plain guide and `5.1` s with the DCT, each including the compilation of its own model. [time_reparam](../../reference/reparam.time_reparam.md) is a change of coordinates with unit Jacobian, so this is the same model and the same posterior; only the geometry the mean-field guide sees changes, from correlated increments to nearly independent cosine coefficients, with the guide now sampling the auxiliary site `drift_decentered_dct` while `drift` is a deterministic site. The DCT run drops much faster in the first few thousand steps, then spends the middle of the run above the baseline before overtaking it near the end, so the gain here is a lower loss at the end of the step budget rather than a uniformly faster path.
 
 ## Posterior predictive check
 
@@ -398,7 +398,7 @@ ax.set(
 
 ## Rolling-origin backtesting
 
-A single train/test split tells us how the model did on one held-out year. A more honest picture of generalization comes from *rolling-origin* backtesting: we repeatedly move the train/test boundary forward, refit, and forecast the next window, so every later part of the series is scored out-of-sample exactly once. [numpyro_forecast.backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) runs this loop on the full series for us, refitting `univariate_model` per fold through a small `forecast_fn`/`in_sample_fn` closure pair: each one fits with SVI and then draws with [draw_posterior](../../reference/predictive.draw_posterior.md), exactly as we did for the single train/test split above.
+A single train/test split tells us how the model did on one held-out year. A more honest picture of generalization comes from *rolling-origin* backtesting: we repeatedly move the train/test boundary forward, refit, and forecast the next window, so every later part of the series is scored out-of-sample exactly once. [numpyro_forecast.backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) runs this loop on the full series for us. It refits `univariate_model` once per fold through `fit_fold`, which we pass as `fit_fn`: it fits with SVI, exactly as we did for the single train/test split above, and returns the guide with its fitted parameters. [backtest](../../reference/evaluate.backtest.md) passes this fit to a small `forecast_fn`/`in_sample_fn` closure pair, and each closure draws from it with [draw_posterior](../../reference/predictive.draw_posterior.md) and predicts. The in-sample and out-of-sample scores of a fold therefore come from the same fitted posterior.
 
 [backtest](../../reference/evaluate.backtest.md) offers two windowing strategies through its `window_type` argument. An **expanding** window (the default) trains each fold on all history up to its split point, so the training set grows fold by fold. A **rolling** window instead holds the training length fixed at `train_window` and slides it forward, so every fold sees the same number of most-recent observations while older data drops off the back. We walk through the expanding window first, then contrast the two directly at the end of this section.
 
@@ -407,6 +407,16 @@ We use an expanding window: each fold trains on everything up to its split point
 One practical point: because every fold is refit from scratch, each one needs enough optimization to converge. We give SVI `num_steps=50_000` per fold (the same budget as the main fit) so that the larger expanding windows are fit just as well as the small early ones, which keeps the inferred drift volatility stable and the per-fold scores comparable. With too small a budget the later windows would be under-fit, inflating `drift_scale` so that both the forecast bands and the in-sample CRPS grow spuriously with window length.
 
 ``` python
+def fit_fold(
+    rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+) -> tuple[AutoNormal, dict[str, Array]]:
+    """Fit ``model`` on the training window with SVI and return the guide and its parameters."""
+    fold_guide = AutoNormal(model)
+    fold_svi = SVI(model, fold_guide, Adam(step_size=0.005), Trace_ELBO())
+    result = fold_svi.run(rng_key, 50_000, train_covariates, train_data, progress_bar=False)
+    return fold_guide, result.params
+
+
 def forecast_fn(
     rng_key: Array,
     model: ForecastModel,
@@ -415,15 +425,14 @@ def forecast_fn(
     full_covariates: Array,
     num_samples: int,
     *,
+    fit: tuple[AutoNormal, dict[str, Array]],
     batch_size: int | None = None,
 ) -> Array | np.ndarray:
-    """Fit ``model`` on the training window with SVI and forecast the test horizon."""
-    key_fit, key_post, key_fc = random.split(rng_key, 3)
-    fold_guide = AutoNormal(model)
-    fold_svi = SVI(model, fold_guide, Adam(step_size=0.005), Trace_ELBO())
-    result = fold_svi.run(key_fit, 50_000, train_covariates, train_data, progress_bar=False)
+    """Draw from the fitted guide of the fold and forecast the test horizon."""
+    key_post, key_fc = random.split(rng_key)
+    fold_guide, params = fit
     fold_posterior = draw_posterior(
-        key_post, fold_guide, result.params, num_samples, batch_size=batch_size
+        key_post, fold_guide, params, num_samples, batch_size=batch_size
     )
     return forecast(
         key_fc, model, fold_posterior, train_data, full_covariates, batch_size=batch_size
@@ -437,15 +446,14 @@ def in_sample_fn(
     train_covariates: Array,
     num_samples: int,
     *,
+    fit: tuple[AutoNormal, dict[str, Array]],
     batch_size: int | None = None,
 ) -> Array | np.ndarray:
-    """Fit ``model`` on the training window with SVI and score its in-sample fit."""
-    key_fit, key_post, key_pred = random.split(rng_key, 3)
-    fold_guide = AutoNormal(model)
-    fold_svi = SVI(model, fold_guide, Adam(step_size=0.005), Trace_ELBO())
-    result = fold_svi.run(key_fit, 50_000, train_covariates, train_data, progress_bar=False)
+    """Draw from the fitted guide of the fold and predict the training window."""
+    key_post, key_pred = random.split(rng_key)
+    fold_guide, params = fit
     fold_posterior = draw_posterior(
-        key_post, fold_guide, result.params, num_samples, batch_size=batch_size
+        key_post, fold_guide, params, num_samples, batch_size=batch_size
     )
     return predict_in_sample(
         key_pred, model, fold_posterior, train_covariates, batch_size=batch_size
@@ -467,6 +475,7 @@ results = backtest(
     lambda: univariate_model,
     data,  # full dataset, no train/test split
     covariates,  # full covariates
+    fit_fn=fit_fold,  # one SVI fit per fold, shared by both closures
     forecast_fn=forecast_fn,
     in_sample_fn=in_sample_fn,
     metrics=metrics,
@@ -484,18 +493,9 @@ oos_crps = [r.metrics["crps"] for r in results]
 oos_cov_50 = [r.metrics["coverage_50"] for r in results]
 oos_cov_94 = [r.metrics["coverage_94"] for r in results]
 
-print(f"folds: {len(results)}")
-print(f"mean in-sample CRPS:     {np.mean(insample_crps):.4f}")
-print(f"mean out-of-sample CRPS: {np.mean(oos_crps):.4f}")
-print(f"mean out-of-sample 50% coverage: {np.mean(oos_cov_50):.2f}  (nominal 0.50)")
-print(f"mean out-of-sample 94% coverage: {np.mean(oos_cov_94):.2f}  (nominal 0.94)")
+# one fold per year from week 104 to week 416
+assert split_weeks == list(range(104, 417, 52))
 ```
-
-    folds: 7
-    mean in-sample CRPS:     0.0291
-    mean out-of-sample CRPS: 0.0392
-    mean out-of-sample 50% coverage: 0.55  (nominal 0.50)
-    mean out-of-sample 94% coverage: 0.95  (nominal 0.94)
 
 ### Rolling forecasts
 
@@ -595,14 +595,14 @@ ax.set(xlabel="train/test split week", ylabel="CRPS", title="CRPS per backtest f
 
 ![](forecasting_univariate_files/figure-html/_src-forecasting_univariate-cell-16-output-1.png)
 
-The out-of-sample CRPS is U-shaped:
+The out-of-sample CRPS falls and then levels off at a higher value:
 
-- It falls steeply from `0.0725` at the first split (week `104`, two years of training data) to its minimum of `0.0282` at week `260`.
-- It then rises on every later fold, to `0.0351` at week `416`.
+- It falls steeply from `0.0693` at the first split (week `104`, two years of training data) to its minimum of `0.0283` at week `260`.
+- It then rises to `0.0369` at week `312` and stays between `0.0359` and `0.0369` through week `416`.
 
-The in-sample CRPS moves much less. It rises from `0.0247` at week `104` to a peak of `0.0345` at week `156`, falls through week `260` and then stays between `0.0277` and `0.0289`. It does not keep growing with the window, so the `num_steps=50_000` budget does not leave the larger windows under-fit.
+The in-sample CRPS moves much less. It rises from `0.0249` at week `104` to a peak of `0.0350` at week `156`, falls through week `260` and then stays between `0.0279` and `0.0286`. It does not keep growing with the window, so the `num_steps=50_000` budget does not leave the larger windows under-fit.
 
-The gap between the two curves is widest at the first fold and smallest in the middle folds, where the out-of-sample score even dips below the in-sample one (`0.0305` against `0.0315` at week `208`, `0.0282` against `0.0289` at week `260`). After week `260` the gap opens again, to `0.0351` against `0.0282` at week `416`.
+Both scores of a fold come from the same fitted posterior, so the gap between the two curves compares one model on the data it was fit to and on the next year. The gap is widest at the first fold and smallest in the middle folds, where the out-of-sample score even dips below the in-sample one (`0.0299` against `0.0320` at week `208`, `0.0283` against `0.0299` at week `260`). After week `260` the gap opens again, to `0.0367` against `0.0280` at week `416`.
 
 The comparison with a rolling window below shows that the rise after week `260` does not come from the growing window either; this notebook does not look further into why the later years are harder to forecast.
 
@@ -614,8 +614,20 @@ A small caveat: [eval_coverage](../../reference/evaluate.eval_coverage.md) measu
 
 ``` python
 fig, ax = plt.subplots()
-ax.plot(split_weeks, oos_cov_50, "o-", color="C0", label=r"empirical $50\%$ coverage")
-ax.plot(split_weeks, oos_cov_94, "o-", color="C1", label=r"empirical $94\%$ coverage")
+ax.plot(
+    split_weeks,
+    oos_cov_50,
+    "o-",
+    color="C0",
+    label=rf"empirical $50\%$ coverage (mean {np.mean(oos_cov_50):.2f})",
+)
+ax.plot(
+    split_weeks,
+    oos_cov_94,
+    "o-",
+    color="C1",
+    label=rf"empirical $94\%$ coverage (mean {np.mean(oos_cov_94):.2f})",
+)
 ax.axhline(0.5, color="C0", ls="--", lw=1, label=r"nominal $50\%$")
 ax.axhline(0.94, color="C1", ls="--", lw=1, label=r"nominal $94\%$")
 ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
@@ -628,6 +640,8 @@ ax.set(
 
 ![](forecasting_univariate_files/figure-html/_src-forecasting_univariate-cell-17-output-1.png)
 
+The $`94\%`$ interval stays close to its nominal level, with a mean of $`0.94`$ over the folds, and falls below it only in the last two folds. The $`50\%`$ interval scatters more from fold to fold, around a mean of $`0.56`$, slightly above the nominal $`0.5`$. Each fold scores $`52`$ correlated weeks from one forecast origin, so a spread of this size between folds is expected, and the two means show forecasts that are close to calibrated.
+
 ### Expanding vs rolling windows
 
 The run above expanded the training window fold by fold. Switching to a **rolling** window takes a single argument, `window_type="rolling"`, plus a fixed `train_window`. We rerun the same backtest with a `104`-week (two-year) rolling window, matching the expanding run's seed so the two share identical split points, horizon, stride, sample count, and SVI budget. The only thing that changes is whether each fold keeps the older history or drops it.
@@ -639,6 +653,7 @@ rolling_results = backtest(
     lambda: univariate_model,
     data,
     covariates,
+    fit_fn=fit_fold,
     forecast_fn=forecast_fn,
     metrics=metrics,
     window_type="rolling",  # fixed-size training window instead of expanding
@@ -650,23 +665,9 @@ rolling_results = backtest(
 
 rolling_oos_crps = [r.metrics["crps"] for r in rolling_results]
 
-print(f"expanding folds: {len(results)}  |  rolling folds: {len(rolling_results)}")
-print(f"expanding mean out-of-sample CRPS: {np.mean(oos_crps):.4f}")
-print(f"rolling   mean out-of-sample CRPS: {np.mean(rolling_oos_crps):.4f}")
-for wk, exp_c, roll_c in zip(split_weeks, oos_crps, rolling_oos_crps, strict=True):
-    print(f"  split week {wk:>3}: expanding {exp_c:.4f}  rolling {roll_c:.4f}")
+# the rolling folds split at the same weeks as the expanding folds
+assert [r.t1 for r in rolling_results] == split_weeks
 ```
-
-    expanding folds: 7  |  rolling folds: 7
-    expanding mean out-of-sample CRPS: 0.0392
-    rolling   mean out-of-sample CRPS: 0.0432
-      split week 104: expanding 0.0725  rolling 0.0735
-      split week 156: expanding 0.0414  rolling 0.0447
-      split week 208: expanding 0.0305  rolling 0.0333
-      split week 260: expanding 0.0282  rolling 0.0294
-      split week 312: expanding 0.0329  rolling 0.0350
-      split week 364: expanding 0.0340  rolling 0.0405
-      split week 416: expanding 0.0351  rolling 0.0460
 
 Both strategies train each fold on the same fixed `104`-week window at the first split, then diverge: the expanding window keeps every additional year while the rolling window always discards all but the most recent two. The figure labels each fold with its out-of-sample CRPS and gives the mean over the folds in the legend.
 
@@ -702,9 +703,9 @@ ax.set(
 
 ![](forecasting_univariate_files/figure-html/_src-forecasting_univariate-cell-19-output-1.png)
 
-The rolling window traces the same U shape as the expanding run above. Its out-of-sample CRPS falls to its minimum at week `260` (`0.0294`, against `0.0282` for the expanding window) and rises on every fold after it, faster than the expanding window: `0.0460` at week `416` against `0.0351`. The rolling window always trains on the most recent `104` weeks, so its rise after week `260` cannot come from a growing training window.
+The rolling window follows the same pattern as the expanding run above. Its out-of-sample CRPS falls to its minimum at week `260` (`0.0312`, against `0.0283` for the expanding window) and rises on every fold after it, faster than the expanding window: `0.0446` at week `416` against `0.0367`. The rolling window always trains on the most recent `104` weeks, so its rise after week `260` cannot come from a growing training window.
 
-Here the expanding window is the clear winner: it scores a lower out-of-sample CRPS on every fold (mean `0.0392` versus `0.0432`). At the first split both train on the same two years, so their gap there (`0.0725` against `0.0735`) is only the noise between two fits of the same data with different random keys. The gap at week `260` (`0.0282` against `0.0294`) is no larger. The extra history pays off at weeks `156` and `208` and from week `312` on, where the gap grows on every fold to `0.0351` against `0.0460` at week `416`: the later the fold, the more history the rolling window has dropped. The rolling window earns its keep on a different kind of series, one with structural breaks or slow regime drift, where distant history is misleading rather than helpful and a fixed recency focus keeps the forecast adapting, at a bounded, constant fitting cost per fold. `window_type` lets you encode whichever assumption matches your data without touching anything else in the backtest.
+Here the expanding window wins on six of the seven folds (mean `0.0395` versus `0.0439`). At the first split both train on the same two years, so their gap there (`0.0693` against `0.0701`) is only the noise between two fits of the same data with different random keys. The rolling window is ahead only at week `312` (`0.0357` against `0.0369`), by a gap close to that noise. The extra history pays off at weeks `156` to `260` and from week `364` on, where the gap grows to `0.0367` against `0.0446` at week `416`: the later the fold, the more history the rolling window has dropped. The rolling window earns its keep on a different kind of series, one with structural breaks or slow regime drift, where distant history is misleading rather than helpful and a fixed recency focus keeps the forecast adapting, at a bounded, constant fitting cost per fold. `window_type` lets you encode whichever assumption matches your data without touching anything else in the backtest.
 
 ### Vectorized rolling backtest
 
@@ -748,9 +749,9 @@ print(f"vectorized mean 94% coverage: {vectorized_cov_94:.2f}  (nominal 0.94)")
 ```
 
     folds: 7 in one vmapped SVI fit
-    wall-clock: vectorized 7.6s (incl. compile)  |  loop 16.8s
+    wall-clock: vectorized 7.6s (incl. compile)  |  loop 17.0s
     vectorized mean out-of-sample CRPS: 0.0466
-    loop       mean out-of-sample CRPS: 0.0432
+    loop       mean out-of-sample CRPS: 0.0439
     vectorized mean 50% coverage: 0.47  (nominal 0.50)
     vectorized mean 94% coverage: 0.94  (nominal 0.94)
 

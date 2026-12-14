@@ -8,7 +8,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="A closure that fits a model on a training window and forecasts its test horizon.">
+<meta name="description" content="A closure that forecasts a model’s test horizon and may fit the model first.">
 
 <title>typing.ForecastFn | numpyro_forecast (dev)</title>
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "typing.ForecastFn - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/typing.ForecastFn.html"}]</script>
@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4662582e0a415e24cad6831e0839e2fd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -135,10 +135,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <meta property="og:title" content="typing.ForecastFn | numpyro_forecast">
-<meta property="og:description" content="A closure that fits a model on a training window and forecasts its test horizon.">
+<meta property="og:description" content="A closure that forecasts a model’s test horizon and may fit the model first.">
 <meta property="og:site_name" content="numpyro_forecast (dev)">
 <meta name="twitter:title" content="typing.ForecastFn | numpyro_forecast">
-<meta name="twitter:description" content="A closure that fits a model on a training window and forecasts its test horizon.">
+<meta name="twitter:description" content="A closure that forecasts a model’s test horizon and may fit the model first.">
 <meta name="twitter:card" content="summary">
 </head>
 
@@ -250,17 +250,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 </div>
 <div class="doc-subject">
-<p>A closure that fits a model on a training window and forecasts its test horizon.</p>
+<p>A closure that forecasts a model’s test horizon and may fit the model first.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L182-L216" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L182-L218" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-class">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">typing</span><span class="op">.</span><span class="fu">ForecastFn</span>()</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>Called by <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> positionally, with <code>full_covariates</code> spanning the <em>full</em> window (train followed by test, i.e. <code>covariates[..., t0:t2, :]</code>) and <code>batch_size</code> forwarded unchanged from <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> so a chunked closure can bound its own device memory. Returns forecast samples with the sample axis first, shape <code>(num_samples, *batch, t2 - t1, obs)</code>. The draws may stay in host memory (e.g.&nbsp;via <code>device="host"</code>): a jax Array committed to the CPU backend device or, without a CPU backend, a NumPy array. Every metric in <a href="../reference/evaluate.DEFAULT_METRICS.html#numpyro_forecast.evaluate.DEFAULT_METRICS" class="gdls-link gdls-code">DEFAULT_METRICS</a> accepts such a <code>pred</code> or <code>truth</code> (or both), in any mix and regardless of <code>batch_size</code>, moving a host-resident operand to device memory first where needed; draws already on-device avoid that hop for the metrics scored every window. The parameters are positional-only so a closure keeps its own parameter names. At runtime the beartype hook only checks that the value is callable (Python protocols never inspect signatures); <code>ty</code> checks the signature structurally at the <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> call site.</p>
+<p>Called by <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> positionally, with <code>full_covariates</code> spanning the <em>full</em> window (train followed by test, i.e. <code>covariates[..., t0:t2, :]</code>) and <code>batch_size</code> forwarded unchanged from <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> so a chunked closure can bound its own device memory. Returns forecast samples with the sample axis first, shape <code>(num_samples, *batch, t2 - t1, obs)</code>. The draws may stay in host memory (e.g.&nbsp;via <code>device="host"</code>): a jax Array committed to the CPU backend device or, without a CPU backend, a NumPy array. Every metric in <a href="../reference/evaluate.DEFAULT_METRICS.html#numpyro_forecast.evaluate.DEFAULT_METRICS" class="gdls-link gdls-code">DEFAULT_METRICS</a> accepts such a <code>pred</code> or <code>truth</code> (or both), in any mix and regardless of <code>batch_size</code>, moving a host-resident operand to device memory first where needed; draws already on-device avoid that hop for the metrics scored every window. The parameters are positional-only so a closure keeps its own parameter names. At runtime the beartype hook only checks that the value is callable (Python protocols never inspect signatures). At the <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> call site <code>ty</code> checks that the closure matches this Protocol or <a href="../reference/typing.FitForecastFn.html#numpyro_forecast.typing.FitForecastFn" class="gdls-link gdls-code">FitForecastFn</a>, but not that it matches the <code>fit_fn</code> mode: <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> checks that before the first fit.</p>
 </div>
 <section id="methods" class="level2 doc-methods">
 <h2 class="doc-methods anchored" data-anchor-id="methods">Methods</h2>
@@ -274,7 +274,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#numpyro_forecast.typing.ForecastFn.__call__" class="doc-function doc-label doc-label-method">__call__()</a></td>
-<td>Fit on the training window and return forecast draws for the test window.</td>
+<td>Return forecast draws for the test window, fitting the model if needed.</td>
 </tr>
 </tbody>
 </table>
@@ -284,11 +284,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="call__" class="level3">
 <h3 class="anchored" data-anchor-id="call__"><span class="doc-object-name doc-function doc-label doc-label-method">__call__()</span></h3>
 <div class="doc-subject">
-<p>Fit on the training window and return forecast draws for the test window.</p>
+<p>Return forecast draws for the test window, fitting the model if needed.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L204-L216" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L206-L218" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb2"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">__call__</span>(</span>

@@ -4,7 +4,7 @@ Per-window result of a [backtest()](../reference/evaluate.backtest.md) run.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L453-L500)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L457-L507)
 
 ``` python
 evaluate.BacktestResult(
@@ -28,7 +28,7 @@ Train-begin, train/test split, and test-end time indices.
 Number of forecast samples drawn.
 
 `walltime: float`  
-Wall-clock seconds for the window's timed `forecast_fn` call.
+Wall-clock seconds for the window's timed `forecast_fn` call. When [backtest](../reference/evaluate.backtest.md) receives `fit_fn`, this includes both `fit_fn` and `forecast_fn`. It never includes `in_sample_fn`, transforms, or metric scoring.
 
 `metrics: dict[str, float]`  
 Mapping of metric name to value for the window.
@@ -51,7 +51,7 @@ Return a flat dictionary view (Pyro-style access).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L484-L500)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L491-L507)
 
 ``` python
 to_dict()
