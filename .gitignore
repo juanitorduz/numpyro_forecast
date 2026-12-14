@@ -231,9 +231,7 @@ uv.lock
 /.great-docs/
 /.great-docs-cache/
 # Example pages are generated at build time by scripts/build_docs.py
-/docs/examples/*.qmd
-/docs/examples/_src/
-/docs/examples/thumbnails/
+/docs/example_pages/
 # LaTeX build artifacts (e.g. a local paper/ draft)
 *.aux
 *.bbl
