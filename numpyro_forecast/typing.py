@@ -91,6 +91,33 @@ name, shape and dtype of the metric.
 window inside its ``vmap``, and traces the scoring on the window shapes
 before the fit, so the error comes before any window is fitted.
 
+A `Metric` returns one 0-d value in every driver. The six metric functions
+(`~~numpyro_forecast.evaluate.eval_mae()`,
+`~~numpyro_forecast.evaluate.eval_rmse()`,
+`~~numpyro_forecast.evaluate.eval_crps()`,
+`~~numpyro_forecast.evaluate.eval_coverage()`,
+`~~numpyro_forecast.metrics.eval_pinball()` and
+`~~numpyro_forecast.metrics.eval_interval_score()`) take a keyword-only
+``by``: one axis of ``truth`` or a sequence of axes to keep, a negative axis
+counted from the end. `~~numpyro_forecast.metrics.make_mase()` binds ``by``
+to its metric when it builds it. With ``by`` set they average the per-cell
+values over the other axes and return one value per slice, with the ``by``
+axes in the order given (for example one score per forecast step for
+``by=-2``). Every slice holds the same number of cells, so the plain mean of
+the ``by`` scores is the score with ``by=None``; for
+`~~numpyro_forecast.evaluate.eval_rmse()` it is the root of the mean of the
+squared scores, and for the metric of `~~numpyro_forecast.metrics.make_mase()`
+it holds for ``by=-2`` only. ``by`` must be static under ``jax.jit``: bind it
+with ``functools.partial`` or pass ``static_argnames="by"``. With ``by`` set
+they are not a `Metric`, and the drivers reject them by name:
+`~~numpyro_forecast.evaluate.evaluate_forecast()` when it checks the result,
+`~~numpyro_forecast.evaluate.backtest()` before the first fit for a
+``functools.partial`` that binds ``by`` (after the fit for a ``by`` inside a
+``lambda``, in a `~~numpyro_forecast.metrics.make_mase()` metric or from
+``per_window_metrics``), and
+`~~numpyro_forecast.evaluate.backtest_vectorized()` before the fit. Call
+them with ``by`` on the forecasts directly.
+
 The built-in metrics and `~~numpyro_forecast.evaluate.evaluate_forecast()`
 check that ``truth.shape`` is ``pred.shape[1:]`` and raise ``ValueError``
 otherwise. With the runtime type hook on (the default), the jaxtyping

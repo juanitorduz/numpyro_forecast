@@ -1,5 +1,6 @@
 """Tests for the empirical CRPS implementation."""
 
+import re
 from collections.abc import Callable
 from functools import partial
 from typing import Any
@@ -866,3 +867,248 @@ def test_float_view_follows_the_x64_flag() -> None:
         assert eval_mae(pred, counts).dtype == jnp.float64
     with jax.enable_x64(False):
         assert float_view(jnp.arange(3)).dtype == jnp.float32
+
+
+def _by_inputs() -> tuple[Array, Array]:
+    """Draws of shape ``(200, 3, 4, 2)`` and truth of shape ``(3, 4, 2)``."""
+    pred = random.normal(random.PRNGKey(0), (200, 3, 4, 2))
+    truth = random.normal(random.PRNGKey(1), (3, 4, 2))
+    return pred, truth
+
+
+def _np_mae_cells(pred: np.ndarray, truth: np.ndarray) -> np.ndarray:
+    return np.abs(np.median(pred, 0) - truth)
+
+
+def _np_squared_error_cells(pred: np.ndarray, truth: np.ndarray) -> np.ndarray:
+    return (pred.mean(0) - truth) ** 2
+
+
+def _np_crps_cells(pred: np.ndarray, truth: np.ndarray) -> np.ndarray:
+    return np.abs(pred - truth).mean(0) - 0.5 * np.abs(pred[:, None] - pred[None]).mean((0, 1))
+
+
+def _np_coverage_cells(pred: np.ndarray, truth: np.ndarray) -> np.ndarray:
+    lo, hi = np.quantile(pred, [0.05, 0.95], axis=0)
+    return ((truth >= lo) & (truth <= hi)).astype(np.float64)
+
+
+def _np_pinball_cells(pred: np.ndarray, truth: np.ndarray, q: float = 0.3) -> np.ndarray:
+    d = truth - np.quantile(pred, q, axis=0)
+    return np.maximum(q * d, (q - 1) * d)
+
+
+def _np_interval_score_cells(
+    pred: np.ndarray, truth: np.ndarray, alpha: float = 0.8
+) -> np.ndarray:
+    lo, hi = np.quantile(pred, [(1 - alpha) / 2, 1 - (1 - alpha) / 2], axis=0)
+    penalty = 2 / (1 - alpha)
+    return hi - lo + penalty * (lo - truth) * (truth < lo) + penalty * (truth - hi) * (truth > hi)
+
+
+def _identity(values: np.ndarray) -> np.ndarray:
+    return values
+
+
+_BY_REFERENCES: dict[
+    str,
+    tuple[
+        Callable[..., Array],
+        Callable[[np.ndarray, np.ndarray], np.ndarray],
+        Callable[[np.ndarray], np.ndarray],
+    ],
+] = {
+    "mae": (eval_mae, _np_mae_cells, _identity),
+    "rmse": (eval_rmse, _np_squared_error_cells, np.sqrt),
+    "crps": (eval_crps, _np_crps_cells, _identity),
+    "coverage": (eval_coverage, _np_coverage_cells, _identity),
+    "pinball": (partial(eval_pinball, quantile=0.3), _np_pinball_cells, _identity),
+    "interval_score": (
+        partial(eval_interval_score, alpha=0.8),
+        _np_interval_score_cells,
+        _identity,
+    ),
+}
+
+_BY_METRICS = [pytest.param(metric, id=name) for name, (metric, _, _) in _BY_REFERENCES.items()]
+
+
+@pytest.mark.parametrize("metric", _BY_METRICS)
+def test_metric_by_returns_the_by_axes_in_the_order_given(metric: Callable[..., Array]) -> None:
+    pred, truth = _by_inputs()
+    assert metric(pred, truth, by=-2).shape == (4,)
+    assert metric(pred, truth, by=(-1, -3)).shape == (2, 3)
+    assert metric(pred, truth, by=(0, 2)).shape == (3, 2)
+    assert metric(pred, truth, by=(0, 1, 2)).shape == (3, 4, 2)
+    assert metric(pred, truth, by=None).shape == ()
+    np.testing.assert_array_equal(
+        metric(pred, truth, by=(-1, -3)), metric(pred, truth, by=(-3, -1)).T
+    )
+
+
+@pytest.mark.parametrize("by", [-1, -2, -3, 0, (-1, -3), (0, 1, 2)])
+@pytest.mark.parametrize("name", list(_BY_REFERENCES))
+def test_metric_by_matches_a_float64_numpy_reference(name: str, by: int | tuple[int, ...]) -> None:
+    """The per-cell values averaged over the axes not in ``by``, in the ``by`` order."""
+    metric, cells, finish = _BY_REFERENCES[name]
+    pred, truth = _by_inputs()
+    values = cells(np.asarray(pred, np.float64), np.asarray(truth, np.float64))
+    axes = (by,) if isinstance(by, int) else by
+    moved = np.moveaxis(values, axes, list(range(len(axes))))
+    expected = finish(moved.reshape(*moved.shape[: len(axes)], -1).mean(-1))
+    np.testing.assert_allclose(metric(pred, truth, by=by), expected, atol=1e-5)
+
+
+@pytest.mark.parametrize("metric", _BY_METRICS)
+def test_metric_by_step_equals_the_metric_on_each_step_alone(
+    metric: Callable[..., Array],
+) -> None:
+    pred, truth = _by_inputs()
+    expected = [metric(pred[..., i, :], truth[..., i, :]) for i in range(4)]
+    np.testing.assert_allclose(metric(pred, truth, by=-2), expected, rtol=1e-6)
+
+
+@pytest.mark.parametrize("metric", [p for p in _BY_METRICS if p.id != "rmse"])
+def test_mean_of_the_step_scores_is_the_window_score(metric: Callable[..., Array]) -> None:
+    pred, truth = _by_inputs()
+    np.testing.assert_allclose(metric(pred, truth, by=-2).mean(), metric(pred, truth), rtol=1e-6)
+
+
+def test_rmse_window_score_is_the_root_mean_square_of_the_step_scores() -> None:
+    pred, truth = _by_inputs()
+    steps = eval_rmse(pred, truth, by=-2)
+    window = eval_rmse(pred, truth)
+    np.testing.assert_allclose(jnp.sqrt(jnp.mean(steps**2)), window, rtol=1e-6)
+    assert not np.isclose(steps.mean(), window, rtol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "by",
+    [(), [], 3, -4, (1, 1), (-1, 2)],
+    ids=["empty_tuple", "empty_list", "too_large", "too_small", "repeat", "repeat_negative"],
+)
+@pytest.mark.parametrize("metric", _BY_METRICS)
+def test_metric_rejects_an_invalid_by(metric: Callable[..., Array], by: object) -> None:
+    pred, truth = _by_inputs()
+    with pytest.raises(ValueError, match=re.escape(f"by={by!r}")):
+        metric(pred, truth, by=by)
+
+
+@pytest.mark.parametrize("metric", _BY_METRICS)
+def test_metric_by_accepts_numpy_integers(metric: Callable[..., Array]) -> None:
+    pred, truth = _by_inputs()
+    np.testing.assert_array_equal(metric(pred, truth, by=np.int64(-2)), metric(pred, truth, by=-2))
+    np.testing.assert_array_equal(
+        metric(pred, truth, by=(np.int32(0), -1)), metric(pred, truth, by=(0, -1))
+    )
+
+
+@pytest.mark.parametrize("nan_in", ["truth", "draw"])
+@pytest.mark.parametrize("metric", _BY_METRICS)
+def test_metric_by_keeps_a_nan_in_its_slices(metric: Callable[..., Array], nan_in: str) -> None:
+    pred, truth = _by_inputs()
+    if nan_in == "truth":
+        truth = truth.at[1, 2, 0].set(jnp.nan)
+    else:
+        pred = pred.at[5, 1, 2, 0].set(jnp.nan)
+    for by, index in ((-2, 2), (-3, 1), (-1, 0)):
+        is_nan = np.isnan(np.asarray(metric(pred, truth, by=by)))
+        assert np.flatnonzero(is_nan).tolist() == [index]
+
+
+@pytest.mark.parametrize("metric", _BY_METRICS)
+def test_metric_by_is_static_under_jit(metric: Callable[..., Array]) -> None:
+    pred, truth = _by_inputs()
+    expected = metric(pred, truth, by=-2)
+    np.testing.assert_allclose(jax.jit(partial(metric, by=-2))(pred, truth), expected, rtol=1e-6)
+    np.testing.assert_allclose(
+        jax.jit(metric, static_argnames="by")(pred, truth, by=-2), expected, rtol=1e-6
+    )
+    with pytest.raises(TypeCheckError):
+        jax.jit(lambda p, t, b: metric(p, t, by=b))(pred, truth, -2)
+
+
+def test_eval_crps_by_scores_the_window_axis_like_vmap() -> None:
+    pred_w = random.normal(random.PRNGKey(0), (3, 200, 3, 4, 2))
+    truth_w = random.normal(random.PRNGKey(1), (3, 3, 4, 2))
+    expected = jnp.stack([eval_crps(pred_w[w], truth_w[w], by=-2) for w in range(3)])
+    np.testing.assert_allclose(
+        jax.vmap(partial(eval_crps, by=-2))(pred_w, truth_w), expected, rtol=1e-6
+    )
+    windows_first = jnp.moveaxis(pred_w, 1, 0)
+    np.testing.assert_allclose(eval_crps(windows_first, truth_w, by=(0, -2)), expected, rtol=1e-6)
+    np.testing.assert_allclose(
+        eval_crps(windows_first, truth_w, by=(0, -2), batch_size=5), expected, rtol=1e-6
+    )
+
+
+def _linear_panel() -> Array:
+    """Train panel ``(3, 10, 1)`` whose series ``s`` is ``(s + 1) * t``, so its scale is ``s + 1``."""
+    return (jnp.arange(3.0)[:, None, None] + 1.0) * jnp.arange(10.0)[None, :, None]
+
+
+def _constant_forecast() -> tuple[Array, Array]:
+    """A point mass at 5 against a truth of 7: the MAE of every cell is 2."""
+    return jnp.full((20, 3, 4, 1), 5.0), jnp.full((3, 4, 1), 7.0)
+
+
+def test_make_mase_by_matches_the_closed_form() -> None:
+    train = _linear_panel()
+    pred, truth = _constant_forecast()
+    np.testing.assert_allclose(make_mase(train, by=-3)(pred, truth), [2.0, 1.0, 2 / 3], rtol=1e-6)
+    by_step_and_series = make_mase(train, by=(-2, -3))(pred, truth)
+    assert by_step_and_series.shape == (4, 3)
+    np.testing.assert_allclose(by_step_and_series, np.tile([2.0, 1.0, 2 / 3], (4, 1)), rtol=1e-6)
+    np.testing.assert_allclose(make_mase(train, by=-2)(pred, truth), [1.0] * 4, rtol=1e-6)
+    np.testing.assert_allclose(make_mase(train, by=None)(pred, truth), 1.0, rtol=1e-6)
+
+
+def test_make_mase_by_series_equals_mase_of_each_series_alone() -> None:
+    t = jnp.arange(12.0)
+    train = jnp.stack([(s + 2) * jnp.sin((s + 1) * t) + t**1.5 for s in range(3)])[..., None]
+    train = train.at[1, 5, 0].set(jnp.nan)
+    pred = random.normal(random.PRNGKey(0), (30, 3, 4, 1))
+    truth = random.normal(random.PRNGKey(1), (3, 4, 1))
+    by_series = make_mase(train, by=-3)(pred, truth)
+    for s in range(3):
+        alone = make_mase(train[s : s + 1])(pred[:, s : s + 1], truth[s : s + 1])
+        np.testing.assert_allclose(by_series[s], alone, rtol=1e-6)
+
+
+def test_make_mase_by_gives_nan_for_a_slice_without_a_scale() -> None:
+    pred, truth = _constant_forecast()
+    constant = _linear_panel().at[1].set(4.0)
+    np.testing.assert_allclose(
+        make_mase(constant, by=-3)(pred, truth), [2.0, np.nan, 2 / 3], rtol=1e-6
+    )
+    missing = _linear_panel().at[1].set(jnp.nan)
+    is_nan = np.isnan(np.asarray(make_mase(missing, by=-3)(pred, truth)))
+    assert is_nan.tolist() == [False, True, False]
+    with pytest.raises(ValueError, match="scale is zero"):
+        make_mase(jnp.ones((3, 10, 1)), by=-3)
+
+
+@pytest.mark.parametrize(
+    ("pred_shape", "truth_shape"),
+    [((20, 2, 4, 1), (2, 4, 1)), ((20, 4, 1), (4, 1)), ((20, 4), (4,))],
+    ids=["two_series", "no_series_axis", "one_axis"],
+)
+def test_make_mase_by_rejects_a_truth_that_does_not_match_train_data(
+    pred_shape: tuple[int, ...], truth_shape: tuple[int, ...]
+) -> None:
+    mase = make_mase(_linear_panel(), by=-3)
+    with pytest.raises(ValueError, match=re.escape(f"truth of shape {truth_shape}")):
+        mase(jnp.zeros(pred_shape), jnp.zeros(truth_shape))
+
+
+@pytest.mark.parametrize("by", [3, ()], ids=["too_large", "empty"])
+def test_make_mase_rejects_an_invalid_by_at_build_time(by: int | tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=re.escape(f"by={by!r}")):
+        make_mase(_linear_panel(), by=by)
+
+
+def test_make_mase_by_result_has_pred_dtype() -> None:
+    pred = jnp.zeros((20, 3, 4, 1), dtype=jnp.float16)
+    truth = jnp.ones((3, 4, 1), dtype=jnp.float16)
+    assert make_mase(_linear_panel(), by=-3)(pred, truth).dtype == jnp.float16
+    assert make_mase(_linear_panel())(pred, truth).dtype == jnp.float16

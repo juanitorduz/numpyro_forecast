@@ -1,5 +1,6 @@
 """Tests for backtesting and evaluation metrics."""
 
+from collections.abc import Callable
 from functools import partial
 from time import sleep
 from typing import Any, TypedDict, cast
@@ -35,7 +36,7 @@ from numpyro_forecast.evaluate import (
     evaluate_forecast,
 )
 from numpyro_forecast.exceptions import BacktestWindowError, DeviceMemoryError
-from numpyro_forecast.metrics import crps_empirical, make_mase
+from numpyro_forecast.metrics import crps_empirical, eval_pinball, make_mase
 from numpyro_forecast.predictive import forecast, predict_in_sample
 from numpyro_forecast.typing import ForecastFn, ForecastModel, Metric
 from numpyro_forecast.validation import scalar_metric_value
@@ -2046,3 +2047,75 @@ def test_backtest_scores_host_offloaded_count_draws() -> None:
     for h, d in zip(host, device, strict=True):
         for name in d.metrics:
             np.testing.assert_allclose(h.metrics[name], d.metrics[name], rtol=1e-6)
+
+
+def _by_operand(x: Array, kind: str) -> Array | np.ndarray:
+    """Pass ``x`` as a jax array, a NumPy array or a host-committed jax array."""
+    if kind == "numpy":
+        return np.asarray(x)
+    return _host(x) if kind == "host" else x
+
+
+@pytest.mark.parametrize("by", [-2, (-1, -3)], ids=["step", "obs_and_series"])
+@pytest.mark.parametrize("kind", ["jax", "numpy", "host"])
+@pytest.mark.parametrize("metric", [eval_crps, eval_coverage])
+def test_chunked_metric_with_by_matches_the_single_pass(
+    metric: Callable[..., Array], kind: str, by: int | tuple[int, ...]
+) -> None:
+    pred = random.normal(random.PRNGKey(0), (200, 3, 4, 2))
+    truth = random.normal(random.PRNGKey(1), (3, 4, 2))
+    chunked = metric(_by_operand(pred, kind), _by_operand(truth, kind), by=by, batch_size=5)
+    np.testing.assert_allclose(chunked, metric(pred, truth, by=by), rtol=1e-6)
+
+
+def test_evaluate_forecast_rejects_a_metric_called_with_by() -> None:
+    pred = random.normal(random.PRNGKey(0), (50, 4, 1))
+    truth = jnp.zeros((4, 1))
+    with pytest.raises(ValueError, match="'crps_by_step'"):
+        evaluate_forecast(pred, truth, metrics={"crps_by_step": partial(eval_crps, by=-2)})
+
+
+@pytest.mark.parametrize(
+    "metrics",
+    [
+        {"crps_by_step": partial(eval_crps, by=-2)},
+        {"pinball_by_series": partial(eval_pinball, quantile=0.3, by=-1)},
+    ],
+    ids=["crps_by_step", "pinball_by_series"],
+)
+def test_backtest_rejects_a_metric_called_with_by_before_any_fit(
+    rng_key: Array, metrics: dict[str, Metric]
+) -> None:
+    data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
+    (name,) = metrics
+    with pytest.raises(ValueError, match=rf"'{name}'.*\bby\b.*not a Metric"):
+        backtest(
+            rng_key,
+            _never_model_fn,
+            data,
+            jnp.zeros((24, 0)),
+            forecast_fn=_never_called,
+            in_sample_fn=_never_called,
+            metrics=metrics,
+            train_window=12,
+            test_window=4,
+            stride=4,
+            eval_train=True,
+        )
+
+
+def test_backtest_scores_a_metric_that_binds_by_none(rng_key: Array) -> None:
+    data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        data,
+        jnp.zeros((24, 0)),
+        forecast_fn=_canned_forecast_fn,
+        metrics={"crps": partial(eval_crps, by=None)},
+        test_window=4,
+        min_train_window=12,
+        stride=4,
+    )
+    assert len(results) == 3
+    assert all(np.isfinite(r.metrics["crps"]) for r in results)
