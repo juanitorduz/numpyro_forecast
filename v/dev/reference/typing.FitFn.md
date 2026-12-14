@@ -4,7 +4,7 @@ A closure that fits a model on one backtest training window.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L221-L246)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L248-L273)
 
 ``` python
 typing.FitFn()
@@ -24,7 +24,7 @@ Fit on the training window and return the fitted state.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L238-L246)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L265-L273)
 
 ``` python
 __call__(

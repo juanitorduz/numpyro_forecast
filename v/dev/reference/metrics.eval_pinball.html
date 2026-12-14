@@ -296,7 +296,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L114-L157" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L118-L174" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">metrics</span><span class="op">.</span><span class="fu">eval_pinball</span>(</span>
@@ -304,10 +304,11 @@ window.Quarto = {
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">truth</span>,</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="va">quantile</span><span class="op">=</span><span class="fl">0.5</span>,</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="va">by</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>The pinball loss for the forecast <span class="math inline">\hat q</span> of quantile <span class="math inline">\tau</span> is <span class="math inline">\max(\tau (y - \hat q), (\tau - 1)(y - \hat q))</span>, averaged over all data elements. At <code>quantile=0.5</code> it is half the mean absolute error. A pure JAX scalar kernel (see <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>); <code>quantile</code> is static so each level specializes its own branch. <code>pred</code> and <code>truth</code> are moved to device memory first (<code>float_view()</code>), so either (or both) may be host-committed, e.g.&nbsp;draws sampled with <code>device="host"</code>. An integer operand (the draws of a count model) is cast to the default float dtype in the same step.</p>
+<p>The pinball loss for the forecast <span class="math inline">\hat q</span> of quantile <span class="math inline">\tau</span> is <span class="math inline">\max(\tau (y - \hat q), (\tau - 1)(y - \hat q))</span>, averaged over all data elements (or over the axes not in <code>by</code>). At <code>quantile=0.5</code> it is half the mean absolute error. A pure JAX kernel; with the default <code>by=None</code> it returns a 0-d array and is a <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>. <code>quantile</code> is static so each level specializes its own branch. <code>pred</code> and <code>truth</code> are moved to device memory first (<code>float_view()</code>), so either (or both) may be host-committed, e.g.&nbsp;draws sampled with <code>device="host"</code>. An integer operand (the draws of a count model) is cast to the default float dtype in the same step.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
@@ -323,7 +324,11 @@ window.Quarto = {
 </dd>
 <dt><code><span class="doc-parameter-name">quantile</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">float</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="fl">0.5</span></span></code></dt>
 <dd>
-Target quantile in <code>(0, 1)</code>.
+<p>Target quantile in <code>(0, 1)</code>.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">by</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">IntScalar | Sequence[IntScalar] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dd>
+Axes of <code>truth</code> to keep. The per-cell losses are averaged over the other axes, so <code>by=-2</code> gives one loss per forecast step; a NaN cell makes only its slices NaN. With <code>by</code> set the function is not a <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a> (see there for the <code>by</code> rules).
 </dd>
 </dl>
 </div>
@@ -334,7 +339,7 @@ Target quantile in <code>(0, 1)</code>.
 <dl>
 <dt><code> <span class="doc-parameter-annotation">Array</span></code></dt>
 <dd>
-The mean pinball loss as a scalar array.
+The mean pinball loss: a 0-d array for <code>by=None</code>, else one value per slice, with the <code>by</code> axes in the order given.
 </dd>
 </dl>
 </div>
@@ -345,7 +350,7 @@ The mean pinball loss as a scalar array.
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-If <code>quantile</code> is not strictly inside <code>(0, 1)</code>, <code>pred</code> has no forecast samples, or <code>truth.shape</code> is not <code>pred.shape[1:]</code> (see <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>).
+If <code>quantile</code> is not strictly inside <code>(0, 1)</code>, <code>pred</code> has no forecast samples, or <code>truth.shape</code> is not <code>pred.shape[1:]</code> (see <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>), or if <code>by</code> names no axis, an axis outside <code>truth</code> or the same axis twice.
 </dd>
 </dl>
 </div>

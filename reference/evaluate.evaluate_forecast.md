@@ -4,7 +4,7 @@ Evaluate forecast samples against ground truth for several metrics at once.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L375-L454)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L461-L544)
 
 ``` python
 evaluate.evaluate_forecast(
@@ -35,7 +35,7 @@ Forecast samples with the sample axis first, shape `(sample, *batch)`. Integer d
 Ground-truth values with shape `(*batch)`. Integer values are accepted.
 
 `metrics: Mapping[str, Metric] | None = None`  
-Mapping of metric name to function; when `None` defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md) (`mae`, `rmse`, `crps` and `coverage`). Each function takes `(pred, truth)` and returns a 0-d array (see [Metric](../reference/typing.Metric.md)); bind any extra parameters with `functools.partial()` (see above). Each function receives floating arrays: an integer `pred` or `truth` is cast to the default float dtype once, before the first metric runs. A per-cell function such as [crps_empirical()](../reference/metrics.crps_empirical.md) is not a metric: use [eval_crps()](../reference/evaluate.eval_crps.md), its mean over the cells.
+Mapping of metric name to function; when `None` defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md) (`mae`, `rmse`, `crps` and `coverage`). Each function takes `(pred, truth)` and returns a 0-d array (see [Metric](../reference/typing.Metric.md)); bind any extra parameters with `functools.partial()` (see above). Each function receives floating arrays: an integer `pred` or `truth` is cast to the default float dtype once, before the first metric runs. A per-cell function such as [crps_empirical()](../reference/metrics.crps_empirical.md) is not a metric: use [eval_crps()](../reference/evaluate.eval_crps.md), its mean over the cells. A metric function called with `by` (for example `partial(eval_crps, by=-2)`) is not a metric either, so the check of its result raises `ValueError` (see [Metric](../reference/typing.Metric.md)).
 
 ## Returns
 

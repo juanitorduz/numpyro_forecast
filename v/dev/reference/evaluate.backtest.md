@@ -4,7 +4,7 @@ Backtest a forecasting model on a moving window of `(train, test)` data.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L914-L1232)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1030-L1413)
 
 ``` python
 evaluate.backtest(
@@ -92,6 +92,37 @@ def forecast_fn(
     return predictive(key_pred, full_covariates, train_data)["forecast"]
 ```
 
+Each window gets one value per metric. For one score per forecast step, per series or per column, keep the predictions and call a metric function with `by` on them. The truth of window `r` is `data[..., r.t1:r.t2, :]`:
+
+``` python
+test_window = 8
+results = backtest(..., test_window=test_window, stride=test_window, keep_predictions=True)
+crps = np.stack(
+    [eval_crps(r.prediction, data[..., r.t1 : r.t2, :], by=-2) for r in results]
+)  # (window, step)
+```
+
+Position `i` along the time axis is step `i + 1` and scores `data[..., r.t1 + i, :]`. Set `test_window`: with `test_window=None` every window runs to the end of the data, so the arrays differ in length (`np.stack` raises), the late steps rest on few windows, and every test block ends on the same date. With a `transform`, `r.prediction` holds the transformed draws, so pass the truth through the same transformation and count the `by` axes on the arrays that the transform returns. An aggregation that keeps time at axis `-2` gives one score per aggregated series with `by=-1`.
+
+Three caveats apply to a step profile:
+
+- the value of a step in one window on one series is one cell, so a profile from few windows is noisy;
+- with `stride` below the step, nearby windows forecast that step over mostly the same dates, so their values are correlated;
+- position `i` is scored on the dates `t1 + i` only, so with `stride` a multiple of the seasonal period each step sees one season.
+
+For data with gaps, run without the masking `transform` of [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS), pass every axis of the truth as `by` (the per-cell values) and reduce with `numpy.nanmean()`; for RMSE, take the root of the `numpy.nanmean()` of the squares.
+
+One scalar metric per step gives the same scores without kept predictions. Take the range from `test_window`: JAX clamps an index past the end of the window, so a longer range repeats the last step without an error.
+
+``` python
+metrics = {
+    f"crps_{i + 1}": lambda p, t, i=i: eval_crps(p[..., i, :], t[..., i, :])
+    for i in range(test_window)
+}
+```
+
+With `eval_train=True` these per-step entries also land in `train_metrics`, where position `i` indexes the first training dates and has no meaning. A per-series or per-column entry is meaningful there.
+
 ## Parameters
 
 `rng_key: Array`  
@@ -116,7 +147,7 @@ Optional closure that draws the in-sample predictive and may fit `model` (see [I
 Optional closure that fits `model` once per training window and returns any fitted state (see [FitFn](../reference/typing.FitFn.md#numpyro_forecast.typing.FitFn)). Its result is passed by identity to `forecast_fn` and, when `eval_train=True`, `in_sample_fn`.
 
 `metrics: Mapping[str, Metric] | None = None`  
-Mapping of metric name to function; defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS). Each function takes `(pred, truth)` and returns a scalar array (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)); bind any metric-specific parameters with `functools.partial()`, e.g. `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.8)}`. Each window is scored through [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast), so the integer draws of a count model need no cast and every metric receives floating arrays. `transform` receives the draws as `forecast_fn` returned them; `keep_predictions` stores them after `transform`.
+Mapping of metric name to function; defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS). Each function takes `(pred, truth)` and returns a scalar array (see [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric)); bind any metric-specific parameters with `functools.partial()`, e.g. `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.8)}`. Each window is scored through [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast), so the integer draws of a count model need no cast and every metric receives floating arrays. `transform` receives the draws as `forecast_fn` returned them; `keep_predictions` stores them after `transform`. A metric function called with `by` returns one value per slice and is not a metric: see above for scores per step, and Raises for when it fails.
 
 `per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None = None`  
 Optional `(t0, t1, t2) -> Mapping[str, Metric]` callable producing extra metrics merged over `metrics` for each window. Use it for window-dependent metrics such as a MASE scaled by that window's training data ([numpyro_forecast.metrics.make_mase()](../reference/metrics.make_mase.md#numpyro_forecast.metrics.make_mase)). [make_mase()](../reference/metrics.make_mase.md#numpyro_forecast.metrics.make_mase) leaves out the pairs with a missing (NaN) value, so a gap from an earlier test window does not stop the backtest. It raises `ValueError` when the window gives no finite, nonzero scale, for example when every value is NaN (see its Raises section).
@@ -165,7 +196,7 @@ One result per backtest window.
 ## Raises
 
 `ValueError`  
-If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `eval_train=True` but `in_sample_fn` is `None`, if `num_samples` is too small (see `num_samples`), or if `data` is bool-dtyped and `transform` is `None`: the metrics take real truth, so cast with `data.astype('int32')`. With a `transform`, a bool truth that it does not cast fails when the first window is scored, after its fit. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast)): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit.
+If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `eval_train=True` but `in_sample_fn` is `None`, if `num_samples` is too small (see `num_samples`), or if `data` is bool-dtyped and `transform` is `None`: the metrics take real truth, so cast with `data.astype('int32')`. With a `transform`, a bool truth that it does not cast fails when the first window is scored, after its fit. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast)): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit. A `functools.partial()` of one of the six metric functions ([eval_mae()](../reference/evaluate.eval_mae.md#numpyro_forecast.evaluate.eval_mae), [eval_rmse()](../reference/evaluate.eval_rmse.md#numpyro_forecast.evaluate.eval_rmse), [eval_crps()](../reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps), [eval_coverage()](../reference/evaluate.eval_coverage.md#numpyro_forecast.evaluate.eval_coverage), [eval_pinball()](../reference/metrics.eval_pinball.md#numpyro_forecast.metrics.eval_pinball), [eval_interval_score()](../reference/metrics.eval_interval_score.md#numpyro_forecast.metrics.eval_interval_score)) that binds `by` to a value other than `None` raises before the first fit, with the name of the metric; a `by` inside a `lambda`, in a [make_mase()](../reference/metrics.make_mase.md#numpyro_forecast.metrics.make_mase) metric or from `per_window_metrics` raises only when the first window is scored, after its fit.
 
 `BacktestWindowError`  
 If `window_type` and `train_window` disagree (`"rolling"` without a `train_window`, or `"expanding"` with one), if a window size or `stride` is below 1, or if there is no room for a single window.

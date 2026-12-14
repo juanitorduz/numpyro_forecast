@@ -253,7 +253,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L375-L454" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L461-L544" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">evaluate_forecast</span>(</span>
@@ -285,7 +285,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">metrics</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Mapping[str, Metric] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-Mapping of metric name to function; when <code>None</code> defaults to <a href="../reference/evaluate.DEFAULT_METRICS.html" class="gdls-link gdls-code">DEFAULT_METRICS</a> (<code>mae</code>, <code>rmse</code>, <code>crps</code> and <code>coverage</code>). Each function takes <code>(pred, truth)</code> and returns a 0-d array (see <a href="../reference/typing.Metric.html" class="gdls-link gdls-code">Metric</a>); bind any extra parameters with <code>functools.partial()</code> (see above). Each function receives floating arrays: an integer <code>pred</code> or <code>truth</code> is cast to the default float dtype once, before the first metric runs. A per-cell function such as <a href="../reference/metrics.crps_empirical.html" class="gdls-link gdls-code">crps_empirical()</a> is not a metric: use <a href="../reference/evaluate.eval_crps.html" class="gdls-link gdls-code">eval_crps()</a>, its mean over the cells.
+Mapping of metric name to function; when <code>None</code> defaults to <a href="../reference/evaluate.DEFAULT_METRICS.html" class="gdls-link gdls-code">DEFAULT_METRICS</a> (<code>mae</code>, <code>rmse</code>, <code>crps</code> and <code>coverage</code>). Each function takes <code>(pred, truth)</code> and returns a 0-d array (see <a href="../reference/typing.Metric.html" class="gdls-link gdls-code">Metric</a>); bind any extra parameters with <code>functools.partial()</code> (see above). Each function receives floating arrays: an integer <code>pred</code> or <code>truth</code> is cast to the default float dtype once, before the first metric runs. A per-cell function such as <a href="../reference/metrics.crps_empirical.html" class="gdls-link gdls-code">crps_empirical()</a> is not a metric: use <a href="../reference/evaluate.eval_crps.html" class="gdls-link gdls-code">eval_crps()</a>, its mean over the cells. A metric function called with <code>by</code> (for example <code>partial(eval_crps, by=-2)</code>) is not a metric either, so the check of its result raises <code>ValueError</code> (see <a href="../reference/typing.Metric.html" class="gdls-link gdls-code">Metric</a>).
 </dd>
 </dl>
 </div>

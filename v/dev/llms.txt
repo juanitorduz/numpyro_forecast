@@ -80,7 +80,7 @@
 - [evaluate.DEFAULT_METRICS](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.DEFAULT_METRICS.html): Default metrics used by `backtest()` and `backtest_vectorized()`
 - [evaluate.evaluate_forecast](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.evaluate_forecast.html): Evaluate forecast samples against ground truth for several metrics at once
 - [evaluate.results_to_dataframe](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.results_to_dataframe.html): Flatten backtest results into a tidy one-row-per-window ``DataFrame``
-- [evaluate.eval_crps](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.eval_crps.html): Empirical CRPS averaged over all data elements
+- [evaluate.eval_crps](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.eval_crps.html): Empirical CRPS averaged over all data elements, or over the axes not in ``by``
 - [evaluate.eval_mae](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.eval_mae.html): Mean absolute error using the forecast sample median as point estimate
 - [evaluate.eval_rmse](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.eval_rmse.html): Root mean squared error using the forecast sample mean as point estimate
 - [evaluate.eval_coverage](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.eval_coverage.html): Empirical coverage of the central ``alpha`` prediction interval

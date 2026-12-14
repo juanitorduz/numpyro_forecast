@@ -4,7 +4,7 @@ Rolling-window backtest with all windows fitted in one vmapped SVI run.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1461-L1753)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1642-L1948)
 
 ``` python
 evaluate.backtest_vectorized(
@@ -75,10 +75,17 @@ Number of SVI steps per window.
 Number of forecast samples drawn per window. Must be positive, and at least 2 when `metrics` contains [eval_crps()](../reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) (as [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS) does) or a `functools.partial()` of it. Both rules are checked before the fit. A CRPS inside another wrapper (a `lambda` or a `jax.jit` function) raises the error of [crps_empirical()](../reference/metrics.crps_empirical.md#numpyro_forecast.metrics.crps_empirical) instead, also before the fit (see `metrics`).
 
 `metrics: Mapping[str, Metric] | None = None`  
-Mapping of metric name to function; defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS). Each metric is vmapped over the window axis, so any pure-JAX mapping, including partial-bound variants such as `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.5)}`, is scored inside the single fused computation. Host-side metrics are unsupported here; use [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest), or `keep_predictions=True` and score on the host. The integer draws of a count model need no cast: the forecasts and the truth windows are cast to the default float dtype once before scoring, so every metric (a custom one included) receives floating arrays, while `predictions` keeps the dtype of the draws. A custom metric that needs the integer draws must read them from `predictions` (`keep_predictions=True`) or cast back inside the metric. Before the fit, the scoring is traced with `jax.eval_shape` on the shapes of the windows (no computation), so a metric that breaks the [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric) contract fails before any window is fitted; that trace calls each metric once more, on tracers. It is a `jit`-style trace, so a metric must be `jit`-compatible as [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric) says: a host conversion of a `jnp` value, even one computed from shapes or constants (`int(jnp.ceil(p.shape[0] * 0.1))`), raises [VectorizedMetricError](../reference/exceptions.VectorizedMetricError.md#numpyro_forecast.exceptions.VectorizedMetricError); compute static values with Python or `math` instead. A bool, integer, `float8` or `float4` metric result is cast to float (a `float6` one keeps its dtype: XLA on CPU cannot convert it), so every entry of `VectorizedBacktestResult.metrics` has a floating dtype.
+Mapping of metric name to function; defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS). Each metric is vmapped over the window axis, so any pure-JAX mapping, including partial-bound variants such as `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.5)}`, is scored inside the single fused computation. Host-side metrics are unsupported here; use [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest), or `keep_predictions=True` and score on the host. The integer draws of a count model need no cast: the forecasts and the truth windows are cast to the default float dtype once before scoring, so every metric (a custom one included) receives floating arrays, while `predictions` keeps the dtype of the draws. A custom metric that needs the integer draws must read them from `predictions` (`keep_predictions=True`) or cast back inside the metric. Before the fit, the scoring is traced with `jax.eval_shape` on the shapes of the windows (no computation), so a metric that breaks the [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric) contract fails before any window is fitted; that trace calls each metric once more, on tracers. It is a `jit`-style trace, so a metric must be `jit`-compatible as [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric) says: a host conversion of a `jnp` value, even one computed from shapes or constants (`int(jnp.ceil(p.shape[0] * 0.1))`), raises [VectorizedMetricError](../reference/exceptions.VectorizedMetricError.md#numpyro_forecast.exceptions.VectorizedMetricError); compute static values with Python or `math` instead. A bool, integer, `float8` or `float4` metric result is cast to float (a `float6` one keeps its dtype: XLA on CPU cannot convert it), so every entry of `VectorizedBacktestResult.metrics` has a floating dtype. A metric function called with `by` returns one value per slice, so it raises `ValueError` before the fit; for scores per step, see `keep_predictions`.
 
 `keep_predictions: bool = False`  
-If `True`, retain the stacked forecast samples on the result.
+If `True`, retain the stacked forecast samples on the result. To score them per forecast step, pass the window axis as one more `by` axis of a metric function:
+
+``` python
+truth = jnp.stack([data[..., a:b, :] for a, b in zip(result.t1, result.t2, strict=True)])
+eval_crps(jnp.moveaxis(result.predictions, 1, 0), truth, by=(0, -2))
+```
+
+The result has shape `(num_windows, test_window)`. This form takes `batch_size`, while `jax.vmap` over a metric with `batch_size` set fails, because the chunked path stages its values on the host.
 
 ## Returns
 

@@ -2218,6 +2218,59 @@ def forecast_fn(
     predictive = Predictive(model, posterior_samples=posterior, return_sites=["forecast"])
     return predictive(key_pred, full_covariates, train_data)["forecast"]
 ```
+
+Each window gets one value per metric. For one score per forecast step,
+per series or per column, keep the predictions and call a metric function
+with ``by`` on them. The truth of window ``r`` is
+``data[..., r.t1:r.t2, :]``:
+
+```python
+test_window = 8
+results = backtest(..., test_window=test_window, stride=test_window, keep_predictions=True)
+crps = np.stack(
+    [eval_crps(r.prediction, data[..., r.t1 : r.t2, :], by=-2) for r in results]
+)  # (window, step)
+```
+
+Position ``i`` along the time axis is step ``i + 1`` and scores
+``data[..., r.t1 + i, :]``. Set ``test_window``: with
+``test_window=None`` every window runs to the end of the data, so the
+arrays differ in length (``np.stack`` raises), the late steps rest on few
+windows, and every test block ends on the same date. With a
+``transform``, ``r.prediction`` holds the transformed draws, so pass the
+truth through the same transformation and count the ``by`` axes on the
+arrays that the transform returns. An aggregation that keeps time at axis
+``-2`` gives one score per aggregated series with ``by=-1``.
+
+Three caveats apply to a step profile:
+
+- the value of a step in one window on one series is one cell, so a
+  profile from few windows is noisy;
+- with ``stride`` below the step, nearby windows forecast that step over
+  mostly the same dates, so their values are correlated;
+- position ``i`` is scored on the dates ``t1 + i`` only, so with
+  ``stride`` a multiple of the seasonal period each step sees one season.
+
+For data with gaps, run without the masking ``transform`` of
+`DEFAULT_METRICS`, pass every axis of the truth as ``by`` (the per-cell
+values) and reduce with `numpy.nanmean()`; for RMSE, take the root of
+the `numpy.nanmean()` of the squares.
+
+One scalar metric per step gives the same scores without kept
+predictions. Take the range from ``test_window``: JAX clamps an index past
+the end of the window, so a longer range repeats the last step without an
+error.
+
+```python
+metrics = {
+    f"crps_{i + 1}": lambda p, t, i=i: eval_crps(p[..., i, :], t[..., i, :])
+    for i in range(test_window)
+}
+```
+
+With ``eval_train=True`` these per-step entries also land in
+``train_metrics``, where position ``i`` indexes the first training dates
+and has no meaning. A per-series or per-column entry is meaningful there.
 :::
 
 ## Parameters {.doc-parameters}
@@ -2281,6 +2334,9 @@ def forecast_fn(
     draws of a count model need no cast and every metric receives
     floating arrays. ``transform`` receives the draws as ``forecast_fn``
     returned them; ``keep_predictions`` stores them after ``transform``.
+    A metric function called with ``by`` returns one value per slice and
+    is not a metric: see above for scores per step, and Raises for when
+    it fails.
 
 <code>[per_window_metrics]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Callable[[int, int, int], Mapping[str, Metric]] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
@@ -2399,7 +2455,16 @@ def forecast_fn(
     does not have a bool, integer or floating dtype (see
     `evaluate_forecast()`): the error names the metric and comes when the
     first window is scored, after its fit, because a metric may run on the
-    host here and so is not traced before the fit.
+    host here and so is not traced before the fit. A `functools.partial()`
+    of one of the six metric functions (`eval_mae()`, `eval_rmse()`,
+    `eval_crps()`, `eval_coverage()`,
+    `~~numpyro_forecast.metrics.eval_pinball()`,
+    `~~numpyro_forecast.metrics.eval_interval_score()`) that binds ``by``
+    to a value other than ``None`` raises before the first fit, with the
+    name of the metric; a ``by`` inside a ``lambda``, in a
+    `~~numpyro_forecast.metrics.make_mase()` metric or from
+    ``per_window_metrics`` raises only when the first window is scored,
+    after its fit.
 
 <code> [BacktestWindowError]{.doc-parameter-annotation}</code>
 
@@ -2551,11 +2616,25 @@ seeds the Monte Carlo ELBO estimate of every SVI step of the window
     ``math`` instead. A bool, integer, ``float8`` or ``float4`` metric
     result is cast to float (a ``float6`` one keeps its dtype: XLA on CPU
     cannot convert it), so every entry of
-    ``VectorizedBacktestResult.metrics`` has a floating dtype.
+    ``VectorizedBacktestResult.metrics`` has a floating dtype. A metric
+    function called with ``by`` returns one value per slice, so it raises
+    ``ValueError`` before the fit; for scores per step, see
+    ``keep_predictions``.
 
 <code>[keep_predictions]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[False]{.va}]{.doc-parameter-default}</code>
 
-:   If ``True``, retain the stacked forecast samples on the result.
+:   If ``True``, retain the stacked forecast samples on the result. To
+    score them per forecast step, pass the window axis as one more ``by``
+    axis of a metric function:
+
+    ```python
+    truth = jnp.stack([data[..., a:b, :] for a, b in zip(result.t1, result.t2, strict=True)])
+    eval_crps(jnp.moveaxis(result.predictions, 1, 0), truth, by=(0, -2))
+    ```
+
+    The result has shape ``(num_windows, test_window)``. This form takes
+    ``batch_size``, while ``jax.vmap`` over a metric with ``batch_size``
+    set fails, because the chunked path stages its values on the host.
 :::
 
 ## Returns {.doc-returns}
@@ -2801,7 +2880,11 @@ evaluate_forecast(pred, truth, metrics=metrics)
     floating arrays: an integer ``pred`` or ``truth`` is cast to the
     default float dtype once, before the first metric runs. A per-cell
     function such as `~~numpyro_forecast.metrics.crps_empirical()` is not
-    a metric: use `eval_crps()`, its mean over the cells.
+    a metric: use `eval_crps()`, its mean over the cells. A metric
+    function called with ``by`` (for example
+    ``partial(eval_crps, by=-2)``) is not a metric either, so the check of
+    its result raises ``ValueError`` (see
+    `~~numpyro_forecast.typing.Metric`).
 :::
 
 ## Returns {.doc-returns}
@@ -2872,13 +2955,14 @@ has no per-window walltimes), which are simply absent.
 :   If ``pandas`` is not installed (``pip install numpyro_forecast[dataframes]``).
 :::
 
-eval_crps(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, batch_size: int | None = None) -> Array
+eval_crps(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, batch_size: int | None = None, by: IntScalar | Sequence[IntScalar] | None = None) -> Array
 
-Empirical CRPS averaged over all data elements.
+Empirical CRPS averaged over all data elements, or over the axes not in ``by``.
 
 ::: {.doc-text}
 
-A pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`). An
+A pure JAX kernel; with the default ``by=None`` it returns a 0-d array and
+is a `~~numpyro_forecast.typing.Metric`. An
 integer ``pred`` or ``truth`` (the draws of a count model) is cast to the
 default float dtype (`~~numpyro_forecast.offload.float_view()`), one
 ``batch_size`` block at a time on the chunked path.
@@ -2910,7 +2994,17 @@ default float dtype (`~~numpyro_forecast.offload.float_view()`), one
     back to device memory first
     (`~~numpyro_forecast.offload.float_view()`) so either
     ``pred`` or ``truth`` (or both) may be host-committed regardless of
-    ``batch_size``. ``None`` (default) evaluates in one pass.
+    ``batch_size``. ``None`` (default) evaluates in one pass. It works
+    with ``by`` too: the chunked path averages the per-cell values over
+    the axes not in ``by`` on the host.
+
+<code>[by]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [IntScalar | Sequence[IntScalar] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Axes of ``truth`` to keep. The per-cell CRPS values
+    (`~~numpyro_forecast.metrics.crps_empirical()`) are averaged over the
+    other axes, so ``by=-2`` gives one CRPS per forecast step; a NaN cell
+    makes only its slices NaN. With ``by`` set the function is not a
+    `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 :::
 
 ## Returns {.doc-returns}
@@ -2918,7 +3012,8 @@ default float dtype (`~~numpyro_forecast.offload.float_view()`), one
 ::: {.doc-definition-items}
 <code> [Array]{.doc-parameter-annotation}</code>
 
-:   The mean empirical CRPS as a scalar array.
+:   The mean empirical CRPS: a 0-d array for ``by=None``, else one value
+    per slice, with the ``by`` axes in the order given.
 :::
 
 ## Raises {.doc-raises}
@@ -2927,16 +3022,18 @@ default float dtype (`~~numpyro_forecast.offload.float_view()`), one
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``pred`` has fewer than 2 forecast samples or ``truth.shape`` is not
-    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or if
+    ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
 :::
 
-eval_mae(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch']) -> Array
+eval_mae(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, by: IntScalar | Sequence[IntScalar] | None = None) -> Array
 
 Mean absolute error using the forecast sample median as point estimate.
 
 ::: {.doc-text}
 
-A pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`).
+A pure JAX kernel; with the default ``by=None`` it returns a 0-d array and
+is a `~~numpyro_forecast.typing.Metric`.
 ``pred`` and ``truth`` are moved to device memory first
 (`~~numpyro_forecast.offload.float_view()`), so either (or
 both) may be host-committed, e.g. draws sampled with ``device="host"``.
@@ -2954,6 +3051,13 @@ float dtype in the same step.
 <code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; *batch&quot;]{.st}]]{.doc-parameter-annotation}</code>
 
 :   Ground-truth values (matching ``pred`` without the sample axis).
+
+<code>[by]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [IntScalar | Sequence[IntScalar] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Axes of ``truth`` to keep. The absolute errors are averaged over the
+    other axes, so ``by=-2`` gives one MAE per forecast step; a NaN cell
+    makes only its slices NaN. With ``by`` set the function is not a
+    `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 :::
 
 ## Returns {.doc-returns}
@@ -2961,7 +3065,8 @@ float dtype in the same step.
 ::: {.doc-definition-items}
 <code> [Array]{.doc-parameter-annotation}</code>
 
-:   The mean absolute error as a scalar array.
+:   The mean absolute error: a 0-d array for ``by=None``, else one value
+    per slice, with the ``by`` axes in the order given.
 :::
 
 ## Raises {.doc-raises}
@@ -2970,16 +3075,18 @@ float dtype in the same step.
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``pred`` has no forecast samples or ``truth.shape`` is not
-    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or if
+    ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
 :::
 
-eval_rmse(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch']) -> Array
+eval_rmse(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, by: IntScalar | Sequence[IntScalar] | None = None) -> Array
 
 Root mean squared error using the forecast sample mean as point estimate.
 
 ::: {.doc-text}
 
-A pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`).
+A pure JAX kernel; with the default ``by=None`` it returns a 0-d array and
+is a `~~numpyro_forecast.typing.Metric`.
 ``pred`` and ``truth`` are moved to device memory first
 (`~~numpyro_forecast.offload.float_view()`), so either (or
 both) may be host-committed, e.g. draws sampled with ``device="host"``.
@@ -2997,6 +3104,14 @@ float dtype in the same step.
 <code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; *batch&quot;]{.st}]]{.doc-parameter-annotation}</code>
 
 :   Ground-truth values (matching ``pred`` without the sample axis).
+
+<code>[by]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [IntScalar | Sequence[IntScalar] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Axes of ``truth`` to keep. The squared errors are averaged over the
+    other axes and the root is taken after the mean, so ``by=-2`` gives
+    one RMSE per forecast step; a NaN cell makes only its slices NaN. With
+    ``by`` set the function is not a `~~numpyro_forecast.typing.Metric`
+    (see there for the ``by`` rules).
 :::
 
 ## Returns {.doc-returns}
@@ -3004,7 +3119,8 @@ float dtype in the same step.
 ::: {.doc-definition-items}
 <code> [Array]{.doc-parameter-annotation}</code>
 
-:   The root mean squared error as a scalar array.
+:   The root mean squared error: a 0-d array for ``by=None``, else one
+    value per slice, with the ``by`` axes in the order given.
 :::
 
 ## Raises {.doc-raises}
@@ -3013,10 +3129,11 @@ float dtype in the same step.
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``pred`` has no forecast samples or ``truth.shape`` is not
-    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+    ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or if
+    ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
 :::
 
-eval_coverage(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, alpha: float = 0.9, batch_size: int | None = None) -> Array
+eval_coverage(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, alpha: float = 0.9, batch_size: int | None = None, by: IntScalar | Sequence[IntScalar] | None = None) -> Array
 
 Empirical coverage of the central ``alpha`` prediction interval.
 
@@ -3025,8 +3142,9 @@ Empirical coverage of the central ``alpha`` prediction interval.
 The central ``alpha`` interval is bounded by the ``(1 - alpha) / 2`` and
 ``1 - (1 - alpha) / 2`` quantiles of the forecast samples; the metric is the
 fraction of ground-truth values that fall inside it. A well-calibrated
-forecast has coverage close to ``alpha``. A pure JAX scalar kernel (see
-`~~numpyro_forecast.typing.Metric`); bind a non-default level with
+forecast has coverage close to ``alpha``. A pure JAX kernel; with the
+default ``by=None`` it returns a 0-d array and is a
+`~~numpyro_forecast.typing.Metric`. Bind a non-default level with
 ``functools.partial(eval_coverage, alpha=...)``. An integer ``pred`` or
 ``truth`` (the draws of a count model) is cast to the default float dtype
 (`~~numpyro_forecast.offload.float_view()`), one ``batch_size`` block at a
@@ -3057,7 +3175,16 @@ time on the chunked path.
     from the single pass. Either path accepts a host-committed ``pred``
     or ``truth`` (or both); the single pass moves them to device memory
     first (`~~numpyro_forecast.offload.float_view()`).
-    ``None`` (default) evaluates in one pass.
+    ``None`` (default) evaluates in one pass. It works with ``by`` too:
+    the chunked path averages the indicators over the axes not in ``by``
+    on the host, in ``float64``.
+
+<code>[by]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [IntScalar | Sequence[IntScalar] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Axes of ``truth`` to keep. The 0/1 indicators are averaged over the
+    other axes, so ``by=-2`` gives one coverage per forecast step; a NaN
+    cell makes only its slices NaN. With ``by`` set the function is not a
+    `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 :::
 
 ## Returns {.doc-returns}
@@ -3065,9 +3192,11 @@ time on the chunked path.
 ::: {.doc-definition-items}
 <code> [Array]{.doc-parameter-annotation}</code>
 
-:   The fraction of ground truth inside the central ``alpha`` interval, as
-    a scalar array. NaN when a ``truth`` value or a forecast draw is NaN (see
-    `DEFAULT_METRICS`), instead of counting that cell as a miss.
+:   The fraction of ground truth inside the central ``alpha`` interval: a
+    0-d array for ``by=None``, else one value per slice, with the ``by``
+    axes in the order given. NaN when a ``truth`` value or a forecast draw
+    is NaN (see `DEFAULT_METRICS`), instead of counting that cell as a
+    miss.
 :::
 
 ## Raises {.doc-raises}
@@ -3076,7 +3205,8 @@ time on the chunked path.
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
-    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`),
+    or if ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
 :::
 
 crps_empirical(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch']) -> Float[Array, ' *batch']
@@ -3138,7 +3268,7 @@ Tilmann Gneiting, Adrian E. Raftery (2007). "Strictly Proper Scoring Rules,
 Prediction, and Estimation". *Journal of the American Statistical
 Association*.
 
-eval_pinball(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, quantile: float = 0.5) -> Array
+eval_pinball(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, quantile: float = 0.5, by: IntScalar | Sequence[IntScalar] | None = None) -> Array
 
 Mean pinball (quantile) loss of the forecast ``quantile``.
 
@@ -3146,8 +3276,10 @@ Mean pinball (quantile) loss of the forecast ``quantile``.
 
 The pinball loss for the forecast $\hat q$ of quantile $\tau$ is
 $\max(\tau (y - \hat q), (\tau - 1)(y - \hat q))$, averaged over all
-data elements. At ``quantile=0.5`` it is half the mean absolute error. A
-pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`);
+data elements (or over the axes not in ``by``). At ``quantile=0.5`` it is
+half the mean absolute error. A pure JAX kernel; with the default
+``by=None`` it returns a 0-d array and is a
+`~~numpyro_forecast.typing.Metric`.
 ``quantile`` is static so each level specializes its own branch. ``pred``
 and ``truth`` are moved to device memory first
 (`~~numpyro_forecast.offload.float_view()`), so either (or
@@ -3170,6 +3302,13 @@ float dtype in the same step.
 <code>[quantile]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[0.5]{.fl}]{.doc-parameter-default}</code>
 
 :   Target quantile in ``(0, 1)``.
+
+<code>[by]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [IntScalar | Sequence[IntScalar] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Axes of ``truth`` to keep. The per-cell losses are averaged over the
+    other axes, so ``by=-2`` gives one loss per forecast step; a NaN cell
+    makes only its slices NaN. With ``by`` set the function is not a
+    `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 :::
 
 ## Returns {.doc-returns}
@@ -3177,7 +3316,8 @@ float dtype in the same step.
 ::: {.doc-definition-items}
 <code> [Array]{.doc-parameter-annotation}</code>
 
-:   The mean pinball loss as a scalar array.
+:   The mean pinball loss: a 0-d array for ``by=None``, else one value per
+    slice, with the ``by`` axes in the order given.
 :::
 
 ## Raises {.doc-raises}
@@ -3186,10 +3326,11 @@ float dtype in the same step.
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``quantile`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
-    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`),
+    or if ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
 :::
 
-eval_interval_score(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, alpha: float = 0.9) -> Array
+eval_interval_score(pred: Real[ArrayLike, ' sample *batch'], truth: Real[ArrayLike, ' *batch'], *, alpha: float = 0.9, by: IntScalar | Sequence[IntScalar] | None = None) -> Array
 
 Mean Winkler interval score for the central ``alpha`` prediction interval.
 
@@ -3198,9 +3339,10 @@ Mean Winkler interval score for the central ``alpha`` prediction interval.
 For the central ``alpha`` interval $[l, u]$ (the $(1-\alpha)/2$
 and $1-(1-\alpha)/2$ quantiles), the interval score is
 $(u - l) + \tfrac{2}{1-\alpha}\big[(l - y)\mathbf 1_{y<l} + (y - u)\mathbf 1_{y>u}\big]$,
-averaged over all data elements. It rewards narrow intervals and penalizes
-ground truth falling outside them; lower is better.
-A pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`).
+averaged over all data elements (or over the axes not in ``by``). It
+rewards narrow intervals and penalizes ground truth falling outside them;
+lower is better. A pure JAX kernel; with the default ``by=None`` it
+returns a 0-d array and is a `~~numpyro_forecast.typing.Metric`.
 ``pred`` and ``truth`` are moved to device memory first
 (`~~numpyro_forecast.offload.float_view()`), so either (or
 both) may be host-committed, e.g. draws sampled with ``device="host"``.
@@ -3222,6 +3364,13 @@ float dtype in the same step.
 <code>[alpha]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[0.9]{.fl}]{.doc-parameter-default}</code>
 
 :   Nominal interval level in ``(0, 1)``.
+
+<code>[by]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [IntScalar | Sequence[IntScalar] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Axes of ``truth`` to keep. The per-cell scores are averaged over the
+    other axes, so ``by=-2`` gives one score per forecast step; a NaN cell
+    makes only its slices NaN. With ``by`` set the function is not a
+    `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 :::
 
 ## Returns {.doc-returns}
@@ -3229,8 +3378,10 @@ float dtype in the same step.
 ::: {.doc-definition-items}
 <code> [Array]{.doc-parameter-annotation}</code>
 
-:   The mean interval score as a scalar array. NaN when a ``truth`` value
-    or a forecast draw is NaN (see `~~numpyro_forecast.evaluate.DEFAULT_METRICS`).
+:   The mean interval score: a 0-d array for ``by=None``, else one value
+    per slice, with the ``by`` axes in the order given. NaN when a
+    ``truth`` value or a forecast draw is NaN (see
+    `~~numpyro_forecast.evaluate.DEFAULT_METRICS`).
 :::
 
 ## Raises {.doc-raises}
@@ -3239,10 +3390,11 @@ float dtype in the same step.
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
-    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+    ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`),
+    or if ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
 :::
 
-make_mase(train_data: Real[ArrayLike, ' *batch time obs_dim'], *, seasonality: int = 1) -> Metric
+make_mase(train_data: Real[ArrayLike, ' *batch time obs_dim'], *, seasonality: int = 1, by: IntScalar | Sequence[IntScalar] | None = None) -> Metric
 
 Build a Mean Absolute Scaled Error metric scaled by ``train_data``.
 
@@ -3254,8 +3406,9 @@ the in-sample MAE of the seasonal-naive forecast on ``train_data``,
 observation) is left out of this mean, as R's `forecast::accuracy()` does
 ([source](https://github.com/robjhyndman/forecast/blob/master/R/errors.R)), so a
 training window with a gap still gets a scale. The scale is computed once
-at factory time; the returned metric has the standard scalar-array signature (see
-`~~numpyro_forecast.typing.Metric`). ``train_data`` and the returned
+at factory time; the returned metric takes ``(pred, truth)``, and with the
+default ``by=None`` it returns a 0-d array and is a
+`~~numpyro_forecast.typing.Metric`. ``train_data`` and the returned
 metric's ``pred``/``truth`` are all moved to device memory first
 (`~~numpyro_forecast.offload.float_view()`), so any of
 them may be host-committed, e.g. draws sampled with ``device="host"``.
@@ -3277,6 +3430,35 @@ the ``int16`` minimum stays negative.
 <code>[seasonality]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[1]{.dv}]{.doc-parameter-default}</code>
 
 :   Seasonal period (``>= 1``); ``1`` is the random-walk naive baseline.
+
+<code>[by]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [IntScalar | Sequence[IntScalar] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Axes of ``truth`` to keep, bound when the metric is built and checked
+    against the axes of ``train_data``, which ``truth`` must have. With
+    ``by`` set, each slice gets its own seasonal-naive scale: the sum
+    of ``|y_t - y_{t-seasonality}|`` over the count of observed pairs
+    (both values non-NaN), with the sum and the count taken over the time
+    axis and over every axis not in ``by``. The scale never keeps the time
+    axis: ``by=-2`` alone uses the pooled scale, and ``by=(-2, -3)`` uses
+    one scale per series for every step. A slice whose scale is zero (a
+    constant series) or that has no observed pair gives NaN; it does not
+    raise. The value of a slice is the mean of ``|median(pred) - truth|``
+    over the axes not in ``by``, divided by the scale of the slice. The
+    plain mean of the ``by`` scores is the score with ``by=None`` for
+    ``by=-2`` only, because other slices have their own scales. Two
+    warnings:
+
+    - on intermittent demand many series have a zero scale, so average
+      the ``by`` scores with `numpy.nanmean()`;
+    - a step profile with one scale per series is the mean over the
+      series axis ``a`` of ``by=(-2, a)`` (``-3`` for a
+      ``(series, time, obs)`` panel, ``-1`` when the series are the
+      columns), not ``by=-2``, which divides every series by the pooled
+      scale.
+
+    With ``by`` set the metric is not a `~~numpyro_forecast.typing.Metric`
+    (see there for the ``by`` rules). ``None`` (default) uses one pooled
+    scale and returns a 0-d array.
 :::
 
 ## Returns {.doc-returns}
@@ -3284,9 +3466,14 @@ the ``int16`` minimum stays negative.
 ::: {.doc-definition-items}
 <code> [Metric]{.doc-parameter-annotation}</code>
 
-:   A ``(pred, truth)`` callable computing MASE as a scalar array. It raises ``ValueError`` if
-    ``pred`` has no forecast samples or ``truth.shape`` is not ``pred.shape[1:]`` (see
-    `~~numpyro_forecast.typing.Metric`).
+:   A ``(pred, truth)`` callable computing MASE: a 0-d array for
+    ``by=None``, else one value per slice, with one axis per ``by`` axis
+    in the order given; in the floating dtype of ``pred`` either way. It
+    raises ``ValueError`` if ``pred`` has no forecast samples or
+    ``truth.shape`` is not ``pred.shape[1:]`` (see
+    `~~numpyro_forecast.typing.Metric`), and, with ``by`` set, unless
+    ``truth`` has as many axes as ``train_data`` and the length of
+    ``train_data`` on every ``by`` axis other than the time axis.
 :::
 
 ## Raises {.doc-raises}
@@ -3299,7 +3486,9 @@ the ``int16`` minimum stays negative.
     (a pair of non-NaN values ``seasonality`` steps apart holds inf, no such pair
     exists, or the seasonal differences overflow the dtype of ``train_data``), or
     the scale is zero (every pair of non-NaN values ``seasonality`` steps apart is
-    equal, as in a constant series; MASE is then undefined).
+    equal, as in a constant series; MASE is then undefined). These checks use the
+    pooled scale, also with ``by`` set. Also if ``by`` names no axis, an axis
+    outside ``train_data`` or the same axis twice.
 :::
 
 
@@ -5223,6 +5412,33 @@ name, shape and dtype of the metric.
 `~~numpyro_forecast.evaluate.backtest_vectorized()` checks the value of one
 window inside its ``vmap``, and traces the scoring on the window shapes
 before the fit, so the error comes before any window is fitted.
+
+A `Metric` returns one 0-d value in every driver. The six metric functions
+(`~~numpyro_forecast.evaluate.eval_mae()`,
+`~~numpyro_forecast.evaluate.eval_rmse()`,
+`~~numpyro_forecast.evaluate.eval_crps()`,
+`~~numpyro_forecast.evaluate.eval_coverage()`,
+`~~numpyro_forecast.metrics.eval_pinball()` and
+`~~numpyro_forecast.metrics.eval_interval_score()`) take a keyword-only
+``by``: one axis of ``truth`` or a sequence of axes to keep, a negative axis
+counted from the end. `~~numpyro_forecast.metrics.make_mase()` binds ``by``
+to its metric when it builds it. With ``by`` set they average the per-cell
+values over the other axes and return one value per slice, with the ``by``
+axes in the order given (for example one score per forecast step for
+``by=-2``). Every slice holds the same number of cells, so the plain mean of
+the ``by`` scores is the score with ``by=None``; for
+`~~numpyro_forecast.evaluate.eval_rmse()` it is the root of the mean of the
+squared scores, and for the metric of `~~numpyro_forecast.metrics.make_mase()`
+it holds for ``by=-2`` only. ``by`` must be static under ``jax.jit``: bind it
+with ``functools.partial`` or pass ``static_argnames="by"``. With ``by`` set
+they are not a `Metric`, and the drivers reject them by name:
+`~~numpyro_forecast.evaluate.evaluate_forecast()` when it checks the result,
+`~~numpyro_forecast.evaluate.backtest()` before the first fit for a
+``functools.partial`` that binds ``by`` (after the fit for a ``by`` inside a
+``lambda``, in a `~~numpyro_forecast.metrics.make_mase()` metric or from
+``per_window_metrics``), and
+`~~numpyro_forecast.evaluate.backtest_vectorized()` before the fit. Call
+them with ``by`` on the forecasts directly.
 
 The built-in metrics and `~~numpyro_forecast.evaluate.evaluate_forecast()`
 check that ``truth.shape`` is ``pred.shape[1:]`` and raise ``ValueError``

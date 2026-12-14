@@ -4,7 +4,7 @@ Compute the empirical Continuous Ranked Probability Score (CRPS).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L45-L98)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L47-L100)
 
 ``` python
 metrics.crps_empirical(

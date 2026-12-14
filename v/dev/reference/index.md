@@ -162,7 +162,7 @@ Evaluate forecast samples against ground truth for several metrics at once.
 Flatten backtest results into a tidy one-row-per-window `DataFrame`.
 
 [evaluate.eval_crps()](evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps)  
-Empirical CRPS averaged over all data elements.
+Empirical CRPS averaged over all data elements, or over the axes not in `by`.
 
 [evaluate.eval_mae()](evaluate.eval_mae.md#numpyro_forecast.evaluate.eval_mae)  
 Mean absolute error using the forecast sample median as point estimate.

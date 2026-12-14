@@ -8,7 +8,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Empirical CRPS averaged over all data elements.">
+<meta name="description" content="Empirical CRPS averaged over all data elements, or over the axes not in by.">
 
 <title>evaluate.eval_crps() | numpyro_forecast (dev)</title>
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "evaluate.eval_crps - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.eval_crps.html"}]</script>
@@ -135,10 +135,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <meta property="og:title" content="evaluate.eval_crps() | numpyro_forecast">
-<meta property="og:description" content="Empirical CRPS averaged over all data elements.">
+<meta property="og:description" content="Empirical CRPS averaged over all data elements, or over the axes not in by.">
 <meta property="og:site_name" content="numpyro_forecast (dev)">
 <meta name="twitter:title" content="evaluate.eval_crps() | numpyro_forecast">
-<meta name="twitter:description" content="Empirical CRPS averaged over all data elements.">
+<meta name="twitter:description" content="Empirical CRPS averaged over all data elements, or over the axes not in by.">
 <meta name="twitter:card" content="summary">
 </head>
 
@@ -249,11 +249,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 </div>
 <div class="doc-subject">
-<p>Empirical CRPS averaged over all data elements.</p>
+<p>Empirical CRPS averaged over all data elements, or over the axes not in <code>by</code>.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L206-L260" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L261-L330" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">eval_crps</span>(</span>
@@ -261,10 +261,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">truth</span>,</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="va">batch_size</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="va">by</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>A pure JAX scalar kernel (see <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>). An integer <code>pred</code> or <code>truth</code> (the draws of a count model) is cast to the default float dtype (<code>float_view()</code>), one <code>batch_size</code> block at a time on the chunked path.</p>
+<p>A pure JAX kernel; with the default <code>by=None</code> it returns a 0-d array and is a <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>. An integer <code>pred</code> or <code>truth</code> (the draws of a count model) is cast to the default float dtype (<code>float_view()</code>), one <code>batch_size</code> block at a time on the chunked path.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
@@ -280,7 +281,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">batch_size</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">int | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-Optional number of flattened data cells (the product of the batch shape, e.g.&nbsp;time times series) evaluated on the accelerator per pass; the sample axis is never chunked. With host-resident inputs (e.g. draws sampled with <code>device="host"</code>) this bounds accelerator memory by <code>sample * batch_size</code> values plus the CRPS sort workspace instead of the full panel, since both <code>pred</code> and <code>truth</code> are staged as NumPy views before chunking, whatever their own memory kind. Chunking only changes the summation order of the final mean (results are equal to float tolerance, not bitwise); at or above the cell count the single-pass path runs instead, which moves any host-committed operand back to device memory first (<code>float_view()</code>) so either <code>pred</code> or <code>truth</code> (or both) may be host-committed regardless of <code>batch_size</code>. <code>None</code> (default) evaluates in one pass.
+<p>Optional number of flattened data cells (the product of the batch shape, e.g.&nbsp;time times series) evaluated on the accelerator per pass; the sample axis is never chunked. With host-resident inputs (e.g. draws sampled with <code>device="host"</code>) this bounds accelerator memory by <code>sample * batch_size</code> values plus the CRPS sort workspace instead of the full panel, since both <code>pred</code> and <code>truth</code> are staged as NumPy views before chunking, whatever their own memory kind. Chunking only changes the summation order of the final mean (results are equal to float tolerance, not bitwise); at or above the cell count the single-pass path runs instead, which moves any host-committed operand back to device memory first (<code>float_view()</code>) so either <code>pred</code> or <code>truth</code> (or both) may be host-committed regardless of <code>batch_size</code>. <code>None</code> (default) evaluates in one pass. It works with <code>by</code> too: the chunked path averages the per-cell values over the axes not in <code>by</code> on the host.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">by</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">IntScalar | Sequence[IntScalar] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dd>
+Axes of <code>truth</code> to keep. The per-cell CRPS values (<a href="../reference/metrics.crps_empirical.html#numpyro_forecast.metrics.crps_empirical" class="gdls-link gdls-code">crps_empirical()</a>) are averaged over the other axes, so <code>by=-2</code> gives one CRPS per forecast step; a NaN cell makes only its slices NaN. With <code>by</code> set the function is not a <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a> (see there for the <code>by</code> rules).
 </dd>
 </dl>
 </div>
@@ -291,7 +296,7 @@ Optional number of flattened data cells (the product of the batch shape, e.g.&nb
 <dl>
 <dt><code> <span class="doc-parameter-annotation">Array</span></code></dt>
 <dd>
-The mean empirical CRPS as a scalar array.
+The mean empirical CRPS: a 0-d array for <code>by=None</code>, else one value per slice, with the <code>by</code> axes in the order given.
 </dd>
 </dl>
 </div>
@@ -302,7 +307,7 @@ The mean empirical CRPS as a scalar array.
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-If <code>pred</code> has fewer than 2 forecast samples or <code>truth.shape</code> is not <code>pred.shape[1:]</code> (see <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>).
+If <code>pred</code> has fewer than 2 forecast samples or <code>truth.shape</code> is not <code>pred.shape[1:]</code> (see <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>), or if <code>by</code> names no axis, an axis outside <code>truth</code> or the same axis twice.
 </dd>
 </dl>
 </div>
