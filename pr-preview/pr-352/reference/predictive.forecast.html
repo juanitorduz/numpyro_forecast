@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-346bf5bd222a95c0734939e453a2d7e7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4662582e0a415e24cad6831e0839e2fd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -149,7 +149,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-04">v0.5.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -165,11 +165,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="41" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -250,7 +254,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L511-L668" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L515-L673" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">forecast</span>(</span>
@@ -324,7 +328,7 @@ Forecast samples over the <code>future = duration - t</code> horizon (floating p
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-<p>If <code>data</code> or <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>), if <code>data</code> has no time steps, if <code>covariates</code> does not extend beyond <code>data</code> along the time axis, if <code>posterior</code> is empty, a <code>posterior</code> leaf has no sample axis, or the leaves disagree on the sample-axis length, if a forecast-horizon key of <code>posterior</code> (one that ends in <code>"_future"</code> or contains <code>"_future_"</code>, or <code>"forecast"</code>) has a non-empty leaf, if a <code>posterior</code> value of an <a href="../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations()</a> site does not have <code>t</code> steps (a posterior drawn for a different training length), if the <code>"forecast"</code> draws do not have time at axis <code>-2</code> with <code>duration - t</code> steps, or if they do not have the other axes of <code>data</code> (a predictor shared by the <code>n</code> series of <code>data</code> needs a size-<code>n</code> plate at <code>dim=-1</code> or shape <code>(duration, n)</code>; without either, the model draws one forecast for all series).</p>
+<p>If <code>data</code> or <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>), if <code>data</code> has no time steps, if <code>covariates</code> does not extend beyond <code>data</code> along the time axis, if <code>posterior</code> is empty, a <code>posterior</code> leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of <code>posterior</code> (one that ends in <code>"_future"</code> or contains <code>"_future_"</code>, or <code>"forecast"</code>) has a non-empty leaf, if a <code>posterior</code> value of an <a href="../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations()</a> site does not have <code>t</code> steps (a posterior drawn for a different training length), if the <code>"forecast"</code> draws do not have time at axis <code>-2</code> with <code>duration - t</code> steps, or if they do not have the other axes of <code>data</code> (a predictor shared by the <code>n</code> series of <code>data</code> needs a size-<code>n</code> plate at <code>dim=-1</code> or shape <code>(duration, n)</code>; without either, the model draws one forecast for all series).</p>
 </dd>
 <dt><code> <span class="doc-parameter-annotation">HostMemoryKindError</span></code></dt>
 <dd>
