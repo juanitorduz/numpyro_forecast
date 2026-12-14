@@ -4,7 +4,7 @@ Pack prediction draws into a DataTree laid out for per-series `plot_lm` faceting
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L1432-L1549)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L1434-L1551)
 
 ``` python
 convert.predictions_to_datatree(
