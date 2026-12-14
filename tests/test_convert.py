@@ -2262,11 +2262,12 @@ def test_predictions_to_datatree_sample_axis_becomes_chain_draw() -> None:
     np.testing.assert_allclose(np.asarray(obs)[0], predictions)
 
 
-def test_predictions_to_datatree_custom_group() -> None:
+@pytest.mark.parametrize("group", ["prior_predictive", "custom predictions"])
+def test_predictions_to_datatree_custom_group(group: str) -> None:
     predictions, x, labels = _prediction_draws()
-    tree = predictions_to_datatree(predictions, x, labels, group="prior_predictive")
-    assert set(tree.children) == {"prior_predictive", "observed_data", "constant_data"}
-    assert tree["prior_predictive"]["obs"].sizes["draw"] == predictions.shape[0]
+    tree = predictions_to_datatree(predictions, x, labels, group=group)
+    assert set(tree.children) == {group, "observed_data", "constant_data"}
+    assert tree[group]["obs"].sizes["draw"] == predictions.shape[0]
 
 
 def test_predictions_to_datatree_default_observed_is_zeros() -> None:
@@ -2320,6 +2321,14 @@ def test_predictions_to_datatree_rejects_reserved_group(group: str) -> None:
     """A reserved group name raises instead of silently overwriting the draws."""
     predictions, x, labels = _prediction_draws()
     with pytest.raises(ValueError, match=rf"group='{group}' is reserved"):
+        predictions_to_datatree(predictions, x, labels, group=group)
+
+
+@pytest.mark.parametrize("group", ["", "/", "a/b", "/posterior_predictive", ".", ".."])
+def test_predictions_to_datatree_rejects_non_child_group(group: str) -> None:
+    """A path-like group cannot misplace draws outside the requested direct child."""
+    predictions, x, labels = _prediction_draws()
+    with pytest.raises(ValueError, match="group must be a non-empty direct-child name"):
         predictions_to_datatree(predictions, x, labels, group=group)
 
 
