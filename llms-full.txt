@@ -3760,7 +3760,8 @@ stored; it is never drawn under ``visuals={"observed_scatter": False}``.
 :   Predictive group to store the draws under, ``"posterior_predictive"`` by
     default (also ``"prior_predictive"`` or ``"predictions"``). ``"observed_data"`` and
     ``"constant_data"`` are reserved: the function always writes those two
-    groups.
+    groups. The name must be a direct child of the tree: not empty, without
+    ``"/"``, and not ``"."`` or ``".."``.
 
 <code>[observed]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; time series&quot;]{.st}] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
@@ -3786,7 +3787,9 @@ stored; it is never drawn under ``visuals={"observed_scatter": False}``.
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``group`` is ``"observed_data"`` or ``"constant_data"`` (reserved
-    names), if ``series`` is not a one-dimensional collection of labels
+    names), if ``group`` is empty, contains ``"/"``, or is ``"."`` or
+    ``".."`` (the draws would not be stored in a direct child named
+    ``group``), if ``series`` is not a one-dimensional collection of labels
     (a set, a dict, a scalar, a 2-D array, ragged input) or is a
     ``pd.MultiIndex``, or if ``series`` does not have one label per
     series in ``predictions``.

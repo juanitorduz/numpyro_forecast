@@ -4,7 +4,7 @@ Pack prediction draws into a DataTree laid out for per-series `plot_lm` faceting
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L1432-L1540)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L1432-L1549)
 
 ``` python
 convert.predictions_to_datatree(
@@ -33,7 +33,7 @@ Independent-variable values, shape `(time,)`. Must be numeric: `plot_lm` cannot 
 One label per series, defining the `series` coordinate. Any one-dimensional collection is accepted (a list, a NumPy array, a pandas index) and stored as `np.asarray(series)`.
 
 `group: str = Group.POSTERIOR_PREDICTIVE`  
-Predictive group to store the draws under, `"posterior_predictive"` by default (also `"prior_predictive"` or `"predictions"`). `"observed_data"` and `"constant_data"` are reserved: the function always writes those two groups.
+Predictive group to store the draws under, `"posterior_predictive"` by default (also `"prior_predictive"` or `"predictions"`). `"observed_data"` and `"constant_data"` are reserved: the function always writes those two groups. The name must be a direct child of the tree: not empty, without `"/"`, and not `"."` or `".."`.
 
 `observed: Real[ArrayLike, " time series"] | None = None`  
 Optional observations, shape `(time, series)`, stored in `observed_data`; when `None` a zeros placeholder is stored instead. Integer or floating, stored with its own dtype, so the integer observations of a count model need no cast.
@@ -46,4 +46,4 @@ A tree with the `group`, `observed_data`, and `constant_data` groups; `obs` has 
 ## Raises
 
 `ValueError`  
-If `group` is `"observed_data"` or `"constant_data"` (reserved names), if `series` is not a one-dimensional collection of labels (a set, a dict, a scalar, a 2-D array, ragged input) or is a `pd.MultiIndex`, or if `series` does not have one label per series in `predictions`.
+If `group` is `"observed_data"` or `"constant_data"` (reserved names), if `group` is empty, contains `"/"`, or is `"."` or `".."` (the draws would not be stored in a direct child named `group`), if `series` is not a one-dimensional collection of labels (a set, a dict, a scalar, a 2-D array, ragged input) or is a `pd.MultiIndex`, or if `series` does not have one label per series in `predictions`.
