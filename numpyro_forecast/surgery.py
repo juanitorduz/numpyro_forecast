@@ -469,10 +469,11 @@ def prefix_condition(noise_dist: dist.Distribution, data: Array) -> dist.Distrib
         registered elementwise family (and has no dedicated dispatch).
     """
     _require_elementwise(noise_dist)
-    if len(noise_dist.batch_shape) >= 2:
-        _require_prefix_length(data, noise_dist.batch_shape[-2])
     t = data.shape[-2]
-    return slice_time(noise_dist, slice(t, None))
+    future = slice_time(noise_dist, slice(t, None))
+    # A successful elementwise slice guarantees that batch axis -2 exists.
+    _require_prefix_length(data, noise_dist.batch_shape[-2])
+    return future
 
 
 @prefix_condition.register
@@ -501,8 +502,8 @@ def _prefix_by_slice(noise_dist: dist.Distribution, data: Array) -> dist.Distrib
     """
     # Slice first so the wrapper checks of `slice_time()` raise before the length check.
     future = slice_time(noise_dist, slice(data.shape[-2], None))
-    if len(noise_dist.batch_shape) >= 2:
-        _require_prefix_length(data, noise_dist.batch_shape[-2])
+    # Every registered wrapper requires batch axis -2 in order to slice successfully.
+    _require_prefix_length(data, noise_dist.batch_shape[-2])
     return future
 
 
