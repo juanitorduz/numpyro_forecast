@@ -277,9 +277,9 @@ def _sample_axis_size(posterior: Mapping[str, Array | np.ndarray]) -> int:
     Raises
     ------
     ValueError
-        If ``posterior`` is empty, a leaf has no sample axis (a 0-d leaf), or
-        the leaves disagree on the sample-axis length (the message names the
-        offending sites).
+        If ``posterior`` is empty, a leaf has no sample axis (a 0-d leaf), the
+        shared sample axis has no draws, or the leaves disagree on the sample-axis
+        length (the message names the offending sites).
     """
     if not posterior:
         msg = "posterior must be non-empty"
@@ -290,7 +290,11 @@ def _sample_axis_size(posterior: Mapping[str, Array | np.ndarray]) -> int:
     if len(distinct) != 1:
         msg = f"posterior leaves disagree on the sample axis: {sizes}"
         raise ValueError(msg)
-    return distinct.pop()
+    size = distinct.pop()
+    if size == 0:
+        msg = "posterior leaves must contain at least one draw; got a sample axis of length 0"
+        raise ValueError(msg)
+    return size
 
 
 def _chunked_draws(
@@ -596,9 +600,10 @@ def forecast(
         If ``data`` or ``covariates`` has fewer than two axes (time must be at
         axis ``-2``), if ``data`` has no time steps, if ``covariates`` does not
         extend beyond ``data`` along the time axis, if ``posterior`` is
-        empty, a ``posterior`` leaf has no sample axis, or the leaves disagree
-        on the sample-axis length, if a forecast-horizon key of ``posterior``
-        (one that ends in ``"_future"`` or contains ``"_future_"``, or
+        empty, a ``posterior`` leaf has no sample axis, the shared sample axis
+        has no draws, or the leaves disagree on the sample-axis length, if a
+        forecast-horizon key of ``posterior`` (one that ends in ``"_future"``
+        or contains ``"_future_"``, or
         ``"forecast"``) has a non-empty leaf, if a ``posterior`` value of an
         `~~numpyro_forecast.models.innovations()` site does not have ``t``
         steps (a posterior drawn for a different training length), if the
@@ -756,10 +761,11 @@ def predict_in_sample(
     Raises
     ------
     ValueError
-        If ``posterior`` is empty, a ``posterior`` leaf has no sample axis, or
-        the leaves disagree on the sample-axis length, if a forecast-horizon
-        key of ``posterior`` (one that ends in ``"_future"`` or contains
-        ``"_future_"``, or ``"forecast"``) has a non-empty leaf, if ``"obs"``
+        If ``posterior`` is empty, a ``posterior`` leaf has no sample axis, the
+        shared sample axis has no draws, or the leaves disagree on the
+        sample-axis length, if a forecast-horizon key of ``posterior`` (one
+        that ends in ``"_future"`` or contains ``"_future_"``, or
+        ``"forecast"``) has a non-empty leaf, if ``"obs"``
         is the only key of ``posterior``, if
         ``covariates`` has fewer than two axes (time must be at axis ``-2``)
         or no time steps, if a ``posterior`` value of an
