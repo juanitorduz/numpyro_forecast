@@ -1327,7 +1327,10 @@ def backtest(
         first window is scored, after its fit, because a metric may run on the
         host here and so is not traced before the fit. A `functools.partial()`
         of a metric function that binds ``by`` (see ``metrics``) raises before
-        the first fit, with the name of the metric.
+        the first fit, with the name of the metric; a ``by`` inside a
+        ``lambda``, in a `~~numpyro_forecast.metrics.make_mase()` metric or
+        from ``per_window_metrics`` raises only when the first window is
+        scored, after its fit.
     BacktestWindowError
         If ``window_type`` and ``train_window`` disagree (``"rolling"`` without a
         ``train_window``, or ``"expanding"`` with one), if a window size or
