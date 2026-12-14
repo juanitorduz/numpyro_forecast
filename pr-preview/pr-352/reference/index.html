@@ -587,7 +587,19 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/typing.ForecastFn.html#numpyro_forecast.typing.ForecastFn" class="doc-class doc-label doc-label-protocol">typing.ForecastFn</a></dt>
 <dd>
-<p>A closure that fits a model on a training window and forecasts its test horizon.</p>
+<p>A closure that forecasts a model’s test horizon and may fit the model first.</p>
+</dd>
+<dt><a href="../reference/typing.FitFn.html#numpyro_forecast.typing.FitFn" class="doc-class doc-label doc-label-protocol">typing.FitFn</a></dt>
+<dd>
+<p>A closure that fits a model on one backtest training window.</p>
+</dd>
+<dt><a href="../reference/typing.FitForecastFn.html#numpyro_forecast.typing.FitForecastFn" class="doc-class doc-label doc-label-protocol">typing.FitForecastFn</a></dt>
+<dd>
+<p>A closure that forecasts a test horizon from a shared fitted state.</p>
+</dd>
+<dt><a href="../reference/typing.FitInSampleFn.html#numpyro_forecast.typing.FitInSampleFn" class="doc-class doc-label doc-label-protocol">typing.FitInSampleFn</a></dt>
+<dd>
+<p>A closure that draws in-sample predictions from a shared fitted state.</p>
 </dd>
 <dt><a href="../reference/typing.Guide.html#numpyro_forecast.typing.Guide" class="doc-class doc-label doc-label-protocol">typing.Guide</a></dt>
 <dd>
@@ -595,7 +607,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/typing.InSampleFn.html#numpyro_forecast.typing.InSampleFn" class="doc-class doc-label doc-label-protocol">typing.InSampleFn</a></dt>
 <dd>
-<p>A closure that fits a model on a training window and scores its in-sample fit.</p>
+<p>A closure that draws in-sample predictions and may fit the model first.</p>
 </dd>
 <dt><a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="doc-attribute doc-label doc-label-constant">typing.Metric</a></dt>
 <dd>

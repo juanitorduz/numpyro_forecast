@@ -1,10 +1,10 @@
 # typing.InSampleFn
 
-A closure that fits a model on a training window and scores its in-sample fit.
+A closure that draws in-sample predictions and may fit the model first.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L246-L268)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L302-L324)
 
 ``` python
 typing.InSampleFn()
@@ -16,15 +16,15 @@ Called by [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evalua
 
 | Name | Description |
 |----|----|
-| [\_\_call\_\_()](#numpyro_forecast.typing.InSampleFn.__call__) | Fit on the training window and return in-sample predictive draws. |
+| [\_\_call\_\_()](#numpyro_forecast.typing.InSampleFn.__call__) | Return in-sample predictive draws, fitting the model if needed. |
 
 ### \_\_call\_\_()
 
-Fit on the training window and return in-sample predictive draws.
+Return in-sample predictive draws, fitting the model if needed.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L257-L268)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L313-L324)
 
 ``` python
 __call__(

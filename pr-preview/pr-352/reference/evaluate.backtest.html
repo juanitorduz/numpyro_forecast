@@ -252,7 +252,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1002-L1349" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1030-L1413" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">backtest</span>(</span>
@@ -263,24 +263,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="va">forecast_fn</span>,</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">in_sample_fn</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="va">metrics</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="va">per_window_metrics</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="va">transform</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="va">window_type</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="va">train_window</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="va">min_train_window</span><span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="va">test_window</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="va">min_test_window</span><span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="va">stride</span><span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="va">num_samples</span><span class="op">=</span><span class="dv">100</span>,</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="va">batch_size</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="va">eval_train</span><span class="op">=</span><span class="bn">False</span>,</span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="va">keep_predictions</span><span class="op">=</span><span class="bn">False</span>,</span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="va">reuse_model</span><span class="op">=</span><span class="bn">True</span>,</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="va">fit_fn</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="va">metrics</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="va">per_window_metrics</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="va">transform</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="va">window_type</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="va">train_window</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="va">min_train_window</span><span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="va">test_window</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="va">min_test_window</span><span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="va">stride</span><span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="va">num_samples</span><span class="op">=</span><span class="dv">100</span>,</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="va">batch_size</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="va">eval_train</span><span class="op">=</span><span class="bn">False</span>,</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="va">keep_predictions</span><span class="op">=</span><span class="bn">False</span>,</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="va">reuse_model</span><span class="op">=</span><span class="bn">True</span>,</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>Fitting and forecasting are delegated entirely to user-supplied closures rather than an OOP forecaster: <code>forecast_fn</code> fits <code>model</code> on the training window and forecasts the test horizon, and the optional <code>in_sample_fn</code> fits and scores the in-sample fit. Both closures own their own inference backend (SVI, MCMC, or anything else), so <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> itself has no dependency on how a model is fit.</p>
+<p>Fitting and forecasting are delegated entirely to user-supplied closures rather than an OOP forecaster. By default, <code>forecast_fn</code> and the optional <code>in_sample_fn</code> may each fit <code>model</code> themselves, preserving the original API. When <code>fit_fn</code> is set, it runs once per window and its return value is passed unchanged to both predictive closures as the keyword-only <code>fit</code> argument. The shared-fit mode gives both scores the same fitted state and avoids a second fit when <code>eval_train=True</code>. The closures own their inference backend (SVI, MCMC, or anything else), so <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> itself has no dependency on how a model is fit.</p>
 <p><code>forecast_fn</code> has the call signature (see <a href="../reference/typing.ForecastFn.html#numpyro_forecast.typing.ForecastFn" class="gdls-link gdls-code">ForecastFn</a>):</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>forecast_fn(</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    rng_key, model, train_data, train_covariates, full_covariates,</span>
@@ -290,39 +291,43 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>in_sample_fn(</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    rng_key, model, train_data, train_covariates, num_samples, <span class="op">*</span>, batch_size<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> draws  <span class="co"># shape (num_samples, *batch, t1 - t0, obs)</span></span></code></pre></div>
+<p>With a shared fit, the closures instead have these signatures (see <a href="../reference/typing.FitFn.html#numpyro_forecast.typing.FitFn" class="gdls-link gdls-code">FitFn</a>, <a href="../reference/typing.FitForecastFn.html#numpyro_forecast.typing.FitForecastFn" class="gdls-link gdls-code">FitForecastFn</a>, and <a href="../reference/typing.FitInSampleFn.html#numpyro_forecast.typing.FitInSampleFn" class="gdls-link gdls-code">FitInSampleFn</a>):</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>fit_fn(rng_key, model, train_data, train_covariates) <span class="op">-&gt;</span> fit</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>forecast_fn(..., num_samples, <span class="op">*</span>, fit, batch_size<span class="op">=</span><span class="va">None</span>) <span class="op">-&gt;</span> draws</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>in_sample_fn(..., num_samples, <span class="op">*</span>, fit, batch_size<span class="op">=</span><span class="va">None</span>) <span class="op">-&gt;</span> draws</span></code></pre></div>
 <p><code>batch_size</code> is forwarded unchanged into both closures so a chunked implementation can bound its own device memory. A closure may return draws committed to host memory (e.g.&nbsp;via <code>device="host"</code>, to cap peak accelerator usage): every metric in <a href="../reference/evaluate.DEFAULT_METRICS.html#numpyro_forecast.evaluate.DEFAULT_METRICS" class="gdls-link gdls-code">DEFAULT_METRICS</a> accepts a host-committed <code>pred</code> or <code>truth</code> (or both), in any mix and regardless of <code>batch_size</code>, moving a host-committed operand to device memory first where needed. Returning draws already on-device still avoids the extra host-to-device hop for metrics scored every window.</p>
 <p>A minimal <code>forecast_fn</code> built on plain NumPyro (<code>AutoNormal</code> + <code>SVI.run</code> + <code>Predictive</code>):</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpyro</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> jax <span class="im">import</span> random</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.infer <span class="im">import</span> SVI, Predictive, Trace_ELBO</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.infer.autoguide <span class="im">import</span> AutoNormal</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forecast_fn(</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    model,</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    train_data,</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    train_covariates,</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    full_covariates,</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    num_samples,</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    batch_size<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>):</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    guide <span class="op">=</span> AutoNormal(model)</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    svi <span class="op">=</span> SVI(model, guide, numpyro.optim.Adam(<span class="fl">0.01</span>), Trace_ELBO())</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    key_fit, key_post, key_pred <span class="op">=</span> random.split(rng_key, <span class="dv">3</span>)</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    state <span class="op">=</span> svi.run(key_fit, <span class="dv">1_000</span>, train_covariates, train_data, progress_bar<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    posterior <span class="op">=</span> guide.sample_posterior(</span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>        key_post, state.params, train_covariates, train_data, sample_shape<span class="op">=</span>(num_samples,)</span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    predictive <span class="op">=</span> Predictive(model, posterior_samples<span class="op">=</span>posterior, return_sites<span class="op">=</span>[<span class="st">"forecast"</span>])</span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> predictive(key_pred, full_covariates, train_data)[<span class="st">"forecast"</span>]</span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpyro</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> jax <span class="im">import</span> random</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.infer <span class="im">import</span> SVI, Predictive, Trace_ELBO</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.infer.autoguide <span class="im">import</span> AutoNormal</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forecast_fn(</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    model,</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    train_data,</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    train_covariates,</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    full_covariates,</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    num_samples,</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    batch_size<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>):</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    guide <span class="op">=</span> AutoNormal(model)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    svi <span class="op">=</span> SVI(model, guide, numpyro.optim.Adam(<span class="fl">0.01</span>), Trace_ELBO())</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    key_fit, key_post, key_pred <span class="op">=</span> random.split(rng_key, <span class="dv">3</span>)</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    state <span class="op">=</span> svi.run(key_fit, <span class="dv">1_000</span>, train_covariates, train_data, progress_bar<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    posterior <span class="op">=</span> guide.sample_posterior(</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>        key_post, state.params, train_covariates, train_data, sample_shape<span class="op">=</span>(num_samples,)</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    predictive <span class="op">=</span> Predictive(model, posterior_samples<span class="op">=</span>posterior, return_sites<span class="op">=</span>[<span class="st">"forecast"</span>])</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> predictive(key_pred, full_covariates, train_data)[<span class="st">"forecast"</span>]</span></code></pre></div>
 <p>Each window gets one value per metric. For one score per forecast step, per series or per column, keep the predictions and call a metric function with <code>by</code> on them. The truth of window <code>r</code> is <code>data[..., r.t1:r.t2, :]</code>:</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>test_window <span class="op">=</span> <span class="dv">8</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> backtest(..., test_window<span class="op">=</span>test_window, stride<span class="op">=</span>test_window, keep_predictions<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>crps <span class="op">=</span> np.stack(</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    [eval_crps(r.prediction, data[..., r.t1 : r.t2, :], by<span class="op">=-</span><span class="dv">2</span>) <span class="cf">for</span> r <span class="kw">in</span> results]</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>)  <span class="co"># (window, step)</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>test_window <span class="op">=</span> <span class="dv">8</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> backtest(..., test_window<span class="op">=</span>test_window, stride<span class="op">=</span>test_window, keep_predictions<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>crps <span class="op">=</span> np.stack(</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    [eval_crps(r.prediction, data[..., r.t1 : r.t2, :], by<span class="op">=-</span><span class="dv">2</span>) <span class="cf">for</span> r <span class="kw">in</span> results]</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>)  <span class="co"># (window, step)</span></span></code></pre></div>
 <p>Position <code>i</code> along the time axis is step <code>i + 1</code> and scores <code>data[..., r.t1 + i, :]</code>. Set <code>test_window</code>: with <code>test_window=None</code> every window runs to the end of the data, so the arrays differ in length (<code>np.stack</code> raises), the late steps rest on few windows, and every test block ends on the same date. With a <code>transform</code>, <code>r.prediction</code> holds the transformed draws, so pass the truth through the same transformation and count the <code>by</code> axes on the arrays that the transform returns. An aggregation that keeps time at axis <code>-2</code> gives one score per aggregated series with <code>by=-1</code>.</p>
 <p>Three caveats apply to a step profile:</p>
 <ul>
@@ -332,10 +337,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <p>For data with gaps, run without the masking <code>transform</code> of <a href="../reference/evaluate.DEFAULT_METRICS.html#numpyro_forecast.evaluate.DEFAULT_METRICS" class="gdls-link gdls-code">DEFAULT_METRICS</a>, pass every axis of the truth as <code>by</code> (the per-cell values) and reduce with <code>numpy.nanmean()</code>; for RMSE, take the root of the <code>numpy.nanmean()</code> of the squares.</p>
 <p>One scalar metric per step gives the same scores without kept predictions. Take the range from <code>test_window</code>: JAX clamps an index past the end of the window, so a longer range repeats the last step without an error.</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>metrics <span class="op">=</span> {</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"crps_</span><span class="sc">{</span>i <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">"</span>: <span class="kw">lambda</span> p, t, i<span class="op">=</span>i: eval_crps(p[..., i, :], t[..., i, :])</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(test_window)</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>metrics <span class="op">=</span> {</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"crps_</span><span class="sc">{</span>i <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">"</span>: <span class="kw">lambda</span> p, t, i<span class="op">=</span>i: eval_crps(p[..., i, :], t[..., i, :])</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(test_window)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
 <p>With <code>eval_train=True</code> these per-step entries also land in <code>train_metrics</code>, where position <code>i</code> indexes the first training dates and has no meaning. A per-series or per-column entry is meaningful there.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
@@ -344,7 +349,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <dl>
 <dt><code><span class="doc-parameter-name">rng_key</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Array</span></code></dt>
 <dd>
-<p>Base PRNG key, used for every window (matching Pyro). Each window splits it once, <code>forecast_key, train_key = random.split(rng_key)</code>: <code>forecast_fn</code> receives <code>forecast_key</code> and <code>in_sample_fn</code> receives <code>train_key</code>. The split does not depend on <code>eval_train</code>, so turning in-sample scoring on does not change the out-of-sample draws.</p>
+<p>Base PRNG key, used for every window (matching Pyro). Each window splits it once, <code>forecast_key, train_key = random.split(rng_key)</code>: <code>forecast_fn</code> receives <code>forecast_key</code> and <code>in_sample_fn</code> receives <code>train_key</code>. The split does not depend on <code>eval_train</code>, so turning in-sample scoring on does not change the out-of-sample draws. In shared-fit mode, <code>fit_fn</code> receives <code>random.fold_in(rng_key, 2)</code>; deriving this key separately leaves both existing closure keys bit-identical to the original path.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">model_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">ModelFactory</span></code></dt>
 <dd>
@@ -358,13 +363,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <dd>
 <p>Covariates with time at axis <code>-2</code> (same duration as <code>data</code>).</p>
 </dd>
-<dt><code><span class="doc-parameter-name">forecast_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">ForecastFn</span></code></dt>
+<dt><code><span class="doc-parameter-name">forecast_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">ForecastFn | FitForecastFn</span></code></dt>
 <dd>
-<p>Closure that fits <code>model</code> on the training window and forecasts the test horizon (see <a href="../reference/typing.ForecastFn.html#numpyro_forecast.typing.ForecastFn" class="gdls-link gdls-code">ForecastFn</a> and the contract above).</p>
+<p>Closure that forecasts the test horizon and may fit <code>model</code> on the training window (see <a href="../reference/typing.ForecastFn.html#numpyro_forecast.typing.ForecastFn" class="gdls-link gdls-code">ForecastFn</a> and the contract above). When <code>fit_fn</code> is set, it must instead follow <a href="../reference/typing.FitForecastFn.html#numpyro_forecast.typing.FitForecastFn" class="gdls-link gdls-code">FitForecastFn</a> and accept <code>fit</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">in_sample_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">InSampleFn | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">in_sample_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">InSampleFn | FitInSampleFn | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-<p>Optional closure that fits <code>model</code> on the training window and scores its in-sample fit (see <a href="../reference/typing.InSampleFn.html#numpyro_forecast.typing.InSampleFn" class="gdls-link gdls-code">InSampleFn</a> and the contract above). Required when <code>eval_train=True</code>. It receives its own child of <code>rng_key</code> (see <code>rng_key</code>), never a key that <code>forecast_fn</code> can derive from its own.</p>
+<p>Optional closure that draws the in-sample predictive and may fit <code>model</code> (see <a href="../reference/typing.InSampleFn.html#numpyro_forecast.typing.InSampleFn" class="gdls-link gdls-code">InSampleFn</a> and the contract above). Required when <code>eval_train=True</code>. When <code>fit_fn</code> is set, it must instead follow <a href="../reference/typing.FitInSampleFn.html#numpyro_forecast.typing.FitInSampleFn" class="gdls-link gdls-code">FitInSampleFn</a> and accept the same <code>fit</code> object as <code>forecast_fn</code>. It receives its own child of <code>rng_key</code> (see <code>rng_key</code>), never a key that <code>forecast_fn</code> can derive from its own.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">fit_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">FitFn | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dd>
+<p>Optional closure that fits <code>model</code> once per training window and returns any fitted state (see <a href="../reference/typing.FitFn.html#numpyro_forecast.typing.FitFn" class="gdls-link gdls-code">FitFn</a>). Its result is passed by identity to <code>forecast_fn</code> and, when <code>eval_train=True</code>, <code>in_sample_fn</code>.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">metrics</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Mapping[str, Metric] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
@@ -446,7 +455,11 @@ One result per backtest window.
 </dd>
 <dt><code> <span class="doc-parameter-annotation">BacktestWindowError</span></code></dt>
 <dd>
-If <code>window_type</code> and <code>train_window</code> disagree (<code>"rolling"</code> without a <code>train_window</code>, or <code>"expanding"</code> with one), if a window size or <code>stride</code> is below 1, or if there is no room for a single window.
+<p>If <code>window_type</code> and <code>train_window</code> disagree (<code>"rolling"</code> without a <code>train_window</code>, or <code>"expanding"</code> with one), if a window size or <code>stride</code> is below 1, or if there is no room for a single window.</p>
+</dd>
+<dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
+<dd>
+Before the first fit, if <code>forecast_fn</code>, or <code>in_sample_fn</code> when <code>eval_train=True</code>, cannot take the arguments that <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> passes: with <code>fit_fn</code> set, both must accept the keyword-only <code>fit</code>; without it, neither may require <code>fit</code>. A callable without a readable signature is not checked.
 </dd>
 </dl>
 </div>

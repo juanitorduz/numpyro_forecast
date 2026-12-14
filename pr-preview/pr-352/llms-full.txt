@@ -2132,18 +2132,21 @@ reflect the model as it is at call time and ``model`` need not be hashable.
 Rolling-window backtesting and forecast metrics.
 
 
-backtest(rng_key: Array, model_fn: ModelFactory, data: Array, covariates: Array, *, forecast_fn: ForecastFn, in_sample_fn: InSampleFn | None = None, metrics: Mapping[str, Metric] | None = None, per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None = None, transform: Callable[[Array, Array], tuple[Array, Array]] | None = None, window_type: WindowType | None = None, train_window: int | None = None, min_train_window: int = 1, test_window: int | None = None, min_test_window: int = 1, stride: int = 1, num_samples: int = 100, batch_size: int | None = None, eval_train: bool = False, keep_predictions: bool = False, reuse_model: bool = True) -> list[BacktestResult]
+backtest(rng_key: Array, model_fn: ModelFactory, data: Array, covariates: Array, *, forecast_fn: ForecastFn | FitForecastFn, in_sample_fn: InSampleFn | FitInSampleFn | None = None, fit_fn: FitFn | None = None, metrics: Mapping[str, Metric] | None = None, per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None = None, transform: Callable[[Array, Array], tuple[Array, Array]] | None = None, window_type: WindowType | None = None, train_window: int | None = None, min_train_window: int = 1, test_window: int | None = None, min_test_window: int = 1, stride: int = 1, num_samples: int = 100, batch_size: int | None = None, eval_train: bool = False, keep_predictions: bool = False, reuse_model: bool = True) -> list[BacktestResult]
 
 Backtest a forecasting model on a moving window of ``(train, test)`` data.
 
 ::: {.doc-text}
 
 Fitting and forecasting are delegated entirely to user-supplied closures
-rather than an OOP forecaster: ``forecast_fn`` fits ``model`` on the
-training window and forecasts the test horizon, and the optional
-``in_sample_fn`` fits and scores the in-sample fit. Both closures own their
-own inference backend (SVI, MCMC, or anything else), so ``backtest`` itself
-has no dependency on how a model is fit.
+rather than an OOP forecaster. By default, ``forecast_fn`` and the optional
+``in_sample_fn`` may each fit ``model`` themselves, preserving the original
+API. When ``fit_fn`` is set, it runs once per window and its return value is
+passed unchanged to both predictive closures as the keyword-only ``fit``
+argument. The shared-fit mode gives both scores the same fitted state and
+avoids a second fit when ``eval_train=True``. The closures own their
+inference backend (SVI, MCMC, or anything else), so ``backtest`` itself has
+no dependency on how a model is fit.
 
 ``forecast_fn`` has the call signature (see
 `~~numpyro_forecast.typing.ForecastFn`):
@@ -2164,6 +2167,16 @@ horizon. The optional ``in_sample_fn`` has the call signature (see
 in_sample_fn(
     rng_key, model, train_data, train_covariates, num_samples, *, batch_size=None,
 ) -> draws  # shape (num_samples, *batch, t1 - t0, obs)
+```
+
+With a shared fit, the closures instead have these signatures (see
+`~~numpyro_forecast.typing.FitFn`, `~~numpyro_forecast.typing.FitForecastFn`,
+and `~~numpyro_forecast.typing.FitInSampleFn`):
+
+```python
+fit_fn(rng_key, model, train_data, train_covariates) -> fit
+forecast_fn(..., num_samples, *, fit, batch_size=None) -> draws
+in_sample_fn(..., num_samples, *, fit, batch_size=None) -> draws
 ```
 
 ``batch_size`` is forwarded unchanged into both closures so a chunked
@@ -2269,7 +2282,10 @@ and has no meaning. A per-series or per-column entry is meaningful there.
     splits it once, ``forecast_key, train_key = random.split(rng_key)``:
     ``forecast_fn`` receives ``forecast_key`` and ``in_sample_fn`` receives
     ``train_key``. The split does not depend on ``eval_train``, so turning
-    in-sample scoring on does not change the out-of-sample draws.
+    in-sample scoring on does not change the out-of-sample draws. In
+    shared-fit mode, ``fit_fn`` receives ``random.fold_in(rng_key, 2)``;
+    deriving this key separately leaves both existing closure keys
+    bit-identical to the original path.
 
 <code>[model_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ModelFactory]{.doc-parameter-annotation}</code>
 
@@ -2283,19 +2299,29 @@ and has no meaning. A per-series or per-column entry is meaningful there.
 
 :   Covariates with time at axis ``-2`` (same duration as ``data``).
 
-<code>[forecast_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastFn]{.doc-parameter-annotation}</code>
+<code>[forecast_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastFn | FitForecastFn]{.doc-parameter-annotation}</code>
 
-:   Closure that fits ``model`` on the training window and forecasts the
-    test horizon (see `~~numpyro_forecast.typing.ForecastFn` and the
-    contract above).
+:   Closure that forecasts the test horizon and may fit ``model`` on the
+    training window (see `~~numpyro_forecast.typing.ForecastFn` and the
+    contract above). When ``fit_fn`` is set, it must instead follow
+    `~~numpyro_forecast.typing.FitForecastFn` and accept ``fit``.
 
-<code>[in_sample_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [InSampleFn | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+<code>[in_sample_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [InSampleFn | FitInSampleFn | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
-:   Optional closure that fits ``model`` on the training window and scores
-    its in-sample fit (see `~~numpyro_forecast.typing.InSampleFn` and
-    the contract above). Required when ``eval_train=True``. It receives
-    its own child of ``rng_key`` (see ``rng_key``), never a key that
+:   Optional closure that draws the in-sample predictive and may fit
+    ``model`` (see `~~numpyro_forecast.typing.InSampleFn` and the contract
+    above). Required when ``eval_train=True``. When ``fit_fn`` is set, it
+    must instead follow `~~numpyro_forecast.typing.FitInSampleFn` and
+    accept the same ``fit`` object as ``forecast_fn``. It receives its own
+    child of ``rng_key`` (see ``rng_key``), never a key that
     ``forecast_fn`` can derive from its own.
+
+<code>[fit_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [FitFn | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Optional closure that fits ``model`` once per training window and
+    returns any fitted state (see `~~numpyro_forecast.typing.FitFn`). Its
+    result is passed by identity to ``forecast_fn`` and, when
+    ``eval_train=True``, ``in_sample_fn``.
 
 <code>[metrics]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Metric] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
@@ -2445,6 +2471,14 @@ and has no meaning. A per-series or per-column entry is meaningful there.
 :   If ``window_type`` and ``train_window`` disagree (``"rolling"`` without a
     ``train_window``, or ``"expanding"`` with one), if a window size or
     ``stride`` is below 1, or if there is no room for a single window.
+
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   Before the first fit, if ``forecast_fn``, or ``in_sample_fn`` when
+    ``eval_train=True``, cannot take the arguments that ``backtest`` passes:
+    with ``fit_fn`` set, both must accept the keyword-only ``fit``; without
+    it, neither may require ``fit``. A callable without a readable
+    signature is not checked.
 :::
 
 backtest_vectorized(rng_key: Array, model_fn: ModelFactory, data: Array, covariates: Array, *, train_window: int, test_window: int, guide: Guide, optim: _NumPyroOptim | None = None, stride: int = 1, num_steps: int = 1001, num_samples: int = 100, metrics: Mapping[str, Metric] | None = None, keep_predictions: bool = False) -> VectorizedBacktestResult
@@ -2666,7 +2700,10 @@ Per-window result of a `backtest()` run.
 
 <code>[walltime]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation}</code>
 
-:   Wall-clock seconds for the window's timed ``forecast_fn`` call.
+:   Wall-clock seconds for the window's timed ``forecast_fn`` call. When
+    ``backtest`` receives ``fit_fn``, this includes both ``fit_fn`` and
+    ``forecast_fn``. It never includes ``in_sample_fn``, transforms, or
+    metric scoring.
 
 <code>[metrics]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [dict[str, float]]{.doc-parameter-annotation}</code>
 
@@ -5221,7 +5258,7 @@ Run the forecasting model against ``covariates`` and optional ``data``.
 
 ForecastFn()
 
-A closure that fits a model on a training window and forecasts its test horizon.
+A closure that forecasts a model's test horizon and may fit the model first.
 
 ::: {.doc-text}
 
@@ -5239,13 +5276,70 @@ a host-resident operand to device memory first where needed; draws already
 on-device avoid that hop for the metrics scored every window. The
 parameters are positional-only so a closure keeps its own parameter names.
 At runtime the beartype hook only checks that the value is callable
-(Python protocols never inspect signatures); ``ty`` checks the signature
-structurally at the ``backtest`` call site.
+(Python protocols never inspect signatures). At the ``backtest`` call site
+``ty`` checks that the closure matches this Protocol or `FitForecastFn`,
+but not that it matches the ``fit_fn`` mode: ``backtest`` checks that
+before the first fit.
 :::
 
 __call__(self, rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array, full_covariates: Array, num_samples: int, /, *, batch_size: int | None = None) -> Array | np.ndarray
 
-Fit on the training window and return forecast draws for the test window.
+Return forecast draws for the test window, fitting the model if needed.
+
+FitFn()
+
+A closure that fits a model on one backtest training window.
+
+::: {.doc-text}
+
+Called once per window by `~~numpyro_forecast.evaluate.backtest()` when its
+``fit_fn`` argument is set. The returned object is passed unchanged as the
+keyword-only ``fit`` argument of `FitForecastFn` and, when
+``eval_train=True``, `FitInSampleFn`. It may be any fitted state, such as a
+posterior sample dictionary, an SVI result, or an MCMC object. The
+parameters are positional-only so a closure keeps its own parameter names.
+At runtime the beartype hook only checks that the value is callable
+(Python protocols never inspect signatures); ``ty`` checks the signature
+structurally at the ``backtest`` call site. Neither checks that the
+predictive closures accept ``fit``: ``backtest`` checks that before the
+first fit.
+:::
+
+__call__(self, rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array, /) -> Any
+
+Fit on the training window and return the fitted state.
+
+FitForecastFn()
+
+A closure that forecasts a test horizon from a shared fitted state.
+
+::: {.doc-text}
+
+This is the shared-fit counterpart of `ForecastFn`. It receives the object
+returned by `FitFn` as the keyword-only ``fit`` argument; all other
+arguments, return shapes, host-offload behavior, and ``batch_size``
+forwarding follow the `ForecastFn` contract.
+:::
+
+__call__(self, rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array, full_covariates: Array, num_samples: int, /, *, fit: Any, batch_size: int | None = None) -> Array | np.ndarray
+
+Return forecast draws for the test window from ``fit``.
+
+FitInSampleFn()
+
+A closure that draws in-sample predictions from a shared fitted state.
+
+::: {.doc-text}
+
+This is the shared-fit counterpart of `InSampleFn`. It receives the same
+object as `FitForecastFn` through the keyword-only ``fit`` argument; all
+other arguments, return shapes, host-offload behavior, and ``batch_size``
+forwarding follow the `InSampleFn` contract.
+:::
+
+__call__(self, rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array, num_samples: int, /, *, fit: Any, batch_size: int | None = None) -> Array | np.ndarray
+
+Return in-sample predictive draws from ``fit``.
 
 Guide()
 
@@ -5274,7 +5368,7 @@ Run the guide against ``covariates`` and optional ``data``.
 
 InSampleFn()
 
-A closure that fits a model on a training window and scores its in-sample fit.
+A closure that draws in-sample predictions and may fit the model first.
 
 ::: {.doc-text}
 
@@ -5287,7 +5381,7 @@ apply.
 
 __call__(self, rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array, num_samples: int, /, *, batch_size: int | None = None) -> Array | np.ndarray
 
-Fit on the training window and return in-sample predictive draws.
+Return in-sample predictive draws, fitting the model if needed.
 
 Metric = Callable[[Array, Array], Array]
 

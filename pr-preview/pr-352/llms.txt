@@ -118,9 +118,12 @@
 > Public type contracts.
 
 - [typing.ForecastModel](https://juanitorduz.github.io/numpyro_forecast/reference/typing.ForecastModel.html): A NumPyro forecasting model: a callable ``(covariates, data=None) -> None``
-- [typing.ForecastFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.ForecastFn.html): A closure that fits a model on a training window and forecasts its test horizon
+- [typing.ForecastFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.ForecastFn.html): A closure that forecasts a model's test horizon and may fit the model first
+- [typing.FitFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.FitFn.html): A closure that fits a model on one backtest training window
+- [typing.FitForecastFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.FitForecastFn.html): A closure that forecasts a test horizon from a shared fitted state
+- [typing.FitInSampleFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.FitInSampleFn.html): A closure that draws in-sample predictions from a shared fitted state
 - [typing.Guide](https://juanitorduz.github.io/numpyro_forecast/reference/typing.Guide.html): A NumPyro guide for a `ForecastModel`: a callable with the model's signature
-- [typing.InSampleFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.InSampleFn.html): A closure that fits a model on a training window and scores its in-sample fit
+- [typing.InSampleFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.InSampleFn.html): A closure that draws in-sample predictions and may fit the model first
 - [typing.Metric](https://juanitorduz.github.io/numpyro_forecast/reference/typing.Metric.html): A metric maps ``(pred, truth)`` forecast samples and ground truth to a scalar array
 - [typing.ModelFactory](https://juanitorduz.github.io/numpyro_forecast/reference/typing.ModelFactory.html): A zero-argument callable returning a fresh `ForecastModel` instance
 - [typing.Array](https://juanitorduz.github.io/numpyro_forecast/reference/typing.Array.html): A JAX array (alias of `jax.Array`)

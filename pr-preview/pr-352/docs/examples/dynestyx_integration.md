@@ -362,9 +362,9 @@ shape: (3, 11)
 | fit | mean q | sd q | ess_bulk q | r_hat q | mean r | sd r | ess_bulk r | r_hat r | leapfrog steps | wall time (s) |
 |----|----|----|----|----|----|----|----|----|----|----|
 | str | f64 | f64 | f64 | f64 | f64 | f64 | f64 | f64 | i64 | f64 |
-| "direct (innovations)" | 0.386 | 0.059 | 669.0 | 1.006 | 0.442 | 0.05 | 754.0 | 1.005 | 1018374 | 7.4 |
-| "dynestyx, explicit path" | 0.387 | 0.062 | 674.0 | 1.009 | 0.44 | 0.052 | 1138.0 | 1.002 | 65544 | 8.1 |
-| "dynestyx, Kalman smoother" | 0.387 | 0.061 | 1590.0 | 1.003 | 0.44 | 0.051 | 1694.0 | 1.004 | 17992 | 12.0 |
+| "direct (innovations)" | 0.386 | 0.059 | 669.0 | 1.006 | 0.442 | 0.05 | 754.0 | 1.005 | 1018374 | 7.7 |
+| "dynestyx, explicit path" | 0.387 | 0.062 | 674.0 | 1.009 | 0.44 | 0.052 | 1138.0 | 1.002 | 65544 | 8.8 |
+| "dynestyx, Kalman smoother" | 0.387 | 0.061 | 1590.0 | 1.003 | 0.44 | 0.051 | 1694.0 | 1.004 | 17992 | 13.0 |
 
 The three posterior means agree closely. The $`\hat{R}`$ values are between $`1.002`$ and $`1.009`$, below the usual threshold of $`1.01`$. With $`120`$ observations the scales are only moderately well identified, so a posterior mean one to one and a half standard deviations away from the truth is not surprising.
 
@@ -372,7 +372,7 @@ The smoothed model reaches the largest effective sample size with a small fracti
 
 The explicit path built by `dynestyx` sits between the two. It needs far fewer gradients than the direct model and reaches about the same effective sample size for $`q`$ ($`674`$ against $`669`$), less than half of the smoother's $`1{,}590`$.
 
-Each smoother gradient costs more than a gradient of the direct model: it runs a Kalman pass over the window instead of a sum of Gaussian log densities. So on a short series on the CPU the smoother fit is not faster: it took $`12.0`$ seconds against $`7.4`$ seconds for the direct model, compilation and warmup included. The advantage grows with the length of the series. The dimension of the direct posterior grows with it, while the dimension the smoother's sampler explores stays $`2`$, and the cost of a Kalman pass is linear in the length. On accelerators the `cuthbert` backend can also use its associative (parallel-in-time) scan, which we do not measure here.
+Each smoother gradient costs more than a gradient of the direct model: it runs a Kalman pass over the window instead of a sum of Gaussian log densities. So on a short series on the CPU the smoother fit is not faster: it took $`13.0`$ seconds against $`7.7`$ seconds for the direct model, compilation and warmup included. The advantage grows with the length of the series. The dimension of the direct posterior grows with it, while the dimension the smoother's sampler explores stays $`2`$, and the cost of a Kalman pass is linear in the length. On accelerators the `cuthbert` backend can also use its associative (parallel-in-time) scan, which we do not measure here.
 
 We now measure the two costs that the building block section refers to. The first is a full model evaluation, which returns the marginal log likelihood and the state estimates. The second is the gradient of the log density, which is what NUTS and SVI evaluate; we also measure it for the direct model. Both are compiled with `jax.jit` on the training window and timed at the true scales, after the compilation. The direct model also needs its innovations, which we take from one posterior draw.
 
@@ -447,8 +447,8 @@ shape: (3, 3)
 | model                  | evaluation (ms) | gradient (ms) |
 |------------------------|-----------------|---------------|
 | str                    | f64             | f64           |
-| "Filter"               | 0.051           | 0.16          |
-| "Smoother"             | 0.08            | 0.162         |
+| "Filter"               | 0.053           | 0.165         |
+| "Smoother"             | 0.082           | 0.166         |
 | "direct (innovations)" | null            | 0.01          |
 
 A full evaluation costs more under the `Smoother` because of its backward pass. The gradient costs the same under both handlers, because the marginal log likelihood depends on the forward pass only and JAX drops the unused backward pass from the compiled gradient. A gradient of the direct model costs much less than either. The smoother needs far fewer gradients, but each one costs more, which is why its fit is not faster than the direct fit on this short series.
@@ -643,7 +643,7 @@ Group: /
 │           q                                 (chain, draw) float32 16kB 0.3207 ... 0...
 │           r                                 (chain, draw) float32 16kB 0.4482 ... 0...
 │       Attributes:
-│           created_at:                 2026-11-25T22:07:52.970018+00:00
+│           created_at:                 2026-12-14T12:58:41.796410+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
@@ -658,7 +658,7 @@ Group: /
 │       Data variables:
 │           obs      (chain, draw, time, obs_dim) float32 2MB -12.31 -12.32 ... -9.626
 │       Attributes:
-│           created_at:                 2026-11-25T22:07:53.538659+00:00
+│           created_at:                 2026-12-14T12:58:42.419013+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
@@ -671,7 +671,7 @@ Group: /
 │       Data variables:
 │           obs      (time, obs_dim) float32 480B -12.66 -12.45 -11.69 ... -9.059 -9.236
 │       Attributes:
-│           created_at:                 2026-11-25T22:07:53.538897+00:00
+│           created_at:                 2026-12-14T12:58:42.419293+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
@@ -684,7 +684,7 @@ Group: /
 │       Data variables:
 │           covariates     (time, covariate_dim) float32 480B -12.66 -12.45 ... -9.236
 │       Attributes:
-│           created_at:                 2026-11-25T22:07:53.539078+00:00
+│           created_at:                 2026-12-14T12:58:42.419496+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
@@ -699,7 +699,7 @@ Group: /
 │       Data variables:
 │           obs      (chain, draw, time, obs_dim) float32 384kB -10.23 -9.461 ... -6.908
 │       Attributes:
-│           created_at:                 2026-11-25T22:07:54.007488+00:00
+│           created_at:                 2026-12-14T12:58:42.918263+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
@@ -712,7 +712,7 @@ Group: /
         Data variables:
             covariates     (time, covariate_dim) float32 96B -9.941 -9.607 ... -8.9 -8.8
         Attributes:
-            created_at:                 2026-11-25T22:07:54.007723+00:00
+            created_at:                 2026-12-14T12:58:42.918508+00:00
             creation_library:           ArviZ
             creation_library_version:   1.3.1
             creation_library_language:  Python
@@ -921,19 +921,19 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-25T22:07:52.970018+00:00
+created_at  
+2026-12-14T12:58:41.796410+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 /posterior_predictive(10)
@@ -1011,19 +1011,19 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-25T22:07:53.538659+00:00
+created_at  
+2026-12-14T12:58:42.419013+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 /observed_data(8)
@@ -1075,19 +1075,19 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-25T22:07:53.538897+00:00
+created_at  
+2026-12-14T12:58:42.419293+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \[\]
 
 /constant_data(8)
@@ -1139,19 +1139,19 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-25T22:07:53.539078+00:00
+created_at  
+2026-12-14T12:58:42.419496+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \[\]
 
 /predictions(10)
@@ -1229,19 +1229,19 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-25T22:07:54.007488+00:00
+created_at  
+2026-12-14T12:58:42.918263+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 /predictions_constant_data(8)
@@ -1293,30 +1293,30 @@ float32
 
 Attributes: (5)
 
-created_at :  
-2026-11-25T22:07:54.007723+00:00
+created_at  
+2026-12-14T12:58:42.918508+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
+creation_library_version  
 1.3.1
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \[\]
 
 Attributes: (3)
 
-inference_library :  
+inference_library  
 numpyro
 
-creation_library :  
+creation_library  
 numpyro_forecast
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 The tree carries the `posterior`, `posterior_predictive`, `observed_data` and `constant_data` groups and, because the covariates extend past the data, the `predictions` and `predictions_constant_data` groups, as for any other model of the package. To plot the three in-sample bands we merge the `(chain, draw)` dimensions of the `obs` draws into one sample axis.
@@ -1759,7 +1759,7 @@ The forecast follows the seasonal pattern into the test window, and the bands wi
 
 A single split scores one held-out window. [`backtest`](../../reference/evaluate.backtest.md) moves the train/test boundary forward, refits from scratch and forecasts the next window, so every later part of the series is scored out of sample once.
 
-The loop delegates fitting and forecasting to two closures we write. `forecast_fn` fits the model with NUTS on the fold's training window and passes the draws to [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast). `in_sample_fn` does the same and passes them to [predict_in_sample](../../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample), so that with `eval_train=True` every fold is also scored in sample.
+The loop delegates fitting and forecasting to functions we write. `fit_fold`, which we pass as `fit_fn`, fits the model with NUTS once on the training window of each fold. [backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) passes its draws as the `fit` argument to `forecast_fn`, which calls [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast), and, because `eval_train=True`, to `in_sample_fn`, which calls [predict_in_sample](../../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample). The in-sample and out-of-sample scores of a fold therefore come from one posterior.
 
 The `dynestyx` model needs no adapter for any of this. It is a `numpyro_forecast` model, and the closures are the same ones the other examples use. The handlers go around the [backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) call: the smoother serves the fits of every fold and the in-sample predictive, and the simulator the forecasts. We size the folds at $`12`$ steps (`test_window=12`, `stride=12`) and seed the first training window with the first $`72`$ observations, which gives six folds.
 
@@ -1782,14 +1782,11 @@ def forecast_fn(
     full_covariates: Array,
     num_samples: int,
     *,
+    fit: dict,
     batch_size: int | None = None,
 ) -> Array | np.ndarray:
-    """Fit ``model`` on the training window with NUTS and forecast the test horizon."""
-    key_fit, key_fc = random.split(rng_key)
-    fold_posterior = fit_fold(key_fit, model, train_data, train_covariates)
-    return forecast(
-        key_fc, model, fold_posterior, train_data, full_covariates, batch_size=batch_size
-    )
+    """Forecast the test horizon from the NUTS draws of the fold."""
+    return forecast(rng_key, model, fit, train_data, full_covariates, batch_size=batch_size)
 
 
 def in_sample_fn(
@@ -1799,14 +1796,11 @@ def in_sample_fn(
     train_covariates: Array,
     num_samples: int,
     *,
+    fit: dict,
     batch_size: int | None = None,
 ) -> Array | np.ndarray:
-    """Fit ``model`` on the training window with NUTS and score its in-sample fit."""
-    key_fit, key_pred = random.split(rng_key)
-    fold_posterior = fit_fold(key_fit, model, train_data, train_covariates)
-    return predict_in_sample(
-        key_pred, model, fold_posterior, train_covariates, batch_size=batch_size
-    )
+    """Draw the in-sample predictive from the NUTS draws of the fold."""
+    return predict_in_sample(rng_key, model, fit, train_covariates, batch_size=batch_size)
 
 
 backtest_metrics = {
@@ -1822,6 +1816,7 @@ with DiscreteTimeSimulator(n_simulations=1), seasonal_smoother:
         lambda: seasonal_level_ssm,
         y_seasonal,
         covariates_seasonal,
+        fit_fn=fit_fold,  # one NUTS fit per fold, shared by both closures
         forecast_fn=forecast_fn,
         in_sample_fn=in_sample_fn,
         metrics=backtest_metrics,
@@ -1840,12 +1835,12 @@ shape: (6, 11)
 | t0 | t1 | t2 | num_samples | walltime | metric_crps | metric_coverage_50 | metric_coverage_94 | train_metric_crps | train_metric_coverage_50 | train_metric_coverage_94 |
 |----|----|----|----|----|----|----|----|----|----|----|
 | i64 | i64 | i64 | i64 | f64 | f64 | f64 | f64 | f64 | f64 | f64 |
-| 0 | 72 | 84 | 1000 | 5.198 | 0.678 | 0.25 | 1.0 | 0.214 | 0.722 | 1.0 |
-| 0 | 84 | 96 | 1000 | 5.286 | 0.925 | 0.417 | 0.833 | 0.205 | 0.726 | 1.0 |
-| 0 | 96 | 108 | 1000 | 5.619 | 0.4 | 0.917 | 1.0 | 0.209 | 0.74 | 1.0 |
-| 0 | 108 | 120 | 1000 | 5.931 | 0.426 | 0.667 | 1.0 | 0.209 | 0.741 | 1.0 |
-| 0 | 120 | 132 | 1000 | 6.052 | 0.66 | 0.583 | 0.917 | 0.201 | 0.758 | 1.0 |
-| 0 | 132 | 144 | 1000 | 6.745 | 0.766 | 0.25 | 1.0 | 0.241 | 0.72 | 1.0 |
+| 0 | 72 | 84 | 1000 | 5.709 | 0.731 | 0.25 | 1.0 | 0.219 | 0.694 | 1.0 |
+| 0 | 84 | 96 | 1000 | 5.642 | 0.967 | 0.333 | 0.917 | 0.209 | 0.714 | 1.0 |
+| 0 | 96 | 108 | 1000 | 6.122 | 0.404 | 0.917 | 1.0 | 0.213 | 0.719 | 1.0 |
+| 0 | 108 | 120 | 1000 | 6.321 | 0.445 | 0.75 | 1.0 | 0.211 | 0.75 | 1.0 |
+| 0 | 120 | 132 | 1000 | 6.425 | 0.628 | 0.667 | 1.0 | 0.203 | 0.758 | 1.0 |
+| 0 | 132 | 144 | 1000 | 7.363 | 0.82 | 0.25 | 1.0 | 0.242 | 0.72 | 1.0 |
 
 Every fold reports its window, its out-of-sample scores and, with `eval_train=True`, its in-sample scores. Overlaying the out-of-sample forecast of every fold on the series gives the rolling-origin view. Each band starts where its training window ends, and the dashed lines mark the successive splits.
 
@@ -1976,7 +1971,7 @@ The in-sample CRPS is stable across folds and well below the out-of-sample CRPS,
 
 The out-of-sample CRPS varies more from fold to fold, because each fold scores only $`12`$ observations and the level of the series can drift away from the forecast within a window.
 
-The empirical coverage of the central $`50\%`$ interval moves around the nominal level from fold to fold, and the $`94\%`$ interval covers at least $`10`$ of the $`12`$ observations in every fold. With $`12`$ observations per fold each observation moves the coverage by about $`8`$ percentage points ($`1/12`$), so this variation is expected.
+The empirical coverage of the central $`50\%`$ interval moves around the nominal level from fold to fold, and the $`94\%`$ interval covers at least $`11`$ of the $`12`$ observations in every fold. With $`12`$ observations per fold each observation moves the coverage by about $`8`$ percentage points ($`1/12`$), so this variation is expected.
 
 ## Conclusion
 
