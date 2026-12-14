@@ -1013,10 +1013,12 @@ def to_datatree(
     ValueError
         If ``data`` or ``covariates`` has fewer than two axes (time must be at
         axis ``-2``), if ``data`` has no time steps, if ``covariates`` is
-        shorter than ``data`` along the time axis, if a ``posterior`` leaf has
-        no sample axis, if a forecast-horizon key of ``posterior`` (one that
-        ends in ``"_future"`` or contains ``"_future_"``, or ``"forecast"``)
-        has a non-empty leaf, if ``"obs"`` is the only key of ``posterior``, if
+        shorter than ``data`` along the time axis, if ``posterior`` is empty,
+        a ``posterior`` leaf has no sample axis, the shared sample axis has no
+        draws, or the leaves disagree on the sample-axis length, if a
+        forecast-horizon key of ``posterior`` (one that ends in ``"_future"``
+        or contains ``"_future_"``, or ``"forecast"``) has a non-empty leaf, if
+        ``"obs"`` is the only key of ``posterior``, if
         a ``posterior`` key contains ``"/"`` (a site scoped with the default
         divider of `numpyro.handlers.scope`; an empty forecast-horizon key
         counts, because the export keeps it as a variable; see ``posterior``

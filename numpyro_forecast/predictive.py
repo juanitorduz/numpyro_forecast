@@ -292,10 +292,7 @@ def _sample_axis_size(posterior: Mapping[str, Array | np.ndarray]) -> int:
         raise ValueError(msg)
     size = distinct.pop()
     if size == 0:
-        msg = (
-            "posterior leaves must contain at least one draw; got a sample axis of length 0 "
-            "(draw the posterior with num_samples >= 1)"
-        )
+        msg = "posterior leaves must contain at least one draw; got a sample axis of length 0"
         raise ValueError(msg)
     return size
 
