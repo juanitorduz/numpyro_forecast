@@ -270,27 +270,29 @@ def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
 
 
 def normalize_by(
-    by: IntScalar | Sequence[IntScalar], ndim: int
-) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    by: IntScalar | Sequence[IntScalar] | None, ndim: int
+) -> tuple[tuple[int, ...], tuple[int, ...]] | tuple[None, None]:
     """Validate the ``by`` axes of a metric against a ``truth`` with ``ndim`` axes.
 
     This is the one place that interprets ``by``. The metric functions reduce
-    their per-cell values with ``values.mean(axis=rest).transpose(order)``,
-    which keeps the ``by`` axes in the order given.
+    their per-cell values with `mean_by()`, which keeps the ``by`` axes in the
+    order given.
 
     Parameters
     ----------
     by
         One axis of ``truth`` or a sequence of axes; a negative axis counts
         from the end. NumPy integers are converted with ``operator.index``.
+        ``None`` averages over every cell.
     ndim
         Number of axes of ``truth``.
 
     Returns
     -------
-    tuple[tuple[int, ...], tuple[int, ...]]
+    tuple[tuple[int, ...], tuple[int, ...]] | tuple[None, None]
         ``(rest, order)``: the axes not in ``by``, in increasing order, and
-        the permutation that puts the kept axes in the order of ``by``.
+        the permutation that puts the kept axes in the order of ``by``;
+        ``(None, None)`` for ``by=None``.
 
     Raises
     ------
@@ -298,6 +300,8 @@ def normalize_by(
         If ``by`` is an empty sequence, names an axis outside
         ``[-ndim, ndim)``, or names an axis twice after normalization.
     """
+    if by is None:
+        return None, None
     axes = [operator.index(by)] if isinstance(by, IntScalar) else [operator.index(a) for a in by]
     if not axes:
         msg = f"by={by!r} names no axis; pass an axis of truth, a sequence of axes, or None"
@@ -312,6 +316,24 @@ def normalize_by(
     rest = tuple(axis for axis in range(ndim) if axis not in kept)
     ascending = sorted(kept)
     return rest, tuple(ascending.index(axis) for axis in kept)
+
+
+def mean_by(
+    values: Array | np.ndarray,
+    rest: tuple[int, ...] | None,
+    order: tuple[int, ...] | None,
+    dtype: type[np.floating] | None = None,
+) -> Array:
+    """Average per-cell metric values over ``rest`` and put the kept axes in ``order``.
+
+    ``(rest, order)`` comes from `normalize_by()`; ``(None, None)`` averages
+    over every cell with the plain ``values.mean()``. ``dtype`` is the dtype of
+    the mean (``float64`` for the coverage count on the host). ``values`` is a
+    jax array inside the jitted cores or a NumPy array on the chunked path.
+    """
+    if rest is None:
+        return jnp.asarray(values.mean(dtype=dtype))
+    return jnp.asarray(values.mean(axis=rest, dtype=dtype).transpose(order))
 
 
 def scalar_metric_value(name: str, value: object) -> Array:

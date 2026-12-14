@@ -17,7 +17,7 @@ from jaxtyping import Float, Real
 
 from numpyro_forecast.offload import float_view
 from numpyro_forecast.typing import Array, IntScalar, Metric
-from numpyro_forecast.validation import normalize_by, require_pred_truth_shapes
+from numpyro_forecast.validation import mean_by, normalize_by, require_pred_truth_shapes
 
 
 @jax.jit
@@ -112,10 +112,7 @@ def _eval_pinball(
     """Jitted pinball-loss core; `eval_pinball()` places and casts the operands."""
     estimate = jnp.quantile(pred, quantile, axis=0)
     diff = truth - estimate
-    losses = jnp.maximum(quantile * diff, (quantile - 1.0) * diff)
-    if rest is None:
-        return losses.mean()
-    return losses.mean(axis=rest).transpose(order)
+    return mean_by(jnp.maximum(quantile * diff, (quantile - 1.0) * diff), rest, order)
 
 
 def eval_pinball(
@@ -184,7 +181,7 @@ def eval_pinball(
     if not 0.0 < quantile < 1.0:
         msg = f"quantile must be in (0, 1), got {quantile}"
         raise ValueError(msg)
-    rest, order = (None, None) if by is None else normalize_by(by, np.ndim(truth))
+    rest, order = normalize_by(by, np.ndim(truth))
     return _eval_pinball(
         float_view(pred), float_view(truth), quantile=quantile, rest=rest, order=order
     )
@@ -209,10 +206,7 @@ def _eval_interval_score(
     # (truth < lo) compiles to a select that sets a NaN cell to zero.
     below = jnp.where(truth >= lo, 0.0, penalty * (lo - truth))
     above = jnp.where(truth <= hi, 0.0, penalty * (truth - hi))
-    scores = hi - lo + below + above
-    if rest is None:
-        return scores.mean()
-    return scores.mean(axis=rest).transpose(order)
+    return mean_by(hi - lo + below + above, rest, order)
 
 
 def eval_interval_score(
@@ -282,7 +276,7 @@ def eval_interval_score(
     if not 0.0 < alpha < 1.0:
         msg = f"alpha must be in (0, 1), got {alpha}"
         raise ValueError(msg)
-    rest, order = (None, None) if by is None else normalize_by(by, np.ndim(truth))
+    rest, order = normalize_by(by, np.ndim(truth))
     return _eval_interval_score(
         float_view(pred), float_view(truth), alpha=alpha, rest=rest, order=order
     )
@@ -298,10 +292,7 @@ def _mase(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted MASE core; the `make_mase()` closure places and casts the operands."""
-    errors = jnp.abs(jnp.median(pred, axis=0) - truth)
-    if rest is None:
-        return errors.mean() / scale
-    mae = errors.mean(axis=rest).transpose(order)
+    mae = mean_by(jnp.abs(jnp.median(pred, axis=0) - truth), rest, order)
     # The slice scales are not weak-typed like the pooled one: keep the dtype of pred.
     return mae / scale.astype(mae.dtype)
 
@@ -405,7 +396,7 @@ def make_mase(
         )
         raise ValueError(msg)
     train_shape, ndim = train_arr.shape, train_arr.ndim
-    rest, order = (None, None) if by is None else normalize_by(by, ndim)
+    rest, order = normalize_by(by, ndim)
     diff = train_arr[..., seasonality:, :] - train_arr[..., :-seasonality, :]
     # A pair with a NaN value is a missing observation: skip it, as R's forecast::accuracy does.
     observed = ~jnp.isnan(train_arr)

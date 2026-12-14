@@ -41,6 +41,7 @@ from numpyro_forecast.typing import (
     ModelFactory,
 )
 from numpyro_forecast.validation import (
+    mean_by,
     normalize_by,
     require_positive_num_samples,
     require_pred_truth_shapes,
@@ -62,10 +63,7 @@ def _eval_mae(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted MAE core; `eval_mae()` places and casts the operands and normalizes ``by``."""
-    errors = jnp.abs(jnp.median(pred, axis=0) - truth)
-    if rest is None:
-        return errors.mean()
-    return errors.mean(axis=rest).transpose(order)
+    return mean_by(jnp.abs(jnp.median(pred, axis=0) - truth), rest, order)
 
 
 def eval_mae(
@@ -121,7 +119,7 @@ def eval_mae(
         ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
-    rest, order = (None, None) if by is None else normalize_by(by, np.ndim(truth))
+    rest, order = normalize_by(by, np.ndim(truth))
     return _eval_mae(float_view(pred), float_view(truth), rest=rest, order=order)
 
 
@@ -134,10 +132,7 @@ def _eval_rmse(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted RMSE core; `eval_rmse()` places and casts the operands and normalizes ``by``."""
-    squared_errors = jnp.square(pred.mean(axis=0) - truth)
-    if rest is None:
-        return jnp.sqrt(squared_errors.mean())
-    return jnp.sqrt(squared_errors.mean(axis=rest).transpose(order))
+    return jnp.sqrt(mean_by(jnp.square(pred.mean(axis=0) - truth), rest, order))
 
 
 def eval_rmse(
@@ -193,7 +188,7 @@ def eval_rmse(
         ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
-    rest, order = (None, None) if by is None else normalize_by(by, np.ndim(truth))
+    rest, order = normalize_by(by, np.ndim(truth))
     return _eval_rmse(float_view(pred), float_view(truth), rest=rest, order=order)
 
 
@@ -210,10 +205,7 @@ def _eval_crps_single_pass(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Whole-panel CRPS mean as one fused kernel (the pre-chunking eval_crps graph)."""
-    cells = crps_empirical(pred, truth)
-    if rest is None:
-        return cells.mean()
-    return cells.mean(axis=rest).transpose(order)
+    return mean_by(crps_empirical(pred, truth), rest, order)
 
 
 def _chunked_cell_metric(
@@ -258,9 +250,8 @@ def _chunked_cell_metric(
         uses the dtype of the values.
     rest, order
         The ``(rest, order)`` pair of `normalize_by()`: the per-cell values
-        take the shape of ``truth`` and are averaged over
-        ``rest`` and transposed to ``order``. ``None`` (default) averages over
-        every cell.
+        take the shape of ``truth`` and go through `mean_by()`. ``None``
+        (default) averages over every cell.
 
     Returns
     -------
@@ -280,11 +271,8 @@ def _chunked_cell_metric(
             np.asarray(kernel(float_view(pred_flat[:, idx]), float_view(truth_flat[idx])))
             for idx in indices
         ]
-    values = np.concatenate(chunks, axis=0)[:n_cells]
-    if rest is None:
-        return jnp.asarray(values.mean(dtype=mean_dtype))
-    by_values = values.reshape(truth_view.shape).mean(axis=rest, dtype=mean_dtype)
-    return jnp.asarray(by_values.transpose(order))
+    values = np.concatenate(chunks, axis=0)[:n_cells].reshape(truth_view.shape)
+    return mean_by(values, rest, order, dtype=mean_dtype)
 
 
 def eval_crps(
@@ -357,7 +345,7 @@ def eval_crps(
         ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
-    rest, order = (None, None) if by is None else normalize_by(by, np.ndim(truth))
+    rest, order = normalize_by(by, np.ndim(truth))
     if batch_size is None or batch_size >= np.size(truth):
         return _eval_crps_single_pass(float_view(pred), float_view(truth), rest=rest, order=order)
     return _chunked_cell_metric(
@@ -463,10 +451,10 @@ def eval_coverage(
     if not 0.0 < alpha < 1.0:
         msg = f"alpha must be in (0, 1), got {alpha}"
         raise ValueError(msg)
-    rest, order = (None, None) if by is None else normalize_by(by, np.ndim(truth))
+    rest, order = normalize_by(by, np.ndim(truth))
     if batch_size is None or batch_size >= np.size(truth):
         values = _coverage_indicator(float_view(pred), float_view(truth), alpha=alpha)
-        return values.mean() if rest is None else values.mean(axis=rest).transpose(order)
+        return mean_by(values, rest, order)
     kernel = partial(_coverage_indicator, alpha=alpha)
     return _chunked_cell_metric(
         kernel,
