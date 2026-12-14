@@ -42,6 +42,8 @@ Dependencies: `arviz` is a core dependency (the ArviZ export is part of the pack
 
 - **No private imports across modules:** package modules have no leading underscore (`__init__.py` aside), and code under `numpyro_forecast/` and `scripts/` never imports an underscore-prefixed `numpyro_forecast` name from another module. When a helper is needed in a second module, rename it to a public name; if the helper is internal, put it in an internal module (`offload.py` for device placement and chunking, `validation.py` for argument checks) instead of adding it to a documented public module; if it is a library-owned name or a tuple of them, it goes in `names.py` (see **Names**), which is public. Internal modules are listed in `IGNORED_MODULES` of `tests/test_docs_reference.py`, so their public names stay out of `reference:`. `tests/test_package.py::test_no_private_package_imports` enforces the rule. The rule does not cover `tests/`: a test of a private helper imports that helper directly.
 
+- **Metrics:** a `Metric` returns one 0-d value in every driver. The six metric functions (`eval_mae`, `eval_rmse`, `eval_crps`, `eval_coverage`, `eval_pinball`, `eval_interval_score`) take a keyword-only `by` (axes of `truth`) and `make_mase` binds `by` at build time; a metric with `by` set returns one value per slice and is not a `Metric`, so the drivers take no `by` and reject it, and `normalize_by` in `validation.py` is the one place that interprets `by`.
+
 ## Hard requirements
 
 - Every function (public and private) has complete input and return type hints, checked with `ty` (`ty` skips the body of a `@no_type_check` function: see "Nested functions" above).
