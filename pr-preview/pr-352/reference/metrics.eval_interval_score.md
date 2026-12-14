@@ -4,7 +4,7 @@ Mean Winkler interval score for the central `alpha` prediction interval.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L218-L288)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L199-L257)
 
 ``` python
 metrics.eval_interval_score(
@@ -30,12 +30,12 @@ Ground-truth values (matching `pred` without the sample axis).
 Nominal interval level in `(0, 1)`.
 
 `by: IntScalar | Sequence[IntScalar] | None = None`  
-Axes of `truth` to keep: one axis or a sequence of axes, a negative axis counted from the end of `truth`. The per-cell scores are averaged over the other axes, so `by=-2` gives one score per forecast step and `by=(-3, -2)` one score per series and step of a `(series, time, obs)` panel. Every slice holds the same number of cells, so the plain mean of the `by` scores is the score with `by=None`. A NaN cell makes only the slices that hold it NaN. `by` must be static under `jax.jit`: bind it with `functools.partial()` or pass `static_argnames="by"`. With `by` set the function is not a [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric): [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast) raises `ValueError` when it checks the result, [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) raises it before the first fit for a `functools.partial()` that binds `by`, and [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized) raises it before the fit. `None` (default) averages over every cell.
+Axes of `truth` to keep. The per-cell scores are averaged over the other axes, so `by=-2` gives one score per forecast step; a NaN cell makes only its slices NaN. With `by` set the function is not a [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric) (see there for the `by` rules).
 
 ## Returns
 
 `Array`  
-The mean interval score: a 0-d array for `by=None`, else one value per slice, with one axis per `by` axis in the order given (shape `(truth.shape[-2],)` for `by=-2`). NaN when a `truth` value or a forecast draw is NaN (see [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS)).
+The mean interval score: a 0-d array for `by=None`, else one value per slice, with the `by` axes in the order given. NaN when a `truth` value or a forecast draw is NaN (see [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md#numpyro_forecast.evaluate.DEFAULT_METRICS)).
 
 ## Raises
 

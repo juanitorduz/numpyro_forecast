@@ -252,7 +252,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L309-L458" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L275-L422" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">metrics</span><span class="op">.</span><span class="fu">make_mase</span>(</span>
@@ -279,12 +279,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">by</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">IntScalar | Sequence[IntScalar] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-<p>Axes of <code>truth</code> to keep, bound when the metric is built: one axis or a sequence of axes, a negative axis counted from the end. It is checked against the axes of <code>train_data</code>, which <code>truth</code> must have. With <code>by</code> set, each slice gets its own seasonal-naive scale: the sum of <code>|y_t - y_{t-seasonality}|</code> over the count of observed pairs (both values non-NaN), with the sum and the count taken over the time axis and over every axis not in <code>by</code>. The scale never keeps the time axis: <code>by=-2</code> alone uses the pooled scale, and <code>by=(-2, -3)</code> uses one scale per series for every step. A slice whose scale is zero (a constant series) or that has no observed pair gives NaN; it does not raise. The value of a slice is the mean of <code>|median(pred) - truth|</code> over the axes not in <code>by</code>, divided by the scale of the slice. The plain mean of the <code>by</code> scores is the score with <code>by=None</code> for <code>by=-2</code> only, because other slices have their own scales. Two warnings:</p>
+<p>Axes of <code>truth</code> to keep, bound when the metric is built and checked against the axes of <code>train_data</code>, which <code>truth</code> must have. With <code>by</code> set, each slice gets its own seasonal-naive scale: the sum of <code>|y_t - y_{t-seasonality}|</code> over the count of observed pairs (both values non-NaN), with the sum and the count taken over the time axis and over every axis not in <code>by</code>. The scale never keeps the time axis: <code>by=-2</code> alone uses the pooled scale, and <code>by=(-2, -3)</code> uses one scale per series for every step. A slice whose scale is zero (a constant series) or that has no observed pair gives NaN; it does not raise. The value of a slice is the mean of <code>|median(pred) - truth|</code> over the axes not in <code>by</code>, divided by the scale of the slice. The plain mean of the <code>by</code> scores is the score with <code>by=None</code> for <code>by=-2</code> only, because other slices have their own scales. Two warnings:</p>
 <ul>
 <li>on intermittent demand many series have a zero scale, so average the <code>by</code> scores with <code>numpy.nanmean()</code>;</li>
 <li>a step profile with one scale per series is the mean over the series axis <code>a</code> of <code>by=(-2, a)</code> (<code>-3</code> for a <code>(series, time, obs)</code> panel, <code>-1</code> when the series are the columns), not <code>by=-2</code>, which divides every series by the pooled scale.</li>
 </ul>
-With <code>by</code> set the metric is not a <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>: the drivers raise <code>ValueError</code> when they check its result (see <a href="../reference/evaluate.eval_mae.html#numpyro_forecast.evaluate.eval_mae" class="gdls-link gdls-code">eval_mae()</a> for the other <code>by</code> rules). <code>None</code> (default) uses one pooled scale and returns a 0-d array.
+With <code>by</code> set the metric is not a <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a> (see there for the <code>by</code> rules). <code>None</code> (default) uses one pooled scale and returns a 0-d array.
 </dd>
 </dl>
 </div>

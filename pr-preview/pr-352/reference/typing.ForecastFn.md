@@ -4,7 +4,7 @@ A closure that fits a model on a training window and forecasts its test horizon.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L199-L233)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L209-L243)
 
 ``` python
 typing.ForecastFn()
@@ -24,7 +24,7 @@ Fit on the training window and return forecast draws for the test window.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L221-L233)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L231-L243)
 
 ``` python
 __call__(

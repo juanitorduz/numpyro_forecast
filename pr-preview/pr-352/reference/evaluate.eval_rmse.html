@@ -252,7 +252,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L143-L197" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L127-L171" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">eval_rmse</span>(</span>
@@ -279,7 +279,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">by</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">IntScalar | Sequence[IntScalar] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-Axes of <code>truth</code> to keep: one axis or a sequence of axes, a negative axis counted from the end of <code>truth</code>. The squared errors are averaged over the other axes and the root is taken after the mean, so <code>by=-2</code> gives one RMSE per forecast step. Every slice holds the same number of cells, so the root of the mean of the squared <code>by</code> scores is the score with <code>by=None</code>; their plain mean is not. A NaN cell makes only the slices that hold it NaN. <code>by</code> must be static under <code>jax.jit</code>: bind it with <code>functools.partial()</code> or pass <code>static_argnames="by"</code>. With <code>by</code> set the function is not a <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a>: <a href="../reference/evaluate.evaluate_forecast.html#numpyro_forecast.evaluate.evaluate_forecast" class="gdls-link gdls-code">evaluate_forecast()</a> raises <code>ValueError</code> when it checks the result, <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> raises it before the first fit for a <code>functools.partial()</code> that binds <code>by</code>, and <a href="../reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="gdls-link gdls-code">backtest_vectorized()</a> raises it before the fit. <code>None</code> (default) averages over every cell.
+Axes of <code>truth</code> to keep. The squared errors are averaged over the other axes and the root is taken after the mean, so <code>by=-2</code> gives one RMSE per forecast step; a NaN cell makes only its slices NaN. With <code>by</code> set the function is not a <a href="../reference/typing.Metric.html#numpyro_forecast.typing.Metric" class="gdls-link gdls-code">Metric</a> (see there for the <code>by</code> rules).
 </dd>
 </dl>
 </div>
@@ -290,7 +290,7 @@ Axes of <code>truth</code> to keep: one axis or a sequence of axes, a negative a
 <dl>
 <dt><code> <span class="doc-parameter-annotation">Array</span></code></dt>
 <dd>
-The root mean squared error: a 0-d array for <code>by=None</code>, else one value per slice, with one axis per <code>by</code> axis in the order given (shape <code>(truth.shape[-2],)</code> for <code>by=-2</code>).
+The root mean squared error: a 0-d array for <code>by=None</code>, else one value per slice, with the <code>by</code> axes in the order given.
 </dd>
 </dl>
 </div>

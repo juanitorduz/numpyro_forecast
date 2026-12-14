@@ -4,7 +4,7 @@ Build a Mean Absolute Scaled Error metric scaled by `train_data`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L309-L458)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L275-L422)
 
 ``` python
 metrics.make_mase(
@@ -26,12 +26,12 @@ Training data with time at axis `-2`; leading batch axes are allowed and the sea
 Seasonal period (`>= 1`); `1` is the random-walk naive baseline.
 
 `by: IntScalar | Sequence[IntScalar] | None = None`  
-Axes of `truth` to keep, bound when the metric is built: one axis or a sequence of axes, a negative axis counted from the end. It is checked against the axes of `train_data`, which `truth` must have. With `by` set, each slice gets its own seasonal-naive scale: the sum of `|y_t - y_{t-seasonality}|` over the count of observed pairs (both values non-NaN), with the sum and the count taken over the time axis and over every axis not in `by`. The scale never keeps the time axis: `by=-2` alone uses the pooled scale, and `by=(-2, -3)` uses one scale per series for every step. A slice whose scale is zero (a constant series) or that has no observed pair gives NaN; it does not raise. The value of a slice is the mean of `|median(pred) - truth|` over the axes not in `by`, divided by the scale of the slice. The plain mean of the `by` scores is the score with `by=None` for `by=-2` only, because other slices have their own scales. Two warnings:
+Axes of `truth` to keep, bound when the metric is built and checked against the axes of `train_data`, which `truth` must have. With `by` set, each slice gets its own seasonal-naive scale: the sum of `|y_t - y_{t-seasonality}|` over the count of observed pairs (both values non-NaN), with the sum and the count taken over the time axis and over every axis not in `by`. The scale never keeps the time axis: `by=-2` alone uses the pooled scale, and `by=(-2, -3)` uses one scale per series for every step. A slice whose scale is zero (a constant series) or that has no observed pair gives NaN; it does not raise. The value of a slice is the mean of `|median(pred) - truth|` over the axes not in `by`, divided by the scale of the slice. The plain mean of the `by` scores is the score with `by=None` for `by=-2` only, because other slices have their own scales. Two warnings:
 
 - on intermittent demand many series have a zero scale, so average the `by` scores with `numpy.nanmean()`;
 - a step profile with one scale per series is the mean over the series axis `a` of `by=(-2, a)` (`-3` for a `(series, time, obs)` panel, `-1` when the series are the columns), not `by=-2`, which divides every series by the pooled scale.
 
-With `by` set the metric is not a [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric): the drivers raise `ValueError` when they check its result (see [eval_mae()](../reference/evaluate.eval_mae.md#numpyro_forecast.evaluate.eval_mae) for the other `by` rules). `None` (default) uses one pooled scale and returns a 0-d array.
+With `by` set the metric is not a [Metric](../reference/typing.Metric.md#numpyro_forecast.typing.Metric) (see there for the `by` rules). `None` (default) uses one pooled scale and returns a 0-d array.
 
 ## Returns
 
