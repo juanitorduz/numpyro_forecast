@@ -4,7 +4,7 @@ BlackJAX Microcanonical Langevin Monte Carlo (MCLMC).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L462-L556)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/contrib/blackjax.py#L462-L556)
 
 ``` python
 contrib.blackjax.BlackjaxMCLMCKernel(

@@ -4,7 +4,7 @@ Concatenate in-sample and forecast-horizon arrays along the time axis.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/arrays.py#L40-L57)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/arrays.py#L40-L57)
 
 ``` python
 arrays.concat_future(

@@ -4,7 +4,7 @@ Adapt an arbitrary BlackJAX sampler via a user-supplied `build_fn` and `step_fn`
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L559-L677)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/contrib/blackjax.py#L559-L677)
 
 ``` python
 contrib.blackjax.BlackjaxCustomKernel(

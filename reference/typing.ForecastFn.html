@@ -128,7 +128,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.1&quot;,&quot;label&quot;:&quot;0.5.1&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
 <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/typing.ForecastFn.html">
 <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/typing.ForecastFn.html">
 <link rel="alternate" type="text/markdown" href="typing.ForecastFn.md">
@@ -254,13 +254,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L209-L245" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/typing.py#L209-L245" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-class">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">typing</span><span class="op">.</span><span class="fu">ForecastFn</span>()</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>Called by <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest()</a> positionally, with <code>full_covariates</code> spanning the <em>full</em> window (train followed by test, i.e. <code>covariates[..., t0:t2, :]</code>) and <code>batch_size</code> forwarded unchanged from <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> so a chunked closure can bound its own device memory. Returns forecast samples with the sample axis first, shape <code>(num_samples, *batch, t2 - t1, obs)</code>. The draws may stay in host memory (e.g.&nbsp;via <code>device="host"</code>): a jax Array committed to the CPU backend device or, without a CPU backend, a NumPy array. Every metric in <a href="../reference/evaluate.DEFAULT_METRICS.html" class="gdls-link gdls-code">DEFAULT_METRICS</a> accepts such a <code>pred</code> or <code>truth</code> (or both), in any mix and regardless of <code>batch_size</code>, moving a host-resident operand to device memory first where needed; draws already on-device avoid that hop for the metrics scored every window. The parameters are positional-only so a closure keeps its own parameter names. At runtime the beartype hook only checks that the value is callable (Python protocols never inspect signatures). At the <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> call site <code>ty</code> checks that the closure matches this Protocol or <code>FitForecastFn</code>, but not that it matches the <code>fit_fn</code> mode: <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> checks that before the first fit.</p>
+<p>Called by <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest()</a> positionally, with <code>full_covariates</code> spanning the <em>full</em> window (train followed by test, i.e. <code>covariates[..., t0:t2, :]</code>) and <code>batch_size</code> forwarded unchanged from <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> so a chunked closure can bound its own device memory. Returns forecast samples with the sample axis first, shape <code>(num_samples, *batch, t2 - t1, obs)</code>. The draws may stay in host memory (e.g.&nbsp;via <code>device="host"</code>): a jax Array committed to the CPU backend device or, without a CPU backend, a NumPy array. Every metric in <a href="../reference/evaluate.DEFAULT_METRICS.html" class="gdls-link gdls-code">DEFAULT_METRICS</a> accepts such a <code>pred</code> or <code>truth</code> (or both), in any mix and regardless of <code>batch_size</code>, moving a host-resident operand to device memory first where needed; draws already on-device avoid that hop for the metrics scored every window. The parameters are positional-only so a closure keeps its own parameter names. At runtime the beartype hook only checks that the value is callable (Python protocols never inspect signatures). At the <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> call site <code>ty</code> checks that the closure matches this Protocol or <a href="../reference/typing.FitForecastFn.html" class="gdls-link gdls-code">FitForecastFn</a>, but not that it matches the <code>fit_fn</code> mode: <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> checks that before the first fit.</p>
 </div>
 <section id="methods" class="level2 doc-methods">
 <h2 class="doc-methods anchored" data-anchor-id="methods">Methods</h2>
@@ -288,7 +288,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L233-L245" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/typing.py#L233-L245" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb2"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">__call__</span>(</span>

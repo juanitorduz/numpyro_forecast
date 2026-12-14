@@ -4,7 +4,7 @@ Sample a Markov (state-space) latent over the full horizon.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L411-L554)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/models.py#L411-L554)
 
 ``` python
 models.markov_series(

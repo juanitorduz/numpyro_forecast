@@ -4,7 +4,7 @@ Stack the VAR coefficients into the companion form of a VAR(1).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/var.py#L192-L242)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/var.py#L192-L242)
 
 ``` python
 var.companion_matrix(phi)

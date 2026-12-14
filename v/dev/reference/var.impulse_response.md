@@ -4,7 +4,7 @@ Compute the impulse responses (moving-average coefficients) of a VAR.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/var.py#L245-L355)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/var.py#L245-L355)
 
 ``` python
 var.impulse_response(

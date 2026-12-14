@@ -4,13 +4,13 @@ A closure that forecasts a model's test horizon and may fit the model first.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L209-L245)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/typing.py#L209-L245)
 
 ``` python
 typing.ForecastFn()
 ```
 
-Called by [backtest()](../reference/evaluate.backtest.md) positionally, with `full_covariates` spanning the *full* window (train followed by test, i.e. `covariates[..., t0:t2, :]`) and `batch_size` forwarded unchanged from [backtest](../reference/evaluate.backtest.md) so a chunked closure can bound its own device memory. Returns forecast samples with the sample axis first, shape `(num_samples, *batch, t2 - t1, obs)`. The draws may stay in host memory (e.g. via `device="host"`): a jax Array committed to the CPU backend device or, without a CPU backend, a NumPy array. Every metric in [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md) accepts such a `pred` or `truth` (or both), in any mix and regardless of `batch_size`, moving a host-resident operand to device memory first where needed; draws already on-device avoid that hop for the metrics scored every window. The parameters are positional-only so a closure keeps its own parameter names. At runtime the beartype hook only checks that the value is callable (Python protocols never inspect signatures). At the [backtest](../reference/evaluate.backtest.md) call site `ty` checks that the closure matches this Protocol or `FitForecastFn`, but not that it matches the `fit_fn` mode: [backtest](../reference/evaluate.backtest.md) checks that before the first fit.
+Called by [backtest()](../reference/evaluate.backtest.md) positionally, with `full_covariates` spanning the *full* window (train followed by test, i.e. `covariates[..., t0:t2, :]`) and `batch_size` forwarded unchanged from [backtest](../reference/evaluate.backtest.md) so a chunked closure can bound its own device memory. Returns forecast samples with the sample axis first, shape `(num_samples, *batch, t2 - t1, obs)`. The draws may stay in host memory (e.g. via `device="host"`): a jax Array committed to the CPU backend device or, without a CPU backend, a NumPy array. Every metric in [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md) accepts such a `pred` or `truth` (or both), in any mix and regardless of `batch_size`, moving a host-resident operand to device memory first where needed; draws already on-device avoid that hop for the metrics scored every window. The parameters are positional-only so a closure keeps its own parameter names. At runtime the beartype hook only checks that the value is callable (Python protocols never inspect signatures). At the [backtest](../reference/evaluate.backtest.md) call site `ty` checks that the closure matches this Protocol or [FitForecastFn](../reference/typing.FitForecastFn.md), but not that it matches the `fit_fn` mode: [backtest](../reference/evaluate.backtest.md) checks that before the first fit.
 
 ## Methods
 
@@ -24,7 +24,7 @@ Return forecast draws for the test window, fitting the model if needed.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L233-L245)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/typing.py#L233-L245)
 
 ``` python
 __call__(

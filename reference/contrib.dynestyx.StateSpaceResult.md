@@ -4,7 +4,7 @@ Latent state draws of one [state_space()](../reference/contrib.dynestyx.state_sp
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/dynestyx.py#L139-L160)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/contrib/dynestyx.py#L139-L160)
 
 ``` python
 contrib.dynestyx.StateSpaceResult()

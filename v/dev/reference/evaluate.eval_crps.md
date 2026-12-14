@@ -4,7 +4,7 @@ Empirical CRPS averaged over all data elements, or over the axes not in `by`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L261-L330)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/evaluate.py#L261-L330)
 
 ``` python
 evaluate.eval_crps(

@@ -4,7 +4,7 @@ Read the filtered state at the end of the earlier window inside a model.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/dynestyx.py#L609-L739)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/contrib/dynestyx.py#L609-L739)
 
 ``` python
 contrib.dynestyx.start_state(

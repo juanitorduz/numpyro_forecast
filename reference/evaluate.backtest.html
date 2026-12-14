@@ -128,7 +128,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.1&quot;,&quot;label&quot;:&quot;0.5.1&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
 <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest.html">
 <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest.html">
 <link rel="alternate" type="text/markdown" href="evaluate.backtest.md">
@@ -253,7 +253,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1030-L1413" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/evaluate.py#L1030-L1413" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">backtest</span>(</span>
@@ -292,7 +292,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>in_sample_fn(</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    rng_key, model, train_data, train_covariates, num_samples, <span class="op">*</span>, batch_size<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> draws  <span class="co"># shape (num_samples, *batch, t1 - t0, obs)</span></span></code></pre></div>
-<p>With a shared fit, the closures instead have these signatures (see <code>FitFn</code>, <code>FitForecastFn</code>, and <code>FitInSampleFn</code>):</p>
+<p>With a shared fit, the closures instead have these signatures (see <a href="../reference/typing.FitFn.html" class="gdls-link gdls-code">FitFn</a>, <a href="../reference/typing.FitForecastFn.html" class="gdls-link gdls-code">FitForecastFn</a>, and <a href="../reference/typing.FitInSampleFn.html" class="gdls-link gdls-code">FitInSampleFn</a>):</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>fit_fn(rng_key, model, train_data, train_covariates) <span class="op">-&gt;</span> fit</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>forecast_fn(..., num_samples, <span class="op">*</span>, fit, batch_size<span class="op">=</span><span class="va">None</span>) <span class="op">-&gt;</span> draws</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>in_sample_fn(..., num_samples, <span class="op">*</span>, fit, batch_size<span class="op">=</span><span class="va">None</span>) <span class="op">-&gt;</span> draws</span></code></pre></div>
@@ -366,15 +366,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">forecast_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">ForecastFn | FitForecastFn</span></code></dt>
 <dd>
-<p>Closure that forecasts the test horizon and may fit <code>model</code> on the training window (see <a href="../reference/typing.ForecastFn.html" class="gdls-link gdls-code">ForecastFn</a> and the contract above). When <code>fit_fn</code> is set, it must instead follow <code>FitForecastFn</code> and accept <code>fit</code>.</p>
+<p>Closure that forecasts the test horizon and may fit <code>model</code> on the training window (see <a href="../reference/typing.ForecastFn.html" class="gdls-link gdls-code">ForecastFn</a> and the contract above). When <code>fit_fn</code> is set, it must instead follow <a href="../reference/typing.FitForecastFn.html" class="gdls-link gdls-code">FitForecastFn</a> and accept <code>fit</code>.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">in_sample_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">InSampleFn | FitInSampleFn | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-<p>Optional closure that draws the in-sample predictive and may fit <code>model</code> (see <a href="../reference/typing.InSampleFn.html" class="gdls-link gdls-code">InSampleFn</a> and the contract above). Required when <code>eval_train=True</code>. When <code>fit_fn</code> is set, it must instead follow <code>FitInSampleFn</code> and accept the same <code>fit</code> object as <code>forecast_fn</code>. It receives its own child of <code>rng_key</code> (see <code>rng_key</code>), never a key that <code>forecast_fn</code> can derive from its own.</p>
+<p>Optional closure that draws the in-sample predictive and may fit <code>model</code> (see <a href="../reference/typing.InSampleFn.html" class="gdls-link gdls-code">InSampleFn</a> and the contract above). Required when <code>eval_train=True</code>. When <code>fit_fn</code> is set, it must instead follow <a href="../reference/typing.FitInSampleFn.html" class="gdls-link gdls-code">FitInSampleFn</a> and accept the same <code>fit</code> object as <code>forecast_fn</code>. It receives its own child of <code>rng_key</code> (see <code>rng_key</code>), never a key that <code>forecast_fn</code> can derive from its own.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">fit_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">FitFn | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-<p>Optional closure that fits <code>model</code> once per training window and returns any fitted state (see <code>FitFn</code>). Its result is passed by identity to <code>forecast_fn</code> and, when <code>eval_train=True</code>, <code>in_sample_fn</code>.</p>
+<p>Optional closure that fits <code>model</code> once per training window and returns any fitted state (see <a href="../reference/typing.FitFn.html" class="gdls-link gdls-code">FitFn</a>). Its result is passed by identity to <code>forecast_fn</code> and, when <code>eval_train=True</code>, <code>in_sample_fn</code>.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">metrics</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Mapping[str, Metric] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>

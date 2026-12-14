@@ -4,7 +4,7 @@ Return element-wise negative values of the input.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/.venv/lib/python3.14/site-packages/jax/_src/numpy/ufuncs.py#L202-L244)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/.venv/lib/python3.14/site-packages/jax/_src/numpy/ufuncs.py#L202-L244)
 
 ``` python
 typing.Array.__neg__(

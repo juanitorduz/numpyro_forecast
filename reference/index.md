@@ -254,6 +254,15 @@ A NumPyro forecasting model: a callable `(covariates, data=None) -> None`.
 [typing.ForecastFn](typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn)  
 A closure that forecasts a model's test horizon and may fit the model first.
 
+[typing.FitFn](typing.FitFn.md#numpyro_forecast.typing.FitFn)  
+A closure that fits a model on one backtest training window.
+
+[typing.FitForecastFn](typing.FitForecastFn.md#numpyro_forecast.typing.FitForecastFn)  
+A closure that forecasts a test horizon from a shared fitted state.
+
+[typing.FitInSampleFn](typing.FitInSampleFn.md#numpyro_forecast.typing.FitInSampleFn)  
+A closure that draws in-sample predictions from a shared fitted state.
+
 [typing.Guide](typing.Guide.md#numpyro_forecast.typing.Guide)  
 A NumPyro guide for a [ForecastModel](../reference/typing.ForecastModel.md): a callable with the model's signature.
 

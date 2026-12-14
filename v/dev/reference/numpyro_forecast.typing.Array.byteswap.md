@@ -4,7 +4,7 @@ Swap the bytes of the array elements.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/.venv/lib/python3.14/site-packages/jax/_src/numpy/array_methods.py#L127-L163)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/.venv/lib/python3.14/site-packages/jax/_src/numpy/array_methods.py#L127-L163)
 
 ``` python
 typing.Array.byteswap()

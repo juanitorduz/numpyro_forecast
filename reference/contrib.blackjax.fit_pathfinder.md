@@ -4,7 +4,7 @@ Fit a forecasting model with BlackJAX Pathfinder variational inference.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L788-L900)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/contrib/blackjax.py#L788-L900)
 
 ``` python
 contrib.blackjax.fit_pathfinder(

@@ -4,7 +4,7 @@ BlackJAX NUTS with Stan-style window adaptation.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L380-L459)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/contrib/blackjax.py#L380-L459)
 
 ``` python
 contrib.blackjax.BlackjaxNUTSKernel(

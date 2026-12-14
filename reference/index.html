@@ -93,7 +93,7 @@ ul.task-list li input[type="checkbox"] {
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.0&quot;,&quot;label&quot;:&quot;0.5.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.5.1&quot;,&quot;label&quot;:&quot;0.5.1&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
 <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/">
 <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/">
 <link rel="alternate" type="text/markdown" href="index.md">
@@ -589,6 +589,18 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/typing.ForecastFn.html#numpyro_forecast.typing.ForecastFn" class="doc-class doc-label doc-label-protocol">typing.ForecastFn</a></dt>
 <dd>
 <p>A closure that forecasts a model’s test horizon and may fit the model first.</p>
+</dd>
+<dt><a href="../reference/typing.FitFn.html#numpyro_forecast.typing.FitFn" class="doc-class doc-label doc-label-protocol">typing.FitFn</a></dt>
+<dd>
+<p>A closure that fits a model on one backtest training window.</p>
+</dd>
+<dt><a href="../reference/typing.FitForecastFn.html#numpyro_forecast.typing.FitForecastFn" class="doc-class doc-label doc-label-protocol">typing.FitForecastFn</a></dt>
+<dd>
+<p>A closure that forecasts a test horizon from a shared fitted state.</p>
+</dd>
+<dt><a href="../reference/typing.FitInSampleFn.html#numpyro_forecast.typing.FitInSampleFn" class="doc-class doc-label doc-label-protocol">typing.FitInSampleFn</a></dt>
+<dd>
+<p>A closure that draws in-sample predictions from a shared fitted state.</p>
 </dd>
 <dt><a href="../reference/typing.Guide.html#numpyro_forecast.typing.Guide" class="doc-class doc-label doc-label-protocol">typing.Guide</a></dt>
 <dd>

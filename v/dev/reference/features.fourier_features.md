@@ -4,7 +4,7 @@ Build a Fourier seasonality design matrix.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/features.py#L50-L117)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/features.py#L50-L117)
 
 ``` python
 features.fourier_features(
