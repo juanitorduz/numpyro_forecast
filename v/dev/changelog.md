@@ -2,6 +2,30 @@
 
 This changelog is generated automatically from [GitHub Releases](https://github.com/juanitorduz/numpyro_forecast/releases).
 
+## 0.5.1
+
+*2026-12-14* · [GitHub](https://github.com/juanitorduz/numpyro_forecast/releases/tag/0.5.1)
+
+### What's Changed
+
+- Refresh .test_durations for the current test suite by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/333
+- Update the modeling software factory to upstream 054fba1: groom, model check and diagnostics by inference method by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/336
+- Bump anthropics/claude-code-action from 1.0.291 to 1.0.296 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/341
+- Bump great-docs from 0.17.0 to 0.18.0 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/342
+- Bump ty from 0.0.115 to 1.3.0 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/343
+- Preserve import errors from installed optional dependencies by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/340
+- Reject a forecast with zero samples in every metric by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/338
+- Skip the BlackJAX adaptation when a run continues from post_warmup_state by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/335
+- Accept bool data for Bernoulli observations in predict() by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/334
+- Publish each example notebook once on the Examples page by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/351
+- Reject group names in predictions_to_datatree that do not name a direct child by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/346
+- Reject zero-draw posteriors before predictive sampling by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/348
+- Share one fit across backtest forecast and training scores by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/344
+- Add `by` to the metric functions and `make_mase` for scores per step or per series by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/352
+- Bump version from 0.5.0 to 0.5.1 by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/353
+
+**Full Changelog**: [https://github.com/juanitorduz/numpyro_forecast/compare/0.5.0…0.5.1](https://github.com/juanitorduz/numpyro_forecast/compare/0.5.0...0.5.1)
+
 ## 0.5.0
 
 *2026-12-04* · [GitHub](https://github.com/juanitorduz/numpyro_forecast/releases/tag/0.5.0)
