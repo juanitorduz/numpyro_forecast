@@ -135,6 +135,50 @@ def test_prefix_condition_independent_elementwise_is_future_slice(event_ndims: i
     assert jnp.allclose(future.mean, loc[4:])
 
 
+_PREFIX_CONDITION_FAMILIES = [
+    pytest.param(lambda: dist.Normal(jnp.zeros((3, 1)), 1.0), (0, 1), id="normal"),
+    pytest.param(
+        lambda: dist.Normal(jnp.zeros((3, 1)), 1.0).to_event(1), (0, 1), id="independent"
+    ),
+    pytest.param(lambda: dist.Normal(jnp.zeros((3, 1)), 1.0).mask(True), (0, 1), id="masked"),
+    pytest.param(
+        lambda: dist.TruncatedNormal(jnp.zeros((3, 1)), 1.0, low=-1.0), (0, 1), id="truncated"
+    ),
+    pytest.param(
+        lambda: dist.Normal(jnp.zeros((1, 1)), 1.0).expand((3, 1)), (0, 1), id="expanded"
+    ),
+    pytest.param(lambda: dist.MultivariateNormal(jnp.zeros(3), jnp.eye(3)), (0,), id="mvn"),
+    pytest.param(
+        lambda: shift_loc(dist.MultivariateNormal(jnp.zeros(3), jnp.eye(3)), jnp.zeros((3, 1))),
+        (0, 1),
+        id="mvn-with-obs-axis",
+    ),
+]
+"""Three-step distributions of every ``prefix_condition()`` path and their empty suffix shape."""
+
+
+@pytest.mark.parametrize(
+    "factory", [pytest.param(p.values[0], id=p.id) for p in _PREFIX_CONDITION_FAMILIES]
+)
+def test_prefix_condition_rejects_prefix_longer_than_distribution(
+    factory: Callable[[], dist.Distribution],
+) -> None:
+    message = (
+        "prefix_condition got a data prefix of 5 time steps, longer than the 3 time steps "
+        "of the distribution"
+    )
+    with pytest.raises(ValueError, match=message):
+        prefix_condition(factory(), jnp.zeros((5, 1)))
+
+
+@pytest.mark.parametrize(("factory", "expected_shape"), _PREFIX_CONDITION_FAMILIES)
+def test_prefix_condition_equal_length_returns_zero_step_suffix(
+    factory: Callable[[], dist.Distribution], expected_shape: tuple[int, ...]
+) -> None:
+    future = prefix_condition(factory(), jnp.zeros((3, 1)))
+    assert future.mean.shape == expected_shape
+
+
 _SHIFT_LOC_FAMILIES = [
     (dist.Normal, {"loc": jnp.zeros((5, 1)), "scale": jnp.ones((5, 1))}),
     (

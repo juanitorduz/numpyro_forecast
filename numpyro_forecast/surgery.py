@@ -462,11 +462,15 @@ def prefix_condition(noise_dist: dist.Distribution, data: Array) -> dist.Distrib
 
     Raises
     ------
+    ValueError
+        If the data prefix has more time steps than the distribution.
     NotImplementedError
         If ``noise_dist`` (or the base of an ``Independent`` wrapper) is not a
         registered elementwise family (and has no dedicated dispatch).
     """
     _require_elementwise(noise_dist)
+    if len(noise_dist.batch_shape) >= 2:
+        _require_prefix_length(data, noise_dist.batch_shape[-2])
     t = data.shape[-2]
     return slice_time(noise_dist, slice(t, None))
 
@@ -477,6 +481,17 @@ def _(noise_dist: dist.Independent, data: Array) -> dist.Distribution:
     return dist.Independent(base, noise_dist.reinterpreted_batch_ndims)
 
 
+def _require_prefix_length(data: Array, time_steps: int) -> None:
+    """Require the data prefix to fit within ``time_steps``."""
+    prefix_steps = data.shape[-2]
+    if prefix_steps > time_steps:
+        msg = (
+            f"prefix_condition got a data prefix of {prefix_steps} time steps, longer than "
+            f"the {time_steps} time steps of the distribution"
+        )
+        raise ValueError(msg)
+
+
 def _prefix_by_slice(noise_dist: dist.Distribution, data: Array) -> dist.Distribution:
     """Condition an empty-event wrapper on a data prefix: the ``[t:]`` slice.
 
@@ -484,7 +499,11 @@ def _prefix_by_slice(noise_dist: dist.Distribution, data: Array) -> dist.Distrib
     empty event shape, whose cells are independent, so the conditional on the
     prefix is the horizon marginal.
     """
-    return slice_time(noise_dist, slice(data.shape[-2], None))
+    # Slice first so the wrapper checks of `slice_time()` raise before the length check.
+    future = slice_time(noise_dist, slice(data.shape[-2], None))
+    if len(noise_dist.batch_shape) >= 2:
+        _require_prefix_length(data, noise_dist.batch_shape[-2])
+    return future
 
 
 prefix_condition.register(
@@ -671,12 +690,14 @@ def _(noise_dist: _MVNWithObsAxis, index: slice) -> dist.Distribution:
 @prefix_condition.register
 def _(noise_dist: dist.MultivariateNormal, data: Array) -> dist.Distribution:
     base_loc, cov = _mvn_time_params(noise_dist)
+    _require_prefix_length(data, cov.shape[-1])
     return _mvn_prefix_condition(base_loc, cov, data)
 
 
 @prefix_condition.register
 def _(noise_dist: _MVNWithObsAxis, data: Array) -> dist.Distribution:
     base_loc, cov = _mvn_time_params(noise_dist.mvn)
+    _require_prefix_length(data, cov.shape[-1])
     return _MVNWithObsAxis(_mvn_prefix_condition(base_loc, cov, data))
 
 
