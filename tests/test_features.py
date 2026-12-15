@@ -137,6 +137,11 @@ def test_periodic_repeat_accepts_a_zero_duration() -> None:
     assert periodic_repeat(jnp.array([1.0, 2.0, 3.0]), 0).shape == (0,)
 
 
+def test_periodic_repeat_rejects_an_empty_pattern() -> None:
+    with pytest.raises(ValueError, match="x must not be empty along the repeated axis"):
+        periodic_repeat(jnp.array([]), 3)
+
+
 def test_fourier_features_with_numpy_scalars_under_jit_and_vmap() -> None:
     coefs = jnp.arange(12.0).reshape(3, 4)
 

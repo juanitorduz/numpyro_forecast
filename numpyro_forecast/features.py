@@ -139,7 +139,7 @@ def periodic_repeat(x: ArrayLike, duration: IntScalar, *, axis: int = -1) -> Arr
     Raises
     ------
     ValueError
-        If ``duration`` is negative.
+        If ``duration`` is negative or the repeated axis of ``x`` is empty.
     """
     n_steps = operator.index(duration)
     if n_steps < 0:
@@ -147,5 +147,8 @@ def periodic_repeat(x: ArrayLike, duration: IntScalar, *, axis: int = -1) -> Arr
         raise ValueError(msg)
     array = jnp.asarray(x)
     period = array.shape[axis]
+    if period == 0:
+        msg = "x must not be empty along the repeated axis"
+        raise ValueError(msg)
     indices = jnp.arange(n_steps) % period
     return jnp.take(array, indices, axis=axis)
