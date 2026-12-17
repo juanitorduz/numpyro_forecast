@@ -140,7 +140,11 @@ _PREFIX_CONDITION_FAMILIES = [
     pytest.param(
         lambda: dist.Normal(jnp.zeros((3, 1)), 1.0).to_event(1), (0, 1), id="independent"
     ),
-    pytest.param(lambda: dist.Normal(jnp.zeros((3, 1)), 1.0).mask(True), (0, 1), id="masked"),
+    pytest.param(
+        lambda: dist.Normal(jnp.zeros((3, 1)), 1.0).mask(jnp.ones((3, 1), dtype=bool)),
+        (0, 1),
+        id="masked",
+    ),
     pytest.param(
         lambda: dist.TruncatedNormal(jnp.zeros((3, 1)), 1.0, low=-1.0), (0, 1), id="truncated"
     ),

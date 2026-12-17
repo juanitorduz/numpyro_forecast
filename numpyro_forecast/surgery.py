@@ -469,11 +469,7 @@ def prefix_condition(noise_dist: dist.Distribution, data: Array) -> dist.Distrib
         registered elementwise family (and has no dedicated dispatch).
     """
     _require_elementwise(noise_dist)
-    t = data.shape[-2]
-    future = slice_time(noise_dist, slice(t, None))
-    # A successful elementwise slice guarantees that batch axis -2 exists.
-    _require_prefix_length(data, noise_dist.batch_shape[-2])
-    return future
+    return _prefix_by_slice(noise_dist, data)
 
 
 @prefix_condition.register
@@ -494,15 +490,16 @@ def _require_prefix_length(data: Array, time_steps: int) -> None:
 
 
 def _prefix_by_slice(noise_dist: dist.Distribution, data: Array) -> dist.Distribution:
-    """Condition an empty-event wrapper on a data prefix: the ``[t:]`` slice.
+    """Condition an elementwise distribution on a data prefix: the ``[t:]`` slice.
 
-    The `slice_time()` dispatches of these wrappers admit only bases with an
-    empty event shape, whose cells are independent, so the conditional on the
-    prefix is the horizon marginal.
+    A registered elementwise family and the truncated, masked and expanded
+    wrappers (whose `slice_time()` dispatches admit only bases with an empty
+    event shape) have independent cells, so the conditional on the prefix is
+    the horizon marginal.
     """
     # Slice first so the wrapper checks of `slice_time()` raise before the length check.
     future = slice_time(noise_dist, slice(data.shape[-2], None))
-    # Every registered wrapper requires batch axis -2 in order to slice successfully.
+    # A successful slice indexes batch axis -2, so that axis exists.
     _require_prefix_length(data, noise_dist.batch_shape[-2])
     return future
 
@@ -584,6 +581,7 @@ def _mvn_prefix_condition(loc: Array, cov: Array, data: Array) -> dist.Multivari
     standard deviation is the square root of the jitter (``1e-3`` in float32).
     """
     t = data.shape[-2]
+    _require_prefix_length(data, cov.shape[-1])
     variance = jnp.diagonal(cov, axis1=-2, axis2=-1)
     mean_variance = jnp.mean(variance, axis=-1, keepdims=True)
     reference = jnp.where(variance > 0, variance, jnp.where(mean_variance > 0, mean_variance, 1.0))
@@ -691,14 +689,12 @@ def _(noise_dist: _MVNWithObsAxis, index: slice) -> dist.Distribution:
 @prefix_condition.register
 def _(noise_dist: dist.MultivariateNormal, data: Array) -> dist.Distribution:
     base_loc, cov = _mvn_time_params(noise_dist)
-    _require_prefix_length(data, cov.shape[-1])
     return _mvn_prefix_condition(base_loc, cov, data)
 
 
 @prefix_condition.register
 def _(noise_dist: _MVNWithObsAxis, data: Array) -> dist.Distribution:
     base_loc, cov = _mvn_time_params(noise_dist.mvn)
-    _require_prefix_length(data, cov.shape[-1])
     return _MVNWithObsAxis(_mvn_prefix_condition(base_loc, cov, data))
 
 
