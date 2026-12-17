@@ -267,6 +267,21 @@ def test_interval_score_penalizes_misses() -> None:
     assert outside > inside
 
 
+@pytest.mark.parametrize(
+    ("dtype", "miss", "expected"),
+    [(jnp.float16, 4_000.0, 800.0), (jnp.float8_e4m3fn, 30.0, 6.0)],
+    ids=["f16", "f8"],
+)
+def test_interval_score_low_precision_does_not_overflow_a_representable_result(
+    dtype: jnp.dtype, miss: float, expected: float
+) -> None:
+    pred = jnp.zeros((20, 100), dtype=dtype)
+    truth = jnp.zeros((100,), dtype=dtype).at[0].set(miss)
+    value = eval_interval_score(pred, truth)
+    assert value.dtype == dtype
+    assert value == expected
+
+
 @pytest.mark.parametrize("alpha", [0.0, 1.0, -0.2])
 def test_interval_score_rejects_out_of_range_alpha(alpha: float) -> None:
     with pytest.raises(ValueError, match=r"alpha must be in"):
