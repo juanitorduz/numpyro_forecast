@@ -125,7 +125,12 @@ def _eval_rmse(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted RMSE core; `eval_rmse()` places and casts the operands and normalizes ``by``."""
-    return jnp.sqrt(mean_by(jnp.square(pred.mean(axis=0) - truth), rest, order))
+    dtype = jnp.result_type(pred, truth)
+    # Form the square in at least float32: 300**2 overflows float16 although an RMSE of 300 fits.
+    # finfo, not promote_types: JAX gives the 8- and 4-bit floats no implicit promotion path.
+    work_dtype = dtype if jnp.finfo(dtype).bits >= 32 else jnp.float32
+    error = pred.astype(work_dtype).mean(axis=0) - truth.astype(work_dtype)
+    return jnp.sqrt(mean_by(jnp.square(error), rest, order)).astype(dtype)
 
 
 def eval_rmse(

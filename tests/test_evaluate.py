@@ -157,6 +157,19 @@ def test_eval_rmse_uses_mean() -> None:
     assert eval_rmse(pred, truth) == 2.0
 
 
+@pytest.mark.parametrize(
+    ("dtype", "error"), [(jnp.float16, 300.0), (jnp.float8_e4m3fn, 30.0)], ids=["f16", "f8"]
+)
+def test_eval_rmse_low_precision_does_not_overflow_a_representable_result(
+    dtype: jnp.dtype, error: float
+) -> None:
+    pred = jnp.full((20, 3), error, dtype=dtype)
+    truth = jnp.zeros((3,), dtype=dtype)
+    value = eval_rmse(pred, truth)
+    assert value.dtype == dtype
+    assert value == error
+
+
 def test_eval_crps_returns_scalar_array() -> None:
     pred = random.normal(random.PRNGKey(0), (50, 4))
     truth = random.normal(random.PRNGKey(1), (4,))

@@ -184,16 +184,20 @@ def _eval_interval_score(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted interval-score core; `eval_interval_score()` places and casts the operands."""
+    dtype = jnp.result_type(pred, truth)
+    # Form the penalty in at least float32: 20 * 4_000 overflows float16 although the mean fits.
+    work_dtype = dtype if jnp.finfo(dtype).bits >= 32 else jnp.float32
     tail = (1.0 - alpha) / 2.0
-    lo = jnp.quantile(pred, tail, axis=0)
-    hi = jnp.quantile(pred, 1.0 - tail, axis=0)
+    lo = jnp.quantile(pred, tail, axis=0).astype(work_dtype)
+    hi = jnp.quantile(pred, 1.0 - tail, axis=0).astype(work_dtype)
+    truth = truth.astype(work_dtype)
     penalty = 2.0 / (1.0 - alpha)
     # A comparison with NaN is False, so a NaN truth or quantile takes the
     # penalty branch and the NaN reaches the mean. A multiply by the mask
     # (truth < lo) compiles to a select that sets a NaN cell to zero.
     below = jnp.where(truth >= lo, 0.0, penalty * (lo - truth))
     above = jnp.where(truth <= hi, 0.0, penalty * (truth - hi))
-    return mean_by(hi - lo + below + above, rest, order)
+    return mean_by(hi - lo + below + above, rest, order).astype(dtype)
 
 
 def eval_interval_score(
