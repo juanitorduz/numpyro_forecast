@@ -4,7 +4,7 @@ A `contrib.blackjax` kernel is run unbound or misconfigured.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/exceptions.py#L71-L83)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L71-L83)
 
 ``` python
 exceptions.KernelConfigError(message=None)

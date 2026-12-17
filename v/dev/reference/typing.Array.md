@@ -4,7 +4,7 @@ A JAX array (alias of `jax.Array`).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/typing.py#L44-L276)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L44-L276)
 
 ``` python
 typing.Array(

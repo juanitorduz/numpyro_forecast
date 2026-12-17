@@ -4,7 +4,7 @@ Take the filtered state at the last step as the start of the next window.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/contrib/dynestyx.py#L511-L606)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/dynestyx.py#L511-L606)
 
 ``` python
 contrib.dynestyx.end_state(

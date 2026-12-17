@@ -4,7 +4,7 @@ The train/forecast split for a single model call.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/models.py#L41-L153)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L41-L153)
 
 ``` python
 models.Horizon()
@@ -55,7 +55,7 @@ Validate that the horizon fields are internally consistent.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/models.py#L72-L79)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L72-L79)
 
 ``` python
 __check_init__()
@@ -67,7 +67,7 @@ Derive the horizon from the covariate and data shapes.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/models.py#L99-L153)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L99-L153)
 
 ``` python
 from_data(

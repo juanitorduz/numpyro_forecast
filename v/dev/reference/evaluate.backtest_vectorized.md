@@ -4,7 +4,7 @@ Rolling-window backtest with all windows fitted in one vmapped SVI run.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/evaluate.py#L1642-L1948)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1647-L1953)
 
 ``` python
 evaluate.backtest_vectorized(

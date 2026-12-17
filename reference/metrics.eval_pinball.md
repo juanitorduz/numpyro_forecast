@@ -4,7 +4,7 @@ Mean pinball (quantile) loss of the forecast `quantile`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/metrics.py#L118-L174)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L118-L174)
 
 ``` python
 metrics.eval_pinball(

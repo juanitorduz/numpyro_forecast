@@ -4,7 +4,7 @@ Covariate dimension names are inconsistent or malformed.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/exceptions.py#L59-L68)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L59-L68)
 
 ``` python
 exceptions.CovariateDimsError(message=None)

@@ -4,7 +4,7 @@ Return element-wise negative values of the input.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/.venv/lib/python3.14/site-packages/jax/_src/numpy/ufuncs.py#L202-L244)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/.venv/lib/python3.14/site-packages/jax/_src/numpy/ufuncs.py#L202-L244)
 
 ``` python
 typing.Array.__neg__(
@@ -19,7 +19,7 @@ Args: x: input array or scalar.
 
 Returns: An array with same shape and dtype as `x` containing `-x`.
 
-See also: - :func:[jax.numpy.positive](../reference/numpyro_forecast.typing.Array.__pos__.md): Returns element-wise positive values of the input. - :func:`jax.numpy.sign`: Returns element-wise indication of sign of the input.
+See also: - :func:`jax.numpy.positive`: Returns element-wise positive values of the input. - :func:`jax.numpy.sign`: Returns element-wise indication of sign of the input.
 
 Note: `jnp.negative`, when applied over `unsigned integer`, produces the result of their two's complement negation, which typically results in unexpected large positive values due to integer underflow.
 

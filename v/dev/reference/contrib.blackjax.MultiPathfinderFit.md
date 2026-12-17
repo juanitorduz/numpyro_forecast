@@ -4,7 +4,7 @@ The result of fitting a forecasting model with multi-path BlackJAX Pathfinder.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/contrib/blackjax.py#L999-L1044)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L999-L1044)
 
 ``` python
 contrib.blackjax.MultiPathfinderFit(

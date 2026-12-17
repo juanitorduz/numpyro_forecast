@@ -4,7 +4,7 @@ Root mean squared error using the forecast sample mean as point estimate.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/evaluate.py#L131-L175)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L136-L180)
 
 ``` python
 evaluate.eval_rmse(

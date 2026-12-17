@@ -4,7 +4,7 @@ Sum of the elements of the array over a given axis.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/.venv/lib/python3.14/site-packages/jax/_src/numpy/array_methods.py#L430-L439)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/.venv/lib/python3.14/site-packages/jax/_src/numpy/array_methods.py#L430-L439)
 
 ``` python
 typing.Array.sum(

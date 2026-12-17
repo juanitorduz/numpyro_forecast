@@ -4,7 +4,7 @@ Return zeros shaped like `data` but extended to the covariate duration.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/arrays.py#L17-L37)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/arrays.py#L17-L37)
 
 ``` python
 arrays.zero_data_like(

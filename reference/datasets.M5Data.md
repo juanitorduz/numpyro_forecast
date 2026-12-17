@@ -4,7 +4,7 @@ The M5 competition data as dense arrays plus the identifier and calendar tables.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/datasets.py#L253-L281)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L253-L281)
 
 ``` python
 datasets.M5Data()

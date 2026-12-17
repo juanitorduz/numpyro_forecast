@@ -4,7 +4,7 @@ Copies an [Array](../reference/typing.Array.md#numpyro_forecast.typing.Array) to
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/.venv/lib/python3.14/site-packages/jax/_src/basearray.py#L249)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/.venv/lib/python3.14/site-packages/jax/_src/basearray.py#L249)
 
 ``` python
 typing.Array.copy_to_host_async()

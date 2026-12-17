@@ -4,7 +4,7 @@ Register the observation and forecast sites for the model.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.5.1/numpyro_forecast/models.py#L1174-L1309)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L1174-L1309)
 
 ``` python
 models.predict(
