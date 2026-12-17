@@ -4,7 +4,7 @@ Condition a `(t+f)`-length distribution on a `t`-length data prefix.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L425-L471)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L425-L472)
 
 ``` python
 surgery.prefix_condition(
@@ -29,6 +29,9 @@ The observed prefix with shape `(*batch, t, obs)`.
 The forecast-horizon distribution over `(*batch, f, obs)`.
 
 ## Raises
+
+`ValueError`  
+If the data prefix has more time steps than the distribution.
 
 `NotImplementedError`  
 If `noise_dist` (or the base of an `Independent` wrapper) is not a registered elementwise family (and has no dedicated dispatch).

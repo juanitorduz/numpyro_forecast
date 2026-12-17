@@ -4,7 +4,7 @@ Tile a seasonal pattern to cover `duration` time steps.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/features.py#L120-L151)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/features.py#L121-L157)
 
 ``` python
 features.periodic_repeat(
@@ -34,4 +34,4 @@ Axis to repeat along (defaults to `-1`).
 ## Raises
 
 `ValueError`  
-If `duration` is negative.
+If `duration` is negative, `axis` is out of range for `x` (`numpy.exceptions.AxisError`, a subclass of `ValueError`), or `x` is empty along `axis`.

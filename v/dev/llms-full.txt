@@ -1226,9 +1226,11 @@ different scales, as ``scale * (sigma[:, None] / sigma[None, :])``.
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``n_lags`` or ``n_obs`` is below one, or a concrete ``tightness`` is not
-    positive or a concrete ``cross_shrinkage`` is outside ``(0, 1]`` (an unknown
-    ``decay`` is a type error under the package's runtime type checking).
-    Traced values, for example a sampled ``tightness`` under ``jax.jit``, are
+    positive and finite or a concrete ``cross_shrinkage`` is outside ``(0, 1]``
+    (an unknown ``decay`` is a type error under the package's runtime type checking).
+    A concrete ``tightness`` is checked in the dtype of the returned arrays
+    (``float32`` unless ``jax_enable_x64`` is on), so ``1e39`` overflows and is
+    rejected. Traced values, for example a sampled ``tightness`` under ``jax.jit``, are
     not checked, so a sampled value should come from a prior on the valid range.
 :::
 
@@ -1457,6 +1459,10 @@ one across the series of a panel is not supported (see `shift_loc()`).
 ## Raises {.doc-raises}
 
 ::: {.doc-definition-items}
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If the data prefix has more time steps than the distribution.
+
 <code> [NotImplementedError]{.doc-parameter-annotation}</code>
 
 :   If ``noise_dist`` (or the base of an ``Independent`` wrapper) is not a
@@ -5482,7 +5488,7 @@ Array(shape, dtype=None, buffer=None, offset=0, strides=None, order=None)
 
 A JAX array (alias of `jax.Array`).
 
-__abs__(x: ArrayLike, /) -> Array
+__abs__(x: _ArrayLike, /) -> _Array
 
 Alias of :func:`jax.numpy.absolute`.
 
@@ -5499,7 +5505,7 @@ __init__(self, shape, dtype=None, buffer=None, offset=0, strides=None, order=Non
 
 Initialize self.  See help(type(self)) for accurate signature.
 
-__invert__(x: ArrayLike, /) -> Array
+__invert__(x: _ArrayLike, /) -> _Array
 
 Compute the bitwise inversion of an input.
 
@@ -5605,7 +5611,7 @@ Examples:
   ```
 :::
 
-__pos__(x: ArrayLike, /) -> Array
+__pos__(x: _ArrayLike, /) -> _Array
 
 Return element-wise positive values of the input.
 
@@ -6451,7 +6457,9 @@ Tile a seasonal pattern to cover ``duration`` time steps.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``duration`` is negative.
+:   If ``duration`` is negative, ``axis`` is out of range for ``x``
+    (`numpy.exceptions.AxisError`, a subclass of ``ValueError``), or ``x`` is
+    empty along ``axis``.
 :::
 
 

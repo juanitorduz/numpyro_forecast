@@ -4,7 +4,7 @@ Return the Minnesota (Litterman) prior moments for VAR coefficients.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/priors.py#L22-L133)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/priors.py#L22-L138)
 
 ``` python
 priors.minnesota_prior(
@@ -59,7 +59,7 @@ Prior standard deviations in the same layout.
 ## Raises
 
 `ValueError`  
-If `n_lags` or `n_obs` is below one, or a concrete `tightness` is not positive or a concrete `cross_shrinkage` is outside `(0, 1]` (an unknown `decay` is a type error under the package's runtime type checking). Traced values, for example a sampled `tightness` under `jax.jit`, are not checked, so a sampled value should come from a prior on the valid range.
+If `n_lags` or `n_obs` is below one, or a concrete `tightness` is not positive and finite or a concrete `cross_shrinkage` is outside `(0, 1]` (an unknown `decay` is a type error under the package's runtime type checking). A concrete `tightness` is checked in the dtype of the returned arrays (`float32` unless `jax_enable_x64` is on), so `1e39` overflows and is rejected. Traced values, for example a sampled `tightness` under `jax.jit`, are not checked, so a sampled value should come from a prior on the valid range.
 
 ## Examples
 

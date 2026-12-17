@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-fdadf7b48734f0b19d9821772af1bfab.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4662582e0a415e24cad6831e0839e2fd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -233,7 +233,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>JAX implementation of :obj:<code>numpy.negative</code>.</p>
 <p>Args: x: input array or scalar.</p>
 <p>Returns: An array with same shape and dtype as <code>x</code> containing <code>-x</code>.</p>
-<p>See also: - :func:<code>jax.numpy.positive</code>: Returns element-wise positive values of the input. - :func:<code>jax.numpy.sign</code>: Returns element-wise indication of sign of the input.</p>
+<p>See also: - :func:<a href="../reference/numpyro_forecast.typing.Array.__pos__.html" class="gdls-link gdls-code">jax.numpy.positive</a>: Returns element-wise positive values of the input. - :func:<code>jax.numpy.sign</code>: Returns element-wise indication of sign of the input.</p>
 <p>Note: <code>jnp.negative</code>, when applied over <code>unsigned integer</code>, produces the result of their two’s complement negation, which typically results in unexpected large positive values due to integer underflow.</p>
 <p>Examples: For real-valued inputs:</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> x <span class="op">=</span> jnp.array([<span class="fl">0.</span>, <span class="op">-</span><span class="fl">3.</span>, <span class="dv">7</span>])</span>

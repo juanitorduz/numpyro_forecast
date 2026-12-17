@@ -227,7 +227,7 @@
     "href": "reference/surgery.prefix_condition.html#raises",
     "title": "surgery.prefix_condition()",
     "section": "Raises",
-    "text": "Raises\n\n\n NotImplementedError\n\nIf noise_dist (or the base of an Independent wrapper) is not a registered elementwise family (and has no dedicated dispatch).",
+    "text": "Raises\n\n\n ValueError\n\nIf the data prefix has more time steps than the distribution.\n\n NotImplementedError\n\nIf noise_dist (or the base of an Independent wrapper) is not a registered elementwise family (and has no dedicated dispatch).",
     "crumbs": [
       "Reference",
       "Distribution surgery",
@@ -3922,7 +3922,7 @@
     "href": "reference/features.periodic_repeat.html#raises",
     "title": "features.periodic_repeat()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf duration is negative.",
+    "text": "Raises\n\n\n ValueError\n\nIf duration is negative, axis is out of range for x (numpy.exceptions.AxisError, a subclass of ValueError), or x is empty along axis.",
     "crumbs": [
       "Reference",
       "Seasonal features",
@@ -4528,7 +4528,7 @@
     "href": "reference/priors.minnesota_prior.html#raises",
     "title": "priors.minnesota_prior()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf n_lags or n_obs is below one, or a concrete tightness is not positive or a concrete cross_shrinkage is outside (0, 1] (an unknown decay is a type error under the package’s runtime type checking). Traced values, for example a sampled tightness under jax.jit, are not checked, so a sampled value should come from a prior on the valid range.",
+    "text": "Raises\n\n\n ValueError\n\nIf n_lags or n_obs is below one, or a concrete tightness is not positive and finite or a concrete cross_shrinkage is outside (0, 1] (an unknown decay is a type error under the package’s runtime type checking). A concrete tightness is checked in the dtype of the returned arrays (float32 unless jax_enable_x64 is on), so 1e39 overflows and is rejected. Traced values, for example a sampled tightness under jax.jit, are not checked, so a sampled value should come from a prior on the valid range.",
     "crumbs": [
       "Reference",
       "Priors",
