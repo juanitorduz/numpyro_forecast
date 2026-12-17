@@ -21,6 +21,7 @@ import jax.numpy as jnp
 import numpy as np
 from jax.typing import ArrayLike
 from jaxtyping import Float
+from numpy.lib.array_utils import normalize_axis_index
 
 from numpyro_forecast.typing import Array, IntScalar, RealScalar
 
@@ -139,16 +140,18 @@ def periodic_repeat(x: ArrayLike, duration: IntScalar, *, axis: int = -1) -> Arr
     Raises
     ------
     ValueError
-        If ``duration`` is negative or the repeated axis of ``x`` is empty.
+        If ``duration`` is negative, ``axis`` is out of range for ``x``
+        (`numpy.exceptions.AxisError`, a subclass of ``ValueError``), or ``x`` is
+        empty along ``axis``.
     """
     n_steps = operator.index(duration)
     if n_steps < 0:
         msg = f"duration must be non-negative, got {n_steps}"
         raise ValueError(msg)
     array = jnp.asarray(x)
-    period = array.shape[axis]
+    period = array.shape[normalize_axis_index(axis, array.ndim)]
     if period == 0:
-        msg = "x must not be empty along the repeated axis"
+        msg = f"x must not be empty along axis {axis}, got shape {array.shape}"
         raise ValueError(msg)
     indices = jnp.arange(n_steps) % period
     return jnp.take(array, indices, axis=axis)
