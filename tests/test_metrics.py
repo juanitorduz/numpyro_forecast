@@ -566,6 +566,27 @@ def test_metric_rejects_empty_sample_axis(metric: Callable[[Array, Array], objec
         metric(jnp.zeros((0, 2, 1)), jnp.zeros((2, 1)))
 
 
+@pytest.mark.parametrize("metric", _METRIC_PATHS)
+def test_metric_rejects_empty_truth(metric: Callable[[Array, Array], object]) -> None:
+    """An empty target shape has no cells to score and must not return NaN or an empty array."""
+    with pytest.raises(ValueError, match="truth has no target cells to score"):
+        metric(jnp.empty((4, 0)), jnp.empty((0,)))
+
+
+def test_evaluate_forecast_without_metrics_accepts_empty_truth() -> None:
+    """With nothing to score, a matching empty target still returns an empty report."""
+    assert evaluate_forecast(jnp.empty((4, 0)), jnp.empty((0,)), metrics={}) == {}
+
+
+def test_require_pred_truth_shapes_rejects_empty_truth_under_jit() -> None:
+    """The empty-target check reads only static shapes and therefore works under ``jit``."""
+    checked = jax.jit(require_pred_truth_shapes)
+    with pytest.raises(ValueError, match="truth has no target cells to score"):
+        checked(jnp.empty((4, 0)), jnp.empty((0,)))
+
+    assert checked(jnp.zeros((4, 2, 1)), jnp.zeros((2, 1))) is None
+
+
 def test_require_pred_truth_shapes_reads_static_shapes_of_tracers() -> None:
     """Under ``jit`` and ``vmap`` the check sees tracer shapes and needs no host value."""
 

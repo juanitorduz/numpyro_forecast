@@ -222,13 +222,17 @@ def drop_obs_site(posterior: Mapping[str, ArrayLike]) -> dict[str, ArrayLike]:
     return kept
 
 
-def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
-    """Raise when ``pred`` has no samples or ``truth.shape`` is not ``pred.shape[1:]``.
+def require_pred_truth_shapes(
+    pred: ArrayLike, truth: ArrayLike, *, require_target_cells: bool = True
+) -> None:
+    """Raise when ``pred`` has no samples, ``truth`` has no cells, or shapes mismatch.
 
     Every metric scores at least one sample from ``pred`` of shape
-    ``(sample, *batch)`` against ``truth`` of shape ``(*batch)``. The
-    jaxtyping annotations check the shapes only while the runtime type hook is
-    on; with ``JAXTYPING_DISABLE=1`` a mismatched ``truth`` (for example
+    ``(sample, *batch)`` against ``truth`` of shape ``(*batch)``, and needs at
+    least one target cell. A caller that will not score the pair may set
+    ``require_target_cells=False``; the sample and shape checks still apply.
+    The jaxtyping annotations check the shapes only while the runtime type hook
+    is on; with ``JAXTYPING_DISABLE=1`` a mismatched ``truth`` (for example
     ``(f,)`` against ``(sample, f, 1)``) broadcasts into a wrong grid and
     returns a silently wrong value. The check reads static shapes only, so it
     costs nothing and also works on tracers under ``jit`` and ``vmap``.
@@ -239,12 +243,16 @@ def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
         Forecast samples with the sample axis first.
     truth
         Ground-truth values.
+    require_target_cells
+        Whether to reject a ``truth`` with no cells. Keep the default when a
+        metric will score the pair; pass ``False`` only when none will.
 
     Raises
     ------
     ValueError
-        If ``pred`` has no sample axis, its sample axis is empty, or
-        ``truth.shape != pred.shape[1:]``.
+        If ``pred`` has no sample axis, its sample axis is empty,
+        ``truth.shape != pred.shape[1:]``, or ``require_target_cells`` is
+        ``True`` and ``truth`` has no target cells.
     """
     pred_shape, truth_shape = np.shape(pred), np.shape(truth)
     if not pred_shape:
@@ -265,6 +273,12 @@ def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
             "pred has shape (sample, *batch) and truth has shape (*batch): remove only "
             "the sample axis, and restore any axis dropped from truth (for example "
             "truth[..., None] for a missing obs axis)"
+        )
+        raise ValueError(msg)
+    if require_target_cells and np.size(truth) == 0:
+        msg = (
+            f"truth has no target cells to score: truth shape {truth_shape}, "
+            f"pred shape {pred_shape}"
         )
         raise ValueError(msg)
 

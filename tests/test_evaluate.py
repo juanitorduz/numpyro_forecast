@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from functools import partial
 from time import sleep
-from typing import Any, TypedDict, cast
+from typing import Any, TypedDict, cast, no_type_check
 
 import jax
 import jax.numpy as jnp
@@ -1394,6 +1394,50 @@ def test_backtest_keep_predictions_stores_oos_samples(rng_key: Array) -> None:
     for r in results:
         assert r.prediction is not None
         assert r.prediction.shape == (20, 4, 1)
+
+
+@pytest.mark.parametrize("data_shape", [(24, 0), (0, 24, 1)], ids=["no_obs", "no_series"])
+def test_backtest_without_metrics_keeps_empty_predictions(
+    rng_key: Array, data_shape: tuple[int, ...]
+) -> None:
+    """An empty panel can still collect shape-correct predictions when no metric scores it."""
+    data = jnp.empty(data_shape)
+    covariates = jnp.zeros((24, 0))
+
+    @no_type_check
+    def empty_forecast_fn(
+        rng_key: Array,
+        model: object,
+        train_data: Array,
+        train_covariates: Array,
+        test_covariates: Array,
+        num_samples: int,
+        *,
+        batch_size: int | None = None,
+    ) -> Array:
+        del rng_key, model, train_covariates, batch_size
+        horizon = test_covariates.shape[-2] - train_data.shape[-2]
+        return jnp.empty((num_samples, *train_data.shape[:-2], horizon, train_data.shape[-1]))
+
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        data,
+        covariates,
+        forecast_fn=empty_forecast_fn,
+        metrics={},
+        test_window=4,
+        min_train_window=12,
+        stride=4,
+        num_samples=2,
+        keep_predictions=True,
+    )
+
+    assert len(results) == 3
+    assert all(result.metrics == {} for result in results)
+    for result in results:
+        assert result.prediction is not None
+        assert result.prediction.shape[1:] == data[..., :4, :].shape
 
 
 def test_backtest_keeps_numpy_predictions_from_host_forecast_fn(rng_key: Array) -> None:

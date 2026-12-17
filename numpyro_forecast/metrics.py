@@ -82,7 +82,8 @@ def crps_empirical(
     Raises
     ------
     ValueError
-        If ``pred`` has no forecast samples, ``truth.shape`` is not ``pred.shape[1:]`` (see
+        If ``pred`` has no forecast samples, ``truth`` has no target cells,
+        ``truth.shape`` is not ``pred.shape[1:]`` (see
         `~~numpyro_forecast.typing.Metric`), or ``pred`` has only 1 sample.
 
     References
@@ -160,9 +161,10 @@ def eval_pinball(
     Raises
     ------
     ValueError
-        If ``quantile`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
-        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`),
-        or if ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
+        If ``quantile`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples,
+        ``truth`` has no target cells, or ``truth.shape`` is not ``pred.shape[1:]`` (see
+        `~~numpyro_forecast.typing.Metric`), or if ``by`` names no axis, an axis outside
+        ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
     if not 0.0 < quantile < 1.0:
@@ -247,9 +249,10 @@ def eval_interval_score(
     Raises
     ------
     ValueError
-        If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
-        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`),
-        or if ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
+        If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples,
+        ``truth`` has no target cells, or ``truth.shape`` is not ``pred.shape[1:]`` (see
+        `~~numpyro_forecast.typing.Metric`), or if ``by`` names no axis, an axis outside
+        ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
     if not 0.0 < alpha < 1.0:
@@ -343,8 +346,8 @@ def make_mase(
         A ``(pred, truth)`` callable computing MASE: a 0-d array for
         ``by=None``, else one value per slice, with one axis per ``by`` axis
         in the order given; in the floating dtype of ``pred`` either way. It
-        raises ``ValueError`` if ``pred`` has no forecast samples or
-        ``truth.shape`` is not ``pred.shape[1:]`` (see
+        raises ``ValueError`` if ``pred`` has no forecast samples, ``truth`` has no target
+        cells or ``truth.shape`` is not ``pred.shape[1:]`` (see
         `~~numpyro_forecast.typing.Metric`), and, with ``by`` set, unless
         ``truth`` has as many axes as ``train_data`` and the length of
         ``train_data`` on every ``by`` axis other than the time axis.

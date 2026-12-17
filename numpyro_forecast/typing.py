@@ -118,15 +118,16 @@ they are not a `Metric`, and the drivers reject them by name:
 `~~numpyro_forecast.evaluate.backtest_vectorized()` before the fit. Call
 them with ``by`` on the forecasts directly.
 
-The built-in metrics and `~~numpyro_forecast.evaluate.evaluate_forecast()`
-check that ``truth.shape`` is ``pred.shape[1:]`` and raise ``ValueError``
-otherwise. With the runtime type hook on (the default), the jaxtyping
-annotations reject a mismatched array first and raise
-``jaxtyping.TypeCheckError``. A Python or NumPy scalar ``truth`` passes the
-annotations, so the explicit check raises ``ValueError`` for it. The metric
-that `~~numpyro_forecast.metrics.make_mase()` returns is a nested function,
-which the hook does not check, so it always raises the ``ValueError``. In every
-case a mismatched ``truth`` never broadcasts into a wrong value.
+The built-in metrics check that ``pred`` has at least one forecast sample, ``truth`` has at
+least one target cell and ``truth.shape`` is ``pred.shape[1:]``, and raise ``ValueError``
+otherwise. `~~numpyro_forecast.evaluate.evaluate_forecast()` applies the sample and shape
+checks even with an empty metric mapping, and applies the target-cell check when at least one
+metric will run. With the runtime type hook on (the default), the jaxtyping annotations reject
+a mismatched array first and raise ``jaxtyping.TypeCheckError``. A Python or NumPy scalar
+``truth`` passes the annotations, so the explicit check raises ``ValueError`` for it. The
+metric that `~~numpyro_forecast.metrics.make_mase()` returns is a nested function, which the
+hook does not check, so it always raises the ``ValueError``. In every case a mismatched
+``truth`` never broadcasts into a wrong value.
 
 A NaN is a valid result: the built-in metrics return NaN when a ``truth``
 value or a forecast draw is NaN (see
