@@ -462,13 +462,14 @@ def prefix_condition(noise_dist: dist.Distribution, data: Array) -> dist.Distrib
 
     Raises
     ------
+    ValueError
+        If the data prefix has more time steps than the distribution.
     NotImplementedError
         If ``noise_dist`` (or the base of an ``Independent`` wrapper) is not a
         registered elementwise family (and has no dedicated dispatch).
     """
     _require_elementwise(noise_dist)
-    t = data.shape[-2]
-    return slice_time(noise_dist, slice(t, None))
+    return _prefix_by_slice(noise_dist, data)
 
 
 @prefix_condition.register
@@ -477,14 +478,30 @@ def _(noise_dist: dist.Independent, data: Array) -> dist.Distribution:
     return dist.Independent(base, noise_dist.reinterpreted_batch_ndims)
 
 
-def _prefix_by_slice(noise_dist: dist.Distribution, data: Array) -> dist.Distribution:
-    """Condition an empty-event wrapper on a data prefix: the ``[t:]`` slice.
+def _require_prefix_length(data: Array, time_steps: int) -> None:
+    """Require the data prefix to fit within ``time_steps``."""
+    prefix_steps = data.shape[-2]
+    if prefix_steps > time_steps:
+        msg = (
+            f"prefix_condition got a data prefix of {prefix_steps} time steps, longer than "
+            f"the {time_steps} time steps of the distribution"
+        )
+        raise ValueError(msg)
 
-    The `slice_time()` dispatches of these wrappers admit only bases with an
-    empty event shape, whose cells are independent, so the conditional on the
-    prefix is the horizon marginal.
+
+def _prefix_by_slice(noise_dist: dist.Distribution, data: Array) -> dist.Distribution:
+    """Condition an elementwise distribution on a data prefix: the ``[t:]`` slice.
+
+    A registered elementwise family and the truncated, masked and expanded
+    wrappers (whose `slice_time()` dispatches admit only bases with an empty
+    event shape) have independent cells, so the conditional on the prefix is
+    the horizon marginal.
     """
-    return slice_time(noise_dist, slice(data.shape[-2], None))
+    # Slice first so the wrapper checks of `slice_time()` raise before the length check.
+    future = slice_time(noise_dist, slice(data.shape[-2], None))
+    # A successful slice indexes batch axis -2, so that axis exists.
+    _require_prefix_length(data, noise_dist.batch_shape[-2])
+    return future
 
 
 prefix_condition.register(
@@ -564,6 +581,7 @@ def _mvn_prefix_condition(loc: Array, cov: Array, data: Array) -> dist.Multivari
     standard deviation is the square root of the jitter (``1e-3`` in float32).
     """
     t = data.shape[-2]
+    _require_prefix_length(data, cov.shape[-1])
     variance = jnp.diagonal(cov, axis1=-2, axis2=-1)
     mean_variance = jnp.mean(variance, axis=-1, keepdims=True)
     reference = jnp.where(variance > 0, variance, jnp.where(mean_variance > 0, mean_variance, 1.0))
