@@ -99,7 +99,16 @@ def test_minnesota_prior_validation(call: Callable[[], object], match: str) -> N
 
 @pytest.mark.parametrize(
     "tightness",
-    [0.0, -0.5, np.float32(-0.5), jnp.asarray(-0.5), float("nan"), np.asarray([0.2, -0.5])],
+    [
+        0.0,
+        -0.5,
+        np.float32(-0.5),
+        jnp.asarray(-0.5),
+        float("nan"),
+        float("inf"),
+        1e39,
+        np.asarray([0.2, -0.5]),
+    ],
     ids=repr,
 )
 def test_minnesota_prior_rejects_bad_tightness(tightness: ArrayLike) -> None:
