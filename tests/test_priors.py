@@ -106,9 +106,8 @@ def test_minnesota_prior_validation(call: Callable[[], object], match: str) -> N
         jnp.asarray(-0.5),
         float("nan"),
         float("inf"),
-        jnp.asarray(float("inf")),
+        1e39,
         np.asarray([0.2, -0.5]),
-        np.asarray([0.2, float("inf")]),
     ],
     ids=repr,
 )

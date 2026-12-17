@@ -85,7 +85,9 @@ def minnesota_prior(
         If ``n_lags`` or ``n_obs`` is below one, or a concrete ``tightness`` is not
         positive and finite or a concrete ``cross_shrinkage`` is outside ``(0, 1]``
         (an unknown ``decay`` is a type error under the package's runtime type checking).
-        Traced values, for example a sampled ``tightness`` under ``jax.jit``, are
+        A concrete ``tightness`` is checked in the dtype of the returned arrays
+        (``float32`` unless ``jax_enable_x64`` is on), so ``1e39`` overflows and is
+        rejected. Traced values, for example a sampled ``tightness`` under ``jax.jit``, are
         not checked, so a sampled value should come from a prior on the valid range.
 
     Examples
@@ -116,8 +118,9 @@ def minnesota_prior(
         raise ValueError(msg)
     if not isinstance(tightness, Tracer):
         lam = np.asarray(tightness)
-        if not np.all(np.isfinite(lam) & (lam > 0)):
-            msg = f"tightness must be positive and finite, got {tightness}"
+        finfo = jnp.finfo(jnp.result_type(float))  # dtype of the scale: float32 unless x64
+        if not np.all((lam > 0) & (lam <= finfo.max)):
+            msg = f"tightness must be positive and finite in {finfo.dtype}, got {tightness}"
             raise ValueError(msg)
     if not isinstance(cross_shrinkage, Tracer):
         kappa = np.asarray(cross_shrinkage)
