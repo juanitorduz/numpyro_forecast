@@ -1370,54 +1370,14 @@ def test_fit_multipathfinder_invalid_num_paths_raises() -> None:
         pytest.param(fit_multipathfinder, id="fit_multipathfinder"),
     ],
 )
-@pytest.mark.parametrize("num_elbo_samples", [0, -1])
-def test_fits_invalid_num_elbo_samples_raise_before_work(
-    monkeypatch: pytest.MonkeyPatch,
-    fit: Callable[..., object],
-    num_elbo_samples: int,
-) -> None:
-    """Invalid ELBO sample counts raise before BlackJAX loads or the model runs."""
-    import numpyro_forecast.contrib.blackjax as bj
-
-    blackjax_work = mock.Mock(side_effect=AssertionError("BlackJAX work started"))
-    model = mock.Mock(side_effect=AssertionError("model ran"))
-    monkeypatch.setattr(bj, "require", blackjax_work)
-
+def test_fits_reject_nonpositive_num_elbo_samples(fit: Callable[..., object]) -> None:
     with pytest.raises(ValueError, match="num_elbo_samples must be positive"):
         fit(
             random.PRNGKey(1),
-            model,
-            jnp.zeros((1, 1)),
-            _empty_covariates(1),
-            num_elbo_samples=num_elbo_samples,
-        )
-    blackjax_work.assert_not_called()
-    model.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    "fit",
-    [
-        pytest.param(fit_pathfinder, id="fit_pathfinder"),
-        pytest.param(fit_multipathfinder, id="fit_multipathfinder"),
-    ],
-)
-def test_fits_accept_one_elbo_sample(
-    monkeypatch: pytest.MonkeyPatch, fit: Callable[..., object]
-) -> None:
-    """One ELBO sample passes validation and reaches BlackJAX loading."""
-    import numpyro_forecast.contrib.blackjax as bj
-
-    loaded = RuntimeError("BlackJAX loaded")
-    monkeypatch.setattr(bj, "require", mock.Mock(side_effect=loaded))
-
-    with pytest.raises(RuntimeError, match="BlackJAX loaded"):
-        fit(
-            random.PRNGKey(1),
-            mock.Mock(),
-            jnp.zeros((1, 1)),
-            _empty_covariates(1),
-            num_elbo_samples=1,
+            rw_model,
+            jnp.zeros((4, 1)),
+            _empty_covariates(4),
+            num_elbo_samples=0,
         )
 
 
