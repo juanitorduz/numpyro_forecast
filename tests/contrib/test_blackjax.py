@@ -1370,6 +1370,24 @@ def test_fit_multipathfinder_invalid_num_paths_raises() -> None:
         pytest.param(fit_multipathfinder, id="fit_multipathfinder"),
     ],
 )
+def test_fits_reject_nonpositive_num_elbo_samples(fit: Callable[..., object]) -> None:
+    with pytest.raises(ValueError, match="num_elbo_samples must be positive"):
+        fit(
+            random.PRNGKey(1),
+            rw_model,
+            jnp.zeros((4, 1)),
+            _empty_covariates(4),
+            num_elbo_samples=0,
+        )
+
+
+@pytest.mark.parametrize(
+    "fit",
+    [
+        pytest.param(fit_pathfinder, id="fit_pathfinder"),
+        pytest.param(fit_multipathfinder, id="fit_multipathfinder"),
+    ],
+)
 def test_fits_reject_full_horizon_covariates(fit: Callable[..., object]) -> None:
     """Covariates longer than ``data`` raise before the fit traces the model in forecast mode."""
     data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), (12, 1)), axis=-2)
