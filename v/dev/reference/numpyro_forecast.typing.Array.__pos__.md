@@ -4,6 +4,8 @@ Return element-wise positive values of the input.
 
 Usage
 
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/.venv/lib/python3.14/site-packages/jax/_src/numpy/ufuncs.py#L247-L293)
+
 ``` python
 typing.Array.__pos__(
     x,
