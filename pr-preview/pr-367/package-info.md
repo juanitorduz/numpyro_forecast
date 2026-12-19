@@ -55,7 +55,7 @@ Includes the [`blackjax`](#blackjax), [`cuda`](#cuda), [`dataframes`](#dataframe
 | `pytest-xdist`    | --                  | 2026-12-11     |      |
 | `pytest`          | `>=8.0`            | 2026-10-27     |      |
 | `ruff`            | `==0.17.7`         | 2026-12-17     |      |
-| `ty`              | `==1.3.0`          | 2026-12-17     |      |
+| `ty`              | `==1.4.0`          | 2026-12-17     |      |
 | `optax`           | `>=0.2`            | 2026-11-11     |      |
 | `blackjax`        | `<2,>=1.6`         | 2026-10-02     |      |
 | `huggingface-hub` | `>=1.22.0`         | 2026-12-17     |      |
