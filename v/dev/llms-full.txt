@@ -4356,9 +4356,10 @@ Pathfinder-approximation stream.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``covariates`` and ``data`` differ in duration: pass the in-sample
-    covariates (``covariates[..., : data.shape[-2], :]``) and keep the
-    full-horizon covariates for `~~numpyro_forecast.predictive.forecast()`.
+:   If ``num_elbo_samples`` is not positive, or if ``covariates`` and ``data``
+    differ in duration: pass the in-sample covariates
+    (``covariates[..., : data.shape[-2], :]``) and keep the full-horizon
+    covariates for `~~numpyro_forecast.predictive.forecast()`.
 :::
 
 ## See Also {.doc-see-also}
@@ -4614,10 +4615,10 @@ draw, exactly the diverse starting points multipath Pathfinder wants.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``num_paths`` is not positive, ``init_params`` is supplied without
-    a leading axis of size ``num_paths`` on every leaf, or ``covariates``
-    and ``data`` differ in duration (pass the in-sample covariates, as in
-    `fit_pathfinder()`).
+:   If ``num_paths`` or ``num_elbo_samples`` is not positive, ``init_params``
+    is supplied without a leading axis of size ``num_paths`` on every leaf,
+    or ``covariates`` and ``data`` differ in duration (pass the in-sample
+    covariates, as in `fit_pathfinder()`).
 :::
 
 ## Warns {.doc-warns}

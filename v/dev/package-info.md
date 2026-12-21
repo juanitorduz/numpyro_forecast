@@ -48,7 +48,7 @@ Includes the [`blackjax`](#blackjax), [`cuda`](#cuda), [`dataframes`](#dataframe
 | `ipykernel`       | `>=6.29`           | 2026-09-29     |      |
 | `jupytext`        | `>=1.16`           | 2026-12-06     |      |
 | `nbmake`          | `>=1.5`            | 2024-12-23     |      |
-| `prek`            | `>=0.4.5`          | 2026-12-07     |      |
+| `prek`            | `>=0.4.5`          | 2026-12-21     |      |
 | `preliz`          | `>=0.16`           | 2026-09-07     |      |
 | `pytest-cov`      | `>=5.0`            | 2026-03-21     |      |
 | `pytest-split`    | `>=0.10`           | 2026-02-03     |      |

@@ -4,7 +4,7 @@ Draw `num_samples` posterior samples from a fitted Pathfinder approximation.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L903-L996)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L907-L1000)
 
 ``` python
 contrib.blackjax.pathfinder_samples(

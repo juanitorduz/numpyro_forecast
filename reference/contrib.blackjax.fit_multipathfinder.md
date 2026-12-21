@@ -4,7 +4,7 @@ Fit a forecasting model with multi-path BlackJAX Pathfinder and PSIS resampling.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L1047-L1239)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/blackjax.py#L1051-L1246)
 
 ``` python
 contrib.blackjax.fit_multipathfinder(
@@ -74,7 +74,7 @@ The fitted multipath approximation together with its per-path ELBOs and the fit-
 ## Raises
 
 `ValueError`  
-If `num_paths` is not positive, `init_params` is supplied without a leading axis of size `num_paths` on every leaf, or `covariates` and `data` differ in duration (pass the in-sample covariates, as in [fit_pathfinder()](../reference/contrib.blackjax.fit_pathfinder.md)).
+If `num_paths` or `num_elbo_samples` is not positive, `init_params` is supplied without a leading axis of size `num_paths` on every leaf, or `covariates` and `data` differ in duration (pass the in-sample covariates, as in [fit_pathfinder()](../reference/contrib.blackjax.fit_pathfinder.md)).
 
 ## Warns
 
