@@ -845,9 +845,10 @@ def fit_pathfinder(
     Raises
     ------
     ValueError
-        If ``covariates`` and ``data`` differ in duration: pass the in-sample
-        covariates (``covariates[..., : data.shape[-2], :]``) and keep the
-        full-horizon covariates for `~~numpyro_forecast.predictive.forecast()`.
+        If ``num_elbo_samples`` is not positive, or if ``covariates`` and ``data``
+        differ in duration: pass the in-sample covariates
+        (``covariates[..., : data.shape[-2], :]``) and keep the full-horizon
+        covariates for `~~numpyro_forecast.predictive.forecast()`.
 
     See Also
     --------
@@ -863,6 +864,9 @@ def fit_pathfinder(
     log-determinant beyond a few hundred parameters, which floors every path ELBO
     at ``-inf`` and makes the returned state garbage.
     """
+    if num_elbo_samples < 1:
+        msg = "num_elbo_samples must be positive"
+        raise ValueError(msg)
     require_covariates_match_data(data, covariates)
     blackjax = require("blackjax", extra="blackjax")
     _ensure_stable_bfgs_sample()
@@ -1123,10 +1127,10 @@ def fit_multipathfinder(
     Raises
     ------
     ValueError
-        If ``num_paths`` is not positive, ``init_params`` is supplied without
-        a leading axis of size ``num_paths`` on every leaf, or ``covariates``
-        and ``data`` differ in duration (pass the in-sample covariates, as in
-        `fit_pathfinder()`).
+        If ``num_paths`` or ``num_elbo_samples`` is not positive, ``init_params``
+        is supplied without a leading axis of size ``num_paths`` on every leaf,
+        or ``covariates`` and ``data`` differ in duration (pass the in-sample
+        covariates, as in `fit_pathfinder()`).
 
     Warns
     -----
@@ -1150,6 +1154,9 @@ def fit_multipathfinder(
     """
     if num_paths < 1:
         msg = "num_paths must be positive"
+        raise ValueError(msg)
+    if num_elbo_samples < 1:
+        msg = "num_elbo_samples must be positive"
         raise ValueError(msg)
     if init_params is not None:
         leaves = jax.tree.leaves(init_params)
