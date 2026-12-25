@@ -205,6 +205,17 @@ def test_examples_section_reads_the_staging_directory(build_docs: ModuleType) ->
         assert not [page for page in pages if page.suffix == ".ipynb"], section["dir"]
 
 
+def test_every_example_is_in_exactly_one_sidebar_group(build_docs: ModuleType) -> None:
+    """great-docs reports no error for an ungrouped, repeated or missing page."""
+    config = yaml.safe_load(build_docs.CONFIG_PATH.read_text(encoding="utf-8"))
+    (examples,) = [section for section in config["sections"] if section["title"] == "Examples"]
+    listed = [name for group in examples["sidebar_groups"] for name in group["contents"]]
+    assert sorted(listed) == [f"{path.stem}.qmd" for path in _EXAMPLES], (
+        "list every notebook of docs/examples/ once, as <name>.qmd, in the sidebar_groups "
+        "of the Examples section in great-docs.yml"
+    )
+
+
 class TestNewestSemver:
     def test_max_by_numeric_tuple(self, build_docs: ModuleType) -> None:
         assert build_docs.newest_semver(["0.1.3", "0.1.10", "0.0.9"]) == "0.1.10"

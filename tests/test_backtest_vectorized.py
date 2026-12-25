@@ -230,14 +230,16 @@ def _rw_mean_field_guide(covariates: Array, data: Array | None = None) -> None:
     guide's site shapes match the model's ``(TRAIN, 1)`` layout.
     """
     positive = dist.constraints.positive
-    scale_loc = numpyro.param("drift_scale_loc", -1.0)
-    scale_sd = numpyro.param("drift_scale_sd", 1.0, constraint=positive)
+    scale_loc = jnp.asarray(numpyro.param("drift_scale_loc", -1.0))
+    scale_sd = jnp.asarray(numpyro.param("drift_scale_sd", 1.0, constraint=positive))
     numpyro.sample("drift_scale", dist.LogNormal(scale_loc, scale_sd))
-    sigma_loc = numpyro.param("sigma_loc", -1.0)
-    sigma_sd = numpyro.param("sigma_sd", 1.0, constraint=positive)
+    sigma_loc = jnp.asarray(numpyro.param("sigma_loc", -1.0))
+    sigma_sd = jnp.asarray(numpyro.param("sigma_sd", 1.0, constraint=positive))
     numpyro.sample("sigma", dist.LogNormal(sigma_loc, sigma_sd))
-    drift_loc = numpyro.param("drift_loc", jnp.zeros((TRAIN, 1)))
-    drift_sd = numpyro.param("drift_sd", 0.1 * jnp.ones((TRAIN, 1)), constraint=positive)
+    drift_loc = jnp.asarray(numpyro.param("drift_loc", jnp.zeros((TRAIN, 1))))
+    drift_sd = jnp.asarray(
+        numpyro.param("drift_sd", 0.1 * jnp.ones((TRAIN, 1)), constraint=positive)
+    )
     with numpyro.plate("time", TRAIN, dim=-2):
         numpyro.sample("drift", dist.Normal(drift_loc, drift_sd))
 
@@ -550,7 +552,7 @@ def _level_model(covariates: Array, data: Array | None = None) -> None:
 
 def _keyed_level_guide(covariates: Array, data: Array | None = None) -> None:
     """A hand-written guide whose initial ``loc`` is drawn from the SVI-init key."""
-    loc = numpyro.param("loc", lambda key: random.normal(key, (2,)))
+    loc = jnp.asarray(numpyro.param("loc", lambda key: random.normal(key, (2,))))
     with numpyro.plate("series", 2, dim=-1):
         numpyro.sample("mu", dist.Normal(loc, 1e-6))
 

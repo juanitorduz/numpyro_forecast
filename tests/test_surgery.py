@@ -3,7 +3,7 @@
 import re
 from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import jax
 import jax.numpy as jnp
@@ -294,7 +294,7 @@ def test_truncated_slice_and_prefix_match_manual_distribution(
     """Truncation bounds and the base distribution follow the time slice."""
     sliced = slice_time(noise, slice(2, 5))
     future = prefix_condition(noise, jnp.zeros((2, 1)))
-    expected_bounds = {
+    expected_bounds: dict[str, Any] = {
         name: jnp.broadcast_to(getattr(noise, name), noise.batch_shape)[2:5]
         for name in type(noise).arg_constraints
     }
@@ -433,12 +433,13 @@ def test_expanded_event_shaped_base_without_time_axis_is_rejected() -> None:
 
 def test_expanded_unregistered_base_without_time_axis_is_reused() -> None:
     """Expanding a base without a time axis gives independent copies over time."""
-    noise = dist.Exponential(jnp.arange(1.0, 4.0)[None, :]).expand((6, 3))
+    base = dist.Exponential(jnp.arange(1.0, 4.0)[None, :])
+    noise = base.expand((6, 3))
     sliced = slice_time(noise, slice(2, 5))
     future = prefix_condition(noise, jnp.zeros((4, 3)))
     assert isinstance(sliced, dist.ExpandedDistribution)
     assert sliced.batch_shape == (3, 3)
-    assert sliced.base_dist is noise.base_dist
+    assert sliced.base_dist is base
     assert future.batch_shape == (2, 3)
 
 

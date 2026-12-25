@@ -252,13 +252,45 @@ reference:
 # notebook copies and the card thumbnails) and removes it after the build;
 # `output` keeps the published URLs at docs/examples/. Never point the section
 # at docs/examples/: great-docs 0.18.0 publishes every notebook in a section's
-# dir, so each example would get a second page.
+# dir, so each example would get a second page. `sidebar_groups` sets the
+# sections and the order of both the index page and the sidebar: every notebook
+# must be in exactly one group (checked by tests/test_build_docs.py).
 sections:
   - title: Examples
     dir: docs/example_pages
     output: docs/examples
     index: true
     index_columns: 2
+    sidebar_groups:
+      - section: Introductory examples
+        contents:
+          - forecasting_univariate.qmd
+          - inference_methods_comparison.qmd
+          - hierarchical_forecasting_1.qmd
+          - hierarchical_forecasting_2.qmd
+      - section: Classical time series models
+        contents:
+          - exponential_smoothing_state_space.qmd
+          - arma.qmd
+          - var.qmd
+      - section: Retail and intermittent demand
+        contents:
+          - croston.qmd
+          - tsb.qmd
+          - availability_tsb.qmd
+          - censored_demand.qmd
+          - fresh_retail_stockout.qmd
+          - m5_forecasting.qmd
+          - m5_hierarchical_state_space.qmd
+      - section: Macroeconomics
+        contents:
+          - trend_inflation.qmd
+      - section: Advanced models and extensions
+        contents:
+          - electricity_forecast.qmd
+          - electricity_forecast_calibration.qmd
+          - dynestyx_getting_started.qmd
+          - dynestyx_integration.qmd
 
 # Versioned Documentation
 # ------------------------
