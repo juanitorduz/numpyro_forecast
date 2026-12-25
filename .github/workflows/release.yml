@@ -25,6 +25,18 @@ jobs:
           python -m venv venv-wheel
           venv-wheel/bin/python -m pip install dist/numpyro_forecast-*.whl
           venv-wheel/bin/python -c "import numpyro_forecast as nf; assert nf.__version__ == '${{ github.ref_name }}', nf.__version__; print(nf.__version__)"
+      - name: Check every dataset file downloads from the release tag with its pinned digest
+        # The wheel has no dataset files: an install downloads them from this tag.
+        run: |
+          venv-wheel/bin/python -c "
+          import hashlib, urllib.request
+          from numpyro_forecast.datasets import DATA_SHA256, DATA_URL
+          for name, digest in DATA_SHA256.items():
+              url = DATA_URL.format(ref='${{ github.ref_name }}', name=name)
+              content = urllib.request.urlopen(url, timeout=60).read()
+              assert hashlib.sha256(content).hexdigest() == digest, url
+              print(url)
+          "
       - uses: actions/upload-artifact@v7
         with:
           name: dist

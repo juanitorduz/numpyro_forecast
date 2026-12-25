@@ -1,0 +1,3 @@
+# numpyro_forecast/datasets.py pins the SHA-256 digest of every dataset file, so git must
+# not convert their line ends.
+numpyro_forecast/data/* -text
