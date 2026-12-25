@@ -91,7 +91,9 @@ Issues = "https://github.com/juanitorduz/numpyro_forecast/issues"
 packages = ["numpyro_forecast"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["factory", ".claude", ".omp"]
+# docs/ holds the example notebooks with their stored outputs: 99% of a 73 MB sdist, and
+# PyPI rejects a file above 100 MB. The build reads nothing from it.
+exclude = ["factory", ".claude", ".omp", "/docs"]
 
 [tool.uv]
 default-groups = []
