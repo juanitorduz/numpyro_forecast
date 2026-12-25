@@ -100,6 +100,8 @@ Each notebook also feeds the card grid on the Examples index page: set a short p
 
 **The thumbnail must be a single landscape panel, about twice as wide as tall.** The card grid scales the image to the card width, so a square or tall figure (a stacked multi-panel grid, a forest plot, a facet grid) makes its card several times taller than the others and breaks the layout. Pick a one-axes figure with `figsize=(12, 6)` or `(10, 6)` (every other notebook's thumbnail has an aspect ratio between 1.3 and 2.0), typically the headline forecast with its HDI bands, and if the best results figure is a grid, tag a single-panel figure instead. `tests/test_build_docs.py` checks the aspect ratio of every committed notebook's thumbnail.
 
+Add a new notebook as `<name>.qmd` to one group of `sidebar_groups` in `great-docs.yml`, which sets its section on the Examples page and in the sidebar, and to the same section of the Examples list in `README.md`.
+
 ### Example notebook style
 
 These conventions apply to every example notebook under `docs/examples/`. They complement the jupytext workflow, the `description` metadata and the thumbnail rule above, and the [Writing](#writing) rules below apply to every markdown cell; `m5_forecasting.ipynb` and `m5_hierarchical_state_space.ipynb` are the reference implementations.
