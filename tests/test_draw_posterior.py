@@ -6,7 +6,13 @@ import numpy as np
 import numpyro
 import numpyro.distributions as dist
 import pytest
-from conftest import assert_host_resident, empty_covariates, rw_model, svi_guide_params
+from conftest import (
+    assert_host_resident,
+    empty_covariates,
+    level_model,
+    rw_model,
+    svi_guide_params,
+)
 from jax import random
 from jaxtyping import TypeCheckError
 from numpyro.infer import SVI, Trace_ELBO
@@ -15,7 +21,8 @@ from numpyro.infer.autoguide import AutoBNAFNormal, AutoDelta, AutoGuide, AutoIA
 from numpyro_forecast.convert import to_datatree
 from numpyro_forecast.exceptions import DeviceMemoryError
 from numpyro_forecast.predictive import draw_posterior, forecast
-from numpyro_forecast.typing import Array
+from numpyro_forecast.reparam import time_reparam
+from numpyro_forecast.typing import Array, ForecastModel
 
 
 def test_draw_posterior_svi_leading_sample_axis() -> None:
@@ -30,15 +37,33 @@ def test_draw_posterior_rejects_non_positive() -> None:
         draw_posterior(random.PRNGKey(2), guide, params, 0)
 
 
-def test_draw_posterior_autodelta_tiled_sample_axis() -> None:
+@pytest.mark.parametrize(
+    ("model", "expected_keys"),
+    [
+        pytest.param(rw_model, {"drift", "drift_scale", "sigma"}, id="no-deterministic-site"),
+        pytest.param(
+            time_reparam(rw_model, "haar"),
+            {"drift_haar", "drift_scale", "sigma"},
+            id="time-reparam",
+        ),
+        pytest.param(level_model, {"drift", "scale"}, id="deterministic-site"),
+    ],
+)
+def test_draw_posterior_autodelta_tiled_sample_axis(
+    model: ForecastModel, expected_keys: set[str]
+) -> None:
     data = jnp.zeros((20, 1))
     covariates = empty_covariates(20)
-    guide = AutoDelta(rw_model)
-    svi = SVI(rw_model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
+    guide = AutoDelta(model)
+    svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
     result = svi.run(random.PRNGKey(0), 10, covariates, data, progress_bar=False)
     post = draw_posterior(random.PRNGKey(1), guide, result.params, 7)
-    assert post["sigma"].shape[0] == 7
-    assert jnp.allclose(post["sigma"][0], post["sigma"][1])
+    assert set(post) == expected_keys
+    for values in post.values():
+        assert values.shape[0] == 7
+        assert jnp.allclose(values[0], values[1])
+    draws = forecast(random.PRNGKey(2), model, post, data, empty_covariates(24))
+    assert draws.shape == (7, 4, 1)
 
 
 _FLOW_T = 12

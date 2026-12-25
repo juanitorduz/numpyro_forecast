@@ -1,0 +1,24 @@
+bash:
+  patterns:
+    - { match: "gh pr merge*", approval: deny }
+    - { match: "gh * pr merge*", approval: deny }
+    - { match: "gh api *merge*", approval: deny }
+    - { match: "git *push * main", approval: deny }
+    - { match: "git *push * main *", approval: deny }
+    - { match: "git *push *:main", approval: deny }
+    - { match: "git *push *:main *", approval: deny }
+    - { match: "git *push */main", approval: deny }
+    - { match: "git *push */main *", approval: deny }
+    - { match: "git *push * +main*", approval: deny }
+    - { match: "gh pr ready*", approval: prompt }
+    - { match: "gh * pr ready*", approval: prompt }
+tools:
+  approval:
+    mcp__github_github_merge_pull_request: deny
+    mcp__github_github_push_files: prompt
+    mcp__github_github_create_or_update_file: prompt
+    mcp__github_github_delete_file: prompt
+    mcp__github_github_update_pull_request: prompt
+    mcp__github_github_create_pull_request: prompt
+    mcp__github_github_add_issue_comment: prompt
+    mcp__github_github_issue_write: prompt

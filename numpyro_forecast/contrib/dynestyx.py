@@ -29,7 +29,8 @@ by name:
 
 **The handler goes around every call that runs the model**, never inside it:
 ``mcmc.run``, ``svi.run``, `~~numpyro_forecast.predictive.draw_posterior()`
-(an ``AutoGuide`` re-runs the model to compute deterministic sites),
+(an ``AutoGuide`` other than ``AutoDelta`` re-runs the model to compute
+deterministic sites),
 `~~numpyro_forecast.predictive.forecast()`,
 `~~numpyro_forecast.predictive.predict_in_sample()`,
 `~~numpyro_forecast.convert.to_datatree()`,

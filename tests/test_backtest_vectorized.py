@@ -19,12 +19,13 @@ import numpy as np
 import numpyro
 import numpyro.distributions as dist
 import pytest
-from conftest import poisson_counts, poisson_model, rw_model, svi_forecast_fn
+from conftest import level_model, poisson_counts, poisson_model, rw_model, svi_forecast_fn
 from jax import Array, random
 from jax.core import Tracer
 from numpyro import handlers
 from numpyro.infer import SVI, Trace_ELBO
 from numpyro.infer.autoguide import (
+    AutoDelta,
     AutoGuide,
     AutoGuideList,
     AutoIAFNormal,
@@ -49,7 +50,8 @@ from numpyro_forecast.evaluate import (
 from numpyro_forecast.exceptions import BacktestWindowError, VectorizedMetricError
 from numpyro_forecast.metrics import crps_empirical
 from numpyro_forecast.predictive import draw_posterior, forecast
-from numpyro_forecast.typing import Guide
+from numpyro_forecast.reparam import time_reparam
+from numpyro_forecast.typing import ForecastModel, Guide
 
 TRAIN, TEST = 30, 5
 
@@ -59,6 +61,34 @@ def _series(duration: int) -> tuple[Array, Array]:
     t = jnp.linspace(0.0, 6.0, duration)
     y = (jnp.sin(t) + 0.05 * random.normal(random.PRNGKey(0), (duration,)))[:, None]
     return y, jnp.zeros((duration, 0))
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        pytest.param(time_reparam(rw_model, "haar"), id="time-reparam"),
+        pytest.param(level_model, id="deterministic-site"),
+    ],
+)
+def test_autodelta_with_deterministic_sites(model: ForecastModel) -> None:
+    """AutoDelta backtests models whose posterior includes deterministic sites."""
+    data, covariates = _series(18)
+    result = backtest_vectorized(
+        random.PRNGKey(0),
+        lambda: model,
+        data,
+        covariates,
+        train_window=12,
+        test_window=3,
+        stride=3,
+        guide=AutoDelta(model),
+        num_steps=5,
+        num_samples=4,
+    )
+    assert result.t0.shape == (2,)
+    for values in result.metrics.values():
+        assert values.shape == (2,)
+        assert bool(jnp.all(jnp.isfinite(values)))
 
 
 def test_window_indices_match_loop_backtest() -> None:
@@ -200,14 +230,16 @@ def _rw_mean_field_guide(covariates: Array, data: Array | None = None) -> None:
     guide's site shapes match the model's ``(TRAIN, 1)`` layout.
     """
     positive = dist.constraints.positive
-    scale_loc = numpyro.param("drift_scale_loc", -1.0)
-    scale_sd = numpyro.param("drift_scale_sd", 1.0, constraint=positive)
+    scale_loc = jnp.asarray(numpyro.param("drift_scale_loc", -1.0))
+    scale_sd = jnp.asarray(numpyro.param("drift_scale_sd", 1.0, constraint=positive))
     numpyro.sample("drift_scale", dist.LogNormal(scale_loc, scale_sd))
-    sigma_loc = numpyro.param("sigma_loc", -1.0)
-    sigma_sd = numpyro.param("sigma_sd", 1.0, constraint=positive)
+    sigma_loc = jnp.asarray(numpyro.param("sigma_loc", -1.0))
+    sigma_sd = jnp.asarray(numpyro.param("sigma_sd", 1.0, constraint=positive))
     numpyro.sample("sigma", dist.LogNormal(sigma_loc, sigma_sd))
-    drift_loc = numpyro.param("drift_loc", jnp.zeros((TRAIN, 1)))
-    drift_sd = numpyro.param("drift_sd", 0.1 * jnp.ones((TRAIN, 1)), constraint=positive)
+    drift_loc = jnp.asarray(numpyro.param("drift_loc", jnp.zeros((TRAIN, 1))))
+    drift_sd = jnp.asarray(
+        numpyro.param("drift_sd", 0.1 * jnp.ones((TRAIN, 1)), constraint=positive)
+    )
     with numpyro.plate("time", TRAIN, dim=-2):
         numpyro.sample("drift", dist.Normal(drift_loc, drift_sd))
 
@@ -520,7 +552,7 @@ def _level_model(covariates: Array, data: Array | None = None) -> None:
 
 def _keyed_level_guide(covariates: Array, data: Array | None = None) -> None:
     """A hand-written guide whose initial ``loc`` is drawn from the SVI-init key."""
-    loc = numpyro.param("loc", lambda key: random.normal(key, (2,)))
+    loc = jnp.asarray(numpyro.param("loc", lambda key: random.normal(key, (2,))))
     with numpyro.plate("series", 2, dim=-1):
         numpyro.sample("mu", dist.Normal(loc, 1e-6))
 
@@ -828,6 +860,7 @@ def _trimmed_mae(pred: Array, truth: Array) -> Array:
             ValueError,
             "crps_empirical needs at least 2 samples, got 1",
         ),
+        ({"crps_by_step": partial(eval_crps, by=-2)}, 10, ValueError, "'crps_by_step'"),
     ],
     ids=[
         "per_cell",
@@ -837,6 +870,7 @@ def _trimmed_mae(pred: Array, truth: Array) -> Array:
         "host_float",
         "jit_incompatible_constant",
         "jit_wrapped_crps",
+        "crps_by_step",
     ],
 )
 def test_metric_errors_raise_before_the_fit(

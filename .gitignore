@@ -224,16 +224,15 @@ uv.lock
 **/.quarto/
 **/*.quarto_ipynb
 
-# great-docs ephemeral build output
+# great-docs ephemeral build output (great-docs-dev/ holds the /v/dev/ build tree)
 /great-docs/
+/great-docs-dev/
 # great-docs versioned-build staging, snapshot autosaves, and introspection cache
 /_great_docs_build/
 /.great-docs/
 /.great-docs-cache/
 # Example pages are generated at build time by scripts/build_docs.py
-/docs/examples/*.qmd
-/docs/examples/_src/
-/docs/examples/thumbnails/
+/docs/example_pages/
 # LaTeX build artifacts (e.g. a local paper/ draft)
 *.aux
 *.bbl
@@ -247,3 +246,6 @@ uv.lock
 
 # Local plan-execution scratch (never committed)
 .superpowers/
+
+# Software factory job state (local to the machine)
+/factory/jobs/

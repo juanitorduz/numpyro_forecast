@@ -3,8 +3,13 @@
 import ast
 from pathlib import Path
 
+import jax.numpy as jnp
+import pytest
+from jaxtyping import TypeCheckError
+
 from numpyro_forecast import names
-from numpyro_forecast.names import FUTURE_SUFFIX, Dim, Group, Plate, Site, Var, future_site
+from numpyro_forecast.names import FUTURE_SUFFIX, Dim, Plate, Site, Var, future_site
+from numpyro_forecast.validation import require_time_axis
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "numpyro_forecast"
@@ -17,9 +22,11 @@ ALLOWED_LITERALS: dict[str, frozenset[str]] = {
 """Literals that equal a names value but are not that name, per file relative to the root.
 
 An entry exempts every occurrence of the value in that file, so it only suits
-a file where the value never means the library name. ``"covariates"`` names
-the ``covariates`` parameter of the model signature in ``require_time_axis``
-and its callers, not the DataTree variable ``Var.COVARIATES``, which only
+a file where the value never means the library name. ``"covariates"`` is an
+option of the ``Literal["data", "covariates"]`` hint of ``require_time_axis``
+(the name of the array it checks, which selects the error hint), passed by its
+callers and compared in ``validation.py``; ``ty`` rejects a misspelled call.
+The value is not the DataTree variable ``Var.COVARIATES``, which only
 ``convert.py`` writes and reads. Prefer a rewrite that leaves no bare constant
 (a driver label is ``fn.__name__``, a prose placeholder sits inside a longer
 string); extend this docstring with the reason for every entry.
@@ -41,10 +48,28 @@ def test_shared_values_are_separate_constants() -> None:
 
 
 def _library_names() -> set[str]:
-    values: set[str] = {FUTURE_SUFFIX, future_site(Site.OBS)}
-    for cls in (Site, Plate, Dim, Var, Group):
-        values.update(v for k, v in vars(cls).items() if not k.startswith("_"))
+    values: set[str] = {names.future_site(names.Site.OBS)}
+    for key, value in vars(names).items():
+        if key.startswith("_"):
+            continue
+        if isinstance(value, str):
+            values.add(value)
+        elif isinstance(value, type) and value.__module__ == names.__name__:
+            values.update(v for k, v in vars(value).items() if not k.startswith("_"))
     return values
+
+
+def test_library_names_track_the_names_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A class or ``str`` constant added to ``names`` is guarded without a test edit."""
+    inside = type("Inside", (), {"__module__": names.__name__, "VALUE": "inside_value"})
+    outside = type("Outside", (), {"VALUE": "outside_value"})
+    monkeypatch.setattr(names, "Inside", inside, raising=False)
+    monkeypatch.setattr(names, "CONSTANT", "constant_value", raising=False)
+    monkeypatch.setattr(names, "_PRIVATE", "private_value", raising=False)
+    monkeypatch.setattr(names, "Outside", outside, raising=False)
+    values = _library_names()
+    assert {"inside_value", "constant_value"} <= values
+    assert not {"private_value", "outside_value"} & values
 
 
 def _is_all(target: ast.expr) -> bool:
@@ -119,3 +144,9 @@ def test_package_code_spells_no_library_name_literal() -> None:
     assert not found, "library names spelled as literals (import them from names):\n" + "\n".join(
         found
     )
+
+
+def test_require_time_axis_rejects_an_unknown_name() -> None:
+    """A misspelled array name is a type error, never the observation-axis hint."""
+    with pytest.raises(TypeCheckError):
+        require_time_axis("covariate", jnp.zeros((3, 1)))  # ty: ignore[invalid-argument-type]

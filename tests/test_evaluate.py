@@ -1,7 +1,9 @@
 """Tests for backtesting and evaluation metrics."""
 
+from collections.abc import Callable
 from functools import partial
-from typing import Any, cast
+from time import sleep
+from typing import Any, TypedDict, cast
 
 import jax
 import jax.numpy as jnp
@@ -26,7 +28,6 @@ from numpyro_forecast.evaluate import (
     _rolling_windows,
     _run_window,
     _slice_window,
-    _timed,
     backtest,
     eval_coverage,
     eval_crps,
@@ -35,7 +36,7 @@ from numpyro_forecast.evaluate import (
     evaluate_forecast,
 )
 from numpyro_forecast.exceptions import BacktestWindowError, DeviceMemoryError
-from numpyro_forecast.metrics import crps_empirical, make_mase
+from numpyro_forecast.metrics import crps_empirical, eval_pinball, make_mase
 from numpyro_forecast.predictive import forecast, predict_in_sample
 from numpyro_forecast.typing import ForecastFn, ForecastModel, Metric
 from numpyro_forecast.validation import scalar_metric_value
@@ -111,10 +112,17 @@ def _never_called(*_args: object, **_kwargs: object) -> Array:
     pytest.fail("this closure should never have been called")
 
 
-def test_timed_returns_result_and_nonnegative_time() -> None:
-    result, seconds = _timed(lambda: jnp.ones(3) * 2.0)
-    assert bool(jnp.all(result == 2.0))
-    assert seconds >= 0.0
+def _never_model_fn() -> ForecastModel:
+    """A model factory that fails the test if ``backtest`` ever invokes it."""
+    pytest.fail("this model factory should never have been called")
+
+
+class _WindowKwargs(TypedDict, total=False):
+    train_window: int
+    min_train_window: int
+    test_window: int | None
+    min_test_window: int
+    stride: int
 
 
 @pytest.mark.slow
@@ -149,6 +157,19 @@ def test_eval_rmse_uses_mean() -> None:
     assert eval_rmse(pred, truth) == 2.0
 
 
+@pytest.mark.parametrize(
+    ("dtype", "error"), [(jnp.float16, 300.0), (jnp.float8_e4m3fn, 30.0)], ids=["f16", "f8"]
+)
+def test_eval_rmse_low_precision_does_not_overflow_a_representable_result(
+    dtype: jnp.dtype, error: float
+) -> None:
+    pred = jnp.full((20, 3), error, dtype=dtype)
+    truth = jnp.zeros((3,), dtype=dtype)
+    value = eval_rmse(pred, truth)
+    assert value.dtype == dtype
+    assert value == error
+
+
 def test_eval_crps_returns_scalar_array() -> None:
     pred = random.normal(random.PRNGKey(0), (50, 4))
     truth = random.normal(random.PRNGKey(1), (4,))
@@ -169,6 +190,14 @@ def test_eval_coverage_returns_scalar_array() -> None:
     value = eval_coverage(pred, truth, alpha=0.8)
     assert value.shape == ()
     assert 0.0 <= float(value) <= 1.0
+
+
+def test_eval_coverage_default_level_matches_the_uniform_closed_form() -> None:
+    """The default level is ``0.9``: ``[0.05, 0.95]`` holds 900 of the 1_000 midpoints."""
+    pred = jnp.broadcast_to(jnp.linspace(0.0, 1.0, 201)[:, None], (201, 1_000))
+    truth = (jnp.arange(1_000) + 0.5) / 1_000
+    assert float(eval_coverage(pred, truth)) == pytest.approx(0.9)
+    assert float(eval_coverage(pred, truth, alpha=0.5)) == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize("alpha", [0.0, 1.0, -0.1, 1.5])
@@ -732,6 +761,87 @@ def test_backtest_expanding_rejects_train_window(rng_key: Array) -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"test_window": 4, "stride": 0}, "stride must be >= 1"),
+        ({"test_window": 4, "stride": -1}, "stride must be >= 1"),
+        ({"test_window": 0}, "test_window must be >= 1"),
+        ({"test_window": None, "min_test_window": 0}, "min_test_window must be >= 1"),
+        ({"min_train_window": 0, "test_window": 4}, "min_train_window must be >= 1"),
+        ({"train_window": 0, "test_window": 4}, "train_window must be >= 1"),
+        (
+            {"train_window": 25, "test_window": 4},
+            r"train_window \+ test_window.*no window fits",
+        ),
+        (
+            {"min_train_window": 21, "test_window": 4},
+            r"min_train_window \+ test_window.*no window fits",
+        ),
+        (
+            {"min_train_window": 21, "test_window": None, "min_test_window": 4},
+            r"min_train_window \+ min_test_window.*no window fits",
+        ),
+        (
+            {"train_window": 21, "test_window": None, "min_test_window": 4},
+            r"train_window \+ min_test_window.*no window fits",
+        ),
+    ],
+    ids=[
+        "zero_stride",
+        "negative_stride",
+        "zero_test_window",
+        "zero_min_test_window",
+        "zero_min_train_window",
+        "zero_train_window",
+        "rolling_no_window",
+        "expanding_no_window",
+        "expanding_min_test_window_no_window",
+        "rolling_min_test_window_no_window",
+    ],
+)
+def test_backtest_rejects_invalid_windows_before_user_closures(
+    rng_key: Array, kwargs: _WindowKwargs, message: str
+) -> None:
+    with pytest.raises(BacktestWindowError, match=message):
+        backtest(
+            rng_key,
+            _never_model_fn,
+            jnp.zeros((24, 1)),
+            jnp.zeros((24, 0)),
+            forecast_fn=_never_called,
+            in_sample_fn=_never_called,
+            num_samples=2,
+            eval_train=True,
+            **kwargs,
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"min_train_window": 1, "test_window": 1, "min_test_window": 1, "stride": 1},
+        {"train_window": 1, "test_window": 1, "min_train_window": 1},
+        {"min_train_window": 1, "test_window": None, "min_test_window": 1},
+    ],
+    ids=["smallest_expanding", "smallest_rolling", "smallest_to_end"],
+)
+def test_backtest_accepts_window_validation_boundaries(
+    rng_key: Array, kwargs: _WindowKwargs
+) -> None:
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        jnp.zeros((2, 1)),
+        jnp.zeros((2, 0)),
+        forecast_fn=_canned_forecast_fn,
+        metrics={"mae": eval_mae},
+        num_samples=1,
+        **kwargs,
+    )
+    assert [(result.t0, result.t1, result.t2) for result in results] == [(0, 1, 2)]
+
+
 def test_backtest_honors_partial_coverage_metric(rng_key: Array) -> None:
     data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
     covariates = jnp.zeros((24, 0))
@@ -928,6 +1038,280 @@ def test_backtest_eval_train_does_not_change_oos_metrics(rng_key: Array) -> None
         assert a.metrics == b.metrics
 
 
+def test_backtest_shared_fit_runs_once_and_is_passed_by_identity(rng_key: Array) -> None:
+    data = jnp.arange(12.0).reshape(12, 1)
+    covariates = jnp.zeros((12, 0))
+    fits: list[dict[str, Array]] = []
+    forecast_fits: list[dict[str, Array]] = []
+    in_sample_fits: list[dict[str, Array]] = []
+    fit_keys: list[Array] = []
+    forecast_keys: list[Array] = []
+    in_sample_keys: list[Array] = []
+    batch_sizes: list[int | None] = []
+
+    def fit_fn(
+        rng_key: Array,
+        model: object,
+        train_data: Array,
+        train_covariates: Array,
+    ) -> dict[str, Array]:
+        del model, train_covariates
+        fit = {"loc": train_data.mean()}
+        fits.append(fit)
+        fit_keys.append(rng_key)
+        return fit
+
+    def forecast_fn(
+        rng_key: Array,
+        model: object,
+        train_data: Array,
+        train_covariates: Array,
+        full_covariates: Array,
+        num_samples: int,
+        *,
+        fit: dict[str, Array],
+        batch_size: int | None = None,
+    ) -> Array:
+        del model, train_covariates
+        forecast_fits.append(fit)
+        forecast_keys.append(rng_key)
+        batch_sizes.append(batch_size)
+        horizon = full_covariates.shape[-2] - train_data.shape[-2]
+        return jnp.full((num_samples, horizon, train_data.shape[-1]), fit["loc"])
+
+    def in_sample_fn(
+        rng_key: Array,
+        model: object,
+        train_data: Array,
+        train_covariates: Array,
+        num_samples: int,
+        *,
+        fit: dict[str, Array],
+        batch_size: int | None = None,
+    ) -> Array:
+        del model, train_covariates
+        in_sample_fits.append(fit)
+        in_sample_keys.append(rng_key)
+        batch_sizes.append(batch_size)
+        return jnp.full((num_samples, *train_data.shape), fit["loc"])
+
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        data,
+        covariates,
+        fit_fn=fit_fn,
+        forecast_fn=forecast_fn,
+        in_sample_fn=in_sample_fn,
+        test_window=2,
+        min_train_window=6,
+        stride=2,
+        num_samples=4,
+        batch_size=7,
+        eval_train=True,
+    )
+    assert len(results) == len(fits) == 3
+    assert all(forecast_fit is fit for forecast_fit, fit in zip(forecast_fits, fits, strict=True))
+    assert all(
+        in_sample_fit is fit for in_sample_fit, fit in zip(in_sample_fits, fits, strict=True)
+    )
+    expected_forecast_key, expected_in_sample_key = random.split(rng_key)
+    expected_fit_key = random.fold_in(rng_key, 2)
+    assert all(bool(jnp.array_equal(key, expected_fit_key)) for key in fit_keys)
+    assert all(bool(jnp.array_equal(key, expected_forecast_key)) for key in forecast_keys)
+    assert all(bool(jnp.array_equal(key, expected_in_sample_key)) for key in in_sample_keys)
+    assert batch_sizes == [7, 7] * 3
+
+
+def _legacy_forecast_never_called(
+    rng_key: Array,
+    model: object,
+    train_data: Array,
+    train_covariates: Array,
+    full_covariates: Array,
+    num_samples: int,
+    *,
+    batch_size: int | None = None,
+) -> Array:
+    """A forecast closure without ``fit`` that fails the test if called."""
+    pytest.fail("this closure should never have been called")
+
+
+def _fit_forecast_never_called(
+    rng_key: Array,
+    model: object,
+    train_data: Array,
+    train_covariates: Array,
+    full_covariates: Array,
+    num_samples: int,
+    *,
+    fit: object,
+    batch_size: int | None = None,
+) -> Array:
+    """A forecast closure that requires ``fit`` and fails the test if called."""
+    pytest.fail("this closure should never have been called")
+
+
+def _legacy_in_sample_never_called(
+    rng_key: Array,
+    model: object,
+    train_data: Array,
+    train_covariates: Array,
+    num_samples: int,
+    *,
+    batch_size: int | None = None,
+) -> Array:
+    """An in-sample closure without ``fit`` that fails the test if called."""
+    pytest.fail("this closure should never have been called")
+
+
+def _fit_in_sample_never_called(
+    rng_key: Array,
+    model: object,
+    train_data: Array,
+    train_covariates: Array,
+    num_samples: int,
+    *,
+    fit: object,
+    batch_size: int | None = None,
+) -> Array:
+    """An in-sample closure that requires ``fit`` and fails the test if called."""
+    pytest.fail("this closure should never have been called")
+
+
+@pytest.mark.parametrize(
+    ("fit_fn", "forecast_fn", "in_sample_fn", "closure"),
+    [
+        pytest.param(
+            _never_called,
+            _legacy_forecast_never_called,
+            _fit_in_sample_never_called,
+            "forecast_fn",
+            id="fit_fn-legacy-forecast",
+        ),
+        pytest.param(
+            _never_called,
+            _fit_forecast_never_called,
+            _legacy_in_sample_never_called,
+            "in_sample_fn",
+            id="fit_fn-legacy-in-sample",
+        ),
+        pytest.param(
+            None,
+            _legacy_forecast_never_called,
+            _fit_in_sample_never_called,
+            "in_sample_fn",
+            id="no-fit_fn-fit-in-sample",
+        ),
+    ],
+)
+def test_backtest_rejects_a_closure_of_the_other_fit_mode_before_any_fit(
+    rng_key: Array, fit_fn: Any, forecast_fn: Any, in_sample_fn: Any, closure: str
+) -> None:
+    with pytest.raises(TypeError, match=f"{closure} cannot take the arguments backtest passes"):
+        backtest(
+            rng_key,
+            rw_model_factory,
+            jnp.arange(4.0).reshape(4, 1),
+            jnp.zeros((4, 0)),
+            fit_fn=fit_fn,
+            forecast_fn=forecast_fn,
+            in_sample_fn=in_sample_fn,
+            eval_train=True,
+            test_window=2,
+            min_train_window=2,
+            num_samples=4,
+        )
+
+
+def test_backtest_shared_fit_without_train_evaluation_ignores_in_sample_fn(
+    rng_key: Array,
+) -> None:
+    fit_calls = {"count": 0}
+
+    def fit_fn(
+        rng_key: Array,
+        model: object,
+        train_data: Array,
+        train_covariates: Array,
+    ) -> dict[str, Array]:
+        del rng_key, model, train_covariates
+        fit_calls["count"] += 1
+        return {"loc": train_data.mean()}
+
+    def forecast_fn(
+        rng_key: Array,
+        model: object,
+        train_data: Array,
+        train_covariates: Array,
+        full_covariates: Array,
+        num_samples: int,
+        *,
+        fit: dict[str, Array],
+        batch_size: int | None = None,
+    ) -> Array:
+        del rng_key, model, train_covariates, batch_size
+        horizon = full_covariates.shape[-2] - train_data.shape[-2]
+        return jnp.full((num_samples, horizon, train_data.shape[-1]), fit["loc"])
+
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        jnp.arange(12.0).reshape(12, 1),
+        jnp.zeros((12, 0)),
+        fit_fn=fit_fn,
+        forecast_fn=forecast_fn,
+        in_sample_fn=_legacy_in_sample_never_called,
+        test_window=2,
+        min_train_window=6,
+        stride=2,
+        num_samples=4,
+    )
+    assert len(results) == fit_calls["count"] == 3
+    assert all(result.train_metrics == {} for result in results)
+
+
+def test_backtest_shared_fit_walltime_includes_fit_fn(rng_key: Array) -> None:
+    sleep_seconds = 0.02
+
+    def fit_fn(
+        rng_key: Array,
+        model: object,
+        train_data: Array,
+        train_covariates: Array,
+    ) -> dict[str, Array]:
+        del rng_key, model, train_covariates
+        sleep(sleep_seconds)
+        return {"loc": train_data.mean()}
+
+    def forecast_fn(
+        rng_key: Array,
+        model: object,
+        train_data: Array,
+        train_covariates: Array,
+        full_covariates: Array,
+        num_samples: int,
+        *,
+        fit: dict[str, Array],
+        batch_size: int | None = None,
+    ) -> Array:
+        del rng_key, model, train_covariates, full_covariates, batch_size
+        return jnp.full((num_samples, 2, train_data.shape[-1]), fit["loc"])
+
+    result = backtest(
+        rng_key,
+        rw_model_factory,
+        jnp.arange(4.0).reshape(4, 1),
+        jnp.zeros((4, 0)),
+        fit_fn=fit_fn,
+        forecast_fn=forecast_fn,
+        test_window=2,
+        min_train_window=2,
+        num_samples=4,
+    )[0]
+    assert result.walltime >= sleep_seconds
+
+
 def test_backtest_eval_train_key_is_independent_of_forecast_fn_split_keys(rng_key: Array) -> None:
     data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
     covariates = jnp.zeros((24, 0))
@@ -1120,6 +1504,36 @@ def test_backtest_rejects_too_few_samples_before_any_fit(
             num_samples=num_samples,
             eval_train=True,
         )
+
+
+def test_backtest_rejects_bool_data_before_any_fit(rng_key: Array) -> None:
+    with pytest.raises(ValueError, match=r"data\.astype\('int32'\)"):
+        backtest(
+            rng_key,
+            _never_model_fn,
+            jnp.ones((24, 1), dtype=jnp.bool_),
+            jnp.zeros((24, 0)),
+            forecast_fn=_never_called,
+            test_window=4,
+            min_train_window=12,
+            stride=4,
+        )
+
+
+def test_backtest_scores_bool_data_through_a_casting_transform(rng_key: Array) -> None:
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        jnp.ones((24, 1), dtype=jnp.bool_),
+        jnp.zeros((24, 0)),
+        forecast_fn=_canned_forecast_fn,
+        metrics={"mae": eval_mae},
+        transform=lambda pred, truth: (pred, truth.astype(jnp.float32)),
+        test_window=4,
+        min_train_window=12,
+        stride=4,
+    )
+    assert len(results) == 3
 
 
 def test_backtest_accepts_one_sample_without_crps(rng_key: Array) -> None:
@@ -1325,13 +1739,6 @@ def test_slice_window_returns_train_test_truth() -> None:
     assert jnp.array_equal(truth, data[6:8])
 
 
-def test_timed_returns_result_and_nonnegative_seconds() -> None:
-    result, seconds = _timed(lambda: 42)
-    assert result == 42
-    assert isinstance(seconds, float)
-    assert seconds >= 0.0
-
-
 def _fake_forecast_fn(
     rng_key: Array,
     model: object,
@@ -1460,7 +1867,7 @@ def test_results_to_dataframe_missing_pandas(monkeypatch: pytest.MonkeyPatch) ->
 
     def fake_import(name: str, package: str | None = None) -> object:
         if name == "pandas":
-            raise ImportError("no pandas")
+            raise ModuleNotFoundError("No module named 'pandas'", name="pandas")
         return real_import(name, package)
 
     monkeypatch.setattr(importlib, "import_module", fake_import)
@@ -1653,3 +2060,75 @@ def test_backtest_scores_host_offloaded_count_draws() -> None:
     for h, d in zip(host, device, strict=True):
         for name in d.metrics:
             np.testing.assert_allclose(h.metrics[name], d.metrics[name], rtol=1e-6)
+
+
+def _by_operand(x: Array, kind: str) -> Array | np.ndarray:
+    """Pass ``x`` as a jax array, a NumPy array or a host-committed jax array."""
+    if kind == "numpy":
+        return np.asarray(x)
+    return _host(x) if kind == "host" else x
+
+
+@pytest.mark.parametrize("by", [-2, (-1, -3)], ids=["step", "obs_and_series"])
+@pytest.mark.parametrize("kind", ["jax", "numpy", "host"])
+@pytest.mark.parametrize("metric", [eval_crps, eval_coverage])
+def test_chunked_metric_with_by_matches_the_single_pass(
+    metric: Callable[..., Array], kind: str, by: int | tuple[int, ...]
+) -> None:
+    pred = random.normal(random.PRNGKey(0), (200, 3, 4, 2))
+    truth = random.normal(random.PRNGKey(1), (3, 4, 2))
+    chunked = metric(_by_operand(pred, kind), _by_operand(truth, kind), by=by, batch_size=5)
+    np.testing.assert_allclose(chunked, metric(pred, truth, by=by), rtol=1e-6)
+
+
+def test_evaluate_forecast_rejects_a_metric_called_with_by() -> None:
+    pred = random.normal(random.PRNGKey(0), (50, 4, 1))
+    truth = jnp.zeros((4, 1))
+    with pytest.raises(ValueError, match="'crps_by_step'"):
+        evaluate_forecast(pred, truth, metrics={"crps_by_step": partial(eval_crps, by=-2)})
+
+
+@pytest.mark.parametrize(
+    "metrics",
+    [
+        {"crps_by_step": partial(eval_crps, by=-2)},
+        {"pinball_by_series": partial(eval_pinball, quantile=0.3, by=-1)},
+    ],
+    ids=["crps_by_step", "pinball_by_series"],
+)
+def test_backtest_rejects_a_metric_called_with_by_before_any_fit(
+    rng_key: Array, metrics: dict[str, Metric]
+) -> None:
+    data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
+    (name,) = metrics
+    with pytest.raises(ValueError, match=rf"'{name}'.*\bby\b.*not a Metric"):
+        backtest(
+            rng_key,
+            _never_model_fn,
+            data,
+            jnp.zeros((24, 0)),
+            forecast_fn=_never_called,
+            in_sample_fn=_never_called,
+            metrics=metrics,
+            train_window=12,
+            test_window=4,
+            stride=4,
+            eval_train=True,
+        )
+
+
+def test_backtest_scores_a_metric_that_binds_by_none(rng_key: Array) -> None:
+    data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
+    results = backtest(
+        rng_key,
+        rw_model_factory,
+        data,
+        jnp.zeros((24, 0)),
+        forecast_fn=_canned_forecast_fn,
+        metrics={"crps": partial(eval_crps, by=None)},
+        test_window=4,
+        min_train_window=12,
+        stride=4,
+    )
+    assert len(results) == 3
+    assert all(np.isfinite(r.metrics["crps"]) for r in results)

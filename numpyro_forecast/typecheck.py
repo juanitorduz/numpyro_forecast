@@ -6,11 +6,10 @@ with `BEARTYPE_CONF` at call time. The configuration turns on the PEP 484
 implicit numeric tower, which the static checker ``ty`` applies as well: a
 Python ``int`` satisfies a ``float`` hint (and an ``int`` or ``float`` a
 ``complex`` hint), so a call that type-checks never fails at runtime because
-an integer was passed where a ``float`` is hinted (``fit_pathfinder(...,
-ftol=1)``, a ``BacktestResult`` built by hand with ``walltime=0``), and a
-``-> float`` return may carry an ``int`` (issue #165). The tower is one-way:
-a ``float`` still fails an ``int`` hint, so a count is never truncated
-silently.
+an integer was passed where a ``float`` is hinted (a ``BacktestResult`` built
+by hand with ``walltime=0``), and a ``-> float`` return may carry an ``int``
+(issue #165). The tower is one-way: a ``float`` still fails an ``int`` hint, so
+a count is never truncated silently.
 
 Nested functions are the exception to the call-time checks: they carry
 ``@no_type_check``. Without it the hook would decorate a nested function again

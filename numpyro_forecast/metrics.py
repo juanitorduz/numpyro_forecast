@@ -4,17 +4,20 @@ This module ports `pyro.ops.stats.crps_empirical()` to JAX and adds the
 pinball (quantile) loss, the Winkler interval score, and a MASE metric factory.
 """
 
+import math
+from collections.abc import Sequence
 from functools import partial
 from typing import no_type_check
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 from jax.typing import ArrayLike
 from jaxtyping import Float, Real
 
 from numpyro_forecast.offload import float_view
-from numpyro_forecast.typing import Array, Metric
-from numpyro_forecast.validation import require_pred_truth_shapes
+from numpyro_forecast.typing import Array, IntScalar, Metric
+from numpyro_forecast.validation import mean_by, normalize_by, require_pred_truth_shapes
 
 
 @jax.jit
@@ -79,8 +82,8 @@ def crps_empirical(
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or
-        ``pred`` has fewer than 2 samples.
+        If ``pred`` has no forecast samples, ``truth.shape`` is not ``pred.shape[1:]`` (see
+        `~~numpyro_forecast.typing.Metric`), or ``pred`` has only 1 sample.
 
     References
     ----------
@@ -97,17 +100,19 @@ def crps_empirical(
     return _crps_empirical(pred_arr, float_view(truth))
 
 
-@partial(jax.jit, static_argnames=("quantile",))
+@partial(jax.jit, static_argnames=("quantile", "rest", "order"))
 def _eval_pinball(
     pred: Float[Array, " sample *batch"],
     truth: Float[Array, " *batch"],
     *,
     quantile: float,
+    rest: tuple[int, ...] | None = None,
+    order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted pinball-loss core; `eval_pinball()` places and casts the operands."""
     estimate = jnp.quantile(pred, quantile, axis=0)
     diff = truth - estimate
-    return jnp.maximum(quantile * diff, (quantile - 1.0) * diff).mean()
+    return mean_by(jnp.maximum(quantile * diff, (quantile - 1.0) * diff), rest, order)
 
 
 def eval_pinball(
@@ -115,13 +120,16 @@ def eval_pinball(
     truth: Real[ArrayLike, " *batch"],
     *,
     quantile: float = 0.5,
+    by: IntScalar | Sequence[IntScalar] | None = None,
 ) -> Array:
     r"""Mean pinball (quantile) loss of the forecast ``quantile``.
 
     The pinball loss for the forecast $\hat q$ of quantile $\tau$ is
     $\max(\tau (y - \hat q), (\tau - 1)(y - \hat q))$, averaged over all
-    data elements. At ``quantile=0.5`` it is half the mean absolute error. A
-    pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`);
+    data elements (or over the axes not in ``by``). At ``quantile=0.5`` it is
+    half the mean absolute error. A pure JAX kernel; with the default
+    ``by=None`` it returns a 0-d array and is a
+    `~~numpyro_forecast.typing.Metric`.
     ``quantile`` is static so each level specializes its own branch. ``pred``
     and ``truth`` are moved to device memory first
     (`~~numpyro_forecast.offload.float_view()`), so either (or
@@ -137,43 +145,59 @@ def eval_pinball(
         Ground-truth values (matching ``pred`` without the sample axis).
     quantile
         Target quantile in ``(0, 1)``.
+    by
+        Axes of ``truth`` to keep. The per-cell losses are averaged over the
+        other axes, so ``by=-2`` gives one loss per forecast step; a NaN cell
+        makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
-        The mean pinball loss as a scalar array.
+        The mean pinball loss: a 0-d array for ``by=None``, else one value per
+        slice, with the ``by`` axes in the order given.
 
     Raises
     ------
     ValueError
-        If ``quantile`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``quantile`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`),
+        or if ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
     if not 0.0 < quantile < 1.0:
         msg = f"quantile must be in (0, 1), got {quantile}"
         raise ValueError(msg)
-    return _eval_pinball(float_view(pred), float_view(truth), quantile=quantile)
+    rest, order = normalize_by(by, np.ndim(truth))
+    return _eval_pinball(
+        float_view(pred), float_view(truth), quantile=quantile, rest=rest, order=order
+    )
 
 
-@partial(jax.jit, static_argnames=("alpha",))
+@partial(jax.jit, static_argnames=("alpha", "rest", "order"))
 def _eval_interval_score(
     pred: Float[Array, " sample *batch"],
     truth: Float[Array, " *batch"],
     *,
     alpha: float,
+    rest: tuple[int, ...] | None = None,
+    order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted interval-score core; `eval_interval_score()` places and casts the operands."""
+    dtype = jnp.result_type(pred, truth)
+    # Form the penalty in at least float32: 20 * 4_000 overflows float16 although the mean fits.
+    work_dtype = dtype if jnp.finfo(dtype).bits >= 32 else jnp.float32
     tail = (1.0 - alpha) / 2.0
-    lo = jnp.quantile(pred, tail, axis=0)
-    hi = jnp.quantile(pred, 1.0 - tail, axis=0)
+    lo = jnp.quantile(pred, tail, axis=0).astype(work_dtype)
+    hi = jnp.quantile(pred, 1.0 - tail, axis=0).astype(work_dtype)
+    truth = truth.astype(work_dtype)
     penalty = 2.0 / (1.0 - alpha)
     # A comparison with NaN is False, so a NaN truth or quantile takes the
     # penalty branch and the NaN reaches the mean. A multiply by the mask
     # (truth < lo) compiles to a select that sets a NaN cell to zero.
     below = jnp.where(truth >= lo, 0.0, penalty * (lo - truth))
     above = jnp.where(truth <= hi, 0.0, penalty * (truth - hi))
-    return (hi - lo + below + above).mean()
+    return mean_by(hi - lo + below + above, rest, order).astype(dtype)
 
 
 def eval_interval_score(
@@ -181,15 +205,17 @@ def eval_interval_score(
     truth: Real[ArrayLike, " *batch"],
     *,
     alpha: float = 0.9,
+    by: IntScalar | Sequence[IntScalar] | None = None,
 ) -> Array:
     r"""Mean Winkler interval score for the central ``alpha`` prediction interval.
 
     For the central ``alpha`` interval $[l, u]$ (the $(1-\alpha)/2$
     and $1-(1-\alpha)/2$ quantiles), the interval score is
     $(u - l) + \tfrac{2}{1-\alpha}\big[(l - y)\mathbf 1_{y<l} + (y - u)\mathbf 1_{y>u}\big]$,
-    averaged over all data elements. It rewards narrow intervals and penalizes
-    ground truth falling outside them; lower is better.
-    A pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`).
+    averaged over all data elements (or over the axes not in ``by``). It
+    rewards narrow intervals and penalizes ground truth falling outside them;
+    lower is better. A pure JAX kernel; with the default ``by=None`` it
+    returns a 0-d array and is a `~~numpyro_forecast.typing.Metric`.
     ``pred`` and ``truth`` are moved to device memory first
     (`~~numpyro_forecast.offload.float_view()`), so either (or
     both) may be host-committed, e.g. draws sampled with ``device="host"``.
@@ -204,48 +230,69 @@ def eval_interval_score(
         Ground-truth values (matching ``pred`` without the sample axis).
     alpha
         Nominal interval level in ``(0, 1)``.
+    by
+        Axes of ``truth`` to keep. The per-cell scores are averaged over the
+        other axes, so ``by=-2`` gives one score per forecast step; a NaN cell
+        makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
-        The mean interval score as a scalar array. NaN when a ``truth`` value
-        or a forecast draw is NaN (see `~~numpyro_forecast.evaluate.DEFAULT_METRICS`).
+        The mean interval score: a 0-d array for ``by=None``, else one value
+        per slice, with the ``by`` axes in the order given. NaN when a
+        ``truth`` value or a forecast draw is NaN (see
+        `~~numpyro_forecast.evaluate.DEFAULT_METRICS`).
 
     Raises
     ------
     ValueError
-        If ``alpha`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`),
+        or if ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
     if not 0.0 < alpha < 1.0:
         msg = f"alpha must be in (0, 1), got {alpha}"
         raise ValueError(msg)
-    return _eval_interval_score(float_view(pred), float_view(truth), alpha=alpha)
+    rest, order = normalize_by(by, np.ndim(truth))
+    return _eval_interval_score(
+        float_view(pred), float_view(truth), alpha=alpha, rest=rest, order=order
+    )
 
 
-@partial(jax.jit, static_argnames=("scale",))
+@partial(jax.jit, static_argnames=("rest", "order"))
 def _mase(
     pred: Float[Array, " sample *batch"],
     truth: Float[Array, " *batch"],
+    scale: Float[Array, " *scale"],
     *,
-    scale: float,
+    rest: tuple[int, ...] | None = None,
+    order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted MASE core; the `make_mase()` closure places and casts the operands."""
-    mae = jnp.abs(jnp.median(pred, axis=0) - truth).mean()
-    return mae / scale
+    mae = mean_by(jnp.abs(jnp.median(pred, axis=0) - truth), rest, order)
+    # The slice scales are not weak-typed like the pooled one: keep the dtype of pred.
+    return mae / scale.astype(mae.dtype)
 
 
 def make_mase(
-    train_data: Real[ArrayLike, " *batch time obs_dim"], *, seasonality: int = 1
+    train_data: Real[ArrayLike, " *batch time obs_dim"],
+    *,
+    seasonality: int = 1,
+    by: IntScalar | Sequence[IntScalar] | None = None,
 ) -> Metric:
     """Build a Mean Absolute Scaled Error metric scaled by ``train_data``.
 
     MASE divides the forecast MAE (using the sample median as point estimate) by
     the in-sample MAE of the seasonal-naive forecast on ``train_data``,
-    ``mean(|y_t - y_{t-seasonality}|)``. The scale is computed once at factory
-    time; the returned metric has the standard scalar-array signature (see
-    `~~numpyro_forecast.typing.Metric`). ``train_data`` and the returned
+    ``mean(|y_t - y_{t-seasonality}|)``. A pair with a NaN value (a missing
+    observation) is left out of this mean, as R's `forecast::accuracy()` does
+    ([source](https://github.com/robjhyndman/forecast/blob/master/R/errors.R)), so a
+    training window with a gap still gets a scale. The scale is computed once
+    at factory time; the returned metric takes ``(pred, truth)``, and with the
+    default ``by=None`` it returns a 0-d array and is a
+    `~~numpyro_forecast.typing.Metric`. ``train_data`` and the returned
     metric's ``pred``/``truth`` are all moved to device memory first
     (`~~numpyro_forecast.offload.float_view()`), so any of
     them may be host-committed, e.g. draws sampled with ``device="host"``.
@@ -262,19 +309,57 @@ def make_mase(
         are accepted.
     seasonality
         Seasonal period (``>= 1``); ``1`` is the random-walk naive baseline.
+    by
+        Axes of ``truth`` to keep, bound when the metric is built and checked
+        against the axes of ``train_data``, which ``truth`` must have. With
+        ``by`` set, each slice gets its own seasonal-naive scale: the sum
+        of ``|y_t - y_{t-seasonality}|`` over the count of observed pairs
+        (both values non-NaN), with the sum and the count taken over the time
+        axis and over every axis not in ``by``. The scale never keeps the time
+        axis: ``by=-2`` alone uses the pooled scale, and ``by=(-2, -3)`` uses
+        one scale per series for every step. A slice whose scale is zero (a
+        constant series) or that has no observed pair gives NaN; it does not
+        raise. The value of a slice is the mean of ``|median(pred) - truth|``
+        over the axes not in ``by``, divided by the scale of the slice. The
+        plain mean of the ``by`` scores is the score with ``by=None`` for
+        ``by=-2`` only, because other slices have their own scales. Two
+        warnings:
+
+        - on intermittent demand many series have a zero scale, so average
+          the ``by`` scores with `numpy.nanmean()`;
+        - a step profile with one scale per series is the mean over the
+          series axis ``a`` of ``by=(-2, a)`` (``-3`` for a
+          ``(series, time, obs)`` panel, ``-1`` when the series are the
+          columns), not ``by=-2``, which divides every series by the pooled
+          scale.
+
+        With ``by`` set the metric is not a `~~numpyro_forecast.typing.Metric`
+        (see there for the ``by`` rules). ``None`` (default) uses one pooled
+        scale and returns a 0-d array.
 
     Returns
     -------
     Metric
-        A ``(pred, truth)`` callable computing MASE as a scalar array. It raises ``ValueError`` if
-        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        A ``(pred, truth)`` callable computing MASE: a 0-d array for
+        ``by=None``, else one value per slice, with one axis per ``by`` axis
+        in the order given; in the floating dtype of ``pred`` either way. It
+        raises ``ValueError`` if ``pred`` has no forecast samples or
+        ``truth.shape`` is not ``pred.shape[1:]`` (see
+        `~~numpyro_forecast.typing.Metric`), and, with ``by`` set, unless
+        ``truth`` has as many axes as ``train_data`` and the length of
+        ``train_data`` on every ``by`` axis other than the time axis.
 
     Raises
     ------
     ValueError
         If ``seasonality < 1``, ``train_data`` is not longer than
-        ``seasonality`` along the time axis, or the seasonal-naive scale is zero
-        (a constant series, for which MASE is undefined).
+        ``seasonality`` along the time axis, the seasonal-naive scale is not finite
+        (a pair of non-NaN values ``seasonality`` steps apart holds inf, no such pair
+        exists, or the seasonal differences overflow the dtype of ``train_data``), or
+        the scale is zero (every pair of non-NaN values ``seasonality`` steps apart is
+        equal, as in a constant series; MASE is then undefined). These checks use the
+        pooled scale, also with ``by`` set. Also if ``by`` names no axis, an axis
+        outside ``train_data`` or the same axis twice.
     """
     if seasonality < 1:
         msg = f"seasonality must be >= 1, got {seasonality}"
@@ -287,20 +372,55 @@ def make_mase(
             f"(got length {train_arr.shape[-2]}, seasonality {seasonality})"
         )
         raise ValueError(msg)
-    scale = float(
-        jnp.abs(train_arr[..., seasonality:, :] - train_arr[..., :-seasonality, :]).mean()
-    )
-    if scale == 0.0:
+    train_shape, ndim = train_arr.shape, train_arr.ndim
+    rest, order = normalize_by(by, ndim)
+    diff = train_arr[..., seasonality:, :] - train_arr[..., :-seasonality, :]
+    # A pair with a NaN value is a missing observation: skip it, as R's forecast::accuracy does.
+    observed = ~jnp.isnan(train_arr)
+    pair_observed = observed[..., seasonality:, :] & observed[..., :-seasonality, :]
+    scale = float(jnp.abs(diff).mean(where=pair_observed))
+    if not math.isfinite(scale):
         msg = (
-            "seasonal-naive scale is zero (constant training series); MASE is "
-            "undefined. Use a different metric or seasonality."
+            "seasonal-naive scale is not finite: a pair of non-NaN values seasonality steps "
+            "apart in train_data holds inf, no such pair exists, or the seasonal differences "
+            "overflow the dtype of train_data"
         )
         raise ValueError(msg)
+    if scale == 0.0:
+        msg = (
+            "seasonal-naive scale is zero (every pair of non-NaN values seasonality steps "
+            "apart in train_data is equal, as in a constant series); MASE is undefined. Use a "
+            "different metric or seasonality."
+        )
+        raise ValueError(msg)
+    time_axis = ndim - 2
+    if rest is None:
+        scale_arr = jnp.asarray(scale)
+        by_lengths: dict[int, int] = {}
+    else:
+        scale_axes = tuple(sorted({*rest, time_axis}))
+        slice_scale = jnp.abs(diff).mean(axis=scale_axes, where=pair_observed, keepdims=True)
+        slice_scale = slice_scale.squeeze(axis=rest).transpose(order)
+        # A constant slice (zero scale) or one without an observed pair (0 / 0) scores NaN.
+        scale_arr = jnp.where(slice_scale == 0.0, jnp.nan, slice_scale)
+        kept = (axis for axis in range(ndim) if axis not in rest and axis != time_axis)
+        by_lengths = {axis: train_shape[axis] for axis in kept}
 
     @no_type_check
     def mase(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " *batch"]) -> Array:
         """MASE for one ``(pred, truth)`` pair, scaled by the enclosing ``train_data``."""
         require_pred_truth_shapes(pred, truth)
-        return _mase(float_view(pred), float_view(truth), scale=scale)
+        truth_shape = np.shape(truth)
+        if rest is not None and (
+            len(truth_shape) != ndim
+            or any(truth_shape[axis] != length for axis, length in by_lengths.items())
+        ):
+            msg = (
+                f"truth of shape {truth_shape} does not fit a MASE built with by={by!r} on "
+                f"train_data of shape {train_shape}: truth needs {ndim} axes and the length "
+                "of train_data on every by axis other than the time axis"
+            )
+            raise ValueError(msg)
+        return _mase(float_view(pred), float_view(truth), scale_arr, rest=rest, order=order)
 
     return mase

@@ -150,8 +150,7 @@ def test_wrappers_disable_the_notebook_preview_pages(
     notebooks' relative links to other examples and to the reference do not resolve.
     """
     monkeypatch.setattr(build_docs, "EXAMPLES_DIR", tmp_path)
-    monkeypatch.setattr(build_docs, "EMBED_DIR", tmp_path / "_src")
-    monkeypatch.setattr(build_docs, "THUMBNAILS_DIR", tmp_path / "thumbnails")
+    monkeypatch.setattr(build_docs, "PAGES_DIR", tmp_path / "example_pages")
     notebook = {"metadata": {}, "cells": [_markdown_cell("# Toy with `numpyro_forecast`")]}
     (tmp_path / "toy.ipynb").write_text(json.dumps(notebook))
     (wrapper,) = build_docs.generate_pages()
@@ -159,6 +158,62 @@ def test_wrappers_disable_the_notebook_preview_pages(
     assert front_matter["notebook-view"] is False
     assert front_matter["title"] == "Toy"
     assert "{{< embed _src/toy.ipynb echo=true >}}" in wrapper.read_text()
+
+
+def _published_pages(root: Path) -> list[Path]:
+    """Return the pages great-docs 0.18.0 publishes from a section ``dir``, relative to it.
+
+    Every ``.qmd``, ``.md`` and ``.ipynb`` file at any depth, except ``README.md`` and paths
+    with a ``_``- or ``.``-prefixed component. Check the rule again when the pin moves.
+    """
+    return sorted(
+        path.relative_to(root)
+        for path in root.rglob("*")
+        if path.suffix in {".qmd", ".md", ".ipynb"}
+        and path.name != "README.md"
+        and not any(part.startswith(("_", ".")) for part in path.relative_to(root).parts)
+    )
+
+
+def test_staging_directory_publishes_one_page_per_notebook(
+    build_docs: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the wrappers are pages: no raw notebook, no stale wrapper of an earlier build."""
+    examples = tmp_path / "examples"
+    pages = tmp_path / "example_pages"
+    examples.mkdir()
+    pages.mkdir()
+    (pages / "old.qmd").write_text("---\ntitle: Old\n---\n")
+    monkeypatch.setattr(build_docs, "EXAMPLES_DIR", examples)
+    monkeypatch.setattr(build_docs, "PAGES_DIR", pages)
+    for stem in ("alpha", "beta"):
+        notebook = {"metadata": {}, "cells": [_markdown_cell(f"# {stem}"), _code_cell(_PNG_B64)]}
+        (examples / f"{stem}.ipynb").write_text(json.dumps(notebook))
+    build_docs.generate_pages()
+    assert _published_pages(pages) == [Path("alpha.qmd"), Path("beta.qmd")]
+    assert sorted(path.name for path in examples.iterdir()) == ["alpha.ipynb", "beta.ipynb"]
+
+
+def test_examples_section_reads_the_staging_directory(build_docs: ModuleType) -> None:
+    """No section ``dir`` holds a notebook, which great-docs would publish as a second page."""
+    config = yaml.safe_load(build_docs.CONFIG_PATH.read_text(encoding="utf-8"))
+    (examples,) = [section for section in config["sections"] if section["title"] == "Examples"]
+    assert examples["dir"] == build_docs.PAGES_DIR.relative_to(build_docs.REPO_ROOT).as_posix()
+    assert examples["output"] == "docs/examples"
+    for section in config["sections"]:
+        pages = _published_pages(build_docs.REPO_ROOT / section["dir"])
+        assert not [page for page in pages if page.suffix == ".ipynb"], section["dir"]
+
+
+def test_every_example_is_in_exactly_one_sidebar_group(build_docs: ModuleType) -> None:
+    """great-docs reports no error for an ungrouped, repeated or missing page."""
+    config = yaml.safe_load(build_docs.CONFIG_PATH.read_text(encoding="utf-8"))
+    (examples,) = [section for section in config["sections"] if section["title"] == "Examples"]
+    listed = [name for group in examples["sidebar_groups"] for name in group["contents"]]
+    assert sorted(listed) == [f"{path.stem}.qmd" for path in _EXAMPLES], (
+        "list every notebook of docs/examples/ once, as <name>.qmd, in the sidebar_groups "
+        "of the Examples section in great-docs.yml"
+    )
 
 
 class TestNewestSemver:

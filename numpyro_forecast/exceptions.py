@@ -25,12 +25,12 @@ class NumpyroForecastError(Exception):
 class BacktestWindowError(NumpyroForecastError, ValueError):
     """A backtest window configuration is invalid.
 
-    Raised by `~~numpyro_forecast.evaluate.backtest()` when ``window_type`` and
-    ``train_window`` disagree (``"rolling"`` without a ``train_window``, or
-    ``"expanding"`` with one), and by
-    `~~numpyro_forecast.evaluate.backtest_vectorized()` when ``train_window``,
-    ``test_window``, or ``stride`` is below 1, or when the series has no room
-    for a single window.
+    Raised by `~~numpyro_forecast.evaluate.backtest()` and
+    `~~numpyro_forecast.evaluate.backtest_vectorized()` when a window size or
+    stride is below 1, or when the series has no room for a single window.
+    `~~numpyro_forecast.evaluate.backtest()` also raises it when ``window_type``
+    and ``train_window`` disagree (``"rolling"`` without a ``train_window``, or
+    ``"expanding"`` with one).
     """
 
 
@@ -65,21 +65,6 @@ class CovariateDimsError(NumpyroForecastError, ValueError):
     passed to (or inherited by) `~~numpyro_forecast.convert.add_forecast_groups()`
     disagree with the dimension names already stored on the tree's
     ``constant_data`` covariates.
-    """
-
-
-class KernelConfigError(NumpyroForecastError, ValueError):
-    """A ``contrib.blackjax`` kernel is run unbound or misconfigured.
-
-    Raised by `~~numpyro_forecast.contrib.blackjax._BlackjaxKernel.init()`
-    when the kernel was constructed with no model bound (e.g.
-    ``BlackjaxNUTSKernel()`` instead of ``BlackjaxNUTSKernel(model)``); the fix
-    is to pass the model as the kernel's first argument at construction time,
-    before handing the kernel to `numpyro.infer.MCMC`. BlackJAX kernels
-    also require ``chain_method="sequential"`` and
-    ``num_warmup=0``; see the "Run configuration" section of
-    `~~numpyro_forecast.contrib.blackjax.BlackjaxNUTSKernel` and its
-    sibling kernels for why, and how misconfiguring either surfaces.
     """
 
 

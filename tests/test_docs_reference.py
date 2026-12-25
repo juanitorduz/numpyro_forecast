@@ -21,7 +21,7 @@ GREAT_DOCS_YML = Path(__file__).resolve().parent.parent / "great-docs.yml"
 
 IGNORED_MODULES: set[str] = {"offload", "typecheck", "validation"}
 
-_OPTIONAL_DEPS: frozenset[str] = frozenset({"blackjax", "optax", "pandas", "polars"})
+_OPTIONAL_DEPS: frozenset[str] = frozenset({"optax", "pandas", "polars"})
 
 
 def _documented_names() -> set[str]:
@@ -40,7 +40,7 @@ def _public_api() -> set[str]:
     ``contrib`` are scanned too, not just top-level modules. This relies on
     ``contrib`` submodules being importable without their optional dependency
     (they pull the extra in lazily via ``require``), so walking them does not
-    import ``blackjax``/``optax`` at collection time and invariant I8 (no optional
+    import ``dynestyx``/``optax`` at collection time and invariant I8 (no optional
     imports on the base leg) is preserved. An ``ImportError`` whose failing name
     is in `_OPTIONAL_DEPS` skips just that module (the extras leg covers
     it); any other import failure propagates so a broken module cannot silently
@@ -92,8 +92,8 @@ def test_public_api_walk_raises_on_internal_import_error(
     real_import = importlib.import_module
 
     def fake_import(name: str, package: str | None = None) -> object:
-        if name == "numpyro_forecast.contrib.blackjax":
-            raise ImportError("boom", name="numpyro_forecast.contrib.blackjax")
+        if name == "numpyro_forecast.contrib.dynestyx":
+            raise ImportError("boom", name="numpyro_forecast.contrib.dynestyx")
         return real_import(name, package)
 
     monkeypatch.setattr(importlib, "import_module", fake_import)

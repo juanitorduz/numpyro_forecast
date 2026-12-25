@@ -8,7 +8,6 @@ from numpyro_forecast.exceptions import (
     DeviceMemoryError,
     DevicePlatformError,
     HostMemoryKindError,
-    KernelConfigError,
     MVNLayoutError,
     NumpyroForecastError,
     VectorizedMetricError,
@@ -20,7 +19,6 @@ from numpyro_forecast.exceptions import (
     [
         (BacktestWindowError, ValueError),
         (VectorizedMetricError, TypeError),
-        (KernelConfigError, ValueError),
         (CovariateDimsError, ValueError),
         (MVNLayoutError, NotImplementedError),
         (DeviceMemoryError, RuntimeError),

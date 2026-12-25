@@ -72,9 +72,9 @@ _NO_OP_MSG = (
     "time_reparam model, so the outer transform does nothing; apply time_reparam once, "
     "to the innermost model"
 )
-_TRANSFORMS: dict[str, tuple[Callable[[int], Transform], str]] = {
-    "haar": (lambda dim: HaarTransform(dim=dim), "haar"),
-    "dct": (lambda dim: DiscreteCosineTransform(dim=dim), "dct"),
+_TRANSFORMS: dict[TimeTransform, Callable[[int], Transform]] = {
+    "haar": lambda dim: HaarTransform(dim=dim),
+    "dct": lambda dim: DiscreteCosineTransform(dim=dim),
 }
 
 
@@ -173,8 +173,10 @@ class _TimeReparamConfig:
                 "apply time_reparam to this model"
             )
         dim = cast(int, time_plate.dim) - fn.event_dim
-        make_transform, suffix = _TRANSFORMS[self.transform]
-        return _TimeReparam(make_transform(dim), suffix, frozenset(plate.name for plate in plates))
+        make_transform = _TRANSFORMS[self.transform]
+        return _TimeReparam(
+            make_transform(dim), self.transform, frozenset(plate.name for plate in plates)
+        )
 
 
 def _contains_time_reparam(model: object) -> bool:
@@ -264,7 +266,7 @@ def time_reparam(model: ForecastModel, transform: TimeTransform) -> ForecastMode
     -------
     ForecastModel
         The wrapped model. It is a `numpyro.handlers.reparam` handler and is
-        the single object to hand to the guide, ``SVI`` / ``MCMC`` / blackjax,
+        the single object to hand to the guide, ``SVI`` / ``MCMC``,
         `~~numpyro_forecast.predictive.forecast()`,
         `~~numpyro_forecast.predictive.predict_in_sample()`,
         `~~numpyro_forecast.convert.to_datatree()` and the ``model_fn`` of
@@ -357,8 +359,10 @@ def time_reparam(model: ForecastModel, transform: TimeTransform) -> ForecastMode
       ``subsample_size`` equal to its size are accepted.
     - Posterior dictionaries from `~~numpyro_forecast.predictive.draw_posterior()`
       and ``mcmc.get_samples()`` contain both ``drift`` (deterministic) and
-      ``drift_haar``; ``Predictive`` substitutes only the latter and recomputes
-      the former. ``init_to_value`` must therefore target ``drift_haar``.
+      ``drift_haar`` (an ``AutoDelta`` guide's draws from
+      `~~numpyro_forecast.predictive.draw_posterior()` hold only ``drift_haar``);
+      ``Predictive`` substitutes only the latter and recomputes the former.
+      ``init_to_value`` must therefore target ``drift_haar``.
       `~~numpyro_forecast.convert.to_datatree()` raises ``ValueError`` for a
       posterior key that misses its site (``drift_haar`` without ``drift`` with
       the plain model, or ``a_drift_haar`` with a model still scoped with

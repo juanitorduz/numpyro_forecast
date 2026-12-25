@@ -11,6 +11,8 @@ nothing from it.
 from typing import Literal
 
 import jax.numpy as jnp
+import numpy as np
+from jax.core import Tracer
 from jax.typing import ArrayLike
 from jaxtyping import Float
 
@@ -61,8 +63,10 @@ def minnesota_prior(
         lag). A modeling choice, so it has no default; a jax scalar is accepted,
         which lets a model sample it.
     cross_shrinkage
-        Relative shrinkage $\kappa \in [0, 1]$ of cross-variable lags versus own
-        lags (``1.0`` treats them alike, ``0.0`` pins them to the mean).
+        Relative shrinkage $\kappa \in (0, 1]$ of cross-variable lags versus own
+        lags (``1.0`` treats them alike). For nearly zero cross terms, use a small
+        value such as ``1e-3``. For exact zeros, sample only the own-lag coefficients
+        and set the cross terms to zero in the model.
     decay
         Lag decay $d(l)$: ``"harmonic"`` for $1/l$, ``"geometric"`` for $1/l^2$.
     own_lag_mean
@@ -78,9 +82,13 @@ def minnesota_prior(
     Raises
     ------
     ValueError
-        If ``n_lags`` or ``n_obs`` is below one, or a Python-number ``tightness``
-        is not positive or ``cross_shrinkage`` is outside ``[0, 1]`` (an unknown
-        ``decay`` is a type error under the package's runtime type checking).
+        If ``n_lags`` or ``n_obs`` is below one, or a concrete ``tightness`` is not
+        positive and finite or a concrete ``cross_shrinkage`` is outside ``(0, 1]``
+        (an unknown ``decay`` is a type error under the package's runtime type checking).
+        A concrete ``tightness`` is checked in the dtype of the returned arrays
+        (``float32`` unless ``jax_enable_x64`` is on), so ``1e39`` overflows and is
+        rejected. Traced values, for example a sampled ``tightness`` under ``jax.jit``, are
+        not checked, so a sampled value should come from a prior on the valid range.
 
     Examples
     --------
@@ -108,12 +116,17 @@ def minnesota_prior(
     if n_obs < 1:
         msg = f"minnesota_prior requires n_obs >= 1, got {n_obs}"
         raise ValueError(msg)
-    if isinstance(tightness, int | float) and not tightness > 0:
-        msg = f"tightness must be positive, got {tightness}"
-        raise ValueError(msg)
-    if isinstance(cross_shrinkage, int | float) and not 0 <= cross_shrinkage <= 1:
-        msg = f"cross_shrinkage must lie in [0, 1], got {cross_shrinkage}"
-        raise ValueError(msg)
+    if not isinstance(tightness, Tracer):
+        lam = np.asarray(tightness)
+        finfo = jnp.finfo(jnp.result_type(float))  # dtype of the scale: float32 unless x64
+        if not np.all((lam > 0) & (lam <= finfo.max)):
+            msg = f"tightness must be positive and finite in {finfo.dtype}, got {tightness}"
+            raise ValueError(msg)
+    if not isinstance(cross_shrinkage, Tracer):
+        kappa = np.asarray(cross_shrinkage)
+        if not np.all((kappa > 0) & (kappa <= 1)):
+            msg = f"cross_shrinkage must lie in (0, 1], got {cross_shrinkage}"
+            raise ValueError(msg)
 
     eye = jnp.eye(n_obs)
     lags = jnp.arange(1, n_lags + 1, dtype=float)

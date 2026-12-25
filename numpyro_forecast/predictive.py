@@ -6,10 +6,7 @@ parameters, as returned by ``AutoGuide``/``SVI.run`` (``guide``/``state.params``
 It is guide-only on purpose: MCMC users already hold their posterior samples via
 ``mcmc.get_samples()``, and hand-written-guide users draw with a single
 ``numpyro.infer.Predictive(guide, params=params, num_samples=n)(rng_key,
-covariates, data)`` call; neither needs this function. The blackjax Pathfinder
-backend has its own analogous entry point,
-`~~numpyro_forecast.contrib.blackjax.pathfinder_samples()`, built on the same
-shared chunk-and-transfer loop, `~~numpyro_forecast.offload.draw_chunked()`.
+covariates, data)`` call; neither needs this function.
 
 `forecast()` samples forecasts over the horizon from posterior draws, and
 `predict_in_sample()` samples the in-sample posterior predictive of the
@@ -141,9 +138,9 @@ def draw_posterior(
 
     The returned dict has the sample axis leading and is ready to pass to
     `forecast()` or NumPyro's ``Predictive``.
-    An ``AutoDelta`` guide is a MAP point estimate: it is drawn once and tiled to
-    ``num_samples`` (`_ensure_sample_axis_for_delta()`), since it carries no
-    posterior spread of its own. Every other ``AutoGuide`` is sampled through a
+    An ``AutoDelta`` guide is a MAP point estimate: its latent MAP point is read and
+    tiled to ``num_samples`` (`_ensure_sample_axis_for_delta()`), since it carries
+    no posterior spread of its own. Every other ``AutoGuide`` is sampled through a
     jitted ``sample_posterior`` (`_jitted_sample_posterior()`) that the call
     compiles once and shares across its chunks; nothing is cached across calls,
     so the draws (deterministic sites included) reflect the model as it is at
@@ -161,8 +158,8 @@ def draw_posterior(
         ``svi.run``'s result. A value may be any pytree of arrays, not only
         an array: the flow weights of ``AutoIAFNormal`` and ``AutoBNAFNormal``
         are lists of per-layer tuples of arrays, with an empty tuple for each
-        parameter-free layer. ``params`` only reaches the guide's
-        ``sample_posterior``; ``device`` and ``batch_size`` act on the draws.
+        parameter-free layer. ``params`` only reaches the guide's posterior
+        summary or sampler; ``device`` and ``batch_size`` act on the draws.
     num_samples
         Number of posterior draws.
     batch_size
@@ -234,6 +231,10 @@ def draw_posterior(
     For an MCMC fit, use its samples directly (``mcmc.get_samples()``); this
     function draws afresh from a variational guide, and chunks drawn from
     independent subkeys remain valid i.i.d. posterior samples.
+    For ``AutoDelta``, deterministic sites are left out of the result; `forecast()` and
+    `predict_in_sample()` compute them internally from the latent sites, and
+    ``numpyro.infer.Predictive(model, posterior, return_sites=[...])``, called with the
+    arguments of the fit (the in-sample covariates and ``data``), returns them.
     """
     require_positive_num_samples(num_samples)
     is_delta = isinstance(guide, AutoDelta)
@@ -242,7 +243,7 @@ def draw_posterior(
     @no_type_check
     def draw_fn(key: Array, n: int) -> dict[str, Array]:
         if sample is None:
-            point = guide.sample_posterior(key, params)
+            point = guide.median(params)
             return _ensure_sample_axis_for_delta(point, n)
         return sample(key, params, sample_shape=(n,))
 
@@ -273,9 +274,9 @@ def _sample_axis_size(posterior: Mapping[str, Array | np.ndarray]) -> int:
     Raises
     ------
     ValueError
-        If ``posterior`` is empty, a leaf has no sample axis (a 0-d leaf), or
-        the leaves disagree on the sample-axis length (the message names the
-        offending sites).
+        If ``posterior`` is empty, a leaf has no sample axis (a 0-d leaf), the
+        shared sample axis has no draws, or the leaves disagree on the sample-axis
+        length (the message names the offending sites).
     """
     if not posterior:
         msg = "posterior must be non-empty"
@@ -286,7 +287,11 @@ def _sample_axis_size(posterior: Mapping[str, Array | np.ndarray]) -> int:
     if len(distinct) != 1:
         msg = f"posterior leaves disagree on the sample axis: {sizes}"
         raise ValueError(msg)
-    return distinct.pop()
+    size = distinct.pop()
+    if size == 0:
+        msg = "posterior leaves must contain at least one draw; got a sample axis of length 0"
+        raise ValueError(msg)
+    return size
 
 
 def _chunked_draws(
@@ -592,9 +597,10 @@ def forecast(
         If ``data`` or ``covariates`` has fewer than two axes (time must be at
         axis ``-2``), if ``data`` has no time steps, if ``covariates`` does not
         extend beyond ``data`` along the time axis, if ``posterior`` is
-        empty, a ``posterior`` leaf has no sample axis, or the leaves disagree
-        on the sample-axis length, if a forecast-horizon key of ``posterior``
-        (one that ends in ``"_future"`` or contains ``"_future_"``, or
+        empty, a ``posterior`` leaf has no sample axis, the shared sample axis
+        has no draws, or the leaves disagree on the sample-axis length, if a
+        forecast-horizon key of ``posterior`` (one that ends in ``"_future"``
+        or contains ``"_future_"``, or
         ``"forecast"``) has a non-empty leaf, if a ``posterior`` value of an
         `~~numpyro_forecast.models.innovations()` site does not have ``t``
         steps (a posterior drawn for a different training length), if the
@@ -752,10 +758,11 @@ def predict_in_sample(
     Raises
     ------
     ValueError
-        If ``posterior`` is empty, a ``posterior`` leaf has no sample axis, or
-        the leaves disagree on the sample-axis length, if a forecast-horizon
-        key of ``posterior`` (one that ends in ``"_future"`` or contains
-        ``"_future_"``, or ``"forecast"``) has a non-empty leaf, if ``"obs"``
+        If ``posterior`` is empty, a ``posterior`` leaf has no sample axis, the
+        shared sample axis has no draws, or the leaves disagree on the
+        sample-axis length, if a forecast-horizon key of ``posterior`` (one
+        that ends in ``"_future"`` or contains ``"_future_"``, or
+        ``"forecast"``) has a non-empty leaf, if ``"obs"``
         is the only key of ``posterior``, if
         ``covariates`` has fewer than two axes (time must be at axis ``-2``)
         or no time steps, if a ``posterior`` value of an

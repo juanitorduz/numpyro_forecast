@@ -2,13 +2,14 @@
 
 This is the JAX/NumPyro port of ``pyro.contrib.forecast.evaluate``. Unlike Pyro
 there is no global parameter store, so each backtest window is a pure call into
-a user-supplied fit/forecast closure (see `~~numpyro_forecast.typing.ForecastFn`).
+user-supplied fitting and predictive closures (see `~~numpyro_forecast.typing.ForecastFn`).
 `backtest()` supports two windowing strategies, an
 ``"expanding"`` window (always trains from ``t0 = 0``) and a fixed-size
 ``"rolling"`` window (see `WindowType`), selected via ``window_type``.
 """
 
 import copy
+import inspect
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from functools import partial
@@ -26,20 +27,26 @@ from numpyro.infer.autoguide import AutoGuide
 from numpyro.optim import Adam
 
 from numpyro_forecast.exceptions import BacktestWindowError, VectorizedMetricError
-from numpyro_forecast.metrics import crps_empirical
+from numpyro_forecast.metrics import crps_empirical, eval_interval_score, eval_pinball
 from numpyro_forecast.names import Site
 from numpyro_forecast.offload import chunk_indices, float_view, leaf_view, oom_advice
 from numpyro_forecast.optional import require
 from numpyro_forecast.typing import (
     Array,
+    FitFn,
+    FitForecastFn,
+    FitInSampleFn,
     ForecastFn,
     ForecastModel,
     Guide,
     InSampleFn,
+    IntScalar,
     Metric,
     ModelFactory,
 )
 from numpyro_forecast.validation import (
+    mean_by,
+    normalize_by,
     require_positive_num_samples,
     require_pred_truth_shapes,
     require_time_axis,
@@ -51,20 +58,28 @@ if TYPE_CHECKING:
     from numpyro.optim import _NumPyroOptim
 
 
-_DEFAULT_COVERAGE_ALPHA = 0.9
-"""Default nominal level for the central coverage interval."""
+@partial(jax.jit, static_argnames=("rest", "order"))
+def _eval_mae(
+    pred: Float[Array, " sample *batch"],
+    truth: Float[Array, " *batch"],
+    *,
+    rest: tuple[int, ...] | None = None,
+    order: tuple[int, ...] | None = None,
+) -> Array:
+    """Jitted MAE core; `eval_mae()` places and casts the operands and normalizes ``by``."""
+    return mean_by(jnp.abs(jnp.median(pred, axis=0) - truth), rest, order)
 
 
-@jax.jit
-def _eval_mae(pred: Float[Array, " sample *batch"], truth: Float[Array, " *batch"]) -> Array:
-    """Jitted MAE core; `eval_mae()` places and casts the operands."""
-    return jnp.abs(jnp.median(pred, axis=0) - truth).mean()
-
-
-def eval_mae(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " *batch"]) -> Array:
+def eval_mae(
+    pred: Real[ArrayLike, " sample *batch"],
+    truth: Real[ArrayLike, " *batch"],
+    *,
+    by: IntScalar | Sequence[IntScalar] | None = None,
+) -> Array:
     """Mean absolute error using the forecast sample median as point estimate.
 
-    A pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`).
+    A pure JAX kernel; with the default ``by=None`` it returns a 0-d array and
+    is a `~~numpyro_forecast.typing.Metric`.
     ``pred`` and ``truth`` are moved to device memory first
     (`~~numpyro_forecast.offload.float_view()`), so either (or
     both) may be host-committed, e.g. draws sampled with ``device="host"``.
@@ -77,31 +92,57 @@ def eval_mae(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " *
         Forecast samples with the sample axis first.
     truth
         Ground-truth values (matching ``pred`` without the sample axis).
+    by
+        Axes of ``truth`` to keep. The absolute errors are averaged over the
+        other axes, so ``by=-2`` gives one MAE per forecast step; a NaN cell
+        makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
-        The mean absolute error as a scalar array.
+        The mean absolute error: a 0-d array for ``by=None``, else one value
+        per slice, with the ``by`` axes in the order given.
 
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``pred`` has no forecast samples or ``truth.shape`` is not
+        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or if
+        ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
-    return _eval_mae(float_view(pred), float_view(truth))
+    rest, order = normalize_by(by, np.ndim(truth))
+    return _eval_mae(float_view(pred), float_view(truth), rest=rest, order=order)
 
 
-@jax.jit
-def _eval_rmse(pred: Float[Array, " sample *batch"], truth: Float[Array, " *batch"]) -> Array:
-    """Jitted RMSE core; `eval_rmse()` places and casts the operands."""
-    return jnp.sqrt(jnp.square(pred.mean(axis=0) - truth).mean())
+@partial(jax.jit, static_argnames=("rest", "order"))
+def _eval_rmse(
+    pred: Float[Array, " sample *batch"],
+    truth: Float[Array, " *batch"],
+    *,
+    rest: tuple[int, ...] | None = None,
+    order: tuple[int, ...] | None = None,
+) -> Array:
+    """Jitted RMSE core; `eval_rmse()` places and casts the operands and normalizes ``by``."""
+    dtype = jnp.result_type(pred, truth)
+    # Form the square in at least float32: 300**2 overflows float16 although an RMSE of 300 fits.
+    # finfo, not promote_types: JAX gives the 8- and 4-bit floats no implicit promotion path.
+    work_dtype = dtype if jnp.finfo(dtype).bits >= 32 else jnp.float32
+    error = pred.astype(work_dtype).mean(axis=0) - truth.astype(work_dtype)
+    return jnp.sqrt(mean_by(jnp.square(error), rest, order)).astype(dtype)
 
 
-def eval_rmse(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " *batch"]) -> Array:
+def eval_rmse(
+    pred: Real[ArrayLike, " sample *batch"],
+    truth: Real[ArrayLike, " *batch"],
+    *,
+    by: IntScalar | Sequence[IntScalar] | None = None,
+) -> Array:
     """Root mean squared error using the forecast sample mean as point estimate.
 
-    A pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`).
+    A pure JAX kernel; with the default ``by=None`` it returns a 0-d array and
+    is a `~~numpyro_forecast.typing.Metric`.
     ``pred`` and ``truth`` are moved to device memory first
     (`~~numpyro_forecast.offload.float_view()`), so either (or
     both) may be host-committed, e.g. draws sampled with ``device="host"``.
@@ -114,31 +155,45 @@ def eval_rmse(pred: Real[ArrayLike, " sample *batch"], truth: Real[ArrayLike, " 
         Forecast samples with the sample axis first.
     truth
         Ground-truth values (matching ``pred`` without the sample axis).
+    by
+        Axes of ``truth`` to keep. The squared errors are averaged over the
+        other axes and the root is taken after the mean, so ``by=-2`` gives
+        one RMSE per forecast step; a NaN cell makes only its slices NaN. With
+        ``by`` set the function is not a `~~numpyro_forecast.typing.Metric`
+        (see there for the ``by`` rules).
 
     Returns
     -------
     Array
-        The root mean squared error as a scalar array.
+        The root mean squared error: a 0-d array for ``by=None``, else one
+        value per slice, with the ``by`` axes in the order given.
 
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``pred`` has no forecast samples or ``truth.shape`` is not
+        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or if
+        ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
-    return _eval_rmse(float_view(pred), float_view(truth))
+    rest, order = normalize_by(by, np.ndim(truth))
+    return _eval_rmse(float_view(pred), float_view(truth), rest=rest, order=order)
 
 
 _crps_cells = jax.jit(crps_empirical)
 """Jitted per-cell CRPS kernel for the chunked evaluation path."""
 
 
-@jax.jit
+@partial(jax.jit, static_argnames=("rest", "order"))
 def _eval_crps_single_pass(
-    pred: Float[Array, " sample *batch"], truth: Float[Array, " *batch"]
+    pred: Float[Array, " sample *batch"],
+    truth: Float[Array, " *batch"],
+    *,
+    rest: tuple[int, ...] | None = None,
+    order: tuple[int, ...] | None = None,
 ) -> Array:
     """Whole-panel CRPS mean as one fused kernel (the pre-chunking eval_crps graph)."""
-    return crps_empirical(pred, truth).mean()
+    return mean_by(crps_empirical(pred, truth), rest, order)
 
 
 def _chunked_cell_metric(
@@ -147,6 +202,8 @@ def _chunked_cell_metric(
     truth: "Real[Array, ' *batch'] | Real[np.ndarray, ' *batch']",
     batch_size: int,
     mean_dtype: type[np.floating] | None = None,
+    rest: tuple[int, ...] | None = None,
+    order: tuple[int, ...] | None = None,
 ) -> Array:
     """Average a per-cell metric kernel over fixed-size cell chunks.
 
@@ -179,11 +236,16 @@ def _chunked_cell_metric(
     mean_dtype
         NumPy dtype of the host mean of the per-cell values; ``None`` (default)
         uses the dtype of the values.
+    rest, order
+        The ``(rest, order)`` pair of `normalize_by()`: the per-cell values
+        take the shape of ``truth`` and go through `mean_by()`. ``None``
+        (default) averages over every cell.
 
     Returns
     -------
     Array
-        The mean of the per-cell metric values, as a scalar array.
+        The mean of the per-cell metric values, as a scalar array for
+        ``rest=None``, else over the ``by`` axes.
     """
     pred_view = leaf_view(pred)
     truth_view = leaf_view(truth)
@@ -197,8 +259,8 @@ def _chunked_cell_metric(
             np.asarray(kernel(float_view(pred_flat[:, idx]), float_view(truth_flat[idx])))
             for idx in indices
         ]
-    values = np.concatenate(chunks, axis=0)[:n_cells]
-    return jnp.asarray(values.mean(dtype=mean_dtype))
+    values = np.concatenate(chunks, axis=0)[:n_cells].reshape(truth_view.shape)
+    return mean_by(values, rest, order, dtype=mean_dtype)
 
 
 def eval_crps(
@@ -206,10 +268,12 @@ def eval_crps(
     truth: Real[ArrayLike, " *batch"],
     *,
     batch_size: int | None = None,
+    by: IntScalar | Sequence[IntScalar] | None = None,
 ) -> Array:
-    """Empirical CRPS averaged over all data elements.
+    """Empirical CRPS averaged over all data elements, or over the axes not in ``by``.
 
-    A pure JAX scalar kernel (see `~~numpyro_forecast.typing.Metric`). An
+    A pure JAX kernel; with the default ``by=None`` it returns a 0-d array and
+    is a `~~numpyro_forecast.typing.Metric`. An
     integer ``pred`` or ``truth`` (the draws of a count model) is cast to the
     default float dtype (`~~numpyro_forecast.offload.float_view()`), one
     ``batch_size`` block at a time on the chunked path.
@@ -234,26 +298,40 @@ def eval_crps(
         back to device memory first
         (`~~numpyro_forecast.offload.float_view()`) so either
         ``pred`` or ``truth`` (or both) may be host-committed regardless of
-        ``batch_size``. ``None`` (default) evaluates in one pass.
+        ``batch_size``. ``None`` (default) evaluates in one pass. It works
+        with ``by`` too: the chunked path averages the per-cell values over
+        the axes not in ``by`` on the host.
+    by
+        Axes of ``truth`` to keep. The per-cell CRPS values
+        (`~~numpyro_forecast.metrics.crps_empirical()`) are averaged over the
+        other axes, so ``by=-2`` gives one CRPS per forecast step; a NaN cell
+        makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
-        The mean empirical CRPS as a scalar array.
+        The mean empirical CRPS: a 0-d array for ``by=None``, else one value
+        per slice, with the ``by`` axes in the order given.
 
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``pred`` has fewer than 2 forecast samples or ``truth.shape`` is not
+        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`), or if
+        ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
+    rest, order = normalize_by(by, np.ndim(truth))
     if batch_size is None or batch_size >= np.size(truth):
-        return _eval_crps_single_pass(float_view(pred), float_view(truth))
+        return _eval_crps_single_pass(float_view(pred), float_view(truth), rest=rest, order=order)
     return _chunked_cell_metric(
         _crps_cells,
         cast("Array | np.ndarray", pred),
         cast("Array | np.ndarray", truth),
         batch_size,
+        rest=rest,
+        order=order,
     )
 
 
@@ -278,16 +356,18 @@ def eval_coverage(
     pred: Real[ArrayLike, " sample *batch"],
     truth: Real[ArrayLike, " *batch"],
     *,
-    alpha: float = _DEFAULT_COVERAGE_ALPHA,
+    alpha: float = 0.9,
     batch_size: int | None = None,
+    by: IntScalar | Sequence[IntScalar] | None = None,
 ) -> Array:
     """Empirical coverage of the central ``alpha`` prediction interval.
 
     The central ``alpha`` interval is bounded by the ``(1 - alpha) / 2`` and
     ``1 - (1 - alpha) / 2`` quantiles of the forecast samples; the metric is the
     fraction of ground-truth values that fall inside it. A well-calibrated
-    forecast has coverage close to ``alpha``. A pure JAX scalar kernel (see
-    `~~numpyro_forecast.typing.Metric`); bind a non-default level with
+    forecast has coverage close to ``alpha``. A pure JAX kernel; with the
+    default ``by=None`` it returns a 0-d array and is a
+    `~~numpyro_forecast.typing.Metric`. Bind a non-default level with
     ``functools.partial(eval_coverage, alpha=...)``. An integer ``pred`` or
     ``truth`` (the draws of a count model) is cast to the default float dtype
     (`~~numpyro_forecast.offload.float_view()`), one ``batch_size`` block at a
@@ -309,27 +389,39 @@ def eval_coverage(
         from the single pass. Either path accepts a host-committed ``pred``
         or ``truth`` (or both); the single pass moves them to device memory
         first (`~~numpyro_forecast.offload.float_view()`).
-        ``None`` (default) evaluates in one pass.
+        ``None`` (default) evaluates in one pass. It works with ``by`` too:
+        the chunked path averages the indicators over the axes not in ``by``
+        on the host, in ``float64``.
+    by
+        Axes of ``truth`` to keep. The 0/1 indicators are averaged over the
+        other axes, so ``by=-2`` gives one coverage per forecast step; a NaN
+        cell makes only its slices NaN. With ``by`` set the function is not a
+        `~~numpyro_forecast.typing.Metric` (see there for the ``by`` rules).
 
     Returns
     -------
     Array
-        The fraction of ground truth inside the central ``alpha`` interval, as
-        a scalar array. NaN when a ``truth`` value or a forecast draw is NaN (see
-        `DEFAULT_METRICS`), instead of counting that cell as a miss.
+        The fraction of ground truth inside the central ``alpha`` interval: a
+        0-d array for ``by=None``, else one value per slice, with the ``by``
+        axes in the order given. NaN when a ``truth`` value or a forecast draw
+        is NaN (see `DEFAULT_METRICS`), instead of counting that cell as a
+        miss.
 
     Raises
     ------
     ValueError
-        If ``alpha`` is not strictly inside ``(0, 1)``, or ``truth.shape`` is not
-        ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`).
+        If ``alpha`` is not strictly inside ``(0, 1)``, ``pred`` has no forecast samples, or
+        ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`),
+        or if ``by`` names no axis, an axis outside ``truth`` or the same axis twice.
     """
     require_pred_truth_shapes(pred, truth)
     if not 0.0 < alpha < 1.0:
         msg = f"alpha must be in (0, 1), got {alpha}"
         raise ValueError(msg)
+    rest, order = normalize_by(by, np.ndim(truth))
     if batch_size is None or batch_size >= np.size(truth):
-        return _coverage_indicator(float_view(pred), float_view(truth), alpha=alpha).mean()
+        values = _coverage_indicator(float_view(pred), float_view(truth), alpha=alpha)
+        return mean_by(values, rest, order)
     kernel = partial(_coverage_indicator, alpha=alpha)
     return _chunked_cell_metric(
         kernel,
@@ -337,6 +429,8 @@ def eval_coverage(
         cast("Array | np.ndarray", truth),
         batch_size,
         mean_dtype=np.float64,
+        rest=rest,
+        order=order,
     )
 
 
@@ -409,7 +503,11 @@ def evaluate_forecast(
         floating arrays: an integer ``pred`` or ``truth`` is cast to the
         default float dtype once, before the first metric runs. A per-cell
         function such as `~~numpyro_forecast.metrics.crps_empirical()` is not
-        a metric: use `eval_crps()`, its mean over the cells.
+        a metric: use `eval_crps()`, its mean over the cells. A metric
+        function called with ``by`` (for example
+        ``partial(eval_crps, by=-2)``) is not a metric either, so the check of
+        its result raises ``ValueError`` (see
+        `~~numpyro_forecast.typing.Metric`).
 
     Returns
     -------
@@ -422,10 +520,12 @@ def evaluate_forecast(
     Raises
     ------
     ValueError
-        If ``truth.shape`` is not ``pred.shape[1:]`` (see `~~numpyro_forecast.typing.Metric`). The
-        check runs here once, so a custom metric in ``metrics`` never sees a mismatched pair. Also
-        if a metric returns a value that is not 0-d or does not have a bool, integer or floating
-        dtype; the message names the metric and gives the shape and dtype it returned.
+        If ``pred`` has no forecast samples or ``truth.shape`` is not ``pred.shape[1:]`` (see
+        `~~numpyro_forecast.typing.Metric`). With the default metrics, `eval_crps()` also
+        requires at least 2 forecast samples. The shape check runs here once, so a custom metric
+        in ``metrics`` never sees an invalid pair. Also if a metric returns a value that is not
+        0-d or does not have a bool, integer or floating dtype; the message names the metric and
+        gives the shape and dtype it returned.
     """
     require_pred_truth_shapes(pred, truth)
     metrics = DEFAULT_METRICS if metrics is None else metrics
@@ -460,7 +560,10 @@ class BacktestResult:
     num_samples
         Number of forecast samples drawn.
     walltime
-        Wall-clock seconds for the window's timed ``forecast_fn`` call.
+        Wall-clock seconds for the window's timed ``forecast_fn`` call. When
+        ``backtest`` receives ``fit_fn``, this includes both ``fit_fn`` and
+        ``forecast_fn``. It never includes ``in_sample_fn``, transforms, or
+        metric scoring.
     metrics
         Mapping of metric name to value for the window.
     train_metrics
@@ -513,19 +616,6 @@ def _fields_view(result: "BacktestResult | VectorizedBacktestResult") -> dict[st
         value = getattr(result, result_field.name)
         view[result_field.name] = dict(value) if isinstance(value, dict) else value
     return view
-
-
-def _timed[T](fn: Callable[[], T]) -> tuple[T, float]:
-    """Run ``fn``, block until its result is ready, and return ``(result, seconds)``.
-
-    The ``jax.block_until_ready`` call folds asynchronous compute time into the
-    measurement so reported walltimes reflect real work rather than dispatch
-    time; array results are awaited directly.
-    """
-    start = perf_counter()
-    result = fn()
-    jax.block_until_ready(result)
-    return result, perf_counter() - start
 
 
 WindowType = Literal["expanding", "rolling"]
@@ -705,6 +795,35 @@ def _iter_windows(
     )
 
 
+def _require_backtest_windows(
+    duration: int,
+    *,
+    train_window: int | None,
+    min_train_window: int | None,
+    test_window: int | None,
+    min_test_window: int | None,
+    stride: int,
+) -> None:
+    """Validate backtest window sizes and require at least one window."""
+    for name, size in (
+        ("train_window", train_window),
+        ("min_train_window", min_train_window),
+        ("test_window", test_window),
+        ("min_test_window", min_test_window),
+        ("stride", stride),
+    ):
+        if size is not None and size < 1:
+            raise BacktestWindowError(f"{name} must be >= 1")
+
+    train_name = "train_window" if train_window is not None else "min_train_window"
+    test_name = "test_window" if test_window is not None else "min_test_window"
+    train_size = train_window if train_window is not None else min_train_window
+    test_size = test_window if test_window is not None else min_test_window
+    if train_size is not None and test_size is not None and train_size + test_size > duration:
+        msg = f"{train_name} + {test_name} exceeds the series duration; no window fits"
+        raise BacktestWindowError(msg)
+
+
 def _slice_window(
     data: Array, covariates: Array, t0: int, t1: int, t2: int
 ) -> tuple[Array, Array, Array, Array]:
@@ -719,28 +838,54 @@ def _slice_window(
 _TWO_SAMPLE_METRICS: tuple[Callable[..., Array], ...] = (eval_crps, crps_empirical)
 """Metric kernels that need at least 2 forecast samples (the empirical CRPS)."""
 
+_BY_METRICS: tuple[Callable[..., Array], ...] = (
+    eval_mae,
+    eval_rmse,
+    eval_crps,
+    eval_coverage,
+    eval_pinball,
+    eval_interval_score,
+)
+"""Metric functions that return one value per slice, not a 0-d value, when called with ``by``."""
 
-def _require_num_samples_for_metrics(num_samples: int, metrics: Mapping[str, Metric]) -> None:
-    """Raise ``ValueError`` before any fit if ``num_samples`` is too small for ``metrics``.
+
+def _require_metrics_before_fit(num_samples: int, metrics: Mapping[str, Metric]) -> None:
+    """Raise ``ValueError`` before any fit for a metric that cannot score the windows.
 
     ``num_samples`` must be positive, and at least 2 when a metric is (or is a
-    `functools.partial()` of) one of `_TWO_SAMPLE_METRICS`. Without this
-    check the error comes from the metric itself: in `backtest()` after the
-    first window has been fitted and forecast, and in `backtest_vectorized()`
-    from the trace of its scoring (see `_require_scorable_metrics()`), with a
-    message that does not name ``num_samples``.
+    `functools.partial()` of) one of `_TWO_SAMPLE_METRICS`. A
+    `functools.partial()` of one of `_BY_METRICS` must not bind ``by`` to a
+    value other than ``None``: the metric would return one value per slice,
+    so it is not a `~~numpyro_forecast.typing.Metric`. Without this check the
+    error comes from the metric itself or from `scalar_metric_value()`: in
+    `backtest()` after the first window has been fitted and forecast, and in
+    `backtest_vectorized()` from the trace of its scoring (see
+    `_require_scorable_metrics()`), with a message that does not name
+    ``num_samples`` or ``by``.
     """
     require_positive_num_samples(num_samples)
-    if num_samples >= 2:
-        return
     needs_two: list[str] = []
+    with_by: list[str] = []
     for name, fn in metrics.items():
         kernel: object = fn
+        keywords: dict[str, object] = {}
         while isinstance(kernel, partial):
+            # An outer partial overrides the keywords of the partials it wraps.
+            keywords = {**kernel.keywords, **keywords}
             kernel = kernel.func
         if kernel in _TWO_SAMPLE_METRICS:
             needs_two.append(name)
-    if needs_two:
+        if kernel in _BY_METRICS and keywords.get("by") is not None:
+            with_by.append(name)
+    if with_by:
+        msg = (
+            f"the metrics {with_by} are metric functions called with by: each returns one "
+            "value per slice of the by axes instead of one 0-d value, so it is not a Metric "
+            "and the drivers cannot score it. Remove by from these entries, or keep the "
+            "predictions (keep_predictions=True) and call the metric with by on them"
+        )
+        raise ValueError(msg)
+    if needs_two and num_samples < 2:
         msg = (
             f"num_samples={num_samples} is too small for the metrics {needs_two}: the "
             "empirical CRPS needs at least 2 forecast samples per window. Pass "
@@ -749,9 +894,25 @@ def _require_num_samples_for_metrics(num_samples: int, metrics: Mapping[str, Met
         raise ValueError(msg)
 
 
+def _require_closure_signature(
+    name: str, fn: Callable[..., object], num_positional: int, fit_probe: Mapping[str, None]
+) -> None:
+    """Raise ``TypeError`` before any fit if ``fn`` cannot take the call that `backtest()` makes."""
+    try:
+        signature = inspect.signature(fn)
+    except ValueError:  # no readable signature (some C callables): the call itself will tell
+        return
+    try:
+        signature.bind(*[None] * num_positional, **fit_probe, batch_size=None)
+    except TypeError as err:
+        mode = "set" if fit_probe else "None"
+        msg = f"{name} cannot take the arguments backtest passes (fit_fn={mode}): {err}"
+        raise TypeError(msg) from err
+
+
 def _eval_train_window(
     rng_key: Array,
-    in_sample_fn: InSampleFn,
+    in_sample_fn: InSampleFn | FitInSampleFn,
     model: ForecastModel,
     train_data: Array,
     train_covariates: Array,
@@ -760,14 +921,22 @@ def _eval_train_window(
     batch_size: int | None,
     metrics: Mapping[str, Metric],
     transform: Callable[[Array, Array], tuple[Array, Array]] | None,
+    fit_kwargs: Mapping[str, Any],
 ) -> dict[str, float]:
     """Score the in-sample posterior predictive over one training window.
 
-    A thin call into the user-supplied `~~numpyro_forecast.typing.InSampleFn`
-    closure, which owns fitting the model and drawing its in-sample predictive.
+    A thin call into the user-supplied in-sample closure, which either owns the
+    fit or receives the shared fitted state of `~~numpyro_forecast.typing.FitFn`
+    through ``fit_kwargs``.
     """
     train_pred = in_sample_fn(
-        rng_key, model, train_data, train_covariates, num_samples, batch_size=batch_size
+        rng_key,
+        model,
+        train_data,
+        train_covariates,
+        num_samples,
+        **fit_kwargs,
+        batch_size=batch_size,
     )
     train_truth = train_data
     if transform is not None:
@@ -787,8 +956,8 @@ def _run_window(
     covariates: Array,
     model_fn: ModelFactory,
     shared_model: ForecastModel | None,
-    forecast_fn: ForecastFn,
-    in_sample_fn: InSampleFn | None,
+    forecast_fn: ForecastFn | FitForecastFn,
+    in_sample_fn: InSampleFn | FitInSampleFn | None,
     num_samples: int,
     batch_size: int | None,
     metrics: Mapping[str, Metric],
@@ -796,6 +965,7 @@ def _run_window(
     transform: Callable[[Array, Array], tuple[Array, Array]] | None,
     eval_train: bool,
     keep_predictions: bool,
+    fit_fn: FitFn | None = None,
 ) -> BacktestResult:
     """Fit, forecast, and score a single backtest window into a `BacktestResult`."""
     train_data, train_covariates, full_covariates, truth = _slice_window(
@@ -810,17 +980,25 @@ def _run_window(
     # train_key, and the split does not depend on eval_train, so enabling in-sample
     # scoring never changes the out-of-sample draws.
     forecast_key, train_key = random.split(rng_key)
-    pred, walltime = _timed(
-        lambda: forecast_fn(
-            forecast_key,
-            model,
-            train_data,
-            train_covariates,
-            full_covariates,
-            num_samples,
-            batch_size=batch_size,
-        )
+    start = perf_counter()
+    # Empty without fit_fn, so the two-closure path calls the closures as before.
+    fit_kwargs: dict[str, Any] = {}
+    if fit_fn is not None:
+        # A third stream: fold_in leaves forecast_key and train_key unchanged.
+        fit_kwargs["fit"] = fit_fn(random.fold_in(rng_key, 2), model, train_data, train_covariates)
+    pred = forecast_fn(
+        forecast_key,
+        model,
+        train_data,
+        train_covariates,
+        full_covariates,
+        num_samples,
+        **fit_kwargs,
+        batch_size=batch_size,
     )
+    # Wait for the asynchronous compute, so the walltime measures work and not dispatch.
+    jax.block_until_ready((fit_kwargs, pred))
+    walltime = perf_counter() - start
 
     if transform is not None:
         pred, truth = transform(cast("Array", pred), truth)
@@ -831,7 +1009,7 @@ def _run_window(
         # before any window runs when eval_train=True and in_sample_fn is None.
         train_metrics = _eval_train_window(
             train_key,
-            cast("InSampleFn", in_sample_fn),
+            cast("InSampleFn | FitInSampleFn", in_sample_fn),
             model,
             train_data,
             train_covariates,
@@ -839,6 +1017,7 @@ def _run_window(
             batch_size=batch_size,
             metrics=metrics,
             transform=transform,
+            fit_kwargs=fit_kwargs,
         )
 
     return BacktestResult(
@@ -859,8 +1038,9 @@ def backtest(
     data: Array,
     covariates: Array,
     *,
-    forecast_fn: ForecastFn,
-    in_sample_fn: InSampleFn | None = None,
+    forecast_fn: ForecastFn | FitForecastFn,
+    in_sample_fn: InSampleFn | FitInSampleFn | None = None,
+    fit_fn: FitFn | None = None,
     metrics: Mapping[str, Metric] | None = None,
     per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None = None,
     transform: Callable[[Array, Array], tuple[Array, Array]] | None = None,
@@ -879,11 +1059,14 @@ def backtest(
     """Backtest a forecasting model on a moving window of ``(train, test)`` data.
 
     Fitting and forecasting are delegated entirely to user-supplied closures
-    rather than an OOP forecaster: ``forecast_fn`` fits ``model`` on the
-    training window and forecasts the test horizon, and the optional
-    ``in_sample_fn`` fits and scores the in-sample fit. Both closures own their
-    own inference backend (SVI, MCMC, or anything else), so ``backtest`` itself
-    has no dependency on how a model is fit.
+    rather than an OOP forecaster. By default, ``forecast_fn`` and the optional
+    ``in_sample_fn`` may each fit ``model`` themselves, preserving the original
+    API. When ``fit_fn`` is set, it runs once per window and its return value is
+    passed unchanged to both predictive closures as the keyword-only ``fit``
+    argument. The shared-fit mode gives both scores the same fitted state and
+    avoids a second fit when ``eval_train=True``. The closures own their
+    inference backend (SVI, MCMC, or anything else), so ``backtest`` itself has
+    no dependency on how a model is fit.
 
     ``forecast_fn`` has the call signature (see
     `~~numpyro_forecast.typing.ForecastFn`):
@@ -904,6 +1087,16 @@ def backtest(
     in_sample_fn(
         rng_key, model, train_data, train_covariates, num_samples, *, batch_size=None,
     ) -> draws  # shape (num_samples, *batch, t1 - t0, obs)
+    ```
+
+    With a shared fit, the closures instead have these signatures (see
+    `~~numpyro_forecast.typing.FitFn`, `~~numpyro_forecast.typing.FitForecastFn`,
+    and `~~numpyro_forecast.typing.FitInSampleFn`):
+
+    ```python
+    fit_fn(rng_key, model, train_data, train_covariates) -> fit
+    forecast_fn(..., num_samples, *, fit, batch_size=None) -> draws
+    in_sample_fn(..., num_samples, *, fit, batch_size=None) -> draws
     ```
 
     ``batch_size`` is forwarded unchanged into both closures so a chunked
@@ -939,10 +1132,65 @@ def backtest(
         svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
         key_fit, key_post, key_pred = random.split(rng_key, 3)
         state = svi.run(key_fit, 1_000, train_covariates, train_data, progress_bar=False)
-        posterior = guide.sample_posterior(key_post, state.params, sample_shape=(num_samples,))
+        posterior = guide.sample_posterior(
+            key_post, state.params, train_covariates, train_data, sample_shape=(num_samples,)
+        )
         predictive = Predictive(model, posterior_samples=posterior, return_sites=["forecast"])
         return predictive(key_pred, full_covariates, train_data)["forecast"]
     ```
+
+    Each window gets one value per metric. For one score per forecast step,
+    per series or per column, keep the predictions and call a metric function
+    with ``by`` on them. The truth of window ``r`` is
+    ``data[..., r.t1:r.t2, :]``:
+
+    ```python
+    test_window = 8
+    results = backtest(..., test_window=test_window, stride=test_window, keep_predictions=True)
+    crps = np.stack(
+        [eval_crps(r.prediction, data[..., r.t1 : r.t2, :], by=-2) for r in results]
+    )  # (window, step)
+    ```
+
+    Position ``i`` along the time axis is step ``i + 1`` and scores
+    ``data[..., r.t1 + i, :]``. Set ``test_window``: with
+    ``test_window=None`` every window runs to the end of the data, so the
+    arrays differ in length (``np.stack`` raises), the late steps rest on few
+    windows, and every test block ends on the same date. With a
+    ``transform``, ``r.prediction`` holds the transformed draws, so pass the
+    truth through the same transformation and count the ``by`` axes on the
+    arrays that the transform returns. An aggregation that keeps time at axis
+    ``-2`` gives one score per aggregated series with ``by=-1``.
+
+    Three caveats apply to a step profile:
+
+    - the value of a step in one window on one series is one cell, so a
+      profile from few windows is noisy;
+    - with ``stride`` below the step, nearby windows forecast that step over
+      mostly the same dates, so their values are correlated;
+    - position ``i`` is scored on the dates ``t1 + i`` only, so with
+      ``stride`` a multiple of the seasonal period each step sees one season.
+
+    For data with gaps, run without the masking ``transform`` of
+    `DEFAULT_METRICS`, pass every axis of the truth as ``by`` (the per-cell
+    values) and reduce with `numpy.nanmean()`; for RMSE, take the root of
+    the `numpy.nanmean()` of the squares.
+
+    One scalar metric per step gives the same scores without kept
+    predictions. Take the range from ``test_window``: JAX clamps an index past
+    the end of the window, so a longer range repeats the last step without an
+    error.
+
+    ```python
+    metrics = {
+        f"crps_{i + 1}": lambda p, t, i=i: eval_crps(p[..., i, :], t[..., i, :])
+        for i in range(test_window)
+    }
+    ```
+
+    With ``eval_train=True`` these per-step entries also land in
+    ``train_metrics``, where position ``i`` indexes the first training dates
+    and has no meaning. A per-series or per-column entry is meaningful there.
 
     Parameters
     ----------
@@ -951,7 +1199,10 @@ def backtest(
         splits it once, ``forecast_key, train_key = random.split(rng_key)``:
         ``forecast_fn`` receives ``forecast_key`` and ``in_sample_fn`` receives
         ``train_key``. The split does not depend on ``eval_train``, so turning
-        in-sample scoring on does not change the out-of-sample draws.
+        in-sample scoring on does not change the out-of-sample draws. In
+        shared-fit mode, ``fit_fn`` receives ``random.fold_in(rng_key, 2)``;
+        deriving this key separately leaves both existing closure keys
+        bit-identical to the original path.
     model_fn
         Factory returning a fresh `~~numpyro_forecast.typing.ForecastModel` per window.
     data
@@ -959,15 +1210,23 @@ def backtest(
     covariates
         Covariates with time at axis ``-2`` (same duration as ``data``).
     forecast_fn
-        Closure that fits ``model`` on the training window and forecasts the
-        test horizon (see `~~numpyro_forecast.typing.ForecastFn` and the
-        contract above).
+        Closure that forecasts the test horizon and may fit ``model`` on the
+        training window (see `~~numpyro_forecast.typing.ForecastFn` and the
+        contract above). When ``fit_fn`` is set, it must instead follow
+        `~~numpyro_forecast.typing.FitForecastFn` and accept ``fit``.
     in_sample_fn
-        Optional closure that fits ``model`` on the training window and scores
-        its in-sample fit (see `~~numpyro_forecast.typing.InSampleFn` and
-        the contract above). Required when ``eval_train=True``. It receives
-        its own child of ``rng_key`` (see ``rng_key``), never a key that
+        Optional closure that draws the in-sample predictive and may fit
+        ``model`` (see `~~numpyro_forecast.typing.InSampleFn` and the contract
+        above). Required when ``eval_train=True``. When ``fit_fn`` is set, it
+        must instead follow `~~numpyro_forecast.typing.FitInSampleFn` and
+        accept the same ``fit`` object as ``forecast_fn``. It receives its own
+        child of ``rng_key`` (see ``rng_key``), never a key that
         ``forecast_fn`` can derive from its own.
+    fit_fn
+        Optional closure that fits ``model`` once per training window and
+        returns any fitted state (see `~~numpyro_forecast.typing.FitFn`). Its
+        result is passed by identity to ``forecast_fn`` and, when
+        ``eval_train=True``, ``in_sample_fn``.
     metrics
         Mapping of metric name to function; defaults to `DEFAULT_METRICS`.
         Each function takes ``(pred, truth)`` and returns a scalar array (see
@@ -978,11 +1237,18 @@ def backtest(
         draws of a count model need no cast and every metric receives
         floating arrays. ``transform`` receives the draws as ``forecast_fn``
         returned them; ``keep_predictions`` stores them after ``transform``.
+        A metric function called with ``by`` returns one value per slice and
+        is not a metric: see above for scores per step, and Raises for when
+        it fails.
     per_window_metrics
         Optional ``(t0, t1, t2) -> Mapping[str, Metric]`` callable producing
         extra metrics merged over ``metrics`` for each window. Use it for
         window-dependent metrics such as a MASE scaled by that window's training
-        data (`numpyro_forecast.metrics.make_mase()`).
+        data (`numpyro_forecast.metrics.make_mase()`). `make_mase()` leaves out
+        the pairs with a missing (NaN) value, so a gap from an earlier test window
+        does not stop the backtest. It raises ``ValueError`` when the window gives
+        no finite, nonzero scale, for example when every value is NaN (see its
+        Raises section).
     transform
         Optional ``(pred, truth) -> (pred, truth)`` applied before metrics. It
         runs before the metrics and receives the forecast/in-sample closure's
@@ -999,17 +1265,17 @@ def backtest(
         slide it forward. ``"expanding"`` and ``train_window`` are mutually
         exclusive, and ``"rolling"`` requires ``train_window`` (both validated).
     train_window
-        Training window size; if ``None`` the window expands from the start.
-        Required for ``window_type="rolling"``.
+        Training window size (``>= 1``); if ``None`` the window expands from
+        the start. Required for ``window_type="rolling"``.
     min_train_window
         Minimum training window size for the expanding strategy (used when
-        ``train_window`` is ``None``).
+        ``train_window`` is ``None``). Must be ``>= 1``.
     test_window
-        Test window size; if ``None`` forecasts to the end of the data.
+        Test window size (``>= 1``); if ``None`` forecasts to the end of the data.
     min_test_window
-        Minimum test window size when ``test_window`` is ``None``.
+        Minimum test window size when ``test_window`` is ``None``. Must be ``>= 1``.
     stride
-        Step between successive train/test splits.
+        Step between successive train/test splits (``>= 1``).
     num_samples
         Number of forecast samples per window. Must be positive, and at least
         2 when ``metrics`` contains `eval_crps()` (as `DEFAULT_METRICS`
@@ -1051,28 +1317,66 @@ def backtest(
     ValueError
         If ``data`` or ``covariates`` has fewer than two axes (time must be at
         axis ``-2``), if their durations differ, if ``eval_train=True`` but
-        ``in_sample_fn`` is ``None``, or if ``num_samples`` is too small (see
-        ``num_samples``). Also if a metric returns a value that is not 0-d or
+        ``in_sample_fn`` is ``None``, if ``num_samples`` is too small (see
+        ``num_samples``), or if ``data`` is bool-dtyped and ``transform`` is
+        ``None``: the metrics take real truth, so cast with
+        ``data.astype('int32')``. With a ``transform``, a bool truth that it
+        does not cast fails when the first window is scored, after its fit.
+        Also if a metric returns a value that is not 0-d or
         does not have a bool, integer or floating dtype (see
         `evaluate_forecast()`): the error names the metric and comes when the
         first window is scored, after its fit, because a metric may run on the
-        host here and so is not traced before the fit.
+        host here and so is not traced before the fit. A `functools.partial()`
+        of one of the six metric functions (`eval_mae()`, `eval_rmse()`,
+        `eval_crps()`, `eval_coverage()`,
+        `~~numpyro_forecast.metrics.eval_pinball()`,
+        `~~numpyro_forecast.metrics.eval_interval_score()`) that binds ``by``
+        to a value other than ``None`` raises before the first fit, with the
+        name of the metric; a ``by`` inside a ``lambda``, in a
+        `~~numpyro_forecast.metrics.make_mase()` metric or from
+        ``per_window_metrics`` raises only when the first window is scored,
+        after its fit.
     BacktestWindowError
         If ``window_type`` and ``train_window`` disagree (``"rolling"`` without a
-        ``train_window``, or ``"expanding"`` with one).
+        ``train_window``, or ``"expanding"`` with one), if a window size or
+        ``stride`` is below 1, or if there is no room for a single window.
+    TypeError
+        Before the first fit, if ``forecast_fn``, or ``in_sample_fn`` when
+        ``eval_train=True``, cannot take the arguments that ``backtest`` passes:
+        with ``fit_fn`` set, both must accept the keyword-only ``fit``; without
+        it, neither may require ``fit``. A callable without a readable
+        signature is not checked.
     """
     if eval_train and in_sample_fn is None:
         msg = "eval_train=True requires in_sample_fn to be set"
         raise ValueError(msg)
     require_time_axis("data", data)
+    if transform is None and data.dtype == jnp.bool_:
+        msg = (
+            "the metrics score data as real values, so bool data needs a cast, e.g. "
+            "data.astype('int32'), or a transform that casts truth"
+        )
+        raise ValueError(msg)
     require_time_axis("covariates", covariates)
     if data.shape[-2] != covariates.shape[-2]:
         msg = "data and covariates must share the time axis length"
         raise ValueError(msg)
     window_type = _resolve_window_type(window_type, train_window)
-    metrics = DEFAULT_METRICS if metrics is None else metrics
-    _require_num_samples_for_metrics(num_samples, metrics)
     duration = data.shape[-2]
+    _require_backtest_windows(
+        duration,
+        train_window=train_window,
+        min_train_window=min_train_window,
+        test_window=test_window,
+        min_test_window=min_test_window,
+        stride=stride,
+    )
+    metrics = DEFAULT_METRICS if metrics is None else metrics
+    _require_metrics_before_fit(num_samples, metrics)
+    fit_probe: dict[str, None] = {} if fit_fn is None else {"fit": None}
+    _require_closure_signature("forecast_fn", forecast_fn, 6, fit_probe)
+    if eval_train and in_sample_fn is not None:
+        _require_closure_signature("in_sample_fn", in_sample_fn, 5, fit_probe)
 
     shared_model: ForecastModel | None = None
     if reuse_model and window_type == "rolling" and train_window is not None:
@@ -1100,6 +1404,7 @@ def backtest(
                 shared_model=shared_model,
                 forecast_fn=forecast_fn,
                 in_sample_fn=in_sample_fn,
+                fit_fn=fit_fn,
                 num_samples=num_samples,
                 batch_size=batch_size,
                 metrics=metrics,
@@ -1462,9 +1767,23 @@ def backtest_vectorized(
         ``math`` instead. A bool, integer, ``float8`` or ``float4`` metric
         result is cast to float (a ``float6`` one keeps its dtype: XLA on CPU
         cannot convert it), so every entry of
-        ``VectorizedBacktestResult.metrics`` has a floating dtype.
+        ``VectorizedBacktestResult.metrics`` has a floating dtype. A metric
+        function called with ``by`` returns one value per slice, so it raises
+        ``ValueError`` before the fit; for scores per step, see
+        ``keep_predictions``.
     keep_predictions
-        If ``True``, retain the stacked forecast samples on the result.
+        If ``True``, retain the stacked forecast samples on the result. To
+        score them per forecast step, pass the window axis as one more ``by``
+        axis of a metric function:
+
+        ```python
+        truth = jnp.stack([data[..., a:b, :] for a, b in zip(result.t1, result.t2, strict=True)])
+        eval_crps(jnp.moveaxis(result.predictions, 1, 0), truth, by=(0, -2))
+        ```
+
+        The result has shape ``(num_windows, test_window)``. This form takes
+        ``batch_size``, while ``jax.vmap`` over a metric with ``batch_size``
+        set fails, because the chunked path stages its values on the host.
 
     Returns
     -------
@@ -1505,14 +1824,17 @@ def backtest_vectorized(
     if data.shape[-2] != covariates.shape[-2]:
         msg = "data and covariates must share the time axis length"
         raise ValueError(msg)
-    if train_window < 1:
-        raise BacktestWindowError("train_window must be >= 1")
-    if test_window < 1:
-        raise BacktestWindowError("test_window must be >= 1")
-    if stride < 1:
-        raise BacktestWindowError("stride must be >= 1")
+    duration = data.shape[-2]
+    _require_backtest_windows(
+        duration,
+        train_window=train_window,
+        min_train_window=None,
+        test_window=test_window,
+        min_test_window=None,
+        stride=stride,
+    )
     resolved_metrics = DEFAULT_METRICS if metrics is None else metrics
-    _require_num_samples_for_metrics(num_samples, resolved_metrics)
+    _require_metrics_before_fit(num_samples, resolved_metrics)
     if isinstance(guide, AutoGuide) and any(
         g.prototype_trace is not None for g in _nested_autoguides(guide)
     ):
@@ -1525,11 +1847,7 @@ def backtest_vectorized(
         )
         raise ValueError(msg)
 
-    duration = data.shape[-2]
     last_start = duration - train_window - test_window
-    if last_start < 0:
-        msg = "train_window + test_window exceeds the series duration; no window fits"
-        raise BacktestWindowError(msg)
     starts = jnp.arange(0, last_start + 1, stride)
 
     @no_type_check
@@ -1575,7 +1893,9 @@ def backtest_vectorized(
         # NumPyro program, sampled by replaying it under its learned params on
         # the window's training data (the same args it was fitted with).
         if isinstance(svi.guide, AutoGuide):
-            posterior = svi.guide.sample_posterior(post_key, params, sample_shape=(num_samples,))
+            posterior = svi.guide.sample_posterior(
+                post_key, params, c, d, sample_shape=(num_samples,)
+            )
         else:
             posterior = Predictive(svi.guide, params=params, num_samples=num_samples)(
                 post_key, c, d

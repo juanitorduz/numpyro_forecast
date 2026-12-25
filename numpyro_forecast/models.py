@@ -320,6 +320,38 @@ def _reject_enclosing_plates() -> None:
             raise ValueError(msg_text)
 
 
+def _scoped_site_name(name: str, site_type: str) -> str:
+    """Return ``name`` after the active ``numpyro.handlers.scope`` handlers apply."""
+    for handler in reversed(_PYRO_STACK):
+        if isinstance(handler, numpyro.handlers.scope) and site_type not in handler.hide_types:
+            name = f"{handler.prefix}{handler.divider}{name}"
+    return name
+
+
+def _register_markov_plates(plates: Sequence[tuple[str, int]]) -> None:
+    """Record each scan plate in active traces without replacing another site.
+
+    NumPyro's plate trace message does not store ``dim``; the scan sample sites'
+    conditional-independence frames remain the source of that information.
+    """
+    trace_handlers = [
+        handler for handler in _PYRO_STACK if isinstance(handler, numpyro.handlers.trace)
+    ]
+    for (plate_name, size), dim in zip(plates, _plate_dims(plates), strict=True):
+        site_name = _scoped_site_name(plate_name, "plate")
+        recorded = [handler.trace.get(site_name) for handler in trace_handlers]
+        for existing in recorded:
+            if existing is not None and existing["type"] != "plate":
+                msg = (
+                    f"markov_series plate {plate_name!r} records site {site_name!r}, which "
+                    f"clashes with an existing {existing['type']} site of that name"
+                )
+                raise ValueError(msg)
+        # Leave a recorded plate as it is: it may hold a subsample size that HMCECS reads.
+        if any(existing is None for existing in recorded):
+            numpyro.plate(plate_name, size, dim=dim)
+
+
 def _validate_markov_step_dist(
     dist_t: dist.Distribution, plates: Sequence[tuple[str, int]]
 ) -> None:
@@ -433,8 +465,14 @@ def markov_series[Carry](
         transition with an ``obs`` event (a ``MultivariateNormal``) needs a
         trailing size-1 batch axis, which the latent keeps:
         ``(2, 3, 1, duration, obs)``; drop it with ``z[..., 0, :, :]`` before
-        `predict()`. NumPyro autoguides do not support ``plates`` yet (issue
-        #294): fit such a model with MCMC or a hand-written guide.
+        `predict()`. Plate names join the model's site namespace, so they must
+        not match a sample, deterministic or parameter site name, including
+        ``name`` itself. Under a trace (as in inference), a plate name that
+        matches an earlier such site raises ``ValueError``. A plate name may
+        repeat a plate of another `markov_series()` call or of the model; give
+        it the same size and dim there: NumPyro autoguides fail on a mismatch,
+        and MCMC does not check it. Autoguides need `markov_series()` at the
+        top level of the model, not inside another ``scan`` body.
     reparam_config
         Site-name -> `numpyro.infer.reparam.Reparam` mapping applied
         **inside** the scan body.
@@ -454,7 +492,8 @@ def markov_series[Carry](
         data), if an ``xs`` leaf lacks the time or observation axis or does
         not span ``h.duration`` rows, if the per-step shape lacks the
         observation dimension, if an enclosing plate is detected, if two
-        ``plates`` pairs share a name, if under ``plates`` a transition with
+        ``plates`` pairs share a name, if under a trace a plate name clashes
+        with an earlier non-plate site, if under ``plates`` a transition with
         an ``obs`` event has a trailing batch axis of a size other than ``1``,
         if the transition's batch shape has a size other than ``1`` or the
         plate size at the dim of a plate of size other than ``1``, or if
@@ -469,6 +508,7 @@ def markov_series[Carry](
     if len(set(plate_names)) < len(plate_names):
         msg = f"markov_series plates need distinct names; got {plate_names}"
         raise ValueError(msg)
+    _register_markov_plates(plates)
     _validate_xs_leaves(
         h,
         xs,
@@ -944,6 +984,20 @@ def _has_discrete_support(d: dist.Distribution) -> bool:
         return False
 
 
+def _has_boolean_support(d: dist.Distribution) -> bool:
+    """Whether ``d`` has boolean support, including through ``Independent`` constraints.
+
+    `numpyro.distributions.MaskedDistribution` and
+    `numpyro.distributions.ExpandedDistribution` forward the support of their
+    base distribution, while `numpyro.distributions.Independent` wraps it in
+    ``constraints.independent``.
+    """
+    support = d.support
+    while isinstance(support, dist.constraints.independent):
+        support = support.base_constraint
+    return support is dist.constraints.boolean
+
+
 def _require_predictor_axes(h: Horizon, prediction: Array) -> None:
     """Reject a 1-D predictor of ``h.duration`` steps: time without the observation axis.
 
@@ -1149,10 +1203,12 @@ def predict(
     (`~~numpyro_forecast.surgery.slice_time()` /
     `~~numpyro_forecast.surgery.prefix_condition()`), i.e. an elementwise
     family or a registered one. This also holds for a distribution wrapped in
-    ``Independent`` (e.g. by ``.to_event(1)``). A ``MultivariateNormal`` across
-    the series of a panel (noise or a link with its event over the observation
-    axis, independent over time) has no time-axis surgery: it trains, but
-    forecasting it raises `~~numpyro_forecast.exceptions.MVNLayoutError`.
+    ``Independent`` (e.g. by ``.to_event(1)``), masked (``.mask(...)``),
+    expanded (``.expand(...)``) or truncated (e.g. ``dist.TruncatedNormal``).
+    A ``MultivariateNormal`` across the series of a panel (noise or a link with
+    its event over the observation axis, independent over time) has no
+    time-axis surgery: it trains, but forecasting it raises
+    `~~numpyro_forecast.exceptions.MVNLayoutError`.
 
     Parameters
     ----------
@@ -1190,11 +1246,14 @@ def predict(
         a ``(duration,)`` term added to a ``(duration, 1)`` predictor, a
         ``(duration,)`` noise scale, a second ``[..., None]``, or a predictor
         built from a posterior drawn for a shorter training window); or if the
-        observation distribution has discrete support but ``h.data`` is not
-        integer-dtyped (the usual mistake for count models). The shape checks
-        cannot tell a ``(duration,)`` term from a per-series one when ``h.data``
-        has ``h.duration`` series (a square panel in training), and they reject
-        a model whose discrete latents are enumerated (for example ``NUTS`` with
+        observation distribution has discrete support but ``h.data`` is neither
+        integer-dtyped nor, for a boolean-support distribution such as
+        ``Bernoulli``, boolean-dtyped (the usual mistake is floating data for a
+        count model). Cast accepted boolean data to integer before scoring it
+        with package metrics or evaluation drivers. The shape checks cannot tell
+        a ``(duration,)`` term from a per-series one when ``h.data`` has
+        ``h.duration`` series (a square panel in training), and they reject a
+        model whose discrete latents are enumerated (for example ``NUTS`` with
         funsor installed), because the enumeration axes look like repeated
         observations.
     MVNLayoutError
@@ -1225,11 +1284,15 @@ def predict(
         raise TypeError(msg)
     _require_obs_layout(h, full_dist)
     if h.data is not None and _has_discrete_support(full_dist):
-        if not jnp.issubdtype(h.data.dtype, jnp.integer):
+        dtype = h.data.dtype
+        if not (
+            jnp.issubdtype(dtype, jnp.integer)
+            or (dtype == jnp.bool_ and _has_boolean_support(full_dist))
+        ):
             msg = (
-                "the observation distribution has discrete support, so data must "
-                f"be integer-dtyped, got dtype {h.data.dtype}. Cast counts with "
-                "e.g. data.astype('int32')."
+                "the observation distribution has discrete support, so data must be "
+                "integer-dtyped (or bool-dtyped for a boolean-support family such as "
+                f"Bernoulli), got dtype {dtype}. Cast with e.g. data.astype('int32')."
             )
             raise ValueError(msg)
     if h.future == 0:

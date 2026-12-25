@@ -5,7 +5,7 @@ Keeping these in a dependency-free module avoids import cycles between
 """
 
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import jax
 import numpy as np
@@ -41,29 +41,6 @@ a plain ``float`` hint rejects. A JAX array (also a tracer) is rejected; a
 Python ``bool`` passes as ``0`` or ``1``.
 """
 
-BlackjaxBuildFn = Callable[..., object]
-"""A blackjax sampler build function ``(rng_key, logdensity_fn, position, num_warmup)``.
-
-Runs the adaptation and returns ``(inner_state, params)``, with ``params`` a pytree of
-numeric arrays holding the tuned parameters. Static settings that blackjax needs as
-concrete Python values (for example an integer ``max_num_doublings``) do not go in
-``params``: bind them in the `~~numpyro_forecast.typing.BlackjaxStepFn`. ``rng_key``
-is first, matching the package's rng-key-first convention. Consumed by
-`~~numpyro_forecast.contrib.blackjax.BlackjaxCustomKernel`.
-"""
-
-BlackjaxStepFn = Callable[..., object]
-"""A blackjax step function ``(rng_key, inner_state, logdensity_fn, params)``.
-
-Advances ``inner_state`` by one step and returns ``(inner_state, info)``. It receives
-the log density of the current run and the ``params`` of a
-`~~numpyro_forecast.typing.BlackjaxBuildFn` as arguments and must use those: a
-closure over the log density or the tuned values of a build call keeps the values of
-the first call. A closure over static configuration (for example
-``max_num_doublings``) is fine. Consumed by
-`~~numpyro_forecast.contrib.blackjax.BlackjaxCustomKernel`.
-"""
-
 Metric = Callable[[Array, Array], Array]
 """A metric maps ``(pred, truth)`` forecast samples and ground truth to a scalar array.
 
@@ -91,6 +68,33 @@ name, shape and dtype of the metric.
 window inside its ``vmap``, and traces the scoring on the window shapes
 before the fit, so the error comes before any window is fitted.
 
+A `Metric` returns one 0-d value in every driver. The six metric functions
+(`~~numpyro_forecast.evaluate.eval_mae()`,
+`~~numpyro_forecast.evaluate.eval_rmse()`,
+`~~numpyro_forecast.evaluate.eval_crps()`,
+`~~numpyro_forecast.evaluate.eval_coverage()`,
+`~~numpyro_forecast.metrics.eval_pinball()` and
+`~~numpyro_forecast.metrics.eval_interval_score()`) take a keyword-only
+``by``: one axis of ``truth`` or a sequence of axes to keep, a negative axis
+counted from the end. `~~numpyro_forecast.metrics.make_mase()` binds ``by``
+to its metric when it builds it. With ``by`` set they average the per-cell
+values over the other axes and return one value per slice, with the ``by``
+axes in the order given (for example one score per forecast step for
+``by=-2``). Every slice holds the same number of cells, so the plain mean of
+the ``by`` scores is the score with ``by=None``; for
+`~~numpyro_forecast.evaluate.eval_rmse()` it is the root of the mean of the
+squared scores, and for the metric of `~~numpyro_forecast.metrics.make_mase()`
+it holds for ``by=-2`` only. ``by`` must be static under ``jax.jit``: bind it
+with ``functools.partial`` or pass ``static_argnames="by"``. With ``by`` set
+they are not a `Metric`, and the drivers reject them by name:
+`~~numpyro_forecast.evaluate.evaluate_forecast()` when it checks the result,
+`~~numpyro_forecast.evaluate.backtest()` before the first fit for a
+``functools.partial`` that binds ``by`` (after the fit for a ``by`` inside a
+``lambda``, in a `~~numpyro_forecast.metrics.make_mase()` metric or from
+``per_window_metrics``), and
+`~~numpyro_forecast.evaluate.backtest_vectorized()` before the fit. Call
+them with ``by`` on the forecasts directly.
+
 The built-in metrics and `~~numpyro_forecast.evaluate.evaluate_forecast()`
 check that ``truth.shape`` is ``pred.shape[1:]`` and raise ``ValueError``
 otherwise. With the runtime type hook on (the default), the jaxtyping
@@ -108,10 +112,11 @@ through without an error. A custom metric should follow the same rule, so that
 a NaN in a backtest table marks a window with missing input for every metric.
 
 ``pred`` and ``truth`` may have any real dtype. A count model (a discrete
-observation family in `~~numpyro_forecast.models.predict()`) needs integer
-data, so its forecast draws are integers. The built-in metrics cast an integer
-operand to the default float dtype (``float32``, or ``float64`` with x64
-enabled) before they compute, and keep a floating operand in its own dtype.
+observation family in `~~numpyro_forecast.models.predict()`) needs integer data
+(a Bernoulli also accepts bool data, which must be cast to an integer dtype
+before scoring), and its forecast draws are integers. The built-in metrics cast
+an integer operand to the default float dtype (``float32``, or ``float64`` with
+x64 enabled) before they compute, and keep a floating operand in its own dtype.
 ``float32`` holds every integer up to $2^{24}$ exactly; larger counts round
 unless x64 is enabled.
 `~~numpyro_forecast.evaluate.evaluate_forecast()` (and with it
@@ -180,7 +185,7 @@ class Guide(Protocol):
 
 @runtime_checkable
 class ForecastFn(Protocol):
-    """A closure that fits a model on a training window and forecasts its test horizon.
+    """A closure that forecasts a model's test horizon and may fit the model first.
 
     Called by `~~numpyro_forecast.evaluate.backtest()` positionally, with
     ``full_covariates`` spanning the *full* window (train followed by test, i.e.
@@ -196,8 +201,10 @@ class ForecastFn(Protocol):
     on-device avoid that hop for the metrics scored every window. The
     parameters are positional-only so a closure keeps its own parameter names.
     At runtime the beartype hook only checks that the value is callable
-    (Python protocols never inspect signatures); ``ty`` checks the signature
-    structurally at the ``backtest`` call site.
+    (Python protocols never inspect signatures). At the ``backtest`` call site
+    ``ty`` checks that the closure matches this Protocol or `FitForecastFn`,
+    but not that it matches the ``fit_fn`` mode: ``backtest`` checks that
+    before the first fit.
     """
 
     def __call__(
@@ -212,12 +219,66 @@ class ForecastFn(Protocol):
         *,
         batch_size: int | None = None,
     ) -> Array | np.ndarray:
-        """Fit on the training window and return forecast draws for the test window."""
+        """Return forecast draws for the test window, fitting the model if needed."""
+
+
+@runtime_checkable
+class FitFn(Protocol):
+    """A closure that fits a model on one backtest training window.
+
+    Called once per window by `~~numpyro_forecast.evaluate.backtest()` when its
+    ``fit_fn`` argument is set. The returned object is passed unchanged as the
+    keyword-only ``fit`` argument of `FitForecastFn` and, when
+    ``eval_train=True``, `FitInSampleFn`. It may be any fitted state, such as a
+    posterior sample dictionary, an SVI result, or an MCMC object. The
+    parameters are positional-only so a closure keeps its own parameter names.
+    At runtime the beartype hook only checks that the value is callable
+    (Python protocols never inspect signatures); ``ty`` checks the signature
+    structurally at the ``backtest`` call site. Neither checks that the
+    predictive closures accept ``fit``: ``backtest`` checks that before the
+    first fit.
+    """
+
+    def __call__(
+        self,
+        rng_key: Array,
+        model: ForecastModel,
+        train_data: Array,
+        train_covariates: Array,
+        /,
+    ) -> Any:
+        """Fit on the training window and return the fitted state."""
+
+
+@runtime_checkable
+class FitForecastFn(Protocol):
+    """A closure that forecasts a test horizon from a shared fitted state.
+
+    This is the shared-fit counterpart of `ForecastFn`. It receives the object
+    returned by `FitFn` as the keyword-only ``fit`` argument; all other
+    arguments, return shapes, host-offload behavior, and ``batch_size``
+    forwarding follow the `ForecastFn` contract.
+    """
+
+    def __call__(
+        self,
+        rng_key: Array,
+        model: ForecastModel,
+        train_data: Array,
+        train_covariates: Array,
+        full_covariates: Array,
+        num_samples: int,
+        /,
+        *,
+        fit: Any,
+        batch_size: int | None = None,
+    ) -> Array | np.ndarray:
+        """Return forecast draws for the test window from ``fit``."""
 
 
 @runtime_checkable
 class InSampleFn(Protocol):
-    """A closure that fits a model on a training window and scores its in-sample fit.
+    """A closure that draws in-sample predictions and may fit the model first.
 
     Called by `~~numpyro_forecast.evaluate.backtest()` (only when
     ``eval_train=True``) positionally. Returns in-sample posterior-predictive
@@ -237,4 +298,29 @@ class InSampleFn(Protocol):
         *,
         batch_size: int | None = None,
     ) -> Array | np.ndarray:
-        """Fit on the training window and return in-sample predictive draws."""
+        """Return in-sample predictive draws, fitting the model if needed."""
+
+
+@runtime_checkable
+class FitInSampleFn(Protocol):
+    """A closure that draws in-sample predictions from a shared fitted state.
+
+    This is the shared-fit counterpart of `InSampleFn`. It receives the same
+    object as `FitForecastFn` through the keyword-only ``fit`` argument; all
+    other arguments, return shapes, host-offload behavior, and ``batch_size``
+    forwarding follow the `InSampleFn` contract.
+    """
+
+    def __call__(
+        self,
+        rng_key: Array,
+        model: ForecastModel,
+        train_data: Array,
+        train_covariates: Array,
+        num_samples: int,
+        /,
+        *,
+        fit: Any,
+        batch_size: int | None = None,
+    ) -> Array | np.ndarray:
+        """Return in-sample predictive draws from ``fit``."""
