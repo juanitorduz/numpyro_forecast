@@ -1614,7 +1614,7 @@
     "href": "package-info.html",
     "title": "Package Info",
     "section": "",
-    "text": "Package\n\n\nVersion Constraint\n\n\nLast Published\n\n\nPyPI\n\n\n\n\n\n\narviz\n\n\n&gt;=1.2.0\n\n\n2026-08-11\n\n\n\n\n\n\n\nbeartype\n\n\n&gt;=0.22\n\n\n2026-10-11\n\n\n\n\n\n\n\nequinox\n\n\n&gt;=0.13\n\n\n2026-05-05\n\n\n\n\n\n\n\njaxtyping\n\n\n&gt;=0.3.11\n\n\n2026-06-13\n\n\n\n\n\n\n\nnumpyro\n\n\n&gt;=0.22.0\n\n\n2026-09-18"
+    "text": "Package\n\n\nVersion Constraint\n\n\nLast Published\n\n\nPyPI\n\n\n\n\n\n\narviz\n\n\n&gt;=1.2.0\n\n\n2026-12-21\n\n\n\n\n\n\n\nbeartype\n\n\n&gt;=0.22\n\n\n2026-10-11\n\n\n\n\n\n\n\nequinox\n\n\n&gt;=0.13\n\n\n2026-05-05\n\n\n\n\n\n\n\njaxtyping\n\n\n&gt;=0.3.11\n\n\n2026-06-13\n\n\n\n\n\n\n\nnumpyro\n\n\n&gt;=0.22.0\n\n\n2026-12-22"
   },
   {
     "objectID": "package-info.html#all",
@@ -1642,7 +1642,7 @@
     "href": "package-info.html#cuda",
     "title": "Package Info",
     "section": "cuda",
-    "text": "cuda\n\n\n\n\nPackage\n\n\nVersion Constraint\n\n\nEnvironment Marker\n\n\nLast Published\n\n\nPyPI\n\n\n\n\n\n\njax[cuda12]\n\n\n—\n\n\nsys_platform == \"linux\"\n\n\n2026-11-18"
+    "text": "cuda\n\n\n\n\nPackage\n\n\nVersion Constraint\n\n\nEnvironment Marker\n\n\nLast Published\n\n\nPyPI\n\n\n\n\n\n\njax[cuda12]\n\n\n—\n\n\nsys_platform == \"linux\"\n\n\n2026-12-21"
   },
   {
     "objectID": "package-info.html#dataframes",

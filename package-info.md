@@ -4,11 +4,11 @@
 
 | Package     | Version Constraint | Last Published | PyPI |
 |-------------|--------------------|----------------|------|
-| `arviz`     | `>=1.2.0`          | 2026-08-11     |      |
+| `arviz`     | `>=1.2.0`          | 2026-12-21     |      |
 | `beartype`  | `>=0.22`           | 2026-10-11     |      |
 | `equinox`   | `>=0.13`           | 2026-05-05     |      |
 | `jaxtyping` | `>=0.3.11`         | 2026-06-13     |      |
-| `numpyro`   | `>=0.22.0`         | 2026-09-18     |      |
+| `numpyro`   | `>=0.22.0`         | 2026-12-22     |      |
 
 ## Optional Dependencies
 
@@ -30,7 +30,7 @@ Includes the [`blackjax`](#blackjax), [`cuda`](#cuda), [`dataframes`](#dataframe
 
 | Package | Version Constraint | Environment Marker | Last Published | PyPI |
 |----|----|----|----|----|
-| `jax[cuda12]` | -- | `sys_platform == "linux"` | 2026-11-18 |  |
+| `jax[cuda12]` | -- | `sys_platform == "linux"` | 2026-12-21 |  |
 
 ### `dataframes`
 
