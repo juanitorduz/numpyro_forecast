@@ -5107,7 +5107,7 @@
     "href": "reference/surgery.register_elementwise.html#parameters",
     "title": "surgery.register_elementwise()",
     "section": "Parameters",
-    "text": "Parameters\n\n\ncls: type[dist.Distribution]\n\nThe distribution class to register.",
+    "text": "Parameters\n\n\ncls: type[Family]\n\nThe distribution class to register.",
     "crumbs": [
       "Reference",
       "Distribution surgery",
@@ -5119,7 +5119,7 @@
     "href": "reference/surgery.register_elementwise.html#returns",
     "title": "surgery.register_elementwise()",
     "section": "Returns",
-    "text": "Returns\n\n\n type[dist.Distribution]\n\ncls unchanged, so this can decorate a class definition.",
+    "text": "Returns\n\n\n type[Family]\n\ncls unchanged, so this can decorate a class definition.",
     "crumbs": [
       "Reference",
       "Distribution surgery",

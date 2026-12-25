@@ -1469,7 +1469,7 @@ one across the series of a panel is not supported (see `shift_loc()`).
     registered elementwise family (and has no dedicated dispatch).
 :::
 
-register_elementwise(cls: type[dist.Distribution]) -> type[dist.Distribution]
+register_elementwise[Family: dist.Distribution](cls: type[Family]) -> type[Family]
 
 Declare a distribution family elementwise (usable as a decorator).
 
@@ -1488,7 +1488,7 @@ you rely on.
 ## Parameters {.doc-parameters}
 
 ::: {.doc-definition-items}
-<code>[cls]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [type[dist.Distribution]]{.doc-parameter-annotation}</code>
+<code>[cls]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [type[Family]]{.doc-parameter-annotation}</code>
 
 :   The distribution class to register.
 :::
@@ -1496,7 +1496,7 @@ you rely on.
 ## Returns {.doc-returns}
 
 ::: {.doc-definition-items}
-<code> [type[dist.Distribution]]{.doc-parameter-annotation}</code>
+<code> [type[Family]]{.doc-parameter-annotation}</code>
 
 :   ``cls`` unchanged, so this can decorate a class definition.
 :::
