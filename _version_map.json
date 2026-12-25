@@ -142,46 +142,6 @@
       "dev",
       "0.5.1"
     ],
-    "reference/contrib.blackjax.BlackjaxCustomKernel.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.BlackjaxMCLMCKernel.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.BlackjaxNUTSKernel.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.MultiPathfinderFit.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.PathfinderFit.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.Resample.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.fit_multipathfinder.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.fit_pathfinder.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.multipathfinder_samples.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/contrib.blackjax.pathfinder_samples.html": [
-      "dev",
-      "0.5.1"
-    ],
     "reference/contrib.dynestyx.StateSpaceResult.html": [
       "dev",
       "0.5.1"
@@ -307,10 +267,6 @@
       "0.5.1"
     ],
     "reference/exceptions.HostMemoryKindError.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/exceptions.KernelConfigError.html": [
       "dev",
       "0.5.1"
     ],
@@ -633,14 +589,6 @@
       "0.5.1"
     ],
     "reference/typing.Array.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/typing.BlackjaxBuildFn.html": [
-      "dev",
-      "0.5.1"
-    ],
-    "reference/typing.BlackjaxStepFn.html": [
       "dev",
       "0.5.1"
     ],

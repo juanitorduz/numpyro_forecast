@@ -26,7 +26,7 @@ A forecasting model `(covariates, data=None) -> None`.
 ## Returns
 
 `ForecastModel`  
-The wrapped model. It is a `numpyro.handlers.reparam` handler and is the single object to hand to the guide, `SVI` / `MCMC` / blackjax, [forecast()](../reference/predictive.forecast.md), [predict_in_sample()](../reference/predictive.predict_in_sample.md), [to_datatree()](../reference/convert.to_datatree.md) and the `model_fn` of [backtest()](../reference/evaluate.backtest.md).
+The wrapped model. It is a `numpyro.handlers.reparam` handler and is the single object to hand to the guide, `SVI` / `MCMC`, [forecast()](../reference/predictive.forecast.md), [predict_in_sample()](../reference/predictive.predict_in_sample.md), [to_datatree()](../reference/convert.to_datatree.md) and the `model_fn` of [backtest()](../reference/evaluate.backtest.md).
 
 ## Raises
 

@@ -28,10 +28,9 @@ Optional extras:
 
 - `dataframes`: pandas and polars, so [results_to_dataframe](./reference/evaluate.results_to_dataframe.md#numpyro_forecast.evaluate.results_to_dataframe) can flatten backtest results.
 - `optax`: optax optimizers for SVI, wrapped with `numpyro.optim.optax_to_numpyro`.
-- `blackjax`: the BlackJAX kernels and Pathfinder in `numpyro_forecast.contrib.blackjax`.
 - `dynestyx`: the [state_space](./reference/contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) building block in `numpyro_forecast.contrib.dynestyx`, which fits, forecasts and exports [dynestyx](https://github.com/BasisResearch/dynestyx) state space models with the drivers of the package; see [getting started with dynestyx](https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html). dynestyx declares support for Python 3.12 and 3.13 only: on Python 3.14 pip refuses it (and the `docs` and [all](./reference/numpyro_forecast.typing.Array.all.md) extras, which include it), uv installs it.
 - `cuda`: the CUDA jax plugin (Linux only), see [Scaling to GPU](#scaling-to-gpu).
-- [all](./reference/numpyro_forecast.typing.Array.all.md): the four above plus the `dev` and `docs` tooling (`all_cuda` adds `cuda`).
+- [all](./reference/numpyro_forecast.typing.Array.all.md): the three above plus the `dev` and `docs` tooling (`all_cuda` adds `cuda`).
 
 ### Quickstart
 
@@ -112,10 +111,12 @@ One model both trains and forecasts. In-sample latents live at `<name>` and the 
 Nothing in the package wraps `svi.run` or `mcmc.run`. Fit the model with any of:
 
 - **SVI** with any NumPyro autoguide (`AutoNormal`, `AutoMultivariateNormal`, …) and any NumPyro or optax optimizer.
-- **MCMC** with any kernel: NumPyro's `NUTS`, or the BlackJAX kernels [BlackjaxNUTSKernel](./reference/contrib.blackjax.BlackjaxNUTSKernel.md#numpyro_forecast.contrib.blackjax.BlackjaxNUTSKernel), [BlackjaxMCLMCKernel](./reference/contrib.blackjax.BlackjaxMCLMCKernel.md#numpyro_forecast.contrib.blackjax.BlackjaxMCLMCKernel) and [BlackjaxCustomKernel](./reference/contrib.blackjax.BlackjaxCustomKernel.md#numpyro_forecast.contrib.blackjax.BlackjaxCustomKernel) from `numpyro_forecast.contrib.blackjax`, plain `MCMCKernel`s you hand to `MCMC`.
-- **Pathfinder** via [fit_multipathfinder](./reference/contrib.blackjax.fit_multipathfinder.md#numpyro_forecast.contrib.blackjax.fit_multipathfinder) and [multipathfinder_samples](./reference/contrib.blackjax.multipathfinder_samples.md#numpyro_forecast.contrib.blackjax.multipathfinder_samples), also in `numpyro_forecast.contrib.blackjax`.
+- **MCMC** with any kernel: NumPyro's `NUTS`, or the BlackJAX samplers of [BlackRo](https://juanitorduz.github.io/blackro/), for example `blackro.nuts(model)` and `blackro.mclmc(model)`, which are plain `MCMCKernel`s you hand to `MCMC`.
+- **Pathfinder** via `blackro.multipathfinder(model, ...).run(...)`, whose `samples` attribute is a plain dict of draws.
 
-Every driver ([forecast](./reference/predictive.forecast.md#numpyro_forecast.predictive.forecast), [predict_in_sample](./reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample), [to_datatree](./reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree), [backtest](./reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest)) takes a plain dict of posterior draws, so `mcmc.get_samples()`, [draw_posterior](./reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) for a variational guide and the Pathfinder samplers are interchangeable. The [inference methods comparison](https://juanitorduz.github.io/numpyro_forecast/docs/examples/inference_methods_comparison.html) fits one model with NUTS, SVI, Pathfinder and MCLMC and scores their forecasts side by side. The quickstart model, fitted with NUTS instead of SVI:
+BlackRo is a separate package and not an extra of this one: install it yourself with `pip install blackro`.
+
+Every driver ([forecast](./reference/predictive.forecast.md#numpyro_forecast.predictive.forecast), [predict_in_sample](./reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample), [to_datatree](./reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree), [backtest](./reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest)) takes a plain dict of posterior draws, so `mcmc.get_samples()`, [draw_posterior](./reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) for a variational guide and the `samples` of a Pathfinder run are interchangeable. The [inference methods comparison](https://juanitorduz.github.io/numpyro_forecast/docs/examples/inference_methods_comparison.html) fits one model with NUTS, SVI, Pathfinder and MCLMC and scores their forecasts side by side. The quickstart model, fitted with NUTS instead of SVI:
 
 ``` python
 >>> from numpyro.infer import MCMC, NUTS

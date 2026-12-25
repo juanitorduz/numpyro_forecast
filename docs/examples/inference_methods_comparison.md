@@ -1,8 +1,8 @@
 # Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC with `numpyro_forecast`
 
-One advantage of writing a forecasting model once is that you can fit it with different inference engines without touching the model code. In this notebook we take the weekly BART ridership model from the [univariate forecasting example](forecasting_univariate.md) (a random-walk local level, Fourier seasonality, and a Student-T likelihood) and fit it four ways: with **NUTS** (Markov chain Monte Carlo), with **SVI** (stochastic variational inference, using a custom [optax](https://optax.readthedocs.io/en/latest/) optimizer), with **multi-path Pathfinder** (quasi-Newton variational inference run over several parallel L-BFGS paths, from [BlackJAX](https://blackjax-devs.github.io/blackjax/)), and with **MCLMC** (microcanonical Langevin Monte Carlo, a BlackJAX sampler that plugs into the same MCMC entry point through a kernel adapter).
+One advantage of writing a forecasting model once is that you can fit it with different inference engines without touching the model code. In this notebook we take the weekly BART ridership model from the [univariate forecasting example](forecasting_univariate.md) (a random-walk local level, Fourier seasonality, and a Student-T likelihood) and fit it four ways: with **NUTS** (Markov chain Monte Carlo), with **SVI** (stochastic variational inference, using a custom [optax](https://optax.readthedocs.io/en/latest/) optimizer), with **multi-path Pathfinder** (quasi-Newton variational inference run over several parallel L-BFGS paths), and with **MCLMC** (microcanonical Langevin Monte Carlo, a sampler that plugs into the same `MCMC` entry point as NUTS). Pathfinder and MCLMC come from [BlackRo](https://juanitorduz.github.io/blackro/), which runs the algorithms of [BlackJAX](https://blackjax-devs.github.io/blackjax/) on NumPyro models.
 
-Every engine ends in the same shape: a dict of posterior samples with a leading sample axis, either read straight off an `MCMC` run (`mcmc.get_samples()`) or drawn from a fitted variational approximation ([draw_posterior](../../reference/predictive.draw_posterior.md), [multipathfinder_samples](../../reference/contrib.blackjax.multipathfinder_samples.md)). A single [to_datatree](../../reference/convert.to_datatree.md) call then turns any of them into an ArviZ `DataTree` holding both the in-sample posterior predictive and the forecast over the test horizon, which powers the plots and the evaluation alike. We compare the four engines on the continuous ranked probability score (CRPS) over the training and test windows, and on wall-clock time.
+Every engine ends in the same shape: a dict of posterior samples with a leading sample axis, read straight off an `MCMC` run (`mcmc.get_samples()`), drawn from a fitted guide ([draw_posterior](../../reference/predictive.draw_posterior.md)), or returned by the Pathfinder run (`result.samples`). A single [to_datatree](../../reference/convert.to_datatree.md) call then turns any of them into an ArviZ `DataTree` holding both the in-sample posterior predictive and the forecast over the test horizon, which powers the plots and the evaluation alike. We compare the four engines on the continuous ranked probability score (CRPS) over the training and test windows, and on wall-clock time. A good score does not prove a good posterior, so we also check the diagnostics of each fit; for Pathfinder and MCLMC they change how the scores must be read.
 
 ## Prepare notebook
 
@@ -20,9 +20,10 @@ import numpyro.distributions as dist
 import optax
 import pandas as pd
 import xarray as xr
+from arviz_stats.base import array_stats
 from jax import random
 from numpyro.diagnostics import effective_sample_size
-from numpyro.infer import MCMC, NUTS, SVI, Trace_ELBO
+from numpyro.infer import MCMC, NUTS, SVI, Trace_ELBO, init_to_value
 from numpyro.infer.autoguide import AutoNormal
 from numpyro.infer.reparam import LocScaleReparam
 from numpyro.optim import optax_to_numpyro
@@ -36,21 +37,19 @@ from numpyro_forecast import (
     time_reparam,
     to_datatree,
 )
-from numpyro_forecast.contrib.blackjax import (
-    BlackjaxMCLMCKernel,
-    fit_multipathfinder,
-    multipathfinder_samples,
-)
 from numpyro_forecast.datasets import load_bart_weekly
 from numpyro_forecast.features import fourier_features
 from numpyro_forecast.typing import Array, ForecastModel
+
+# Importing blackro starts the JAX backend, which fixes the number of devices, so set it first.
+numpyro.set_host_device_count(n=4)
+
+import blackro
 
 az.style.use("arviz-darkgrid")
 plt.rcParams["figure.figsize"] = [10, 6]
 plt.rcParams["figure.dpi"] = 100
 plt.rcParams["figure.facecolor"] = "white"
-
-numpyro.set_host_device_count(n=4)
 
 rng_key = random.PRNGKey(seed=42)
 
@@ -147,18 +146,18 @@ def univariate_model(covariates: Array, data: Array | None = None) -> None:
 
 ## Inference
 
-We now fit the same model four times, once per inference engine, using plain NumPyro (`MCMC`/`SVI`) or BlackJAX entry points directly against `univariate_model`; nothing about the model changes, only how we draw a posterior from it. In brief:
+We now fit the same model four times, once per inference engine, using plain NumPyro (`MCMC`/`SVI`) or BlackRo directly against `univariate_model`; nothing about the model changes, only how we draw a posterior from it. In brief:
 
-- **NUTS** (the No-U-Turn Sampler) is gradient-based Markov chain Monte Carlo. It draws asymptotically exact samples from the posterior, which makes it our reference here, usually at the highest computational cost of the four, though the discussion below shows that ranking is not absolute.
-- **SVI** (stochastic variational inference) turns inference into optimization: it fits the parameters of an approximating guide distribution (here `AutoNormal`, a diagonal Gaussian) by maximizing the evidence lower bound (ELBO). It is much faster than MCMC, and its accuracy is bounded by how well the guide family can match the true posterior.
-- **Multi-path Pathfinder** is quasi-Newton variational inference, run several times over. Each of several independent L-BFGS paths (vectorized under `vmap`) recycles its own optimization trajectory into a normal approximation and an ELBO estimate; instead of keeping only the best-ELBO path, all of them are kept and combined when the draws are taken, either by Pareto-smoothed importance sampling (PSIS) over the pooled draws or by weighting whole paths by their ELBO, with the `pareto_k` diagnostic deciding which of the two is trustworthy. It is often used for fast approximate posteriors or to initialize MCMC.
+- **NUTS** (the No-U-Turn Sampler) is gradient-based Markov chain Monte Carlo. It draws asymptotically exact samples from the posterior, which makes it our reference here, usually at the highest computational cost of the four, as is the case here.
+- **SVI** (stochastic variational inference) turns inference into optimization: it fits the parameters of an approximating guide distribution (here `AutoNormal`, a diagonal Gaussian) by maximizing the evidence lower bound (ELBO). It is much faster than NUTS, and its accuracy is bounded by how well the guide family can match the true posterior.
+- **Multi-path Pathfinder** is quasi-Newton variational inference, run several times over. Each of several independent L-BFGS paths (vectorized under `vmap`) turns its own optimization trajectory into a normal approximation and an ELBO estimate. The draws of all paths go into one pool, and the posterior draws are resampled from that pool with Pareto-smoothed importance sampling (PSIS) weights. The `pareto_k` diagnostic says whether those weights can be trusted. Pathfinder is often used for fast approximate posteriors or to initialize MCMC.
 - **MCLMC** (microcanonical Langevin Monte Carlo) is MCMC of a different flavor: it simulates energy-preserving isokinetic dynamics with stochastic momentum refreshment and skips the Metropolis accept/reject correction entirely. Every draw costs a fixed two gradient evaluations, far below the cost of a NUTS trajectory, in exchange for a small step-size-controlled bias in the stationary distribution.
 
-Each engine below hands us either raw posterior samples (`mcmc.get_samples()` for NUTS and MCLMC) or a fitted guide/approximation that a small drawing function turns into samples of the same shape ([draw_posterior](../../reference/predictive.draw_posterior.md) for SVI, [multipathfinder_samples](../../reference/contrib.blackjax.multipathfinder_samples.md) for Pathfinder), and [to_datatree](../../reference/convert.to_datatree.md) accepts either form, so the export below is one call whichever engine produced the posterior.
+Each engine below ends in posterior samples of the same shape: `mcmc.get_samples()` for NUTS and MCLMC, [draw_posterior](../../reference/predictive.draw_posterior.md) on the fitted guide for SVI, and `result.samples` for Pathfinder. [to_datatree](../../reference/convert.to_datatree.md) accepts all of them, so the export below is one call whichever engine produced the posterior.
 
 ### NUTS
 
-We run `4` chains in parallel with `2_000` warmup steps and `1_000` posterior draws each. The posterior includes one drift increment per training week (417 of them), so this is an expensive fit: of the four engines here, only the eight-path Pathfinder run below takes longer.
+We run `4` chains in parallel with `2_000` warmup steps and `1_000` posterior draws each. The posterior includes one drift increment per training week (417 of them), so this is an expensive fit: none of the other three engines below takes as long.
 
 ``` python
 rng_key, rng_subkey = random.split(rng_key)
@@ -179,13 +178,13 @@ nuts_seconds = perf_counter() - start
 print(f"NUTS: 4 chains x 1_000 draws in {nuts_seconds:.1f}s")
 ```
 
-    NUTS: 4 chains x 1_000 draws in 42.5s
+    NUTS: 4 chains x 1_000 draws in 26.0s
 
 ### NUTS with time-axis reparameterization
 
 The `417` drift increments are the expensive part of this posterior, and not only because there are many of them: the level is their cumulative sum, so the data constrain sums of neighboring increments far more tightly than any single one, and the posterior over the block is a long thin ellipse along the time axis. [time_reparam](../../reference/reparam.time_reparam.md) wraps the model with a `numpyro.handlers.reparam` handler that rotates every in-sample latent under the `time` plate into an orthonormal basis, here the discrete cosine basis (`"dct"`; `"haar"` picks a wavelet basis instead). The rotation leaves the log density unchanged and only changes the coordinates inference sees: the sampler now draws the auxiliary site `drift_decentered_dct`, and both `drift_decentered` and `drift` become deterministic sites recomputed from it. We build the wrapped model once and reuse it in every cell below that needs it, including the ArviZ export: only the wrapped model has the auxiliary site that the posterior holds.
 
-The run uses the same `MCMC(NUTS(...))` configuration as above. We collect `num_steps`, the number of leapfrog steps per iteration, for both runs and compare wall time, mean leapfrog steps per draw, and the smallest bulk effective sample size over the `417` drift increments, computed with `numpyro.diagnostics.effective_sample_size` from the chain-grouped samples.
+The run uses the same `MCMC(NUTS(...))` configuration as above. We collect `num_steps`, the number of leapfrog steps per iteration, for both runs and compare wall time, mean leapfrog steps per draw, the number of divergent transitions (draws whose simulated trajectory became numerically unstable), and the smallest bulk effective sample size over the `417` drift increments, computed with `numpyro.diagnostics.effective_sample_size` from the chain-grouped samples.
 
 ``` python
 univariate_model_dct = time_reparam(univariate_model, "dct")
@@ -208,15 +207,17 @@ nuts_dct_seconds = perf_counter() - start
 print(f"NUTS + DCT: 4 chains x 1_000 draws in {nuts_dct_seconds:.1f}s")
 ```
 
-    NUTS + DCT: 4 chains x 1_000 draws in 57.3s
+    NUTS + DCT: 4 chains x 1_000 draws in 59.7s
 
 ``` python
 def nuts_report(mcmc: MCMC, seconds: float) -> dict[str, float]:
-    """Wall time, mean leapfrog steps per draw, and min bulk ESS over ``drift`` for a run."""
+    """Wall time, leapfrog steps per draw, divergences, and min bulk ESS over ``drift``."""
     drift = mcmc.get_samples(group_by_chain=True)["drift"]
+    extra_fields = mcmc.get_extra_fields()
     return {
         "walltime (s)": seconds,
-        "leapfrog / draw": float(mcmc.get_extra_fields()["num_steps"].mean()),
+        "leapfrog / draw": float(extra_fields["num_steps"].mean()),
+        "divergences": float(extra_fields["diverging"].sum()),
         "min ESS (drift)": float(effective_sample_size(drift).min()),
     }
 
@@ -230,12 +231,14 @@ nuts_comparison = pd.DataFrame(
 nuts_comparison.round(1)
 ```
 
-|            | walltime (s) | leapfrog / draw | min ESS (drift) |
-|------------|--------------|-----------------|-----------------|
-| NUTS       | 42.5         | 446.4           | 45.8            |
-| NUTS + DCT | 57.3         | 314.4           | 558.9           |
+|            | walltime (s) | leapfrog / draw | divergences | min ESS (drift) |
+|------------|--------------|-----------------|-------------|-----------------|
+| NUTS       | 26.0         | 348.4           | 0.0         | 712.3           |
+| NUTS + DCT | 59.7         | 383.3           | 7.0         | 519.6           |
 
-The rotation pays off in the mixing, not in the wall time. The smallest bulk ESS over the drift increments goes from about `46` to about `559`, twelve times more effective draws from the same `4 x 1_000` iterations, and each draw needs fewer leapfrog steps (`314` against `446`) because the trajectories no longer have to crawl along the thin axis of the ellipse. Each leapfrog step is a little more expensive (the DCT and its gradient are part of every density evaluation), so the run takes longer overall, `57` against `43` seconds, but the effective sample size per second is still about nine times higher. The plain NUTS run would need several times more iterations to match the precision of the reparameterized one on the drift block.
+On this run the rotation does not pay off. The smallest bulk ESS over the drift increments is about `520` with the DCT basis and about `712` without it, and each draw needs a few more leapfrog steps (`383` against `348`). Each leapfrog step is also more expensive, because the DCT and its gradient are part of every density evaluation. The run therefore takes `60` seconds instead of `26`, and its effective sample size per second is about three times lower. It also has `7` divergent transitions among its `4_000` draws, while the run without the rotation has none.
+
+One run per version is not enough to rank them. We repeated both with other seeds outside this notebook: the smallest ESS changed by more than an order of magnitude from seed to seed for both versions, and neither was ahead every time. The table is therefore a check of this run, not a general comparison.
 
 ### SVI
 
@@ -292,7 +295,7 @@ ax.plot(svi_result.losses)
 ax.set(title="ELBO loss", xlabel="SVI step", ylabel="loss");
 ```
 
-    SVI: 20_000 steps in 5.0s
+    SVI: 20_000 steps in 3.3s
 
 ![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-11-output-2.png)
 
@@ -362,7 +365,7 @@ ax.legend()
 ax.set(title="ELBO loss", xlabel="SVI step", ylabel="loss");
 ```
 
-    SVI + DCT: 20_000 steps in 2.5s
+    SVI + DCT: 20_000 steps in 2.2s
 
 ![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-14-output-2.png)
 
@@ -393,9 +396,9 @@ svi_comparison.round(4)
 
 |                       | final ELBO loss | bias    | drift_scale | centered |
 |-----------------------|-----------------|---------|-------------|----------|
-| SVI (peak 0.01)       | -435.7541       | 14.5341 | 0.0014      | 0.0761   |
-| SVI + DCT (peak 0.01) | 197.1361        | 5.6526  | 0.1576      | 0.7438   |
-| SVI + DCT (peak 0.03) | -499.3820       | 14.5140 | 0.0039      | 0.0707   |
+| SVI (peak 0.01)       | -435.7538       | 14.5341 | 0.0014      | 0.0761   |
+| SVI + DCT (peak 0.01) | 197.1445        | 5.6523  | 0.1576      | 0.7438   |
+| SVI + DCT (peak 0.03) | -499.3814       | 14.5140 | 0.0039      | 0.0707   |
 
 The guide medians show the mechanism directly. The stalled run still carries part of the intercept in the level (a lower `bias` and a `drift_scale` two orders of magnitude larger than the baseline's, which inflates every increment's marginal and, through the cumulative sum, the whole in-sample band), while the re-tuned run recovers the baseline's `bias` and a small `drift_scale` and ends at a lower ELBO loss than the baseline. The model's log density is unchanged by the rotation; what changed is the optimization problem the guide solves, and its schedule has to be re-tuned for the new coordinates rather than carried over.
 
@@ -406,78 +409,178 @@ svi_dct_posterior = draw_posterior(rng_subkey, guide_dct, svi_dct_result.params,
 
 ### Pathfinder
 
-[fit_multipathfinder](../../reference/contrib.blackjax.fit_multipathfinder.md) lives in `numpyro_forecast.contrib.blackjax` and needs the optional BlackJAX backend (install it with `pip install "numpyro_forecast[blackjax]"`). It runs several independent L-BFGS paths toward the posterior mode, each inducing its own normal approximation and its own ELBO estimate, and keeps every one of them instead of returning only the best-ELBO path.
+`blackro.multipathfinder` takes the model and the settings, and its `run` method fits the paths and returns the posterior draws in one call. BlackRo is a separate package, installed with `pip install blackro`. The settings are:
 
-Three settings matter here. The first is `maxiter`, the L-BFGS iteration budget: the default (`30`) suits posteriors with a handful of parameters, but ours has one drift increment per training week and needs a few hundred iterations to approach the high-density region, so we set it to `500`. The second is `maxcor`, the L-BFGS history size: it caps the rank of the low-rank-plus-diagonal covariance correction at roughly twice its value, so the default of `10` gives a correction of rank about `20` on a posterior with roughly `474` parameters here, and we raise it to `50` to let the approximation capture more of that covariance structure. The third is `num_paths`, the number of independent L-BFGS paths: they run vectorized under `vmap`, so all eight share one compilation and advance together rather than one after another, and all of their approximations survive into the drawing step below rather than being discarded in favor of a single winner.
+- `num_paths=8`: the number of independent L-BFGS paths. They run vectorized under `vmap`, so all eight share one compilation and advance together.
+- `maxiter=500`: the L-BFGS iteration budget. The default (`30`) suits posteriors with a handful of parameters. Ours has one drift increment per training week, `474` parameters in total, and needs a few hundred iterations to approach the high-density region.
+- `maxcor=100`: the L-BFGS history size. It caps the rank of the covariance correction of each normal approximation at twice its value, so the default (`10`) allows a rank of `20` for `474` parameters. Of the values we tried, this one gave the highest ELBO on the best path.
+- `num_samples=10`: the number of draws per path. They estimate the ELBO at every L-BFGS iterate, and they are also the share of each path in the pool, which holds `8 * 10 = 80` draws. The fit evaluates the draws of all iterates of all paths at once, so the memory use grows with this setting, and we keep it small so that the fit runs on a laptop.
+- `num_draws=2_000`: the number of returned draws. They are picked from the pool with replacement, so at most `80` of them can be distinct.
 
-`num_elbo_samples` is the memory knob rather than a quality knob. The fit estimates an ELBO at every L-BFGS iterate of every path, so it materializes on the order of `num_paths * maxiter * num_elbo_samples * 474` numbers at once; we keep it at `100` so that the `maxiter=500` this posterior needs stays affordable on a laptop. It also sets the size of the pool that the fit-time `pareto_k` diagnostic printed below is computed over, which is a separate pool from the draws taken in the next cell.
+The starting point matters as well. By default, every site starts from a uniform draw on $`(-2, 2)`$ in the unconstrained space, which is far from a `bias` near `14.5`. We therefore start `bias` at the mean of the training data, `sigma` at `0.05` and `drift_scale` at `0.01`, and leave the other sites at the default start. These values use the training window only, and they move the starting point, not the priors.
 
-This section also owns its own `PRNGKey`, split from a fixed seed rather than threaded through the notebook's running `rng_key`, so edits earlier in the notebook cannot reshuffle its random stream.
+This section also owns its own `PRNGKey`, built from a fixed seed rather than threaded through the notebook's running `rng_key`, so edits earlier in the notebook cannot reshuffle its random stream.
 
 ``` python
-key_pathfinder_fit, key_pathfinder_draw = random.split(random.PRNGKey(seed=2_025))
+# Start near the level of the series; the sites that are not listed keep the uniform start.
+data_start = init_to_value(values={"bias": y_train.mean(), "sigma": 0.05, "drift_scale": 0.01})
+
+pathfinder = blackro.multipathfinder(
+    univariate_model,
+    num_paths=8,
+    num_samples=10,
+    maxiter=500,
+    maxcor=100,
+    num_draws=2_000,
+    init_strategy=data_start,
+)
 
 start = perf_counter()
-pathfinder_fit = fit_multipathfinder(
-    key_pathfinder_fit,
-    univariate_model,
-    y_train,
-    covariates_train,
-    num_paths=8,
-    num_elbo_samples=100,
-    maxiter=500,
-    maxcor=50,
-)
+pathfinder_result = pathfinder.run(random.PRNGKey(seed=2_025), covariates_train, y_train)
+pathfinder_posterior = pathfinder_result.samples
+jax.block_until_ready(pathfinder_posterior)
 pathfinder_seconds = perf_counter() - start
-
-print("per-path ELBO:", [round(elbo, 1) for elbo in pathfinder_fit.elbos])
-print(f"pareto_k: {pathfinder_fit.pareto_k:.2f}")
-print(f"Pathfinder: {len(pathfinder_fit.elbos)} paths in {pathfinder_seconds:.1f}s")
 ```
 
-    per-path ELBO: [-1272.3, -741.4, -524.7, -597.5, -805.8, -1532.1, -497.5, -192.3]
-    pareto_k: 12.35
-    Pathfinder: 8 paths in 81.3s
+Before we use these draws, we check three values:
 
-[multipathfinder_samples](../../reference/contrib.blackjax.multipathfinder_samples.md) draws fresh samples from every path's fitted approximation on each call, `2_000` per path here, and then combines the `8` paths into the `2_000` returned draws. How it combines them is the `resample` argument. With `resample="psis"` all `8 * 2_000` fresh draws are pooled, scored both under the model and under the approximation that produced them, and importance-resampled with Pareto smoothing, which is the textbook multi-path Pathfinder estimator. With `resample="elbo"` each returned draw instead picks a whole path with probability proportional to `softmax` of the per-path ELBOs and takes one fresh draw from it, so a path that fits several hundred nats better than the rest simply takes over.
+- The **ELBO of each path**. It says how well the normal approximation of the path matches the posterior (higher is better), and paths that agree suggest that the optimizer converged.
+- **`pareto_k`**, the estimated tail index of the importance ratios between the model density and the approximation over the pool. The PSIS weights are reliable below `0.5`, borderline up to `0.7`, and not valid above it. BlackRo does not return this value, so we compute it with ArviZ from the log densities that the run keeps.
+- The **number of distinct draws** among the `2_000` returned ones. When a few pool draws hold nearly all the weight, the resampling step returns copies of those few.
 
-The default, `resample="auto"`, chooses between the two using the `pareto_k` printed above: PSIS when `pareto_k` is at most `0.7`, and ELBO-weighted path sampling otherwise. The gate matters because importance weights degenerate in high dimensions. On a posterior with hundreds of parameters the log ratio between the target and the approximation is dominated by a handful of draws, `pareto_k` climbs far above `0.7`, and PSIS resampling collapses the answer onto those few draws; weighting whole paths cannot concentrate that way, because it reweights `8` well-separated numbers rather than thousands of individual draws. Reading the `pareto_k` printed above therefore tells you which branch the cell below took: below `0.5` the PSIS weights are reliable, `0.5` to `0.7` is borderline, and above `0.7` the draws come from ELBO-weighted path sampling instead, which is exactly what the warning printed by the fit cell above is telling you.
-
-The output contract is unchanged either way: `2_000` samples, leading sample axis, ready for [to_datatree](../../reference/convert.to_datatree.md) exactly like [draw_posterior](../../reference/predictive.draw_posterior.md).
+The figure shows the ELBO of each path, with the other two values in the title.
 
 ``` python
-pathfinder_posterior = multipathfinder_samples(key_pathfinder_draw, pathfinder_fit, 2_000)
+elbos = np.asarray(pathfinder_result.state.path_states.elbo)  # (paths,)
+
+# Log importance ratio of every pool draw, in float64: (paths, draws per path).
+log_ratios = np.asarray(pathfinder_result.state.logp, dtype=np.float64) - np.asarray(
+    pathfinder_result.state.logq, dtype=np.float64
+)
+# psislw takes log likelihoods and negates them, so it gets the negative log ratios.
+_, pareto_k = array_stats.psislw(-log_ratios.ravel())
+
+# Two returned draws are the same pool draw when their whole drift path is equal.
+pathfinder_drift = np.asarray(pathfinder_posterior["drift"])[..., 0]  # (draws, weeks)
+num_distinct = np.unique(pathfinder_drift, axis=0).shape[0]
+
+fig, ax = plt.subplots()
+bars = ax.bar(np.arange(1, elbos.size + 1), elbos, color="C0")
+ax.bar_label(bars, fmt="%.1f", padding=3)
+ax.axhline(0.0, color="black", lw=0.8)
+ax.margins(y=0.1)
+ax.set(
+    title=(
+        f"Pathfinder: {elbos.size} paths in {pathfinder_seconds:.1f} s\n"
+        f"pareto_k: {float(pareto_k):.2f}, "
+        f"distinct draws: {num_distinct} of {pathfinder_drift.shape[0]:_}"
+    ),
+    xlabel="path",
+    ylabel="ELBO",
+);
 ```
+
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-18-output-1.png)
+
+The three values say that this fit is not a good approximation of the posterior:
+
+- **ELBO of each path:** path 8 has the best value, `193.2`, followed by path 7 with `33.6`. The other six lie between `-889.0` and `-323.6`. The paths end in very different approximations, so they did not converge to a common one. Even the best path is a worse approximation than plain SVI, whose ELBO is about `436` (the negative of the loss above).
+- **`pareto_k`:** the value is `58.95`, far above `0.7`. PSIS resampling is not valid here, and BlackRo has no other resampling option.
+- **Distinct draws:** the `2_000` returned draws are copies of `1` distinct draw. One pool draw holds nearly all the weight.
+
+We keep the fit to show what this failure looks like downstream, and two points follow for the rest of the notebook. First, the forecast bands of Pathfinder show the observation noise and the innovations over the horizon, and none of the posterior uncertainty, because every forecast path uses the same parameter values. Second, its CRPS scores a single point of the posterior, so a good value is not evidence of a good approximation.
 
 ### MCLMC
 
-The `MCMC` entry point used for NUTS accepts any NumPyro-compatible kernel, and `numpyro_forecast.contrib.blackjax` provides adapters for BlackJAX samplers (the same optional dependency as Pathfinder above). [BlackjaxMCLMCKernel](../../reference/contrib.blackjax.BlackjaxMCLMCKernel.md) wraps microcanonical Langevin Monte Carlo: the kernel tunes the step size, the trajectory length $`L`$, and a diagonal preconditioner once inside its `init`, and every subsequent MCMC step is a single tuned MCLMC step. Because that tuning replaces warmup, we pass `num_warmup=0` (the adapter's docstring asks for this: tuning already runs once inside `init`, so NumPyro warmup steps on top of it would be discarded work), and because the adapter must run chains sequentially we pass `chain_method="sequential"` and draw one long chain instead of four parallel ones.
+The `MCMC` entry point used for NUTS accepts any NumPyro-compatible kernel, and `blackro.mclmc(univariate_model)` is one. Its warmup tunes the step size and the trajectory length $`L`$, and every MCMC step after the warmup is a single MCLMC step with the tuned values. `num_warmup` is therefore the tuning budget and must be positive. We spend `10_000` steps on it, which costs little because a tuning step is as cheap as a sampling step. As for NUTS, we run `4` chains in parallel, so that we can compare the chains with one another.
 
-The flip side of skipping the Metropolis correction is that nothing rejects a bad step: the draws carry a small discretization bias controlled by the tuned step size, and an unlucky tuning run degrades the samples silently instead of showing up as divergences the way it would in NUTS. In practice one validates MCLMC against a proper score like the CRPS below or against a short NUTS reference run. We use a generous tuning budget, which costs little because a tuning step is as cheap as a sampling step.
+The flip side of skipping the Metropolis correction is that nothing rejects a bad step. The draws carry a small discretization bias controlled by the tuned step size, and a failed tuning run raises no error. When the step size collapses, the chain is **frozen**: it repeats one draw until the end. If the step size is zero or NaN, BlackRo flags every draw in the `diverging` extra field, which we collect. It does not flag a step size that is tiny but positive, so a count of zero does not rule out a frozen chain. Two settings lower that risk here:
+
+- The chains start from the same `data_start` values as Pathfinder, for the same reason.
+- `diagonal_preconditioning=False` turns off the per-parameter rescaling that the warmup estimates by default. With it, some chains froze on this model in our trial runs; without it, none did.
 
 ``` python
 rng_key, rng_subkey = random.split(rng_key)
 
 start = perf_counter()
 mclmc_mcmc = MCMC(
-    BlackjaxMCLMCKernel(univariate_model, num_tuning_steps=10_000),
-    num_warmup=0,
+    blackro.mclmc(
+        univariate_model,
+        init_strategy=data_start,
+        diagonal_preconditioning=False,
+    ),
+    num_warmup=10_000,
     num_samples=10_000,
-    chain_method="sequential",
+    num_chains=4,
+    chain_method="parallel",
     progress_bar=False,
 )
-mclmc_mcmc.run(rng_subkey, covariates_train, y_train)
+mclmc_mcmc.run(rng_subkey, covariates_train, y_train, extra_fields=("diverging",))
 mclmc_samples = mclmc_mcmc.get_samples()
 jax.block_until_ready(mclmc_samples)
 mclmc_seconds = perf_counter() - start
-print(f"MCLMC: 1 chain x 10_000 draws in {mclmc_seconds:.1f}s")
 ```
 
-    MCLMC: 1 chain x 10_000 draws in 5.7s
+We read the number of flagged draws first, because two other values can look good for a frozen chain: ArviZ gives a single constant chain a high bulk effective sample size (ESS), and its forecast can still have a good CRPS. The traces and the $`\hat{R}`$ over the `4` chains cover the case that the flag misses: a frozen chain is a flat line, and it does not agree with the chains that move. When no chain is frozen, the ESS and $`\hat{R}`$ say how well the chains explore the posterior. The figure shows the traces of the four scalar parameters that shape the forecast, next to their NUTS posterior means. The title gives the smallest ESS and the largest $`\hat{R}`$ over these four, `weight` and `drift`. It gives the values of `centered` apart, because the posterior of that site is flat by construction, as *NUTS diagnostics* explains below.
+
+``` python
+num_flagged = int(mclmc_mcmc.get_extra_fields()["diverging"].sum())
+
+# Worst bulk ESS and R-hat of every site over its elements, from (chain, draw, ...) arrays.
+scalar_sites = ["bias", "drift_scale", "nu", "sigma"]
+checked_sites = [*scalar_sites, "weight", "drift"]
+mclmc_chains = mclmc_mcmc.get_samples(group_by_chain=True)
+mclmc_draws = az.from_dict(
+    {"posterior": {name: np.asarray(mclmc_chains[name]) for name in [*checked_sites, "centered"]}}
+)
+min_ess = az.ess(mclmc_draws, method="bulk").min()
+max_rhat = az.rhat(mclmc_draws).max()
+
+fig, axes = plt.subplots(nrows=2, ncols=2, figsize=(12, 8), sharex=True, layout="constrained")
+
+for ax, name in zip(axes.flat, scalar_sites, strict=True):
+    draws = np.asarray(mclmc_chains[name])  # (chains, draws)
+    nuts_mean = float(nuts_samples[name].mean())
+    chain_lines = ax.plot(draws.T, lw=0.8, alpha=0.8)
+    nuts_line = ax.axhline(nuts_mean, color="black", ls="--")
+    ax.set(
+        title=(
+            f"{name}: mean {draws.mean():.4f} (NUTS: {nuts_mean:.4f})\n"
+            f"bulk ESS: {float(min_ess[name]):.0f}, "
+            rf"$\hat{{R}}$: {float(max_rhat[name]):.2f}"
+        )
+    )
+
+axes[1, 0].set_xlabel("draw")
+axes[1, 1].set_xlabel("draw")
+fig.legend(
+    [*chain_lines, nuts_line],
+    [*(f"chain {i}" for i in range(1, len(chain_lines) + 1)), "NUTS posterior mean"],
+    loc="outside lower center",
+    ncols=5,
+)
+fig.suptitle(
+    f"MCLMC: 4 chains x 10_000 draws in {mclmc_seconds:.1f} s, flagged draws: {num_flagged}\n"
+    f"smallest bulk ESS: {min(float(min_ess[name]) for name in checked_sites):.0f}, "
+    rf"largest $\hat{{R}}$: {max(float(max_rhat[name]) for name in checked_sites):.2f} "
+    f"(centered: {float(min_ess['centered']):.0f} and {float(max_rhat['centered']):.2f})",
+    fontweight="bold",
+);
+```
+
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-20-output-1.png)
+
+No draw is flagged and all four traces move, so no chain is frozen. The chains still mix poorly:
+
+- **ESS and $`\hat{R}`$:** the smallest bulk ESS is `10` from `40_000` draws, and the largest $`\hat{R}`$ is `1.34`. The fit misses the usual limits (an ESS above `400` and an $`\hat{R}`$ below `1.01`) by a wide margin. The traces show the reason: `drift_scale`, `nu` and `sigma` move slowly, and a chain needs thousands of draws to cross the range of its values. Only `bias` mixes well among the four, with an ESS of `1_216`.
+- **`centered`:** its ESS is `5` and its $`\hat{R}`$ is `2.00`. This is the flat direction of the model, and NUTS does not explore it well either.
+- **Posterior means:** `bias` agrees with NUTS (`14.5140` against `14.5144`). The other three do not: `drift_scale` is `0.0031` against `0.0044`, `nu` is `1.95` against `1.57`, and `sigma` is `0.0207` against `0.0172`. In this run, the MCLMC draws have a smoother level and a larger noise scale than those of NUTS. With an ESS of `10` to `12` for these three parameters, the poor mixing alone can explain the gap, so it does not show that MCLMC is biased on this model.
+
+We therefore claim no more than the agreement on `bias` for this posterior. Whether the forecasts agree is a separate question, which the CRPS below answers.
 
 ## Exporting fits to ArviZ
 
-[to_datatree](../../reference/convert.to_datatree.md) is posterior-first: it never fits anything itself, so every engine above hands it a plain dict of latent-site draws with a leading sample axis, either `mcmc.get_samples()` for the two MCMC engines or the [draw_posterior](../../reference/predictive.draw_posterior.md)/[multipathfinder_samples](../../reference/contrib.blackjax.multipathfinder_samples.md) output for the two variational ones. The `num_chains` argument reshapes that flat sample axis into `(chain, draw)`: `4` for the NUTS posterior (matching its `4` parallel chains) and the default `1` (a single pseudo chain) for the other three, whose draws carry no chain structure of their own. Because we pass the full-length covariates (longer than the training data, the package-wide shape convention for a forecast horizon), the same call also draws the forecast over the held-out year and stores it in the `predictions` and `predictions_constant_data` groups, continuing the in-sample time coordinate. If you need finer control over the forecast draws, [add_forecast_groups](../../reference/convert.add_forecast_groups.md) attaches them step by step.
+[to_datatree](../../reference/convert.to_datatree.md) is posterior-first: it never fits anything itself, so every engine above hands it a plain dict of latent-site draws with a leading sample axis, `mcmc.get_samples()` for the two MCMC engines, the [draw_posterior](../../reference/predictive.draw_posterior.md) output for SVI, and `result.samples` for Pathfinder. The `num_chains` argument reshapes that flat sample axis into `(chain, draw)`: `4` for NUTS and MCLMC (matching their `4` parallel chains) and the default `1` (a single pseudo chain) for the two variational engines, whose draws carry no chain structure of their own. Because we pass the full-length covariates (longer than the training data, the package-wide shape convention for a forecast horizon), the same call also draws the forecast over the held-out year and stores it in the `predictions` and `predictions_constant_data` groups, continuing the in-sample time coordinate. If you need finer control over the forecast draws, [add_forecast_groups](../../reference/convert.add_forecast_groups.md) attaches them step by step.
 
 The export is one call, identical for the four posteriors. The only post-processing we add is cosmetic, for plotting: this series is univariate, so we drop the singleton observation dimension and expose the week index as a variable that `az.plot_lm` can use as the x axis.
 
@@ -499,8 +602,10 @@ def build_tree(
         num_chains=num_chains,
         posterior_dims={"drift": ["time"]},
     )
+
     for group in ("posterior_predictive", "observed_data", "predictions"):
         tree[group] = tree[group].dataset.isel(obs_dim=0)
+
     tree["constant_data"] = tree["constant_data"].dataset.assign(
         week=("time", time_train.astype(float))
     )
@@ -514,7 +619,7 @@ rng_key, key_nuts, key_svi, key_pf, key_mclmc = random.split(rng_key, 5)
 nuts_tree = build_tree(key_nuts, nuts_samples, num_chains=4)
 svi_tree = build_tree(key_svi, svi_posterior)
 pathfinder_tree = build_tree(key_pf, pathfinder_posterior)
-mclmc_tree = build_tree(key_mclmc, mclmc_samples)
+mclmc_tree = build_tree(key_mclmc, mclmc_samples, num_chains=4)
 
 rng_key, key_nuts_dct, key_svi_dct = random.split(rng_key, 3)
 nuts_dct_tree = build_tree(
@@ -545,18 +650,18 @@ Group: /
 │         * drift_decentered_dim_1  (drift_decentered_dim_1) int64 8B 0
 │         * weight_dim_0            (weight_dim_0) int64 416B 0 1 2 3 4 ... 48 49 50 51
 │       Data variables:
-│           bias                    (chain, draw) float32 16kB 14.52 14.52 ... 14.52
-│           centered                (chain, draw) float32 16kB 0.2751 0.2891 ... 0.2175
-│           drift                   (chain, draw, time, drift_dim_0) float32 7MB -0.0...
+│           bias                    (chain, draw) float32 16kB 14.52 14.52 ... 14.51
+│           centered                (chain, draw) float32 16kB 0.2338 0.2431 ... 0.0513
+│           drift                   (chain, draw, time, drift_dim_0) float32 7MB 0.00...
 │           drift_decentered        (chain, draw, drift_decentered_dim_0, drift_decentered_dim_1) float32 7MB ...
-│           drift_scale             (chain, draw) float32 16kB 0.004127 ... 0.003585
-│           nu                      (chain, draw) float32 16kB 1.92 2.022 ... 1.758 1.63
-│           sigma                   (chain, draw) float32 16kB 0.01877 ... 0.02009
-│           weight                  (chain, draw, weight_dim_0) float32 832kB 5.609e-...
+│           drift_scale             (chain, draw) float32 16kB 0.004851 ... 0.003865
+│           nu                      (chain, draw) float32 16kB 1.464 1.688 ... 1.636
+│           sigma                   (chain, draw) float32 16kB 0.01577 ... 0.01867
+│           weight                  (chain, draw, weight_dim_0) float32 832kB -0.0103...
 │       Attributes:
-│           created_at:                 2026-09-29T18:43:56.556481+00:00
+│           created_at:                 2026-12-25T20:29:47.707616+00:00
 │           creation_library:           ArviZ
-│           creation_library_version:   1.2.0
+│           creation_library_version:   1.4.0
 │           creation_library_language:  Python
 │           sample_dims:                ['chain', 'draw']
 ├── Group: /posterior_predictive
@@ -567,11 +672,11 @@ Group: /
 │         * time     (time) int64 3kB 0 1 2 3 4 5 6 7 ... 410 411 412 413 414 415 416
 │           obs_dim  int64 8B 0
 │       Data variables:
-│           obs      (chain, draw, time) float32 7MB 14.39 14.47 14.44 ... 14.68 14.25
+│           obs      (chain, draw, time) float32 7MB 14.39 14.45 14.42 ... 14.67 14.26
 │       Attributes:
-│           created_at:                 2026-09-29T18:43:57.149621+00:00
+│           created_at:                 2026-12-25T20:29:48.128896+00:00
 │           creation_library:           ArviZ
-│           creation_library_version:   1.2.0
+│           creation_library_version:   1.4.0
 │           creation_library_language:  Python
 │           sample_dims:                ['chain', 'draw']
 ├── Group: /observed_data
@@ -582,9 +687,9 @@ Group: /
 │       Data variables:
 │           obs      (time) float32 2kB 14.41 14.45 14.42 14.53 ... 14.71 14.65 14.04
 │       Attributes:
-│           created_at:                 2026-09-29T18:43:57.149871+00:00
+│           created_at:                 2026-12-25T20:29:48.129145+00:00
 │           creation_library:           ArviZ
-│           creation_library_version:   1.2.0
+│           creation_library_version:   1.4.0
 │           creation_library_language:  Python
 │           sample_dims:                []
 ├── Group: /constant_data
@@ -593,12 +698,12 @@ Group: /
 │         * time           (time) int64 3kB 0 1 2 3 4 5 6 ... 411 412 413 414 415 416
 │         * covariate_dim  (covariate_dim) int64 416B 0 1 2 3 4 5 ... 46 47 48 49 50 51
 │       Data variables:
-│           covariates     (time, covariate_dim) float32 87kB 0.0 0.0 ... -0.2376
+│           covariates     (time, covariate_dim) float32 87kB 0.0 0.0 ... -0.2375
 │           week           (time) float64 3kB 0.0 1.0 2.0 3.0 ... 414.0 415.0 416.0
 │       Attributes:
-│           created_at:                 2026-09-29T18:43:57.150049+00:00
+│           created_at:                 2026-12-25T20:29:48.129339+00:00
 │           creation_library:           ArviZ
-│           creation_library_version:   1.2.0
+│           creation_library_version:   1.4.0
 │           creation_library_language:  Python
 │           sample_dims:                []
 ├── Group: /predictions
@@ -609,11 +714,11 @@ Group: /
 │         * time     (time) int64 416B 417 418 419 420 421 422 ... 464 465 466 467 468
 │           obs_dim  int64 8B 0
 │       Data variables:
-│           obs      (chain, draw, time) float32 832kB 14.5 14.66 14.59 ... 14.69 14.45
+│           obs      (chain, draw, time) float32 832kB 14.57 14.63 14.55 ... 14.69 14.43
 │       Attributes:
-│           created_at:                 2026-09-29T18:43:57.636355+00:00
+│           created_at:                 2026-12-25T20:29:48.479659+00:00
 │           creation_library:           ArviZ
-│           creation_library_version:   1.2.0
+│           creation_library_version:   1.4.0
 │           creation_library_language:  Python
 │           sample_dims:                ['chain', 'draw']
 └── Group: /predictions_constant_data
@@ -622,12 +727,12 @@ Group: /
           * time           (time) int64 416B 417 418 419 420 421 ... 464 465 466 467 468
           * covariate_dim  (covariate_dim) int64 416B 0 1 2 3 4 5 ... 46 47 48 49 50 51
         Data variables:
-            covariates     (time, covariate_dim) float32 11kB -0.05158 -0.103 ... 0.3138
+            covariates     (time, covariate_dim) float32 11kB -0.05158 -0.103 ... 0.3139
             week           (time) float64 416B 417.0 418.0 419.0 ... 466.0 467.0 468.0
         Attributes:
-            created_at:                 2026-09-29T18:43:57.636584+00:00
+            created_at:                 2026-12-25T20:29:48.479911+00:00
             creation_library:           ArviZ
-            creation_library_version:   1.2.0
+            creation_library_version:   1.4.0
             creation_library_language:  Python
             sample_dims:                []
 ```
@@ -740,11 +845,11 @@ bias
 
 float32
 
-14.52 14.52 14.52 ... 14.52 14.52
+14.52 14.52 14.52 ... 14.53 14.51
 
 &nbsp;
 
-    array([[14.522769, 14.522823, 14.520166, ..., 14.520412, 14.520885,14.521676],[14.499089, 14.52957 , 14.534934, ..., 14.506197, 14.50647 ,14.506622],[14.506336, 14.507917, 14.515212, ..., 14.500494, 14.517703,14.543724],[14.52655 , 14.513382, 14.520092, ..., 14.50972 , 14.515064,14.522751]], shape=(4, 1000), dtype=float32)
+    array([[14.519464 , 14.521616 , 14.519658 , ..., 14.510569 , 14.515257 ,14.511025 ],[14.507061 , 14.511165 , 14.514396 , ..., 14.507967 , 14.502982 ,14.504291 ],[14.516607 , 14.5060005, 14.517297 , ..., 14.522417 , 14.532755 ,14.523549 ],[14.516523 , 14.526212 , 14.509465 , ..., 14.515641 , 14.528588 ,14.511187 ]], shape=(4, 1000), dtype=float32)
 
 centered
 
@@ -752,11 +857,11 @@ centered
 
 float32
 
-0.2751 0.2891 ... 0.1912 0.2175
+0.2338 0.2431 ... 0.04877 0.0513
 
 &nbsp;
 
-    array([[0.2750971 , 0.28909233, 0.28737545, ..., 0.35976836, 0.39899406,0.39417627],[0.03827449, 0.05611218, 0.03514542, ..., 0.13271827, 0.13168453,0.13051099],[0.00952784, 0.00094242, 0.00330084, ..., 0.08791041, 0.08305194,0.09896431],[0.25255182, 0.23863766, 0.2638188 , ..., 0.19323346, 0.19124207,0.2174563 ]], shape=(4, 1000), dtype=float32)
+    array([[0.23380168, 0.24307005, 0.2668291 , ..., 0.17903054, 0.1974479 ,0.18407518],[0.28794643, 0.2806623 , 0.28247082, ..., 0.27261335, 0.30855182,0.28869686],[0.0418823 , 0.03357499, 0.01492246, ..., 0.05534083, 0.05566726,0.05689356],[0.02185538, 0.01858073, 0.03469457, ..., 0.06434728, 0.04877151,0.05129551]], shape=(4, 1000), dtype=float32)
 
 drift
 
@@ -764,11 +869,11 @@ drift
 
 float32
 
--0.001281 -0.008677 ... 0.002467
+0.0007909 -0.009651 ... 0.0009136
 
 &nbsp;
 
-    array([[[[-1.28113339e-03],[-8.67695268e-03],[-2.56780698e-03],...,[ 5.72073739e-03],[-6.34413678e-04],[ 1.89317472e-03]],[[-4.22187662e-03],[ 3.51827289e-03],[-6.53890078e-04],...,[-4.48802114e-03],[-2.57837004e-04],[-2.21994147e-03]],[[ 5.08349529e-03],[-7.02615036e-03],[-3.15580619e-05],...,......,[ 4.94974246e-03],[-2.41020834e-03],[-4.35515190e-04]],[[ 3.15782148e-03],[-4.58589615e-03],[-2.26436835e-03],...,[-4.21552127e-03],[ 9.56872944e-04],[-2.96346057e-04]],[[ 2.72325845e-03],[ 3.73887876e-03],[ 9.69161629e-04],...,[ 3.14563792e-03],[ 3.27162468e-03],[ 2.46736407e-03]]]], shape=(4, 1000, 417, 1), dtype=float32)
+    array([[[[ 7.9086324e-04],[-9.6510686e-03],[ 2.5122587e-04],...,[ 5.4940814e-03],[-1.1239585e-03],[ 1.8076051e-03]],[[-3.7331069e-03],[ 3.2189344e-03],[-3.1151264e-03],...,[-5.3989491e-03],[-1.3629876e-03],[-2.1621573e-03]],[[ 6.8320045e-03],[-7.0396839e-03],[ 1.3461873e-03],...,......,[-7.7724219e-03],[ 2.4327027e-04],[-4.3278765e-03]],[[-4.7147176e-05],[-6.1899899e-03],[ 8.9373277e-04],...,[-5.0311163e-03],[-9.9177321e-04],[-1.2951500e-03]],[[ 8.1534783e-04],[ 4.2733033e-03],[-5.2430958e-04],...,[ 3.8876229e-03],[ 9.2590059e-04],[ 9.1356615e-04]]]], shape=(4, 1000, 417, 1), dtype=float32)
 
 drift_decentered
 
@@ -776,11 +881,11 @@ drift_decentered
 
 float32
 
--0.06856 -0.4643 ... 0.2682 0.2023
+0.0469 -0.5724 ... 0.1802 0.1778
 
 &nbsp;
 
-    array([[[[-6.8557315e-02],[-4.6432993e-01],[-1.3741110e-01],...,[ 3.0613393e-01],[-3.3949390e-02],[ 1.0130949e-01]],[[-2.3094329e-01],[ 1.9245507e-01],[-3.5768818e-02],...,[-2.4550183e-01],[-1.4104090e-02],[-1.2143429e-01]],[[ 2.7954641e-01],[-3.8637492e-01],[-1.7354088e-03],...,......,[ 4.0571499e-01],[-1.9755729e-01],[-3.5697825e-02]],[[ 2.7307606e-01],[-3.9657038e-01],[-1.9581373e-01],...,[-3.6454180e-01],[ 8.2746632e-02],[-2.5626849e-02]],[[ 2.2325416e-01],[ 3.0651525e-01],[ 7.9452381e-02],...,[ 2.5788105e-01],[ 2.6820952e-01],[ 2.0227580e-01]]]], shape=(4, 1000, 417, 1), dtype=float32)
+    array([[[[ 0.04690301],[-0.57236725],[ 0.01489923],...,[ 0.32583255],[-0.0666576 ],[ 0.10720202]],[[-0.24874505],[ 0.21448462],[-0.20756766],...,[-0.35974374],[-0.09081884],[-0.14406925]],[[ 0.3926105 ],[-0.40454507],[ 0.0773605 ],...,......,[-1.3513808 ],[ 0.04229708],[-0.7524822 ]],[[-0.00864687],[-1.1352538 ],[ 0.16391198],...,[-0.9227146 ],[-0.18189275],[-0.23753253]],[[ 0.15866168],[ 0.8315585 ],[-0.10202742],...,[ 0.7565075 ],[ 0.18017456],[ 0.17777435]]]], shape=(4, 1000, 417, 1), dtype=float32)
 
 drift_scale
 
@@ -788,11 +893,11 @@ drift_scale
 
 float32
 
-0.004127 0.003591 ... 0.003585
+0.004851 0.003897 ... 0.003865
 
 &nbsp;
 
-    array([[0.00412666, 0.00359119, 0.00361337, ..., 0.0049215 , 0.00510939,0.00513298],[0.00496192, 0.00530479, 0.00454442, ..., 0.00399491, 0.00400425,0.00401533],[0.00352766, 0.00529676, 0.00463715, ..., 0.00440683, 0.00500706,0.00497631],[0.00408733, 0.00333039, 0.00587115, ..., 0.00424634, 0.00402808,0.00358509]], shape=(4, 1000), dtype=float32)
+    array([[0.00485119, 0.00389658, 0.00398353, ..., 0.00379392, 0.00372883,0.00384816],[0.00520581, 0.00406286, 0.00402322, ..., 0.00467593, 0.00440938,0.00392861],[0.00454974, 0.00616156, 0.00565758, ..., 0.00446995, 0.00602701,0.00385381],[0.0051383 , 0.0056851 , 0.00464365, ..., 0.00403379, 0.00417395,0.00386456]], shape=(4, 1000), dtype=float32)
 
 nu
 
@@ -800,11 +905,11 @@ nu
 
 float32
 
-1.92 2.022 1.685 ... 1.758 1.63
+1.464 1.688 1.417 ... 1.717 1.636
 
 &nbsp;
 
-    array([[1.9200256, 2.021819 , 1.6846199, ..., 1.5598605, 1.5857873,1.5822036],[1.4172397, 1.3539988, 1.2175179, ..., 1.8145773, 1.8183025,1.8215802],[1.8014345, 1.6629344, 1.7579145, ..., 1.5171518, 1.490285 ,1.4078312],[1.5656185, 1.4457428, 2.0473208, ..., 1.6257255, 1.7579772,1.6296672]], shape=(4, 1000), dtype=float32)
+    array([[1.4644936, 1.6877934, 1.4173753, ..., 1.5498235, 1.757528 ,1.6326729],[1.6991163, 1.1945333, 1.1999478, ..., 1.9966521, 1.7689531,1.7071098],[1.8323208, 1.5385394, 1.7379802, ..., 1.291154 , 1.5764639,1.3197223],[1.5830042, 1.4907484, 1.3860474, ..., 1.6720965, 1.7167346,1.6359315]], shape=(4, 1000), dtype=float32)
 
 sigma
 
@@ -812,11 +917,11 @@ sigma
 
 float32
 
-0.01877 0.01865 ... 0.02062 0.02009
+0.01577 0.01648 ... 0.01957 0.01867
 
 &nbsp;
 
-    array([[0.01877156, 0.01864916, 0.02021584, ..., 0.01456721, 0.01449602,0.01463227],[0.01364388, 0.01613893, 0.01193974, ..., 0.01613054, 0.01616515,0.0160995 ],[0.02000512, 0.01803317, 0.02076497, ..., 0.01753979, 0.01697182,0.01484893],[0.01735437, 0.01619705, 0.01908069, ..., 0.01954363, 0.02062156,0.02009047]], shape=(4, 1000), dtype=float32)
+    array([[0.01576662, 0.01647865, 0.01784179, ..., 0.01901493, 0.0175013 ,0.01684196],[0.01557783, 0.01567409, 0.014198  , ..., 0.019612  , 0.01901777,0.02138723],[0.01749876, 0.01937766, 0.01980315, ..., 0.01577147, 0.01705981,0.01556135],[0.01679235, 0.01663649, 0.01396316, ..., 0.01936771, 0.01957049,0.01866811]], shape=(4, 1000), dtype=float32)
 
 weight
 
@@ -824,27 +929,27 @@ weight
 
 float32
 
-5.609e-05 0.01054 ... -0.004804
+-0.01033 0.01211 ... -0.003259
 
 &nbsp;
 
-    array([[[ 5.60902990e-05,  1.05387019e-02,  2.02174876e-02, ...,2.67900876e-03, -1.63362350e-03, -1.77067390e-03],[-4.40761121e-03,  1.82757489e-02,  1.99259501e-02, ...,-2.00856826e-03,  3.54994809e-05,  8.38923806e-05],[-6.25193352e-03,  1.66887268e-02,  2.22379081e-02, ...,-1.60070788e-03, -1.26389530e-03, -1.21591403e-03],...,[-5.05910628e-03,  1.55774867e-02,  1.81173831e-02, ...,6.12005708e-04,  3.25440941e-03, -1.66183023e-03],[-5.94916008e-03,  1.43654319e-02,  1.81213133e-02, ...,1.42741017e-03,  3.90699878e-03, -1.36421679e-03],[-6.50457758e-03,  1.47754457e-02,  1.79222710e-02, ...,1.13217556e-03,  3.61243542e-03, -1.07539131e-03]],[[ 1.49329286e-03,  1.84352808e-02,  2.07221210e-02, ...,3.30449175e-03,  3.14481417e-03, -2.58685177e-04],[-1.20504349e-02,  1.23043088e-02,  2.23089289e-02, ...,-1.43004442e-03,  1.15904619e-03, -3.19378823e-03],[-4.60186228e-03,  1.25086494e-02,  1.92744192e-02, ...,4.26429138e-03, -1.00374210e-03, -1.22730632e-03],...1.16043119e-03,  6.83947990e-04, -3.54305864e-03],[-4.97591496e-03,  1.47501286e-02,  1.67379752e-02, ...,1.99005776e-03,  2.59308377e-04, -1.56565558e-03],[-6.25985488e-03,  1.37124583e-02,  2.06016153e-02, ...,1.48496867e-04, -2.13907124e-03, -1.70285115e-03]],[[-3.32618388e-03,  1.30844293e-02,  2.10040770e-02, ...,1.44521426e-03,  3.74361477e-03, -1.77029148e-03],[-7.85565283e-03,  1.47795770e-02,  2.27643792e-02, ...,1.07048289e-03, -9.64646097e-05, -1.43316819e-03],[-7.64129590e-03,  1.25230625e-02,  2.06889361e-02, ...,4.94041620e-03,  1.17838103e-03, -8.14449694e-03],...,[-1.08907940e-02,  1.43212629e-02,  1.91459041e-02, ...,-1.52057456e-03,  1.85902102e-03, -1.34972704e-03],[-5.67942020e-03,  1.04669137e-02,  2.38878839e-02, ...,1.95006107e-03,  7.24634156e-04, -6.33124169e-03],[-7.55386753e-03,  2.01332290e-02,  1.88305620e-02, ...,-6.40851853e-04,  5.85369125e-04, -4.80440585e-03]]],shape=(4, 1000, 52), dtype=float32)
+    array([[[-0.01033356,  0.01211342,  0.02117025, ...,  0.00189754,0.00068284, -0.00202517],[-0.00813049,  0.01653445,  0.01880753, ..., -0.00041261,0.00106134, -0.00051807],[-0.00884391,  0.01564055,  0.02171626, ...,  0.00019714,-0.00023157, -0.00205726],...,[-0.00317129,  0.01112027,  0.02102591, ...,  0.00319363,-0.00154962, -0.00093082],[-0.00318855,  0.01173442,  0.01908511, ...,  0.00100238,0.00341072, -0.00162283],[-0.00245197,  0.00966605,  0.02132354, ...,  0.00352118,0.00270266, -0.00300643]],[[-0.00160308,  0.01502907,  0.0209899 , ...,  0.00253266,0.00415379,  0.00030952],[-0.0073726 ,  0.0147839 ,  0.02644682, ..., -0.00143533,-0.00093253, -0.00178923],[-0.0034753 ,  0.01177365,  0.02257678, ...,  0.00069984,-0.00010661, -0.00297898],...[-0.00407126,  0.01666497,  0.02120151, ..., -0.00101072,0.00182746, -0.0037852 ],[-0.0038065 ,  0.01642108,  0.01583917, ...,  0.00206838,-0.00395763, -0.00250038],[-0.00914645,  0.01103757,  0.02066579, ...,  0.00387298,-0.00031665, -0.00140131]],[[-0.0049858 ,  0.01458708,  0.0192001 , ...,  0.00132415,-0.00083504, -0.00099909],[-0.00796434,  0.01579876,  0.01748462, ...,  0.00110994,-0.00202933, -0.00584915],[-0.00597182,  0.01481288,  0.0215958 , ...,  0.00328815,0.00405476,  0.0004864 ],...,[-0.00471454,  0.01600862,  0.02291713, ...,  0.00315665,-0.00264086, -0.00551349],[-0.00392107,  0.01366601,  0.01950439, ...,  0.0013211 ,-0.00026673, -0.00838965],[-0.00471818,  0.01440519,  0.02093936, ...,  0.00146401,0.00091175, -0.00325873]]], shape=(4, 1000, 52), dtype=float32)
 
 Attributes: (5)
 
-created_at :  
-2026-09-29T18:43:56.556481+00:00
+created_at  
+2026-12-25T20:29:47.707616+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
-1.2.0
+creation_library_version  
+1.4.0
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 /posterior_predictive(10)
@@ -913,27 +1018,27 @@ obs
 
 float32
 
-14.39 14.47 14.44 ... 14.68 14.25
+14.39 14.45 14.42 ... 14.67 14.26
 
 &nbsp;
 
-    array([[[14.3876095, 14.465941 , 14.436863 , ..., 14.710745 ,14.641898 , 14.297402 ],[14.393753 , 14.329216 , 14.447812 , ..., 14.709267 ,14.673056 , 14.231346 ],[14.359555 , 14.503365 , 14.481538 , ..., 14.724676 ,14.634289 , 14.204009 ],...,[14.406814 , 14.445917 , 14.421692 , ..., 14.677764 ,14.643    , 14.329033 ],[14.445397 , 14.523464 , 14.422801 , ..., 14.665564 ,14.691609 , 14.249859 ],[14.399201 , 14.539675 , 14.414224 , ..., 14.678984 ,14.664358 , 14.3237915]],[[14.525057 , 14.465582 , 14.433795 , ..., 14.662696 ,14.614962 , 14.223475 ],[14.378104 , 14.535701 , 14.429616 , ..., 14.6709   ,14.678733 , 14.248827 ],[14.381308 , 14.433356 , 14.433701 , ..., 14.680571 ,14.676933 , 14.220161 ],...[14.38232  , 14.457669 , 14.439581 , ..., 14.667486 ,14.658976 , 14.207481 ],[14.423708 , 14.449862 , 14.434088 , ..., 14.698764 ,14.704353 , 14.223276 ],[14.350008 , 14.448785 , 14.3399515, ..., 14.642634 ,15.004046 , 14.282252 ]],[[14.46995  , 14.491674 , 14.408989 , ..., 14.625055 ,14.667366 , 14.221833 ],[14.365867 , 14.41265  , 14.416937 , ..., 14.565806 ,14.634846 , 14.185261 ],[14.405733 , 14.551271 , 14.4295635, ..., 14.652109 ,14.647446 , 14.191732 ],...,[14.414277 , 14.452101 , 14.446161 , ..., 14.660893 ,14.657175 , 14.20624  ],[14.248542 , 14.474654 , 14.363992 , ..., 14.7876625,14.653933 , 14.219271 ],[14.377328 , 14.427375 , 14.349741 , ..., 14.694173 ,14.681542 , 14.254318 ]]], shape=(4, 1000, 417), dtype=float32)
+    array([[[14.390901 , 14.454827 , 14.41754  , ..., 14.707878 ,14.636322 , 14.277252 ],[14.396068 , 14.349997 , 14.439475 , ..., 14.696136 ,14.679356 , 14.337217 ],[14.370299 , 14.498457 , 14.474778 , ..., 14.727364 ,14.617115 , 14.193109 ],...,[14.385926 , 14.422889 , 14.388203 , ..., 14.709992 ,14.648558 , 14.383543 ],[14.465479 , 14.514792 , 14.42943  , ..., 14.638079 ,14.658047 , 14.22454  ],[14.379566 , 14.536588 , 14.394836 , ..., 14.6767235,14.6532345, 14.326979 ]],[[14.506967 , 14.473362 , 14.446184 , ..., 14.6639595,14.648613 , 14.252435 ],[14.38418  , 14.5295925, 14.428223 , ..., 14.677599 ,14.666339 , 14.214545 ],[14.334849 , 14.441853 , 14.428666 , ..., 14.695785 ,14.671707 , 14.235748 ],...[14.399704 , 14.445095 , 14.425418 , ..., 14.700408 ,14.683541 , 14.214385 ],[14.4240265, 14.461436 , 14.445231 , ..., 14.671227 ,14.654111 , 14.203781 ],[14.309658 , 14.468884 , 14.311776 , ..., 14.625964 ,15.078541 , 14.22794  ]],[[14.461876 , 14.464668 , 14.3879385, ..., 14.636332 ,14.666123 , 14.223959 ],[14.375613 , 14.43958  , 14.413495 , ..., 14.541215 ,14.647037 , 14.183375 ],[14.3997   , 14.575631 , 14.4132805, ..., 14.696076 ,14.692922 , 14.265069 ],...,[14.425691 , 14.457542 , 14.435082 , ..., 14.643619 ,14.619857 , 14.188087 ],[14.263004 , 14.48072  , 14.364226 , ..., 14.771858 ,14.686494 , 14.2264385],[14.392253 , 14.429788 , 14.351368 , ..., 14.713892 ,14.670993 , 14.255249 ]]], shape=(4, 1000, 417), dtype=float32)
 
 Attributes: (5)
 
-created_at :  
-2026-09-29T18:43:57.149621+00:00
+created_at  
+2026-12-25T20:29:48.128896+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
-1.2.0
+creation_library_version  
+1.4.0
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 /observed_data(8)
@@ -980,23 +1085,23 @@ float32
 
 &nbsp;
 
-    array([14.409758 , 14.452444 , 14.424588 , 14.529594 , 14.516827 ,14.536647 , 14.499719 , 14.4457035, 14.527379 , 14.518174 ,14.519266 , 14.47356  , 14.518399 , 14.548611 , 14.561788 ,14.541207 , 14.522805 , 14.558051 , 14.555797 , 14.568521 ,14.525397 , 14.405628 , 14.540501 , 14.553799 , 14.578104 ,14.609343 , 14.459167 , 14.550219 , 14.573015 , 14.563639 ,14.562765 , 14.5578785, 14.563554 , 14.593687 , 14.603224 ,14.490224 , 14.611021 , 14.611185 , 14.620996 , 14.626418 ,14.458051 , 14.415224 , 14.610413 , 14.592795 , 14.480232 ,14.593957 , 14.303107 , 14.579532 , 14.612829 , 14.589255 ,14.540648 , 14.176248 , 14.456273 , 14.5345335, 14.47762  ,14.570745 , 14.594236 , 14.585067 , 14.618121 , 14.574687 ,14.586572 , 14.613272 , 14.572606 , 14.588731 , 14.553821 ,14.5904255, 14.563532 , 14.630408 , 14.615726 , 14.62211  ,14.620018 , 14.618416 , 14.624354 , 14.512324 , 14.596832 ,14.567822 , 14.646883 , 14.707247 , 14.48131  , 14.611531 ,14.633596 , 14.633275 , 14.637484 , 14.629257 , 14.650006 ,14.651122 , 14.643528 , 14.567774 , 14.684897 , 14.69442  ,14.6914215, 14.719228 , 14.768465 , 14.693457 , 14.704176 ,14.74647  , 14.589776 , 14.6485615, 14.389623 , 14.626623 ,...14.597787 , 14.71515  , 14.708497 , 14.736562 , 14.680824 ,14.651695 , 14.675075 , 14.653225 , 14.702647 , 14.725265 ,14.718654 , 14.693803 , 14.711188 , 14.700039 , 14.549411 ,14.695086 , 14.724124 , 14.708156 , 14.764582 , 14.474372 ,14.704191 , 14.723518 , 14.716631 , 14.713915 , 14.701516 ,14.693797 , 14.703767 , 14.690833 , 14.546381 , 14.709186 ,14.721344 , 14.725226 , 14.729357 , 14.716863 , 14.718071 ,14.714689 , 14.698227 , 14.706976 , 14.716086 , 14.366756 ,14.698102 , 14.730522 , 14.7270155, 14.644983 , 14.120207 ,14.40623  , 14.6119   , 14.546069 , 14.697077 , 14.683383 ,14.685147 , 14.677837 , 14.569544 , 14.668326 , 14.667568 ,14.6571865, 14.660634 , 14.7006445, 14.631047 , 14.679982 ,14.703481 , 14.698523 , 14.701732 , 14.696913 , 14.689038 ,14.693262 , 14.552782 , 14.688538 , 14.706831 , 14.689468 ,14.773753 , 14.48263  , 14.706127 , 14.70885  , 14.714022 ,14.68153  , 14.675425 , 14.6790285, 14.703018 , 14.654665 ,14.550027 , 14.735775 , 14.730156 , 14.714912 , 14.726917 ,14.707603 , 14.7097645, 14.720431 , 14.708797 , 14.707592 ,14.594886 , 14.177667 , 14.655781 , 14.69477  , 14.711192 ,14.645604 , 14.038745 ], dtype=float32)
+    array([14.409758 , 14.452444 , 14.424588 , 14.529594 , 14.516827 ,14.536647 , 14.499719 , 14.4457035, 14.527379 , 14.518174 ,14.519266 , 14.47356  , 14.518399 , 14.548611 , 14.561788 ,14.541207 , 14.522805 , 14.558051 , 14.555797 , 14.568521 ,14.525397 , 14.405628 , 14.540501 , 14.553799 , 14.578104 ,14.609343 , 14.459167 , 14.550219 , 14.573015 , 14.563639 ,14.562765 , 14.5578785, 14.563554 , 14.593687 , 14.603224 ,14.490224 , 14.611021 , 14.611185 , 14.620996 , 14.626419 ,14.458051 , 14.415224 , 14.610413 , 14.592795 , 14.480232 ,14.593957 , 14.303107 , 14.579532 , 14.612829 , 14.589255 ,14.540648 , 14.176248 , 14.456273 , 14.5345335, 14.47762  ,14.570745 , 14.594236 , 14.585068 , 14.618121 , 14.574687 ,14.586572 , 14.613272 , 14.572606 , 14.588731 , 14.553821 ,14.5904255, 14.563532 , 14.630408 , 14.615726 , 14.62211  ,14.620018 , 14.618416 , 14.624354 , 14.512324 , 14.596832 ,14.567822 , 14.646883 , 14.707247 , 14.48131  , 14.611531 ,14.633596 , 14.633275 , 14.637484 , 14.629257 , 14.650006 ,14.651123 , 14.643528 , 14.567774 , 14.684897 , 14.69442  ,14.6914215, 14.719228 , 14.768465 , 14.693457 , 14.704176 ,14.74647  , 14.589776 , 14.6485615, 14.389623 , 14.626623 ,...14.597787 , 14.71515  , 14.708497 , 14.736562 , 14.680824 ,14.651695 , 14.675075 , 14.653225 , 14.702647 , 14.725265 ,14.718654 , 14.693803 , 14.711188 , 14.700039 , 14.549411 ,14.695086 , 14.724124 , 14.708156 , 14.764582 , 14.474372 ,14.704191 , 14.723518 , 14.716631 , 14.713915 , 14.701516 ,14.693797 , 14.703767 , 14.690833 , 14.546381 , 14.709186 ,14.721344 , 14.725226 , 14.729357 , 14.716863 , 14.718071 ,14.71469  , 14.698227 , 14.706976 , 14.716086 , 14.366756 ,14.698102 , 14.730522 , 14.7270155, 14.644983 , 14.120207 ,14.40623  , 14.6119   , 14.546069 , 14.697077 , 14.683383 ,14.685147 , 14.677837 , 14.569544 , 14.668326 , 14.667568 ,14.6571865, 14.660634 , 14.7006445, 14.631047 , 14.679982 ,14.703481 , 14.698523 , 14.701732 , 14.696913 , 14.689038 ,14.693262 , 14.552782 , 14.688538 , 14.706831 , 14.689468 ,14.773753 , 14.48263  , 14.706127 , 14.70885  , 14.714022 ,14.68153  , 14.675425 , 14.6790285, 14.703018 , 14.654665 ,14.550027 , 14.735775 , 14.730156 , 14.714912 , 14.726917 ,14.707603 , 14.7097645, 14.720431 , 14.708797 , 14.707592 ,14.594886 , 14.177667 , 14.655781 , 14.69477  , 14.711192 ,14.645604 , 14.038745 ], dtype=float32)
 
 Attributes: (5)
 
-created_at :  
-2026-09-29T18:43:57.149871+00:00
+created_at  
+2026-12-25T20:29:48.129145+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
-1.2.0
+creation_library_version  
+1.4.0
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \[\]
 
 /constant_data(9)
@@ -1040,11 +1145,11 @@ covariates
 
 float32
 
-0.0 0.0 0.0 ... -0.4002 -0.2376
+0.0 0.0 0.0 ... -0.4002 -0.2375
 
 &nbsp;
 
-    array([[ 0.        ,  0.        ,  0.        , ...,  1.        ,1.        ,  1.        ],[ 0.12012617,  0.23851258,  0.35344467, ..., -0.968519  ,-0.9914097 , -0.9999422 ],[ 0.23851258,  0.46325794,  0.66126347, ...,  0.876058  ,0.9657865 ,  0.99976885],...,[-0.4012302 , -0.7350354 , -0.9453188 , ..., -0.8852392 ,-0.6241668 , -0.25839978],[-0.28829038, -0.5521009 , -0.7690279 , ...,  0.7415851 ,0.51668113,  0.24789807],[-0.17117523, -0.33729756, -0.49347657, ..., -0.55114007,-0.40021673, -0.23760432]], shape=(417, 52), dtype=float32)
+    array([[ 0.        ,  0.        ,  0.        , ...,  1.        ,1.        ,  1.        ],[ 0.12012617,  0.23851258,  0.35344467, ..., -0.968519  ,-0.9914097 , -0.9999422 ],[ 0.23851258,  0.4632579 ,  0.66126347, ...,  0.8760579 ,0.9657866 ,  0.9997688 ],...,[-0.401229  , -0.7350337 , -0.94532007, ..., -0.8852253 ,-0.62421006, -0.25829974],[-0.28829065, -0.5521013 , -0.76903087, ...,  0.74156004,0.5166653 ,  0.24789836],[-0.17117706, -0.33730108, -0.49346814, ..., -0.55120456,-0.40024394, -0.23746832]], shape=(417, 52), dtype=float32)
 
 week
 
@@ -1060,19 +1165,19 @@ float64
 
 Attributes: (5)
 
-created_at :  
-2026-09-29T18:43:57.150049+00:00
+created_at  
+2026-12-25T20:29:48.129339+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
-1.2.0
+creation_library_version  
+1.4.0
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \[\]
 
 /predictions(10)
@@ -1141,27 +1246,27 @@ obs
 
 float32
 
-14.5 14.66 14.59 ... 14.69 14.45
+14.57 14.63 14.55 ... 14.69 14.43
 
 &nbsp;
 
-    array([[[14.503907 , 14.659236 , 14.588355 , ..., 14.692155 ,14.684695 , 14.262318 ],[14.368981 , 14.57186  , 14.542863 , ..., 14.668153 ,14.73518  , 14.290753 ],[14.399597 , 14.563817 , 14.554544 , ..., 14.635212 ,14.627603 , 14.258506 ],...,[14.357595 , 14.587165 , 14.551408 , ..., 14.73449  ,14.762737 , 14.364089 ],[14.366856 , 14.613092 , 14.454675 , ..., 14.619513 ,14.688612 , 14.286854 ],[14.41882  , 14.626106 , 14.561189 , ..., 14.622261 ,14.690737 , 14.278607 ]],[[14.378604 , 14.5820675, 14.617068 , ..., 14.68907  ,14.611128 , 14.272454 ],[14.371564 , 14.561808 , 14.590638 , ..., 14.630689 ,14.645187 , 14.261362 ],[14.406833 , 14.582171 , 14.557283 , ..., 14.697556 ,14.738623 , 14.385211 ],...[14.412874 , 14.596779 , 14.661889 , ..., 14.607026 ,14.581307 , 14.23718  ],[14.508021 , 14.631997 , 14.600297 , ..., 14.690496 ,14.740638 , 14.280039 ],[14.421268 , 14.615503 , 14.549985 , ..., 14.683498 ,13.560177 , 14.273614 ]],[[14.424391 , 14.63654  , 14.573101 , ..., 14.637129 ,14.694934 , 14.289777 ],[14.381046 , 14.5393505, 14.584018 , ..., 14.715045 ,14.733766 , 14.365591 ],[14.312335 , 14.59347  , 14.57439  , ..., 14.720205 ,14.764447 , 14.329182 ],...,[14.419512 , 14.630643 , 14.580336 , ..., 14.659102 ,14.6970215, 14.238585 ],[14.380308 , 14.598778 , 14.652709 , ..., 14.693976 ,14.685219 , 14.273905 ],[14.411222 , 14.618261 , 14.560053 , ..., 14.696238 ,14.690015 , 14.449202 ]]], shape=(4, 1000, 52), dtype=float32)
+    array([[[14.568918 , 14.633759 , 14.54927  , ..., 14.69404  ,14.676691 , 14.246064 ],[14.367079 , 14.565058 , 14.5328245, ..., 14.659977 ,14.7231045, 14.290333 ],[14.389634 , 14.55647  , 14.539514 , ..., 14.628019 ,14.612136 , 14.24294  ],...,[14.370973 , 14.595515 , 14.536125 , ..., 14.761134 ,14.752379 , 14.367018 ],[14.3488865, 14.594326 , 14.424725 , ..., 14.6051035,14.675723 , 14.274437 ],[14.40999  , 14.610627 , 14.549041 , ..., 14.612453 ,14.681693 , 14.278673 ]],[[14.391368 , 14.596984 , 14.63386  , ..., 14.699787 ,14.656952 , 14.308307 ],[14.35859  , 14.562277 , 14.5671   , ..., 14.632782 ,14.637106 , 14.238093 ],[14.387461 , 14.596226 , 14.581274 , ..., 14.708794 ,14.723931 , 14.406765 ],...[14.415434 , 14.624794 , 14.661142 , ..., 14.642859 ,14.605173 , 14.24891  ],[14.483872 , 14.580901 , 14.5715   , ..., 14.656037 ,14.691371 , 14.244582 ],[14.362036 , 14.5763645, 14.541646 , ..., 14.653073 ,13.105266 , 14.232664 ]],[[14.438192 , 14.640047 , 14.566496 , ..., 14.652856 ,14.70884  , 14.284498 ],[14.3799305, 14.541548 , 14.580408 , ..., 14.690597 ,14.753341 , 14.363554 ],[14.3575735, 14.601974 , 14.545302 , ..., 14.743241 ,14.764216 , 14.397911 ],...,[14.426848 , 14.640672 , 14.583428 , ..., 14.642048 ,14.661397 , 14.211713 ],[14.39545  , 14.604064 , 14.643521 , ..., 14.673075 ,14.712911 , 14.28449  ],[14.427456 , 14.631875 , 14.562481 , ..., 14.707162 ,14.685347 , 14.4338045]]], shape=(4, 1000, 52), dtype=float32)
 
 Attributes: (5)
 
-created_at :  
-2026-09-29T18:43:57.636355+00:00
+created_at  
+2026-12-25T20:29:48.479659+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
-1.2.0
+creation_library_version  
+1.4.0
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 /predictions_constant_data(9)
@@ -1205,11 +1310,11 @@ covariates
 
 float32
 
--0.05158 -0.103 ... 0.1256 0.3138
+-0.05158 -0.103 ... 0.1255 0.3139
 
 &nbsp;
 
-    array([[-0.05158474, -0.10303211, -0.15421268, ...,  0.3260781 ,0.27698866,  0.22704606],[ 0.06875662,  0.13718781,  0.20495847, ..., -0.08048676,-0.14888641, -0.21658021],[ 0.18810216,  0.36948887,  0.53767157, ..., -0.17017189,0.01822436,  0.20608942],...,[-0.42083025, -0.7635034 , -0.9643768 , ..., -0.5404368 ,-0.13612227,  0.29336202],[-0.3088138 , -0.58743954, -0.8086423 , ...,  0.3138603 ,0.00532949, -0.30372226],[-0.19232132, -0.37746212, -0.5485164 , ..., -0.06762641,0.12555493,  0.3138149 ]], shape=(52, 52), dtype=float32)
+    array([[-0.05158437, -0.10303138, -0.15420404, ...,  0.32614416,0.27694622,  0.22701082],[ 0.06875541,  0.13718541,  0.20496611, ..., -0.080549  ,-0.14889039, -0.21652709],[ 0.18809941,  0.36948368,  0.53767735, ..., -0.17011768,0.01827656,  0.20601831],...,[-0.420831  , -0.7635045 , -0.9643785 , ..., -0.5403941 ,-0.13612033,  0.29343396],[-0.30881247, -0.5874373 , -0.8086377 , ...,  0.313921  ,0.00537573, -0.30369502],[-0.19232151, -0.37746248, -0.5485105 , ..., -0.06768277,0.12546124,  0.313921  ]], shape=(52, 52), dtype=float32)
 
 week
 
@@ -1225,30 +1330,30 @@ float64
 
 Attributes: (5)
 
-created_at :  
-2026-09-29T18:43:57.636584+00:00
+created_at  
+2026-12-25T20:29:48.479911+00:00
 
-creation_library :  
+creation_library  
 ArviZ
 
-creation_library_version :  
-1.2.0
+creation_library_version  
+1.4.0
 
-creation_library_language :  
+creation_library_language  
 Python
 
-sample_dims :  
+sample_dims  
 \[\]
 
 Attributes: (3)
 
-inference_library :  
+inference_library  
 numpyro
 
-creation_library :  
+creation_library  
 numpyro_forecast
 
-sample_dims :  
+sample_dims  
 \['chain', 'draw'\]
 
 ### NUTS diagnostics
@@ -1261,13 +1366,13 @@ az.summary(nuts_tree, var_names=["bias", "drift_scale", "nu", "sigma", "centered
 
 |  | mean | sd | eti89_lb | eti89_ub | ess_bulk | ess_tail | r_hat | mcse_mean | mcse_sd |
 |----|----|----|----|----|----|----|----|----|----|
-| bias | 14.5136 | 0.0103 | 14 | 15 | 488 | 456 | 1.02 | 0.00047 | 0.00035 |
-| drift_scale | 0.00441 | 0.00071 | 0.0034 | 0.0056 | 271 | 432 | 1.02 | 4.2e-05 | 3.3e-05 |
-| nu | 1.57 | 0.22 | 1.3 | 1.9 | 188 | 511 | 1.02 | 0.016 | 0.014 |
-| sigma | 0.0171 | 0.0021 | 0.014 | 0.021 | 87 | 424 | 1.04 | 0.00022 | 0.00016 |
-| centered | 0.2 | 0.16 | 0.02 | 0.5 | 5 | 10 | 1.82 | 0.076 | 0.042 |
+| bias | 14.5144 | 0.0105 | 14 | 15 | 957 | 1358 | 1.00 | 0.00034 | 0.00024 |
+| drift_scale | 0.00444 | 0.00073 | 0.0034 | 0.0057 | 555 | 1069 | 1.00 | 3.1e-05 | 1.8e-05 |
+| nu | 1.57 | 0.22 | 1.2 | 1.9 | 355 | 611 | 1.02 | 0.011 | 0.0055 |
+| sigma | 0.0172 | 0.002 | 0.014 | 0.02 | 314 | 447 | 1.02 | 0.00011 | 5.2e-05 |
+| centered | 0.2 | 0.13 | 0.018 | 0.38 | 5 | 39 | 2.07 | 0.058 | 0.017 |
 
-The scalar parameters that shape the forecast (`bias`, `drift_scale`, `nu`, `sigma`) are close to convergence but do not meet the usual standard: their $`\hat{R}`$ values are `1.02` to `1.04`, and `drift_scale`, `nu` and `sigma` have a bulk effective sample size of only `271`, `188` and `87` from `4_000` draws. Their summaries are therefore approximate, and longer chains would make them more reliable. The parameter that does not mix at all is `centered`, for a structural reason: this site only selects the drift's parameterization, so the joint density over the data is the same for every value of `centered` and its exact posterior equals its $`\text{Uniform}(0, 1)`$ prior. NUTS explores that flat direction slowly, which is exactly what the large $`\hat{R}`$ flags, but none of it leaks into the forecasts, which consume only the implied drift.
+The comparison table in *NUTS with time-axis reparameterization* shows that this run has no divergent transitions. Of the scalar parameters that shape the forecast, `bias` and `drift_scale` meet the usual standard, with an $`\hat{R}`$ of `1.00` and a bulk effective sample size of `957` and `555`. `nu` and `sigma` miss it by a small margin: their $`\hat{R}`$ is `1.02`, and their bulk effective sample size is `355` and `314` from `4_000` draws. Their summaries are therefore approximate, and longer chains would make them more reliable. The parameter that does not mix at all is `centered`, with an $`\hat{R}`$ of `2.07`, for a structural reason: this site only selects the drift's parameterization, so the joint density over the data is the same for every value of `centered` and its exact posterior equals its $`\text{Uniform}(0, 1)`$ prior. NUTS explores that flat direction slowly, which is exactly what the large $`\hat{R}`$ flags, but none of it leaks into the forecasts, which consume only the implied drift.
 
 ## CRPS on train and test
 
@@ -1309,12 +1414,12 @@ comparison.round(4)
 
 |            | train CRPS | test CRPS | walltime (s) |
 |------------|------------|-----------|--------------|
-| NUTS       | 0.0242     | 0.0302    | 42.4745      |
-| SVI        | 0.0271     | 0.0371    | 5.0278       |
-| Pathfinder | 0.0276     | 0.0318    | 81.3455      |
-| MCLMC      | 0.0242     | 0.0302    | 5.6866       |
-| NUTS + DCT | 0.0242     | 0.0304    | 57.2736      |
-| SVI + DCT  | 0.0258     | 0.0304    | 2.4753       |
+| NUTS       | 0.0242     | 0.0301    | 25.9711      |
+| SVI        | 0.0271     | 0.0371    | 3.3247       |
+| Pathfinder | 0.0283     | 0.0284    | 11.5296      |
+| MCLMC      | 0.0244     | 0.0304    | 3.4024       |
+| NUTS + DCT | 0.0242     | 0.0301    | 59.7204      |
+| SVI + DCT  | 0.0258     | 0.0304    | 2.2131       |
 
 ## Forecast visualization
 
@@ -1376,31 +1481,31 @@ def plot_forecast(tree: xr.DataTree, title: str) -> None:
 plot_forecast(nuts_tree, title=crps_title("NUTS"))
 ```
 
-![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-23-output-1.png)
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-24-output-1.png)
 
 ``` python
 plot_forecast(svi_tree, title=crps_title("SVI"))
 ```
 
-![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-24-output-1.png)
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-25-output-1.png)
 
 ``` python
 plot_forecast(svi_dct_tree, title=crps_title("SVI + DCT"))
 ```
 
-![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-25-output-1.png)
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-26-output-1.png)
 
 ``` python
 plot_forecast(pathfinder_tree, title=crps_title("Pathfinder"))
 ```
 
-![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-26-output-1.png)
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-27-output-1.png)
 
 ``` python
 plot_forecast(mclmc_tree, title=crps_title("MCLMC"))
 ```
 
-![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-27-output-1.png)
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-28-output-1.png)
 
 ## Trade-offs
 
@@ -1420,7 +1525,7 @@ ax.legend()
 ax.set(title="CRPS by inference method", xlabel="inference method", ylabel="CRPS");
 ```
 
-![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-28-output-1.png)
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-29-output-1.png)
 
 Scores alone hide the cost side, so we also chart the wall time each engine needed to produce its posterior (the fit for the variational methods and the sampling run for the MCMC ones, measured on the same laptop CPU, one run each, so treat small differences as noise).
 
@@ -1431,19 +1536,23 @@ ax.bar_label(bars, fmt="%.1f s")
 ax.set(title="Training time by inference method", xlabel="inference method", ylabel="seconds");
 ```
 
-![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-29-output-1.png)
+![](inference_methods_comparison_files/figure-html/_src-inference_methods_comparison-cell-30-output-1.png)
 
-NUTS sets the reference score on both windows (train CRPS `0.0242`, test CRPS `0.0302`) in `42.5`s across its `4` chains. MCLMC (`5.7`s) and SVI (`5.0`s) both come in at a small fraction of that cost: MCLMC matches the reference to four decimals on this run by spending two fixed gradient evaluations per draw instead of a full NUTS trajectory, though its silent-failure mode still deserves the validation that NUTS's divergence diagnostics provide for free, and SVI's `0.0271`/`0.0371` reflects a diagonal-Gaussian guide that cannot bend to the true posterior's shape as faithfully as sampling does.
+NUTS sets the reference score on both windows (train CRPS `0.0242`, test CRPS `0.0301`) in `26.0`s across its `4` chains. The other three engines are faster, and their scores need their diagnostics to be read correctly:
 
-Multi-path Pathfinder is the interesting case, because its forecasts and its own diagnostic point in opposite directions. Its scores are close to the reference, `0.0276` train and `0.0318` test CRPS, while its `pareto_k` came out at `12.35`, more than an order of magnitude above the `0.7` reliability threshold. Both readings are correct, because they describe different objects. The `pareto_k` printed by the fit cell measures whether importance weights over the pooled per-path draws can be trusted, and on a `474`-parameter posterior they cannot: the log ratio between the target and the approximation is dominated by a handful of draws. The samples that produced the CRPS above never passed through those weights, because `resample="auto"` read the same `pareto_k`, fell back to ELBO-weighted path sampling, and let the best path take over.
+- **SVI** (`3.3`s) scores `0.0271` on the training window and `0.0371` on the test window, the worst test score of the table. The diagonal-Gaussian guide cannot follow the shape of the true posterior as well as sampling does.
+- **Pathfinder** (`11.5`s) has the lowest test CRPS of the table, `0.0284`, and the highest train CRPS, `0.0283`. This is not a win over NUTS. All its draws are copies of one draw, as the `pareto_k` of `58.95` warns, so the score belongs to one set of parameter values that happens to suit this test year. Its $`94\%`$ HDI bands are also visibly narrower than those of NUTS, and they carry no posterior uncertainty.
+- **MCLMC** (`3.4`s) scores `0.0244` and `0.0304`, close to NUTS on both windows. The two engines agree on the forecast, but not on `drift_scale`, `nu` and `sigma`, so the CRPS does not detect the poor mixing.
 
-The cost side is less flattering. At `81.3`s for `8` paths, Pathfinder is the slowest fit in the notebook, slower than NUTS's `42.5`s, because the ELBO is estimated at every one of the `500` L-BFGS iterates of all `8` paths. Most of that budget buys the diversity that makes the ELBO comparison meaningful rather than accuracy as such: fewer paths, or a smaller `maxiter`, would be much cheaper at the price of not knowing whether any path had converged. Read the table together with the diagnostic rather than either alone. Pathfinder here is an accurate, well-diagnosed fit that is not yet a cheap one, and tuning it down toward its usual role, a fast approximate posterior or an MCMC initializer, is the obvious next experiment.
+The wall times need the same care. MCLMC takes about one eighth of the time of NUTS, but its draws are strongly correlated. For `sigma`, NUTS gives about `12` effective draws per second (`314` in `26.0`s) and MCLMC about `3` (`10` in `3.4`s). Pathfinder takes less than half the time of NUTS, but it would need a different resampling step or better paths before that time buys a usable posterior.
 
-The two DCT columns show what [time_reparam](../../reference/reparam.time_reparam.md) changes. NUTS + DCT reproduces the NUTS scores (`0.0242`/`0.0304`), as it must for a unit-Jacobian change of coordinates, and it changes the sampler's work: `314` leapfrog steps per draw instead of `446` and a minimum bulk ESS over the drift increments of `559` instead of `46`, a twelvefold gain per draw, at `57.3`s against `42.5`s of wall time because each leapfrog step now pays for the transform. Per effective sample it is by far the cheapest MCMC run in the notebook. SVI + DCT, once its learning-rate peak is re-tuned for the rotated coordinates, is the best variational fit in the table: train CRPS `0.0258` and test CRPS `0.0304`, within a hair of the NUTS reference and well ahead of the plain SVI's `0.0371` test score, at a final ELBO loss of `-499` against `-436`, in `2.5`s. The same fit with the baseline's schedule stalled at an ELBO loss of `197`, so the rotation is free for the model and for the sampler, but for a variational fit it is a change of optimization problem whose schedule has to be re-tuned rather than carried over.
+The two DCT columns show what [time_reparam](../../reference/reparam.time_reparam.md) changes. NUTS + DCT reproduces the NUTS scores (`0.0242` and `0.0301`), as it must for a unit-Jacobian change of coordinates. It is not more efficient on this run: it takes `59.7`s, with `383` leapfrog steps per draw instead of `348` and a smallest bulk ESS over the drift increments of `520` instead of `712`. SVI + DCT gains more. Once its learning-rate peak is re-tuned for the rotated coordinates, it scores `0.0258` and `0.0304` in `2.2`s, close to the NUTS reference and well ahead of the `0.0371` test score of plain SVI, at a final ELBO loss of `-499` against `-436`. The same fit with the baseline's schedule stalled at an ELBO loss of `197`, so for a variational fit the rotation is a change of optimization problem, and its schedule has to be re-tuned rather than carried over.
+
+For this model we would use NUTS when the posterior itself matters and SVI + DCT when a fast forecast is enough. The Pathfinder and MCLMC fits are drafts until their diagnostics pass, however good their scores look.
 
 ## Next steps
 
-A single train/test split is only one view of forecasting skill; the [univariate example](forecasting_univariate.md) shows how to score these same models with rolling-origin backtesting, including a fully vectorized variant. From here you can also swap guides (`AutoMultivariateNormal` captures posterior correlations that `AutoNormal` ignores, at the cost of an `O(n^2)` covariance), or swap kernels ([BlackjaxNUTSKernel](../../reference/contrib.blackjax.BlackjaxNUTSKernel.md) runs BlackJAX's own NUTS through the same adapter MCLMC used above, and [BlackjaxCustomKernel](../../reference/contrib.blackjax.BlackjaxCustomKernel.md) accepts any BlackJAX sampler through a small build function and step function) without touching `univariate_model` or the [to_datatree](../../reference/convert.to_datatree.md) export itself.
+A single train/test split is only one view of forecasting skill; the [univariate example](forecasting_univariate.md) shows how to score these same models with rolling-origin backtesting, including a fully vectorized variant. From here you can also swap guides (`AutoMultivariateNormal` captures posterior correlations that `AutoNormal` ignores, at the cost of an `O(n^2)` covariance), or swap kernels (`blackro.nuts` runs BlackJAX's own NUTS through the same `MCMC` entry point) without touching `univariate_model` or the [to_datatree](../../reference/convert.to_datatree.md) export itself.
 
 ## References
 

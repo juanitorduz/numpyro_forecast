@@ -4,7 +4,7 @@ A `device` platform name has no initialized JAX backend.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L144-L154)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L129-L139)
 
 ``` python
 exceptions.DevicePlatformError(message=None)

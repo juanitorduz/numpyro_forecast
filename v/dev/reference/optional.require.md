@@ -14,7 +14,7 @@ optional.require(
 )
 ```
 
-Optional features (dataframes, blackjax, optax) live behind `pyproject` extras and are never imported at package import time. This helper imports the backing module lazily at first use and, when it is missing, raises an `ImportError` naming the exact `pip install` invocation that provides it.
+Optional features (dataframes, dynestyx, optax) live behind `pyproject` extras and are never imported at package import time. This helper imports the backing module lazily at first use and, when it is missing, raises an `ImportError` naming the exact `pip install` invocation that provides it.
 
 ## Parameters
 

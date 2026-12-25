@@ -99,16 +99,6 @@
 #### Extensions (contrib)
 > Optional backends behind pyproject extras (the backend library loads only on first use).
 
-- [contrib.blackjax.BlackjaxNUTSKernel](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.BlackjaxNUTSKernel.html): BlackJAX NUTS with Stan-style window adaptation
-- [contrib.blackjax.BlackjaxMCLMCKernel](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.BlackjaxMCLMCKernel.html): BlackJAX Microcanonical Langevin Monte Carlo (MCLMC)
-- [contrib.blackjax.BlackjaxCustomKernel](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.BlackjaxCustomKernel.html): Adapt an arbitrary BlackJAX sampler via a user-supplied ``build_fn`` and ``step_fn``
-- [contrib.blackjax.PathfinderFit](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.PathfinderFit.html): The result of fitting a forecasting model with BlackJAX Pathfinder
-- [contrib.blackjax.fit_pathfinder](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.fit_pathfinder.html): Fit a forecasting model with BlackJAX Pathfinder variational inference
-- [contrib.blackjax.pathfinder_samples](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.pathfinder_samples.html): Draw ``num_samples`` posterior samples from a fitted Pathfinder approximation
-- [contrib.blackjax.MultiPathfinderFit](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.MultiPathfinderFit.html): The result of fitting a forecasting model with multi-path BlackJAX Pathfinder
-- [contrib.blackjax.fit_multipathfinder](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.fit_multipathfinder.html): Fit a forecasting model with multi-path BlackJAX Pathfinder and PSIS resampling
-- [contrib.blackjax.multipathfinder_samples](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.multipathfinder_samples.html): Draw ``num_samples`` posterior samples from a fitted multipath Pathfinder fit
-- [contrib.blackjax.Resample](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.blackjax.Resample.html): Resampling strategy of `multipathfinder_samples()`: ``"auto"``, ``"psis"`` or ``"elbo"``
 - [contrib.dynestyx.state_space](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.dynestyx.state_space.html): Condition, forecast or predict in-sample a dynestyx model over the horizon
 - [contrib.dynestyx.StateSpaceResult](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.dynestyx.StateSpaceResult.html): Latent state draws of one `state_space()` call, ``None`` outside their mode
 - [contrib.dynestyx.end_state](https://juanitorduz.github.io/numpyro_forecast/reference/contrib.dynestyx.end_state.html): Take the filtered state at the last step as the start of the next window
@@ -129,8 +119,6 @@
 - [typing.Array](https://juanitorduz.github.io/numpyro_forecast/reference/typing.Array.html): A JAX array (alias of `jax.Array`)
 - [typing.IntScalar](https://juanitorduz.github.io/numpyro_forecast/reference/typing.IntScalar.html): A concrete integer scalar: a Python ``int`` or a NumPy integer scalar (``np.int64``, ...)
 - [typing.RealScalar](https://juanitorduz.github.io/numpyro_forecast/reference/typing.RealScalar.html): A concrete real scalar: a Python ``float`` or ``int``, or a NumPy integer or floating scalar
-- [typing.BlackjaxBuildFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.BlackjaxBuildFn.html): A blackjax sampler build function ``(rng_key, logdensity_fn, position, num_warmup)``
-- [typing.BlackjaxStepFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.BlackjaxStepFn.html): A blackjax step function ``(rng_key, inner_state, logdensity_fn, params)``
 
 #### Autocorrelation
 > Batched autocorrelation and partial autocorrelation diagnostics.
@@ -174,7 +162,6 @@
 - [exceptions.NumpyroForecastError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.NumpyroForecastError.html): Base class for all deliberate ``numpyro_forecast`` errors
 - [exceptions.BacktestWindowError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.BacktestWindowError.html): A backtest window configuration is invalid
 - [exceptions.VectorizedMetricError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.VectorizedMetricError.html): A metric is not vmappable in the vectorized backtest
-- [exceptions.KernelConfigError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.KernelConfigError.html): A ``contrib.blackjax`` kernel is run unbound or misconfigured
 - [exceptions.CovariateDimsError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.CovariateDimsError.html): Covariate dimension names are inconsistent or malformed
 - [exceptions.MVNLayoutError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.MVNLayoutError.html): A ``MultivariateNormal`` layout is unsupported for time-axis surgery
 - [exceptions.DeviceMemoryError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.DeviceMemoryError.html): A memory pool ran out during posterior or predictive sampling

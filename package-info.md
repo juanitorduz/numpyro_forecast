@@ -14,17 +14,11 @@
 
 ### `all`
 
-Includes the [`blackjax`](#blackjax), [`dataframes`](#dataframes), [`dev`](#dev), [`docs`](#docs), [`dynestyx`](#dynestyx) and [`optax`](#optax) groups.
+Includes the [`dataframes`](#dataframes), [`dev`](#dev), [`docs`](#docs), [`dynestyx`](#dynestyx) and [`optax`](#optax) groups.
 
 ### `all_cuda`
 
-Includes the [`blackjax`](#blackjax), [`cuda`](#cuda), [`dataframes`](#dataframes), [`dev`](#dev), [`docs`](#docs), [`dynestyx`](#dynestyx) and [`optax`](#optax) groups.
-
-### `blackjax`
-
-| Package    | Version Constraint | Last Published | PyPI |
-|------------|--------------------|----------------|------|
-| `blackjax` | `<2,>=1.6`         | 2026-10-02     |      |
+Includes the [`cuda`](#cuda), [`dataframes`](#dataframes), [`dev`](#dev), [`docs`](#docs), [`dynestyx`](#dynestyx) and [`optax`](#optax) groups.
 
 ### `cuda`
 
@@ -57,7 +51,6 @@ Includes the [`blackjax`](#blackjax), [`cuda`](#cuda), [`dataframes`](#dataframe
 | `ruff`            | `==0.17.8`         | 2026-12-17     |      |
 | `ty`              | `==1.5.0`          | 2026-12-17     |      |
 | `optax`           | `>=0.2`            | 2026-11-11     |      |
-| `blackjax`        | `<2,>=1.6`         | 2026-10-02     |      |
 | `huggingface-hub` | `>=1.22.0`         | 2026-12-17     |      |
 | `scikit-learn`    | `>=1.6`            | 2026-12-09     |      |
 
@@ -67,6 +60,7 @@ Includes the [`dynestyx`](#dynestyx) group.
 
 | Package      | Version Constraint | Last Published | PyPI |
 |--------------|--------------------|----------------|------|
+| `blackro`    | `>=0.1.0`          | 2026-12-25     |      |
 | `great-docs` | `==0.18.0`         | 2026-12-07     |      |
 
 ### `dynestyx`
@@ -85,5 +79,5 @@ Includes the [`dynestyx`](#dynestyx) group.
 
 - **Requires:** Python `>=3.12`
 - **Runtime Dependencies:** 5
-- **Optional Dependencies:** 9 groups (22 unique packages)
+- **Optional Dependencies:** 8 groups (22 unique packages)
 - **Total unique dependencies:** 27

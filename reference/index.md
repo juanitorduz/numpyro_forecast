@@ -202,36 +202,6 @@ Pack prediction draws into a DataTree laid out for per-series `plot_lm` faceting
 
 Optional backends behind pyproject extras (the backend library loads only on first use).
 
-[contrib.blackjax.BlackjaxNUTSKernel](contrib.blackjax.BlackjaxNUTSKernel.md#numpyro_forecast.contrib.blackjax.BlackjaxNUTSKernel)  
-BlackJAX NUTS with Stan-style window adaptation.
-
-[contrib.blackjax.BlackjaxMCLMCKernel](contrib.blackjax.BlackjaxMCLMCKernel.md#numpyro_forecast.contrib.blackjax.BlackjaxMCLMCKernel)  
-BlackJAX Microcanonical Langevin Monte Carlo (MCLMC).
-
-[contrib.blackjax.BlackjaxCustomKernel](contrib.blackjax.BlackjaxCustomKernel.md#numpyro_forecast.contrib.blackjax.BlackjaxCustomKernel)  
-Adapt an arbitrary BlackJAX sampler via a user-supplied `build_fn` and `step_fn`.
-
-[contrib.blackjax.PathfinderFit](contrib.blackjax.PathfinderFit.md#numpyro_forecast.contrib.blackjax.PathfinderFit)  
-The result of fitting a forecasting model with BlackJAX Pathfinder.
-
-[contrib.blackjax.fit_pathfinder()](contrib.blackjax.fit_pathfinder.md#numpyro_forecast.contrib.blackjax.fit_pathfinder)  
-Fit a forecasting model with BlackJAX Pathfinder variational inference.
-
-[contrib.blackjax.pathfinder_samples()](contrib.blackjax.pathfinder_samples.md#numpyro_forecast.contrib.blackjax.pathfinder_samples)  
-Draw `num_samples` posterior samples from a fitted Pathfinder approximation.
-
-[contrib.blackjax.MultiPathfinderFit](contrib.blackjax.MultiPathfinderFit.md#numpyro_forecast.contrib.blackjax.MultiPathfinderFit)  
-The result of fitting a forecasting model with multi-path BlackJAX Pathfinder.
-
-[contrib.blackjax.fit_multipathfinder()](contrib.blackjax.fit_multipathfinder.md#numpyro_forecast.contrib.blackjax.fit_multipathfinder)  
-Fit a forecasting model with multi-path BlackJAX Pathfinder and PSIS resampling.
-
-[contrib.blackjax.multipathfinder_samples()](contrib.blackjax.multipathfinder_samples.md#numpyro_forecast.contrib.blackjax.multipathfinder_samples)  
-Draw `num_samples` posterior samples from a fitted multipath Pathfinder fit.
-
-[contrib.blackjax.Resample](contrib.blackjax.Resample.md#numpyro_forecast.contrib.blackjax.Resample)  
-Resampling strategy of [multipathfinder_samples()](../reference/contrib.blackjax.multipathfinder_samples.md): `"auto"`, `"psis"` or `"elbo"`.
-
 [contrib.dynestyx.state_space()](contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space)  
 Condition, forecast or predict in-sample a dynestyx model over the horizon.
 
@@ -283,12 +253,6 @@ A concrete integer scalar: a Python `int` or a NumPy integer scalar (`np.int64`,
 
 [typing.RealScalar](typing.RealScalar.md#numpyro_forecast.typing.RealScalar)  
 A concrete real scalar: a Python `float` or `int`, or a NumPy integer or floating scalar.
-
-[typing.BlackjaxBuildFn](typing.BlackjaxBuildFn.md#numpyro_forecast.typing.BlackjaxBuildFn)  
-A blackjax sampler build function `(rng_key, logdensity_fn, position, num_warmup)`.
-
-[typing.BlackjaxStepFn](typing.BlackjaxStepFn.md#numpyro_forecast.typing.BlackjaxStepFn)  
-A blackjax step function `(rng_key, inner_state, logdensity_fn, params)`.
 
 ## Autocorrelation
 
@@ -370,9 +334,6 @@ A backtest window configuration is invalid.
 
 [exceptions.VectorizedMetricError](exceptions.VectorizedMetricError.md#numpyro_forecast.exceptions.VectorizedMetricError)  
 A metric is not vmappable in the vectorized backtest.
-
-[exceptions.KernelConfigError](exceptions.KernelConfigError.md#numpyro_forecast.exceptions.KernelConfigError)  
-A `contrib.blackjax` kernel is run unbound or misconfigured.
 
 [exceptions.CovariateDimsError](exceptions.CovariateDimsError.md#numpyro_forecast.exceptions.CovariateDimsError)  
 Covariate dimension names are inconsistent or malformed.

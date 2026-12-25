@@ -4,7 +4,7 @@ A NumPyro guide for a [ForecastModel](../reference/typing.ForecastModel.md#numpy
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L186-L206)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L163-L183)
 
 ``` python
 typing.Guide()
@@ -26,7 +26,7 @@ Run the guide against `covariates` and optional `data`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L205-L206)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L182-L183)
 
 ``` python
 __call__(
