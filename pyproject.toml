@@ -69,6 +69,7 @@ dev = [
     "scikit-learn>=1.6",
 ]
 docs = [
+    "blackro>=0.1.0",
     "great-docs==0.18.0",
     "numpyro_forecast[dynestyx]",
 ]
