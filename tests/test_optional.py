@@ -10,10 +10,10 @@ from numpyro_forecast import optional
 def test_require_missing_module_message() -> None:
     """require() on a missing module names the extra and the pip install command."""
     with pytest.raises(ImportError) as excinfo:
-        optional.require("definitely_not_a_module_xyz", extra="blackjax")
+        optional.require("definitely_not_a_module_xyz", extra="dataframes")
     msg = str(excinfo.value)
-    assert "blackjax" in msg
-    assert "pip install numpyro_forecast[blackjax]" in msg
+    assert "definitely_not_a_module_xyz" in msg
+    assert "pip install numpyro_forecast[dataframes]" in msg
 
 
 @pytest.mark.parametrize(

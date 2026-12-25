@@ -46,9 +46,6 @@ dataframes = [
 optax = [
     "optax>=0.2",
 ]
-blackjax = [
-    "blackjax>=1.6,<2",
-]
 dev = [
     "graphviz>=0.20",
     "matplotlib>=3.8,<3.11",
@@ -64,11 +61,11 @@ dev = [
     "ruff==0.17.8",
     "ty==1.5.0",
     "optax>=0.2",
-    "blackjax>=1.6,<2",
     "huggingface-hub>=1.22.0",
     "scikit-learn>=1.6",
 ]
 docs = [
+    "blackro>=0.1.0",
     "great-docs==0.18.0",
     "numpyro_forecast[dynestyx]",
 ]
@@ -81,8 +78,8 @@ dynestyx = [
 # jax-cuda12-plugin ships no darwin wheel; the marker keeps `uv workspace metadata`
 # (called by the ty pre-commit hook) working on macOS while `all_cuda` on Linux is unchanged.
 cuda = ["jax[cuda12]; sys_platform == 'linux'"]
-all = ["numpyro_forecast[dataframes,optax,blackjax,dynestyx,dev,docs]"]
-all_cuda = ["numpyro_forecast[dataframes,optax,blackjax,dynestyx,dev,docs,cuda]"]
+all = ["numpyro_forecast[dataframes,optax,dynestyx,dev,docs]"]
+all_cuda = ["numpyro_forecast[dataframes,optax,dynestyx,dev,docs,cuda]"]
 
 [project.urls]
 Homepage = "https://juanitorduz.github.io"

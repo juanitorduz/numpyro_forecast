@@ -1053,18 +1053,6 @@ def test_stitch_chunks_on_cpu_committed_chunks_is_zero_copy_and_stays_on_cpu(
     assert stitched.unsafe_buffer_pointer() == staged[0].ctypes.data
 
 
-@pytest.mark.parametrize("device", ["numpy", "host", None])
-def test_stitch_chunks_rows_reorders_uneven_chunks(device: str | None) -> None:
-    """``rows`` reorders the rows of uneven chunks on the NumPy, CPU and default paths."""
-    resolved = resolve_device(device)
-    chunks = [transfer(jnp.arange(3.0), resolved), transfer(jnp.arange(3.0, 5.0), resolved)]
-    rows = np.array([4, 0, 3, 1, 2])
-    stitched = stitch_chunks(chunks, 5, resolved, rows=rows)
-    assert isinstance(stitched, np.ndarray) == (device == "numpy")
-    assert np.array_equal(np.asarray(stitched), rows.astype(float))
-    assert chunks == []
-
-
 def test_oom_advice_names_pinned_pool_for_host_memory_errors() -> None:
     """A pinned-pool OOM must not be reported as an accelerator OOM.
 
@@ -1461,12 +1449,12 @@ def test_chunked_draws_host_transfers_each_chunk(
 def test_draw_chunked_host_is_host_resident_and_matches_values() -> None:
     """The shared draw driver's host path: same values, host memory, correct overdraw cut.
 
-    ``draw_chunked`` is the loop behind ``draw_posterior`` and the Pathfinder
-    samplers, so its host contract is asserted directly on a deterministic
-    ``draw_fn``: for one ``(rng_key, batch_size)``, ``device="host"`` must
-    reproduce the ``device=None`` draws bit for bit while every leaf ends up
-    committed to host memory. Seven samples in chunks of three overdraw by two
-    rows, which the final slice must discard.
+    ``draw_chunked`` is the loop behind ``draw_posterior``, so its host contract
+    is asserted directly on a deterministic ``draw_fn``: for one
+    ``(rng_key, batch_size)``, ``device="host"`` must reproduce the
+    ``device=None`` draws bit for bit while every leaf ends up committed to host
+    memory. Seven samples in chunks of three overdraw by two rows, which the
+    final slice must discard.
     """
 
     def draw_fn(key: Array, n: int) -> dict[str, Array]:

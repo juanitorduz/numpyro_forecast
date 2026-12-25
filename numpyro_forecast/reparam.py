@@ -266,7 +266,7 @@ def time_reparam(model: ForecastModel, transform: TimeTransform) -> ForecastMode
     -------
     ForecastModel
         The wrapped model. It is a `numpyro.handlers.reparam` handler and is
-        the single object to hand to the guide, ``SVI`` / ``MCMC`` / blackjax,
+        the single object to hand to the guide, ``SVI`` / ``MCMC``,
         `~~numpyro_forecast.predictive.forecast()`,
         `~~numpyro_forecast.predictive.predict_in_sample()`,
         `~~numpyro_forecast.convert.to_datatree()` and the ``model_fn`` of
