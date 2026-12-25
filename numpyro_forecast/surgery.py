@@ -13,7 +13,7 @@ and `slice_time()` and `prefix_condition()` keep that layout.
 """
 
 from functools import singledispatch
-from typing import cast
+from typing import Any, cast
 
 import jax
 import jax.numpy as jnp
@@ -37,7 +37,7 @@ _ELEMENTWISE_CHECKED: set[type[dist.Distribution]] = set()
 """Cache of families that have passed `_check_elementwise()` (keyed by type)."""
 
 
-def register_elementwise(cls: type[dist.Distribution]) -> type[dist.Distribution]:
+def register_elementwise[Family: dist.Distribution](cls: type[Family]) -> type[Family]:
     """Declare a distribution family elementwise (usable as a decorator).
 
     An elementwise family is independent across every batch cell with an empty
@@ -56,7 +56,7 @@ def register_elementwise(cls: type[dist.Distribution]) -> type[dist.Distribution
 
     Returns
     -------
-    type[dist.Distribution]
+    type[Family]
         ``cls`` unchanged, so this can decorate a class definition.
     """
     _ELEMENTWISE_FAMILIES.add(cls)
@@ -289,7 +289,7 @@ def slice_time(noise_dist: dist.Distribution, index: slice) -> dist.Distribution
     """
     _require_elementwise(noise_dist)
     batch = noise_dist.batch_shape
-    params = {
+    params: dict[str, Any] = {
         name: jnp.broadcast_to(getattr(noise_dist, name), batch)[..., index, :]
         for name in type(noise_dist).arg_constraints
     }
@@ -329,7 +329,7 @@ def _truncated_base(noise_dist: _Truncated) -> dist.Distribution:
     base = noise_dist.base_dist
     _require_elementwise(base)
     batch = noise_dist.batch_shape
-    params = {
+    params: dict[str, Any] = {
         name: jnp.broadcast_to(getattr(base, name), batch) for name in type(base).arg_constraints
     }
     return type(base)(**params)
@@ -337,8 +337,8 @@ def _truncated_base(noise_dist: _Truncated) -> dist.Distribution:
 
 def _slice_truncated(noise_dist: _Truncated, index: slice) -> dist.Distribution:
     """Slice a truncated distribution's base and broadcast bounds."""
-    base = slice_time(_truncated_base(noise_dist), index)
-    bounds = {
+    base: Any = slice_time(_truncated_base(noise_dist), index)
+    bounds: dict[str, Any] = {
         name: _slice_batch_value(getattr(noise_dist, name), noise_dist.batch_shape, index)
         for name in type(noise_dist).arg_constraints
     }
@@ -351,8 +351,8 @@ def _shift_truncated(noise_dist: _Truncated, loc: Array) -> dist.Distribution:
     For truncated noise, ``data - loc`` follows ``noise_dist``, so ``data``
     follows the base shifted by ``loc`` and truncated at the shifted bounds.
     """
-    base = shift_loc(noise_dist.base_dist, loc)
-    bounds = {
+    base: Any = shift_loc(noise_dist.base_dist, loc)
+    bounds: dict[str, Any] = {
         name: jnp.asarray(getattr(noise_dist, name)) + loc
         for name in type(noise_dist).arg_constraints
     }
