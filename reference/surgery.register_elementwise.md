@@ -14,10 +14,10 @@ An elementwise family is independent across every batch cell with an empty event
 
 ## Parameters
 
-`cls: type[dist.Distribution]`  
+`cls: type[Family]`  
 The distribution class to register.
 
 ## Returns
 
-`type[dist.Distribution]`  
+`type[Family]`  
 `cls` unchanged, so this can decorate a class definition.
