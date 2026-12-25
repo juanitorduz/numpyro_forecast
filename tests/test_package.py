@@ -39,7 +39,6 @@ from numpyro_forecast import (
     predict_in_sample,
     ssoe,
 )
-from numpyro_forecast.contrib.blackjax import BlackjaxNUTSKernel, PathfinderFit
 from numpyro_forecast.metrics import eval_pinball
 
 
@@ -87,7 +86,6 @@ def test_all_matches_exported_names() -> None:
         "DevicePlatformError",
         "Horizon",
         "HostMemoryKindError",
-        "KernelConfigError",
         "MVNLayoutError",
         "NumpyroForecastError",
         "SSOEMean",
@@ -130,7 +128,7 @@ def test_base_import_no_extras() -> None:
     """
     code = (
         "import sys; import numpyro_forecast; "
-        "leaked = [m for m in ('optax', 'blackjax', 'dynestyx') if m in sys.modules]; "
+        "leaked = [m for m in ('optax', 'blackjax', 'blackro', 'dynestyx') if m in sys.modules]; "
         "assert not leaked, leaked; print('OK')"
     )
     result = subprocess.run(  # noqa: S603 - fixed argv, no shell, trusted input
@@ -147,8 +145,8 @@ def test_every_package_function_is_runtime_type_checked() -> None:
     """Every function of every package module is wrapped by the jaxtyping import hook.
 
     The hook in ``numpyro_forecast/__init__.py`` only wraps modules first imported
-    inside its ``with`` block; a module imported after the block closes (as
-    ``contrib.blackjax`` once was) silently loses its runtime type checks.
+    inside its ``with`` block; a module imported after the block closes silently
+    loses its runtime type checks.
     Dunder names are skipped: from Python 3.14 (PEP 649) a module with
     module-level annotations holds a compiler-generated ``__annotate__``
     function, which the hook does not (and need not) wrap.
@@ -265,20 +263,6 @@ def test_no_private_package_imports() -> None:
     assert paths
     found = [hit for path in paths for hit in _private_package_imports(path)]
     assert not found, "imports of private numpyro_forecast names:\n" + "\n".join(found)
-
-
-def test_contrib_blackjax_rejects_wrong_argument_types() -> None:
-    """Wrong argument types to ``contrib.blackjax`` fail at the call, like the core."""
-    with pytest.raises(TypeCheckError):
-        BlackjaxNUTSKernel(model="not a model")  # ty: ignore[invalid-argument-type]
-    with pytest.raises(TypeCheckError):
-        PathfinderFit(
-            state=None,
-            model=None,  # ty: ignore[invalid-argument-type]
-            covariates="x",  # ty: ignore[invalid-argument-type]
-            data=3,  # ty: ignore[invalid-argument-type]
-            elbo="y",  # ty: ignore[invalid-argument-type]
-        )
 
 
 def test_compile_harness_backend_available(count_compilations) -> None:

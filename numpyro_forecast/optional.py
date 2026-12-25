@@ -1,6 +1,6 @@
 """Optional-dependency gating behind ``pyproject`` extras.
 
-Optional features (dataframes, blackjax, optax) are never imported at package
+Optional features (dataframes, dynestyx, optax) are never imported at package
 import time: `require()` imports them lazily at first use with an
 actionable install hint, and `_api_canary()` asserts a pinned upstream API
 surface so drift fails loudly.
@@ -14,7 +14,7 @@ from types import ModuleType
 def require(module: str, *, extra: str) -> ModuleType:
     """Import an optional dependency, or raise a targeted ``ImportError``.
 
-    Optional features (dataframes, blackjax, optax) live behind ``pyproject``
+    Optional features (dataframes, dynestyx, optax) live behind ``pyproject``
     extras and are never imported at package import time. This helper imports
     the backing module lazily at first use and, when it is missing, raises an
     ``ImportError`` naming the exact ``pip install`` invocation that provides it.
@@ -68,7 +68,7 @@ def _api_canary(module: str, attrs: Sequence[str]) -> None:
         The importable module name to probe.
     attrs
         Dotted attribute paths expected to resolve on the module (e.g.
-        ``"vi.pathfinder.approximate"``).
+        ``"handlers._dynestyx_stack_kind"``).
 
     Raises
     ------

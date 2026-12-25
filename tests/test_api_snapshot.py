@@ -87,11 +87,11 @@ class TestResolveEntry:
         """A missing third-party dependency must fail loudly, not shrink the snapshot."""
 
         def fake_import(name: str, package: str | None = None) -> object:
-            raise ModuleNotFoundError("boom", name="blackjax")
+            raise ModuleNotFoundError("boom", name="dynestyx")
 
         monkeypatch.setattr(importlib, "import_module", fake_import)
         with pytest.raises(ModuleNotFoundError, match="boom"):
-            api_snapshot.resolve_entry("contrib.blackjax.BlackjaxNUTSKernel")
+            api_snapshot.resolve_entry("contrib.dynestyx.state_space")
 
 
 class TestSymbolKind:

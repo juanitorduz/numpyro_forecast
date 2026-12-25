@@ -6,10 +6,7 @@ parameters, as returned by ``AutoGuide``/``SVI.run`` (``guide``/``state.params``
 It is guide-only on purpose: MCMC users already hold their posterior samples via
 ``mcmc.get_samples()``, and hand-written-guide users draw with a single
 ``numpyro.infer.Predictive(guide, params=params, num_samples=n)(rng_key,
-covariates, data)`` call; neither needs this function. The blackjax Pathfinder
-backend has its own analogous entry point,
-`~~numpyro_forecast.contrib.blackjax.pathfinder_samples()`, built on the same
-shared chunk-and-transfer loop, `~~numpyro_forecast.offload.draw_chunked()`.
+covariates, data)`` call; neither needs this function.
 
 `forecast()` samples forecasts over the horizon from posterior draws, and
 `predict_in_sample()` samples the in-sample posterior predictive of the

@@ -1,20 +1,17 @@
 """Device-offload helpers shared by the chunked posterior and predictive drivers.
 
-Both the posterior drivers (`~~numpyro_forecast.predictive.draw_posterior()`,
-`~~numpyro_forecast.contrib.blackjax.pathfinder_samples()`) and the predictive
-drivers in `~~numpyro_forecast.predictive` draw large sample arrays
-in fixed-size chunks and move each chunk off the accelerator before the next one
+Both the posterior driver (`~~numpyro_forecast.predictive.draw_posterior()`)
+and the predictive drivers in `~~numpyro_forecast.predictive` draw large sample
+arrays in fixed-size chunks and move each chunk off the accelerator before the next one
 is produced. The helpers here own the device semantics of that loop:
 `resolve_device()` turns the public ``device`` argument into a concrete
 target (a `jax.Device`, the ``"pinned_host"`` fallback sentinel, or
 ``None``), `transfer()` moves one chunk there and blocks, and
 `stitch_chunks()` concatenates the transferred chunks without pulling
-them back onto the accelerator. `draw_chunked()` is the shared chunk-and-transfer
+them back onto the accelerator. `draw_chunked()` is the chunk-and-transfer
 loop itself: it owns batch-size validation, the single-shot passthrough, key
 splitting, and the per-chunk draw/transfer/stitch sequence, so
-`~~numpyro_forecast.predictive.draw_posterior()` and
-`~~numpyro_forecast.contrib.blackjax.pathfinder_samples()` differ only in the
-``draw_fn`` they supply.
+`~~numpyro_forecast.predictive.draw_posterior()` only supplies the ``draw_fn``.
 
 The ``"host"`` target keeps results in pageable host memory. With the JAX CPU
 backend initialized it commits every chunk to the CPU backend device
@@ -736,17 +733,12 @@ def stitch_chunks(
     chunks: list[Array | np.ndarray],
     num_samples: int,
     device: ResolvedDevice,
-    rows: np.ndarray | None = None,
 ) -> Array | np.ndarray:
     """Concatenate transferred chunks along the sample axis and drop the overdraw.
 
     Fixed-size chunking overdraws in the final chunk when ``num_samples`` is
     not an exact multiple of the chunk size; the trailing rows are discarded by
-    a final slice (skipped when nothing was overdrawn, since slices copy). With
-    ``rows`` the result is ``stitched[rows]`` instead: the chunked PSIS path of
-    `~~numpyro_forecast.contrib.blackjax.multipathfinder_samples()` gathers its
-    rows chunk by chunk and passes the permutation that restores the order of
-    its index draw.
+    a final slice (skipped when nothing was overdrawn, since slices copy).
 
     NumPy chunks (the ``"numpy"`` path) are stitched with
     `numpy.concatenate()` and stay NumPy. On the two jax host paths
@@ -767,9 +759,7 @@ def stitch_chunks(
     the sole reference) is dropped. The host peak is therefore chunks plus one
     stitched copy of a single site (pageable on the NumPy and CPU-device paths;
     pinned, and so counted against the pinned pool's cap, for
-    ``"pinned_host"``). With ``rows`` the reordered copy replaces the staging
-    buffer, so the peak does not grow, but it is not aligned and the final
-    `jax.device_put()` copies it instead of aliasing it.
+    ``"pinned_host"``).
 
     Parameters
     ----------
@@ -783,9 +773,6 @@ def stitch_chunks(
     device
         The target the chunks were transferred to (selects the concatenation
         backend).
-    rows
-        Optional rows of the concatenated chunks to return, in this order, in
-        place of the first ``num_samples`` rows (``len(rows) == num_samples``).
 
     Returns
     -------
@@ -797,8 +784,6 @@ def stitch_chunks(
     if isinstance(first, np.ndarray):
         stitched_np = np.concatenate(chunks, axis=0)
         chunks.clear()  # drop the per-chunk copies before the caller stitches the next site
-        if rows is not None:
-            return stitched_np[rows]
         return stitched_np if stitched_np.shape[0] == num_samples else stitched_np[:num_samples]
     if device == "pinned_host" or _is_cpu_committed(first):
         sharding = first.sharding
@@ -808,15 +793,11 @@ def stitch_chunks(
         np.concatenate(views, axis=0, out=staged)
         del views
         chunks.clear()  # drop the per-chunk buffers before the final device_put
-        if rows is not None:
-            staged = staged[rows]
-        elif staged.shape[0] != num_samples:
+        if staged.shape[0] != num_samples:
             staged = staged[:num_samples]
         return jax.device_put(staged, sharding).block_until_ready()
     stitched = jnp.concatenate(chunks, axis=0)
     chunks.clear()
-    if rows is not None:
-        return stitched[rows]
     return stitched if stitched.shape[0] == num_samples else stitched[:num_samples]
 
 
@@ -831,8 +812,7 @@ def draw_chunked(
 ) -> dict[str, Array | np.ndarray]:
     """Draw ``num_samples`` samples from ``draw_fn`` in fixed-size, offloaded chunks.
 
-    Shared chunk-and-transfer loop for `~~numpyro_forecast.predictive.draw_posterior()`
-    and `~~numpyro_forecast.contrib.blackjax.pathfinder_samples()`. With
+    Chunk-and-transfer loop of `~~numpyro_forecast.predictive.draw_posterior()`. With
     ``batch_size`` ``None`` (or at least ``num_samples``) ``draw_fn`` is called once
     for the full count with ``rng_key`` itself (the single-shot passthrough).
     Otherwise ``rng_key`` is split into one subkey per chunk, ``draw_fn`` is called
