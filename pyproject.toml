@@ -100,7 +100,7 @@ packages = ["numpyro_forecast"]
 exclude = ["/numpyro_forecast/data"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["factory", ".claude", ".omp"]
+exclude = ["factory", ".claude", ".omp", "/docs"]
 
 [tool.uv]
 default-groups = []
