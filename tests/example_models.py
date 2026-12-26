@@ -13,7 +13,12 @@ import jax.numpy as jnp
 import numpy as np
 import numpyro
 import numpyro.distributions as dist
+from jax import lax
+from jax.scipy.linalg import solve_triangular
+from jax.scipy.special import digamma, polygamma
 from jaxtyping import Float
+from numpyro.distributions import constraints
+from numpyro.distributions.transforms import AffineTransform, ExpTransform
 from numpyro.handlers import scope
 from numpyro.infer.reparam import LocScaleReparam
 
@@ -292,11 +297,120 @@ def low_frequency_basis(num_periods: int, num_terms: int) -> Float[Array, " peri
     terms = np.arange(1, num_terms + 1)[None, :]
     root_eigenvalues = 1.0 / (2.0 * np.sin(np.pi * terms / (2.0 * num_periods)))
     cosines = np.sqrt(2.0 / num_periods) * np.cos(np.pi * terms * t / num_periods)
-    return jnp.asarray(cosines * root_eigenvalues, dtype=jnp.float32)
+    return jnp.asarray(cosines * root_eigenvalues)
 
 
-MAX_LOG_NU = 6.0
-r"""Cap on $\ln(\nu_j - 2)$ in ``make_rts_model``: float32 ``StudentT.log_prob`` drifts above."""
+def stability_margin(phi: Float[Array, " lags"]) -> Float[Array, ""]:
+    r"""Smallest $1 - k^2$ over the partial autocorrelations $k$ of an AR process.
+
+    The step-down recursion of Levinson and Durbin turns the coefficients of an AR(p)
+    into its $p$ partial autocorrelations. The process is stationary when all of them
+    are inside $(-1, 1)$.
+
+    Parameters
+    ----------
+    phi
+        AR coefficients, lag one first.
+
+    Returns
+    -------
+    Float[Array, ""]
+        The margin: positive for a stationary process, zero on the boundary.
+    """
+    margin = jnp.asarray(jnp.inf)
+    coefficients = phi
+
+    for order in range(phi.shape[0], 0, -1):
+        k = coefficients[order - 1]
+        gap = 1.0 - k**2
+        margin = jnp.minimum(margin, gap)
+        coefficients = (coefficients[:-1] + k * coefficients[:-1][::-1]) / jnp.where(
+            gap > 0.0, gap, 1.0
+        )
+
+    return margin
+
+
+def stationary_factor(phi: Float[Array, " lags"], max_root: float = 0.98) -> Float[Array, ""]:
+    r"""The constant $c \le 1$ of the prior of the initial values of Müller and Watson.
+
+    The prior (their equation (9)) uses the stationary covariance of the AR process with
+    coefficients $c \phi$, where $c$ keeps the largest root of the companion matrix at or
+    below ``max_root``. The roots of $\phi$ are below ``max_root`` when the polynomial with
+    coefficients $\phi_l / \text{max\_root}^l$ is stationary, which `stability_margin`
+    tests. When it is not, a bisection finds the $c$ with a zero margin, and one Newton
+    step on the margin carries the derivative of $c$ with respect to $\phi$.
+
+    Parameters
+    ----------
+    phi
+        AR coefficients, lag one first.
+    max_root
+        Largest modulus allowed for a root of the companion matrix.
+
+    Returns
+    -------
+    Float[Array, ""]
+        One for a process inside the bound, else the factor that puts it on the bound.
+    """
+    scaled = phi / max_root ** jnp.arange(1, phi.shape[0] + 1)
+
+    def bisect(bounds: tuple[Array, Array], _: None) -> tuple[tuple[Array, Array], None]:
+        """Halve the interval that contains the boundary of the stationary region."""
+        low, high = bounds
+        middle = 0.5 * (low + high)
+        stationary = stability_margin(middle * scaled) > 0.0
+        return (jnp.where(stationary, middle, low), jnp.where(stationary, high, middle)), None
+
+    (low, _), _ = lax.scan(bisect, (jnp.zeros(()), jnp.ones(())), None, length=20)
+    inside = stability_margin(scaled) > 0.0
+    c = lax.stop_gradient(jnp.where(inside, 1.0, low))
+    margin = stability_margin(c * scaled)
+    slope = jax.grad(lambda factor: stability_margin(factor * lax.stop_gradient(scaled)))(c)
+    newton_step = (margin - lax.stop_gradient(margin)) / jnp.where(inside, 1.0, slope)
+    return jnp.where(inside, 1.0, c - newton_step)
+
+
+def stationary_precision(phi: Float[Array, " lags"]) -> Float[Array, " lags lags"]:
+    r"""Inverse covariance of $p$ consecutive values of a stationary AR(p).
+
+    The closed form of Galbraith and Galbraith (1974) for unit innovation variance:
+    $\Sigma_{\text{AR}}(\phi)^{-1} = L L^\top - M M^\top$, where $L$ and $M$ are lower
+    triangular with constant diagonals and the first columns
+    $(-1, \phi_1, \dots, \phi_{p-1})$ and $(\phi_p, \phi_{p-1}, \dots, \phi_1)$.
+
+    Parameters
+    ----------
+    phi
+        AR coefficients of a stationary process, lag one first.
+
+    Returns
+    -------
+    Float[Array, " lags lags"]
+        The precision matrix.
+    """
+    num_lags = phi.shape[0]
+    offset = jnp.arange(num_lags)[:, None] - jnp.arange(num_lags)[None, :]
+    lower = offset >= 0
+    a = jnp.concatenate([-jnp.ones(1), phi])
+    left = jnp.where(lower, a[jnp.clip(offset, 0)], 0.0)
+    right = jnp.where(lower, a[num_lags - jnp.clip(offset, 0)], 0.0)
+    return left @ left.T - right @ right.T
+
+
+def _rts_initial_values(phi: Array, scale: Array) -> Array:
+    """Sample the values before the sample ``(lags, states)``, the oldest month first."""
+    num_lags, num_states = phi.shape
+    c = jax.vmap(stationary_factor, in_axes=1)(phi)
+    precision = jax.vmap(stationary_precision, in_axes=1)(c * phi)
+    z = jnp.asarray(
+        numpyro.sample(
+            "initial_z", dist.Normal(0.0, 1.0).expand([num_states, num_lags]).to_event(2)
+        )
+    )
+    cholesky = jnp.linalg.cholesky(precision)
+    u = jax.vmap(lambda factor, z_j: solve_triangular(factor.T, z_j, lower=False))(cholesky, z)
+    return scale * u.T
 
 
 def _rts_pooled_coefficients(minnesota_scale: Array, num_states: int) -> Array:
@@ -317,51 +431,76 @@ def _rts_pooled_coefficients(minnesota_scale: Array, num_states: int) -> Array:
     )
 
 
-def _rts_pooled_scales(log_omega2: Array, num_states: int) -> Array:
-    """Sample the innovation scales ``(states,)`` around the common scale with a learned spread."""
+def _rts_pooled_scales(log_scale_loc: Array, num_states: int) -> tuple[Array, Array]:
+    """Sample the scales ``omega * sigma_j`` ``(states,)`` and return them with ``ln(omega^2)``."""
+    sigma_loc = jnp.asarray(numpyro.sample("sigma_loc", dist.Normal(0.0, 0.5)))
+    log_omega2 = jnp.asarray(numpyro.deterministic("log_omega2", log_scale_loc - sigma_loc))
     log_v_sigma = jnp.asarray(numpyro.sample("log_v_sigma", dist.Normal(jnp.log(0.3**2), 0.5)))
     with numpyro.plate("state", num_states, dim=-1):
-        log_sigma2 = jnp.asarray(
-            numpyro.sample("log_sigma2", dist.Normal(log_omega2, jnp.exp(0.5 * log_v_sigma)))
+        log_scale2 = jnp.asarray(
+            numpyro.sample("log_scale2", dist.Normal(log_scale_loc, jnp.exp(0.5 * log_v_sigma)))
         )
-    return jnp.exp(0.5 * log_sigma2)
+    return jnp.exp(0.5 * log_scale2), log_omega2
 
 
-def _rts_degrees_of_freedom(num_states: int) -> Array:
-    """Sample the degrees of freedom ``(states,)`` with a pooled prior on ``ln(nu - 2)``."""
-    nu_loc = jnp.asarray(numpyro.sample("nu_loc", dist.Normal(jnp.log(10.0), 0.5)))
-    log_v_nu = jnp.asarray(numpyro.sample("log_v_nu", dist.Normal(jnp.log(0.5**2), 0.5)))
+def _rts_degrees_of_freedom(name: str, median: float, num_states: int) -> Array:
+    """Sample degrees of freedom ``(states,)`` with a pooled prior on ``ln(nu - 2)``."""
+    loc = jnp.asarray(numpyro.sample(f"{name}_loc", dist.Normal(jnp.log(median - 2.0), 0.5)))
+    log_v = jnp.asarray(numpyro.sample(f"log_v_{name}", dist.Normal(jnp.log(0.5**2), 0.5)))
     with numpyro.plate("state", num_states, dim=-1):
-        log_nu_z = jnp.asarray(numpyro.sample("log_nu_minus_2_z", dist.Normal(0.0, 1.0)))
-    log_nu_minus_2 = jnp.minimum(nu_loc + jnp.exp(0.5 * log_v_nu) * log_nu_z, MAX_LOG_NU)
-    return jnp.asarray(numpyro.deterministic("nu", 2.0 + jnp.exp(log_nu_minus_2)))
+        z = jnp.asarray(numpyro.sample(f"log_{name}_minus_2_z", dist.Normal(0.0, 1.0)))
+    return jnp.asarray(numpyro.deterministic(name, 2.0 + jnp.exp(loc + jnp.exp(0.5 * log_v) * z)))
 
 
-def _rts_additive_outliers(h: Horizon, log_omega2: Array, num_states: int) -> Array:
+def log_mixing_moments(nu: Array) -> tuple[Array, Array]:
+    r"""Mean and standard deviation of $\ln S$ for the mixing variance of a Student-t.
+
+    A Student-t value with $\nu$ degrees of freedom is $\sqrt{S} z$ with a standard
+    Normal $z$ and $S \sim \text{InverseGamma}(\nu / 2, \nu / 2)$.
+
+    Parameters
+    ----------
+    nu
+        Degrees of freedom.
+
+    Returns
+    -------
+    tuple[Array, Array]
+        $\ln(\nu / 2) - \psi(\nu / 2)$ and $\sqrt{\psi'(\nu / 2)}$.
+    """
+    return jnp.log(0.5 * nu) - digamma(0.5 * nu), jnp.sqrt(polygamma(1, 0.5 * nu))
+
+
+def _rts_additive_outliers(h: Horizon, omega: Array, num_states: int) -> Array:
     """Sample the additive outliers ``(duration, states)`` over the sample and the horizon."""
-    kappa_loc = jnp.asarray(
-        numpyro.sample(
-            "kappa_loc", dist.Normal(log_omega2 + jnp.log(0.1**2), jnp.sqrt(0.5**2 + 0.5**2))
-        )
-    )
+    kappa_loc = jnp.asarray(numpyro.sample("kappa_loc", dist.Normal(jnp.log(0.1**2), 0.5)))
     log_v_kappa = jnp.asarray(numpyro.sample("log_v_kappa", dist.Normal(jnp.log(0.3**2), 0.5)))
+    nu_o = _rts_degrees_of_freedom("nu_o", 4.0, num_states)
+    loc, scale = log_mixing_moments(nu_o)
+    standardized_log_s = dist.TransformedDistribution(
+        dist.InverseGamma(0.5 * nu_o, 0.5 * nu_o),
+        [ExpTransform().inv, AffineTransform(-loc / scale, 1.0 / scale)],
+    )
     with numpyro.plate("state", num_states, dim=-1):
         log_kappa2_z = jnp.asarray(numpyro.sample("log_kappa2_z", dist.Normal(0.0, 1.0)))
-        eta = innovations(h, "outlier_eta", dist.StudentT(4.0, 0.0, 1.0))
+        z = innovations(h, "outlier_z", dist.Normal(0.0, 1.0))
+        log_s_z = innovations(h, "outlier_log_s_z", standardized_log_s)
+    eta = z * jnp.exp(0.5 * (loc + scale * log_s_z))
     kappa = jnp.asarray(
         numpyro.deterministic(
             "kappa", jnp.exp(0.5 * (kappa_loc + jnp.exp(0.5 * log_v_kappa) * log_kappa2_z))
         )
     )
-    numpyro.deterministic("outlier", kappa * eta[: h.t_obs])
-    return kappa * eta
+    outlier = omega * kappa * eta
+    numpyro.deterministic("outlier", outlier[: h.t_obs])
+    if h.future > 0:
+        numpyro.deterministic("outlier_horizon", outlier[h.t_obs :])
+    return outlier
 
 
-def _rts_stochastic_volatility(
-    h: Horizon, scale: Array, num_lags: int, num_states: int
-) -> tuple[Array, Array]:
+def _rts_stochastic_volatility(h: Horizon, scale: Array, num_states: int) -> tuple[Array, Array]:
     """Scale of every month ``(t_obs, states)`` and of every horizon month ``(future, states)``."""
-    num_terms = max(1, (h.t_obs + num_lags) // 36)
+    num_terms = h.t_obs // 36
     basis = low_frequency_basis(h.t_obs, num_terms)
     xi_loc = jnp.asarray(
         numpyro.sample("xi_loc", dist.Normal(0.0, 0.01).expand([num_terms]).to_event(1))
@@ -369,48 +508,55 @@ def _rts_stochastic_volatility(
     log_v_xi = jnp.asarray(numpyro.sample("log_v_xi", dist.Normal(jnp.log(0.01**2), 0.5)))
     with numpyro.plate("term", num_terms, dim=-2), numpyro.plate("state", num_states, dim=-1):
         xi_z = jnp.asarray(numpyro.sample("xi_z", dist.Normal(0.0, 1.0)))
-    log_ratio2 = basis @ (xi_loc[:, None] + jnp.exp(0.5 * log_v_xi) * xi_z)
+    scale_t = scale * jnp.exp(0.5 * (basis @ (xi_loc[:, None] + jnp.exp(0.5 * log_v_xi) * xi_z)))
     if h.future == 0:
-        return scale * jnp.exp(0.5 * log_ratio2), scale
+        return scale_t, scale_t[-1]
     with (
         numpyro.plate("time_future", h.future, dim=-2),
         numpyro.plate("state", num_states, dim=-1),
     ):
-        step = jnp.asarray(numpyro.sample("log_var_z_future", dist.Normal(0.0, 1.0)))
-    log_ratio2_future = log_ratio2[-1] + jnp.exp(0.5 * log_v_xi) * jnp.cumsum(step, axis=0)
-    return scale * jnp.exp(0.5 * log_ratio2), scale * jnp.exp(0.5 * log_ratio2_future)
+        step = jnp.asarray(numpyro.sample("log_sigma_z_future", dist.Normal(0.0, 1.0)))
+    return scale_t, scale_t[-1] * jnp.exp(jnp.exp(0.5 * log_v_xi) * jnp.cumsum(step, axis=0))
 
 
-def make_rts_model(y_init: Array, rung: int) -> ForecastModel:
+def make_rts_model(num_states: int, rung: int) -> ForecastModel:
     r"""Build one rung of the related time series ladder of ``related_time_series.ipynb``.
 
-    Each series $j$ is an AR(12) around its mean, $y_{j,t} = \mu_j + u_{j,t} + o_{j,t}$
-    with $u_{j,t} = \sum_{l \le 12} \phi_{j,l} u_{j,t-l} + \sigma_{j,t} \varepsilon_{j,t}$,
-    run through `~~numpyro_forecast.models.ssoe()` on the observed history
-    (Müller and Watson, 2026, Models I to V). The rungs add the paper's features one
-    at a time:
+    The models are Models I to V of Müller and Watson (2026), equations (3) to (24).
+    Each series $j$ is $y_{j,t} = \mu_j + \omega (u_{j,t} + o_{j,t})$ with the AR(12)
+    $u_{j,t} = \sum_{l \le 12} \phi_{j,l} u_{j,t-l} + \sigma_{j,t} \varepsilon_{j,t}$,
+    run through `~~numpyro_forecast.models.ssoe()` on the observed history. The priors
+    on $\mu_j$ and $\ln \omega^2$ are flat, and the twelve values before the sample
+    have the prior $\text{Normal}(0, \sigma_j^2 \Sigma_{\text{AR}}(c_j \phi_j))$ of
+    `stationary_factor` and `stationary_precision`. The rungs add the paper's features
+    one at a time:
 
     1. the Minnesota prior $\phi_{j,l} \sim \text{Normal}(0, (0.2 / l)^2)$ and
-       $\ln \sigma_j^2 \sim \text{Normal}(\ln \omega^2, 0.3^2)$,
+       $\ln \sigma_j^2 \sim \text{Normal}(0, 0.3^2)$,
     2. hierarchical priors that pool $\phi_{j,l}$ and $\ln \sigma_j^2$ across series,
-    3. Student-t innovations with pooled degrees of freedom, $\ln(\nu_j - 2)$ capped at
-       ``MAX_LOG_NU``,
-    4. Student-t additive outliers $o_{j,t} = \kappa_j \eta_{j,t}$ with $\nu^o = 4$ that
-       leave the lag window (the recursion runs on $y - o$),
+    3. Student-t innovations with pooled degrees of freedom $\nu_j$,
+    4. Student-t additive outliers $o_{j,t} = \kappa_j \eta_{j,t}$ with pooled scales and
+       degrees of freedom $\nu^o_j$, which leave the lag window (the recursion runs on
+       $y - \omega o$). The Student-t value is the scale mixture $\eta = \sqrt{S} z$ of
+       `log_mixing_moments`: the sites are ``outlier_z`` and ``outlier_log_s_z``, the
+       standardized $\ln S$,
     5. a low-frequency random walk in $\ln \sigma^2_{j,t}$ on `low_frequency_basis` with
-       $q = \lfloor (t_{\text{obs}} + 12) / 36 \rfloor$ terms.
+       $q = \lfloor t_{\text{obs}} / 36 \rfloor$ terms, and over the horizon a random walk
+       in $\ln \sigma_{j,t}$ with step variance $v_\xi$.
 
-    The paper's common scale $\omega$ is absorbed into the location of the
-    $\ln \sigma_j^2$ prior (site ``log_omega2``). The coefficient, degrees of freedom,
-    outlier scale and volatility hierarchies are non-centered by hand and the innovation
-    scales stay centered. The first 12 rows of the panel, ``y_init``, seed the lag window
-    instead of the paper's stationary prior on the initial values. The sites ``obs_loc``
-    and ``obs_scale`` hold the location and the scale of the one-step predictive.
+    The sample sites are in the units of the data: ``log_scale2`` is
+    $\ln(\omega^2 \sigma_j^2)$ around the flat site ``log_scale_loc``, which is
+    $\ln \omega^2$ plus the center $m_\sigma$ of the $\ln \sigma_j^2$ (site ``sigma_loc``,
+    zero in rung 1), and ``initial_z`` holds standard Normal values that the model turns
+    into $\omega u_{j,-11:0}$. The joint distribution is the paper's. The coefficient,
+    degrees of freedom, outlier scale and volatility hierarchies are non-centered by
+    hand. The sites ``obs_loc`` and ``obs_scale`` hold the location and the scale of the
+    one-step predictive.
 
     Parameters
     ----------
-    y_init
-        The 12 rows before the first likelihood row, shape ``(12, states)``.
+    num_states
+        Number of series in the panel.
     rung
         The model of the ladder, 1 (Model I) to 5 (Model V).
 
@@ -421,8 +567,8 @@ def make_rts_model(y_init: Array, rung: int) -> ForecastModel:
         history from ``covariates[:t_obs]`` (the panel itself, shape
         ``(duration, states)``); ``data`` is the same panel while training.
     """
-    num_lags, num_states = y_init.shape
-    minnesota_scale = 0.2 / jnp.arange(1, num_lags + 1, dtype=jnp.float32)
+    num_lags = 12
+    minnesota_scale = 0.2 / jnp.arange(1, num_lags + 1)
 
     def rts_model(covariates: Array, data: Array | None = None) -> None:
         """Define the related time series model.
@@ -436,10 +582,13 @@ def make_rts_model(y_init: Array, rung: int) -> ForecastModel:
         """
         h = Horizon.from_data(covariates, data)
         mu = jnp.asarray(
-            numpyro.sample("mu", dist.Normal(0.0, 10.0).expand([num_states]).to_event(1))
+            numpyro.sample("mu", dist.ImproperUniform(constraints.real, (), (num_states,)))
         )
-        log_omega2 = jnp.asarray(numpyro.sample("log_omega2", dist.Normal(0.0, 10.0)))
+        log_scale_loc = jnp.asarray(
+            numpyro.sample("log_scale_loc", dist.ImproperUniform(constraints.real, (), ()))
+        )
         if rung == 1:
+            log_omega2 = jnp.asarray(numpyro.deterministic("log_omega2", log_scale_loc))
             with (
                 numpyro.plate("lag", num_lags, dim=-2),
                 numpyro.plate("state", num_states, dim=-1),
@@ -448,23 +597,24 @@ def make_rts_model(y_init: Array, rung: int) -> ForecastModel:
                     numpyro.sample("phi", dist.Normal(0.0, minnesota_scale[:, None]))
                 )
             with numpyro.plate("state", num_states, dim=-1):
-                log_sigma2 = jnp.asarray(
-                    numpyro.sample("log_sigma2", dist.Normal(log_omega2, 0.3))
+                log_scale2 = jnp.asarray(
+                    numpyro.sample("log_scale2", dist.Normal(log_omega2, 0.3))
                 )
-            scale = jnp.exp(0.5 * log_sigma2)
+            scale = jnp.exp(0.5 * log_scale2)
         else:
             phi = _rts_pooled_coefficients(minnesota_scale, num_states)
-            scale = _rts_pooled_scales(log_omega2, num_states)
-        scale_future = scale
+            scale, log_omega2 = _rts_pooled_scales(log_scale_loc, num_states)
+        scale_t, scale_future = scale, scale
         if rung == 5:
-            scale, scale_future = _rts_stochastic_volatility(h, scale, num_lags, num_states)
+            scale_t, scale_future = _rts_stochastic_volatility(h, scale, num_states)
         family = dist.Normal
         if rung >= 3:
-            family = partial(dist.StudentT, _rts_degrees_of_freedom(num_states))
+            family = partial(dist.StudentT, _rts_degrees_of_freedom("nu", 12.0, num_states))
         outlier = jnp.zeros((h.duration, num_states))
         if rung >= 4:
-            outlier = _rts_additive_outliers(h, log_omega2, num_states)
+            outlier = _rts_additive_outliers(h, jnp.exp(0.5 * log_omega2), num_states)
         past, future = outlier[: h.t_obs], outlier[h.t_obs :]
+        seed = mu + _rts_initial_values(phi, scale)
         intercept = mu * (1.0 - phi.sum(axis=0))
 
         def mean(window: Array, _: object) -> Array:
@@ -476,12 +626,12 @@ def make_rts_model(y_init: Array, rung: int) -> ForecastModel:
             return jnp.concatenate([window[1:], y_t[None]], axis=0)
 
         r = ssoe(
-            h, "eps", covariates[: h.t_obs] - past, y_init, mean, update, family(0.0, scale_future)
+            h, "eps", covariates[: h.t_obs] - past, seed, mean, update, family(0.0, scale_future)
         )
         numpyro.deterministic("obs_loc", r.mu + past)
-        numpyro.deterministic("obs_scale", jnp.broadcast_to(scale, r.mu.shape))
+        numpyro.deterministic("obs_scale", jnp.broadcast_to(scale_t, r.mu.shape))
         with numpyro.plate("time", h.t_obs, dim=-2), numpyro.plate("state", num_states, dim=-1):
-            numpyro.sample("obs", family(r.mu + past, scale), obs=h.data)
+            numpyro.sample("obs", family(r.mu + past, scale_t), obs=h.data)
         if h.future > 0:
             path = r.y_future + future
             numpyro.deterministic("forecast", path)
