@@ -4,7 +4,7 @@ Quarterly US inflation for four price measures.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L186-L205)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L229-L248)
 
 ``` python
 datasets.USInflation()

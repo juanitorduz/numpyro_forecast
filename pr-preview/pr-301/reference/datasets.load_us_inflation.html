@@ -259,7 +259,9 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#returns" id="toc-returns" class="nav-link active" data-scroll-target="#returns">Returns</a></li>
+  <li><a href="#parameters" id="toc-parameters" class="nav-link active" data-scroll-target="#parameters">Parameters</a></li>
+  <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  <li><a href="#raises" id="toc-raises" class="nav-link" data-scroll-target="#raises">Raises</a></li>
   </ul>
 </nav>
     </div>
@@ -293,14 +295,26 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L208-L238" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L251-L300" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
-<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">datasets</span><span class="op">.</span><span class="fu">load_us_inflation</span>()</span></code></pre></div>
+<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">datasets</span><span class="op">.</span><span class="fu">load_us_inflation</span>(<span class="va">cache_dir</span><span class="op">=</span><span class="cn">None</span>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>The bundled CSV holds quarterly averages of the monthly, seasonally adjusted price indexes <code>CPIAUCSL</code> (CPI, all items), <code>CPILFESL</code> (CPI less food and energy), <code>PCEPI</code> (PCE price index) and <code>PCEPILFE</code> (PCE less food and energy) from FRED, downloaded on 2026-11-08 by <code>scripts/build_us_inflation_csv.py</code>. The levels run from 1959Q1 to 2026Q3, the last quarter with three published months for every series. They are revised data as published at that date, not real-time vintages. The BLS published no CPI for October 2025 (the federal government shutdown of 2025), so that month of the two CPI series is the geometric mean of September and November 2025 before the quarterly average, the approximation the BLS uses for that month in its seasonal adjustment. The BLS also carried the October 2025 rents forward, so the rent and owners’ equivalent rent indexes count no rent change for that month until the April 2026 index catches up (questions 2, 8 and 12 of the <a href="https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm">BLS shutdown FAQ</a>). The loader turns the levels into annualized quarterly log rates in percent, <span class="math inline">400 \, (\log P_t - \log P_{t-1})</span>, so the rates start in 1959Q2. All four series are public domain (FRED tag <em>Public Domain: Citation Requested</em>; sources BLS and BEA).</p>
+<p>The CSV holds quarterly averages of the monthly, seasonally adjusted price indexes <code>CPIAUCSL</code> (CPI, all items), <code>CPILFESL</code> (CPI less food and energy), <code>PCEPI</code> (PCE price index) and <code>PCEPILFE</code> (PCE less food and energy) from FRED, downloaded on 2026-11-08 by <code>scripts/build_us_inflation_csv.py</code>. The levels run from 1959Q1 to 2026Q3, the last quarter with three published months for every series. They are revised data as published at that date, not real-time vintages. The BLS published no CPI for October 2025 (the federal government shutdown of 2025), so that month of the two CPI series is the geometric mean of September and November 2025 before the quarterly average, the approximation the BLS uses for that month in its seasonal adjustment. The BLS also carried the October 2025 rents forward, so the rent and owners’ equivalent rent indexes count no rent change for that month until the April 2026 index catches up (questions 2, 8 and 12 of the <a href="https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm">BLS shutdown FAQ</a>). The loader turns the levels into annualized quarterly log rates in percent, <span class="math inline">400 \, (\log P_t - \log P_{t-1})</span>, so the rates start in 1959Q2. All four series are public domain (FRED tag <em>Public Domain: Citation Requested</em>; sources BLS and BEA).</p>
+<p>The wheel does not contain the CSV: <a href="../reference/datasets.load_victoria_electricity.html#numpyro_forecast.datasets.load_victoria_electricity" class="gdls-link gdls-code">load_victoria_electricity()</a> describes where the file comes from and when it is downloaded.</p>
 </div>
+<section id="parameters" class="level2 doc-parameters">
+<h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
+<div class="doc-definition-items">
+<dl>
+<dt><code><span class="doc-parameter-name">cache_dir</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">str | Path | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dd>
+Directory of the downloaded CSV (default <code>~/.cache/numpyro_forecast/data</code>); created if missing. A checkout does not use it.
+</dd>
+</dl>
+</div>
+</section>
 <section id="returns" class="level2 doc-returns">
 <h2 class="doc-returns anchored" data-anchor-id="returns">Returns</h2>
 <div class="doc-definition-items">
@@ -308,6 +322,21 @@ window.Quarto = {
 <dt><code> <span class="doc-parameter-annotation">USInflation</span></code></dt>
 <dd>
 The rates <code>(quarters, measures)</code> as <code>float32</code>, the quarter dates and the measure names, core PCE last.
+</dd>
+</dl>
+</div>
+</section>
+<section id="raises" class="level2 doc-raises">
+<h2 class="doc-raises anchored" data-anchor-id="raises">Raises</h2>
+<div class="doc-definition-items">
+<dl>
+<dt><code> <span class="doc-parameter-annotation">OSError</span></code></dt>
+<dd>
+<p>If the file cannot be downloaded (there is no network connection, or neither the release tag nor <code>main</code> has it) or the cache directory cannot be written.</p>
+</dd>
+<dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
+<dd>
+If the file that was downloaded last does not match the pinned digest.
 </dd>
 </dl>
 </div>

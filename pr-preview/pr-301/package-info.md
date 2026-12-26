@@ -14,17 +14,23 @@
 
 ### `all`
 
-Includes the [`dataframes`](#dataframes), [`dev`](#dev), [`docs`](#docs), [`dynestyx`](#dynestyx) and [`optax`](#optax) groups.
+Includes the [`data`](#data), [`dataframes`](#dataframes), [`dev`](#dev), [`docs`](#docs), [`dynestyx`](#dynestyx) and [`optax`](#optax) groups.
 
 ### `all_cuda`
 
-Includes the [`cuda`](#cuda), [`dataframes`](#dataframes), [`dev`](#dev), [`docs`](#docs), [`dynestyx`](#dynestyx) and [`optax`](#optax) groups.
+Includes the [`cuda`](#cuda), [`data`](#data), [`dataframes`](#dataframes), [`dev`](#dev), [`docs`](#docs), [`dynestyx`](#dynestyx) and [`optax`](#optax) groups.
 
 ### `cuda`
 
 | Package | Version Constraint | Environment Marker | Last Published | PyPI |
 |----|----|----|----|----|
 | `jax[cuda12]` | -- | `sys_platform == "linux"` | 2026-12-21 |  |
+
+### `data`
+
+| Package  | Version Constraint | Last Published | PyPI |
+|----------|--------------------|----------------|------|
+| `polars` | `>=1.0`            | 2026-11-24     |      |
 
 ### `dataframes`
 
@@ -79,5 +85,5 @@ Includes the [`dynestyx`](#dynestyx) group.
 
 - **Requires:** Python `>=3.12`
 - **Runtime Dependencies:** 5
-- **Optional Dependencies:** 8 groups (22 unique packages)
+- **Optional Dependencies:** 9 groups (22 unique packages)
 - **Total unique dependencies:** 27

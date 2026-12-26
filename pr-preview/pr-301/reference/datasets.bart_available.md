@@ -4,7 +4,7 @@ Return whether the BART dataset can be loaded (download succeeds).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L36-L48)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L57-L69)
 
 ``` python
 datasets.bart_available()

@@ -635,7 +635,7 @@ time-axis surgery: it trains, but forecasting it raises
 
 ## Names
 
-The site, plate, dimension, variable and group names the package creates in one module and reads in another, as plain `str` constants.
+The site, plate, dimension, variable and group names the package creates in one module and reads in another, and the location of the dataset files, as plain `str` constants.
 
 
 Site()
@@ -779,6 +779,41 @@ groups to an existing tree.
 <code>[PREDICTIONS_CONSTANT_DATA]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Final]{.doc-parameter-annotation}</code>
 
 :   ``"predictions_constant_data"``, the forecast covariates.
+:::
+
+DataLocation()
+
+Where the dataset files of `numpyro_forecast.datasets` live in the repository.
+
+::: {.doc-text}
+
+The wheel does not contain the files, so
+`~~numpyro_forecast.datasets.load_victoria_electricity()`,
+`~~numpyro_forecast.datasets.load_us_inflation()` and
+`~~numpyro_forecast.datasets.load_state_employment()` download them from the
+repository. A released wheel downloads by these values for as long as it is
+installed.
+:::
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[REPOSITORY]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Final]{.doc-parameter-annotation}</code>
+
+:   ``"https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/"``,
+    the root of the raw file URLs of the repository; a git ref follows it.
+
+<code>[FOLDER]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Final]{.doc-parameter-annotation}</code>
+
+:   ``"numpyro_forecast/data/"``, the folder of the dataset files from the
+    root of the repository. A checkout and the sdist have it; the wheel has
+    no entry under it.
+
+<code>[URL]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Final]{.doc-parameter-annotation}</code>
+
+:   ``REPOSITORY``, ``"{ref}/"``, ``FOLDER`` and ``"{name}"`` joined: the
+    ``str.format`` template of the download URL of the file ``name`` at the
+    git ref ``ref``.
 :::
 
 future_site(name: str) -> str
@@ -5867,7 +5902,7 @@ training window followed by a ``test_weeks`` test window.
     negative slice index).
 :::
 
-load_victoria_electricity() -> tuple[Float[Array, ' time 1'], Float[Array, ' time']]
+load_victoria_electricity(cache_dir: str | Path | None = None) -> tuple[Float[Array, ' time 1'], Float[Array, ' time']]
 
 Load hourly Victoria (Australia) electricity demand and temperature.
 
@@ -5877,8 +5912,26 @@ The series covers the first eight weeks of 2014, sampled hourly, from the
 Victoria electricity demand dataset used in the TensorFlow Probability
 structural-time-series case study and in Hyndman and Athanasopoulos'
 *Forecasting: Principles and Practice*. The original half-hourly data is
-downsampled to hourly by taking every other step. The values are bundled as a
-small CSV next to this module.
+downsampled to hourly by taking every other step.
+
+The values are a small CSV that the wheel does not contain. A checkout or an
+editable install reads its copy in ``numpyro_forecast/data``. Any other install
+downloads the file once from the GitHub repository into ``cache_dir``: from the
+release tag of the installed version, then from ``main`` (for an install of a
+commit that is not released). A download is kept only when it matches the
+SHA-256 digest that the package pins. A cached file is used only while it
+matches, so a file that a later release changed is downloaded again. To load
+the data without a network connection, copy the file into ``cache_dir``.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[cache_dir]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str | Path | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Directory of the downloaded CSV (default
+    ``~/.cache/numpyro_forecast/data``); created if missing. A checkout does
+    not use it.
 :::
 
 ## Returns {.doc-returns}
@@ -5892,6 +5945,20 @@ small CSV next to this module.
 <code>[temperature]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; time&quot;]{.st}]]{.doc-parameter-annotation}</code>
 
 :   Hourly temperature (degrees Celsius), aligned with ``demand``.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [OSError]{.doc-parameter-annotation}</code>
+
+:   If the file cannot be downloaded (there is no network connection, or
+    neither the release tag nor ``main`` has it) or the cache directory
+    cannot be written.
+
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If the file that was downloaded last does not match the pinned digest.
 :::
 
 bart_available() -> bool
@@ -5929,7 +5996,7 @@ files cannot be verified: the archive is downloaded again, which fails without a
 network connection. To use files copied from elsewhere, put the matching ``m5.zip``
 next to them.
 
-Reading needs polars (``pip install numpyro_forecast[dataframes]``).
+Reading needs polars (``pip install numpyro_forecast[data]``).
 :::
 
 ## Parameters {.doc-parameters}
@@ -5984,13 +6051,13 @@ The M5 competition data as dense arrays plus the identifier and calendar tables.
     ``Agg_Level_1``, ``Agg_Level_2``, ``Dollar_Sales``, ``weight``).
 :::
 
-load_us_inflation() -> USInflation
+load_us_inflation(cache_dir: str | Path | None = None) -> USInflation
 
 Load quarterly US inflation for CPI, core CPI, PCE and core PCE.
 
 ::: {.doc-text}
 
-The bundled CSV holds quarterly averages of the monthly, seasonally adjusted
+The CSV holds quarterly averages of the monthly, seasonally adjusted
 price indexes ``CPIAUCSL`` (CPI, all items), ``CPILFESL`` (CPI less food and
 energy), ``PCEPI`` (PCE price index) and ``PCEPILFE`` (PCE less food and
 energy) from FRED, downloaded on 2026-11-08 by
@@ -6009,6 +6076,19 @@ The loader turns the levels into annualized quarterly log rates in percent,
 $400 \, (\log P_t - \log P_{t-1})$, so the rates start in 1959Q2. All four
 series are public domain (FRED tag *Public Domain: Citation Requested*; sources
 BLS and BEA).
+
+The wheel does not contain the CSV: `load_victoria_electricity()` describes where
+the file comes from and when it is downloaded.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[cache_dir]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str | Path | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Directory of the downloaded CSV (default
+    ``~/.cache/numpyro_forecast/data``); created if missing. A checkout does
+    not use it.
 :::
 
 ## Returns {.doc-returns}
@@ -6018,6 +6098,20 @@ BLS and BEA).
 
 :   The rates ``(quarters, measures)`` as ``float32``, the quarter dates and
     the measure names, core PCE last.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [OSError]{.doc-parameter-annotation}</code>
+
+:   If the file cannot be downloaded (there is no network connection, or
+    neither the release tag nor ``main`` has it) or the cache directory
+    cannot be written.
+
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If the file that was downloaded last does not match the pinned digest.
 :::
 
 USInflation()
@@ -6044,13 +6138,13 @@ Quarterly US inflation for four price measures.
     Core PCE is last.
 :::
 
-load_state_employment() -> StateEmployment
+load_state_employment(cache_dir: str | Path | None = None) -> StateEmployment
 
 Load monthly employment growth for the 50 US states and the District of Columbia.
 
 ::: {.doc-text}
 
-The bundled CSV holds the monthly, seasonally adjusted level of total
+The CSV holds the monthly, seasonally adjusted level of total
 nonfarm employment (thousands of persons) in each state from the BLS Current
 Employment Statistics, state and area, downloaded from FRED (series
 ``<postal code>NA``, for example ``CANA``) on 2026-11-09 by
@@ -6061,6 +6155,19 @@ monthly log growth rates in percentage points,
 $1200 \, (\log E_t - \log E_{t-1})$, the transformation of Müller and Watson
 (2026), so the growth rates start in 1990-02. The series are public domain
 (FRED tag *Public Domain: Citation Requested*; source BLS).
+
+The wheel does not contain the CSV: `load_victoria_electricity()` describes where
+the file comes from and when it is downloaded.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[cache_dir]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str | Path | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Directory of the downloaded CSV (default
+    ``~/.cache/numpyro_forecast/data``); created if missing. A checkout does
+    not use it.
 :::
 
 ## Returns {.doc-returns}
@@ -6070,6 +6177,20 @@ $1200 \, (\log E_t - \log E_{t-1})$, the transformation of Müller and Watson
 
 :   The growth rates ``(months, states)`` as ``float32``, the month dates and
     the postal codes of the columns.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [OSError]{.doc-parameter-annotation}</code>
+
+:   If the file cannot be downloaded (there is no network connection, or
+    neither the release tag nor ``main`` has it) or the cache directory
+    cannot be written.
+
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If the file that was downloaded last does not match the pinned digest.
 :::
 
 StateEmployment()
@@ -6108,7 +6229,7 @@ Import an optional dependency, or raise a targeted ``ImportError``.
 
 ::: {.doc-text}
 
-Optional features (dataframes, dynestyx, optax) live behind ``pyproject``
+Optional features (data, dataframes, dynestyx, optax) live behind ``pyproject``
 extras and are never imported at package import time. This helper imports
 the backing module lazily at first use and, when it is missing, raises an
 ``ImportError`` naming the exact ``pip install`` invocation that provides it.
