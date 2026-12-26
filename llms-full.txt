@@ -788,8 +788,9 @@ Where the dataset files of `numpyro_forecast.datasets` live in the repository.
 ::: {.doc-text}
 
 The wheel does not contain the files, so
-`~~numpyro_forecast.datasets.load_victoria_electricity()` and
-`~~numpyro_forecast.datasets.load_us_inflation()` download them from the
+`~~numpyro_forecast.datasets.load_victoria_electricity()`,
+`~~numpyro_forecast.datasets.load_us_inflation()` and
+`~~numpyro_forecast.datasets.load_state_employment()` download them from the
 repository. A released wheel downloads by these values for as long as it is
 installed.
 :::
@@ -6135,6 +6136,85 @@ Quarterly US inflation for four price measures.
 
 :   Column names of ``rates`` in order: ``("cpi", "core_cpi", "pce", "core_pce")``.
     Core PCE is last.
+:::
+
+load_state_employment(cache_dir: str | Path | None = None) -> StateEmployment
+
+Load monthly employment growth for the 50 US states and the District of Columbia.
+
+::: {.doc-text}
+
+The CSV holds the monthly, seasonally adjusted level of total
+nonfarm employment (thousands of persons) in each state from the BLS Current
+Employment Statistics, state and area, downloaded from FRED (series
+``<postal code>NA``, for example ``CANA``) on 2026-11-09 by
+``scripts/build_state_employment_csv.py``. The levels run from 1990-01 to
+2026-09, the last month published for every state, as revised data at that
+date, not real-time vintages. The loader turns the levels into annualized
+monthly log growth rates in percentage points,
+$1200 \, (\log E_t - \log E_{t-1})$, the transformation of Müller and Watson
+(2026), so the growth rates start in 1990-02. The series are public domain
+(FRED tag *Public Domain: Citation Requested*; source BLS).
+
+The wheel does not contain the CSV: `load_victoria_electricity()` describes where
+the file comes from and when it is downloaded.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[cache_dir]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str | Path | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Directory of the downloaded CSV (default
+    ``~/.cache/numpyro_forecast/data``); created if missing. A checkout does
+    not use it.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [StateEmployment]{.doc-parameter-annotation}</code>
+
+:   The growth rates ``(months, states)`` as ``float32``, the month dates and
+    the postal codes of the columns.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [OSError]{.doc-parameter-annotation}</code>
+
+:   If the file cannot be downloaded (there is no network connection, or
+    neither the release tag nor ``main`` has it) or the cache directory
+    cannot be written.
+
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If the file that was downloaded last does not match the pinned digest.
+:::
+
+StateEmployment()
+
+Monthly employment growth for the 50 US states and the District of Columbia.
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[growth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; months states&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Annualized month-on-month log growth of total nonfarm employment in
+    percentage points, $1200 \, (\log E_t - \log E_{t-1})$, shape
+    ``(months, states)`` with time at axis ``-2``.
+
+<code>[dates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [np.ndarray]{.doc-parameter-annotation}</code>
+
+:   First day of the month of each growth rate as ``datetime64[D]``, starting
+    at 1990-02-01.
+
+<code>[states]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [tuple[str, ...]]{.doc-parameter-annotation}</code>
+
+:   Two-letter postal codes of the columns of ``growth``, in alphabetical
+    order (``"AK"``, ``"AL"``, ..., ``"WY"``), the District of Columbia as ``"DC"``.
 :::
 
 

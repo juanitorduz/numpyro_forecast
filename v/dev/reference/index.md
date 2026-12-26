@@ -318,6 +318,12 @@ Load quarterly US inflation for CPI, core CPI, PCE and core PCE.
 [datasets.USInflation](datasets.USInflation.md#numpyro_forecast.datasets.USInflation)  
 Quarterly US inflation for four price measures.
 
+[datasets.load_state_employment()](datasets.load_state_employment.md#numpyro_forecast.datasets.load_state_employment)  
+Load monthly employment growth for the 50 US states and the District of Columbia.
+
+[datasets.StateEmployment](datasets.StateEmployment.md#numpyro_forecast.datasets.StateEmployment)  
+Monthly employment growth for the 50 US states and the District of Columbia.
+
 ## Optional dependencies
 
 Lazy imports behind pyproject extras.

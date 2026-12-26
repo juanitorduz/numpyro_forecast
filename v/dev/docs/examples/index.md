@@ -98,6 +98,12 @@ Trend inflation from four US price measures with stochastic volatility
 
 Estimate US trend inflation from CPI, core CPI, PCE and core PCE with a common random-walk trend, a common transitory shock and stochastic volatility, forecast core PCE eight quarters ahead and backtest a model ladder against the Atkeson and Ohanian benchmark.
 
+![](thumbnails/related_time_series.png)
+
+Forecasting related time series
+
+Reimplement the related time series model of Müller and Watson on monthly employment growth in the 50 US states and DC as a Bayesian workflow, from an OLS AR(12) to hierarchical priors, Student-t innovations, additive outliers and stochastic volatility, with a pseudo-out-of-sample evaluation at horizons of one, three and six months.
+
 ## Advanced models and extensions
 
 ![](thumbnails/electricity_forecast.png)

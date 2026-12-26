@@ -98,6 +98,10 @@
       "dev",
       "0.5.1"
     ],
+    "docs/examples/related_time_series.html": [
+      "dev",
+      "0.5.1"
+    ],
     "docs/examples/trend_inflation.html": [
       "dev",
       "0.5.1"
@@ -174,6 +178,9 @@
       "dev",
       "0.5.1"
     ],
+    "reference/datasets.StateEmployment.html": [
+      "dev"
+    ],
     "reference/datasets.USInflation.html": [
       "dev",
       "0.5.1"
@@ -193,6 +200,9 @@
     "reference/datasets.load_m5.html": [
       "dev",
       "0.5.1"
+    ],
+    "reference/datasets.load_state_employment.html": [
+      "dev"
     ],
     "reference/datasets.load_us_inflation.html": [
       "dev",

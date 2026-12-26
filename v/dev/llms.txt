@@ -151,6 +151,8 @@
 - [datasets.M5Data](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.M5Data.html): The M5 competition data as dense arrays plus the identifier and calendar tables
 - [datasets.load_us_inflation](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.load_us_inflation.html): Load quarterly US inflation for CPI, core CPI, PCE and core PCE
 - [datasets.USInflation](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.USInflation.html): Quarterly US inflation for four price measures
+- [datasets.load_state_employment](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.load_state_employment.html): Load monthly employment growth for the 50 US states and the District of Columbia
+- [datasets.StateEmployment](https://juanitorduz.github.io/numpyro_forecast/reference/datasets.StateEmployment.html): Monthly employment growth for the 50 US states and the District of Columbia
 
 #### Optional dependencies
 > Lazy imports behind pyproject extras.
