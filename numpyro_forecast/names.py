@@ -155,8 +155,9 @@ class DataLocation:
     """Where the dataset files of `numpyro_forecast.datasets` live in the repository.
 
     The wheel does not contain the files, so
-    `~~numpyro_forecast.datasets.load_victoria_electricity()` and
-    `~~numpyro_forecast.datasets.load_us_inflation()` download them from the
+    `~~numpyro_forecast.datasets.load_victoria_electricity()`,
+    `~~numpyro_forecast.datasets.load_us_inflation()` and
+    `~~numpyro_forecast.datasets.load_state_employment()` download them from the
     repository. A released wheel downloads by these values for as long as it is
     installed.
 
