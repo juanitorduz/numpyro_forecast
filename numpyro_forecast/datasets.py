@@ -2,28 +2,33 @@
 
 The BART loaders are thin wrappers around
 `numpyro.examples.datasets.load_bart_od()`; `load_victoria_electricity()`,
-`load_us_inflation()` and `load_state_employment()` read small bundled CSVs;
-`load_m5()` downloads the M5 competition files once into a cache directory and
-reads them into dense arrays. All return arrays in the package convention (time
-at axis ``-2``).
+`load_us_inflation()` and `load_state_employment()` read small CSVs that the
+wheel does not contain: a checkout reads its own copy and any other install
+downloads the file once into a cache directory; `load_m5()` downloads the M5
+competition files once into a cache directory and reads them into dense arrays.
+All return arrays in the package convention (time at axis ``-2``).
 """
 
 import contextlib
 import hashlib
-import importlib.resources
+import importlib.metadata
 import json
 import os
 import shutil
+import urllib.error
 import urllib.request
+import uuid
 import zipfile
 from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, NamedTuple
 
 import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Float
 
+from numpyro_forecast.names import DataLocation
 from numpyro_forecast.optional import require
 from numpyro_forecast.typing import Array
 
@@ -31,6 +36,22 @@ if TYPE_CHECKING:
     import polars
 
 HOURS_PER_WEEK = 24 * 7
+
+DATA_DIR = Path(__file__).parent.parent / DataLocation.FOLDER
+"""Folder of the dataset files in a checkout or an editable install; the wheel leaves it out."""
+DATA_SHA256: Mapping[str, str] = MappingProxyType(
+    {
+        "state_employment.csv": (
+            "ee1e05ff66279e12d2cdd608f24dcfcb1767c99937e0fc3ed34e639544f27a81"
+        ),
+        "us_inflation.csv": "685054217213bbdcaeadb550eb39587bf2a39610ba870cdd08247c02e93aca8f",
+        "victoria_electricity.csv": (
+            "da8e9f3b772f4bfc797efed1038f23969a198962ed2c481a556093ab13aa3123"
+        ),
+    }
+)
+"""SHA-256 digest of every file in ``DATA_DIR``, read-only; a download is used only when it
+matches."""
 
 
 def bart_available() -> bool:
@@ -137,15 +158,32 @@ def load_bart_hierarchical(
     return y, split, stations
 
 
-def load_victoria_electricity() -> tuple[Float[Array, " time 1"], Float[Array, " time"]]:
+def load_victoria_electricity(
+    cache_dir: str | Path | None = None,
+) -> tuple[Float[Array, " time 1"], Float[Array, " time"]]:
     """Load hourly Victoria (Australia) electricity demand and temperature.
 
     The series covers the first eight weeks of 2014, sampled hourly, from the
     Victoria electricity demand dataset used in the TensorFlow Probability
     structural-time-series case study and in Hyndman and Athanasopoulos'
     *Forecasting: Principles and Practice*. The original half-hourly data is
-    downsampled to hourly by taking every other step. The values are bundled as a
-    small CSV next to this module.
+    downsampled to hourly by taking every other step.
+
+    The values are a small CSV that the wheel does not contain. A checkout or an
+    editable install reads its copy in ``numpyro_forecast/data``. Any other install
+    downloads the file once from the GitHub repository into ``cache_dir``: from the
+    release tag of the installed version, then from ``main`` (for an install of a
+    commit that is not released). A download is kept only when it matches the
+    SHA-256 digest that the package pins. A cached file is used only while it
+    matches, so a file that a later release changed is downloaded again. To load
+    the data without a network connection, copy the file into ``cache_dir``.
+
+    Parameters
+    ----------
+    cache_dir
+        Directory of the downloaded CSV (default
+        ``~/.cache/numpyro_forecast/data``); created if missing. A checkout does
+        not use it.
 
     Returns
     -------
@@ -154,11 +192,17 @@ def load_victoria_electricity() -> tuple[Float[Array, " time 1"], Float[Array, "
         observation dimension.
     temperature : Float[Array, " time"]
         Hourly temperature (degrees Celsius), aligned with ``demand``.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be downloaded (there is no network connection, or
+        neither the release tag nor ``main`` has it) or the cache directory
+        cannot be written.
+    ValueError
+        If the file that was downloaded last does not match the pinned digest.
     """
-    source = importlib.resources.files("numpyro_forecast").joinpath(
-        "data", "victoria_electricity.csv"
-    )
-    with source.open("r", encoding="utf-8") as handle:
+    with _data_file("victoria_electricity.csv", cache_dir).open(encoding="utf-8") as handle:
         table = np.loadtxt(handle, delimiter=",", skiprows=1, dtype=np.float32)
     demand = jnp.asarray(table[:, 0])[:, None]
     temperature = jnp.asarray(table[:, 1])
@@ -166,16 +210,15 @@ def load_victoria_electricity() -> tuple[Float[Array, " time 1"], Float[Array, "
 
 
 def _load_log_growth(
-    filename: str, factor: float
+    filename: str, factor: float, cache_dir: str | Path | None
 ) -> tuple[Float[Array, " time series"], np.ndarray, tuple[str, ...]]:
-    """Read a bundled CSV of levels and return ``factor`` times the log differences.
+    """Read a dataset CSV of levels and return ``factor`` times the log differences.
 
     The CSV has a header row, the dates in the first column and one level series per
     further column. Returns the growth rates as ``float32``, the dates of rows 1 on
     as ``datetime64[D]`` and the column names after the date column.
     """
-    source = importlib.resources.files("numpyro_forecast").joinpath("data", filename)
-    with source.open("r", encoding="utf-8") as handle:
+    with _data_file(filename, cache_dir).open(encoding="utf-8") as handle:
         header = handle.readline().strip().split(",")
         table = np.loadtxt(handle, delimiter=",", dtype=str)
     growth = factor * np.diff(np.log(table[:, 1:].astype(np.float64)), axis=0)
@@ -205,10 +248,10 @@ class USInflation(NamedTuple):
     names: tuple[str, ...]
 
 
-def load_us_inflation() -> USInflation:
+def load_us_inflation(cache_dir: str | Path | None = None) -> USInflation:
     r"""Load quarterly US inflation for CPI, core CPI, PCE and core PCE.
 
-    The bundled CSV holds quarterly averages of the monthly, seasonally adjusted
+    The CSV holds quarterly averages of the monthly, seasonally adjusted
     price indexes ``CPIAUCSL`` (CPI, all items), ``CPILFESL`` (CPI less food and
     energy), ``PCEPI`` (PCE price index) and ``PCEPILFE`` (PCE less food and
     energy) from FRED, downloaded on 2026-11-08 by
@@ -228,13 +271,32 @@ def load_us_inflation() -> USInflation:
     series are public domain (FRED tag *Public Domain: Citation Requested*; sources
     BLS and BEA).
 
+    The wheel does not contain the CSV: `load_victoria_electricity()` describes where
+    the file comes from and when it is downloaded.
+
+    Parameters
+    ----------
+    cache_dir
+        Directory of the downloaded CSV (default
+        ``~/.cache/numpyro_forecast/data``); created if missing. A checkout does
+        not use it.
+
     Returns
     -------
     USInflation
         The rates ``(quarters, measures)`` as ``float32``, the quarter dates and
         the measure names, core PCE last.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be downloaded (there is no network connection, or
+        neither the release tag nor ``main`` has it) or the cache directory
+        cannot be written.
+    ValueError
+        If the file that was downloaded last does not match the pinned digest.
     """
-    rates, dates, names = _load_log_growth("us_inflation.csv", 400.0)
+    rates, dates, names = _load_log_growth("us_inflation.csv", 400.0, cache_dir)
     return USInflation(rates=rates, dates=dates, names=names)
 
 
@@ -260,10 +322,10 @@ class StateEmployment(NamedTuple):
     states: tuple[str, ...]
 
 
-def load_state_employment() -> StateEmployment:
+def load_state_employment(cache_dir: str | Path | None = None) -> StateEmployment:
     r"""Load monthly employment growth for the 50 US states and the District of Columbia.
 
-    The bundled CSV holds the monthly, seasonally adjusted level of total
+    The CSV holds the monthly, seasonally adjusted level of total
     nonfarm employment (thousands of persons) in each state from the BLS Current
     Employment Statistics, state and area, downloaded from FRED (series
     ``<postal code>NA``, for example ``CANA``) on 2026-11-09 by
@@ -275,13 +337,32 @@ def load_state_employment() -> StateEmployment:
     (2026), so the growth rates start in 1990-02. The series are public domain
     (FRED tag *Public Domain: Citation Requested*; source BLS).
 
+    The wheel does not contain the CSV: `load_victoria_electricity()` describes where
+    the file comes from and when it is downloaded.
+
+    Parameters
+    ----------
+    cache_dir
+        Directory of the downloaded CSV (default
+        ``~/.cache/numpyro_forecast/data``); created if missing. A checkout does
+        not use it.
+
     Returns
     -------
     StateEmployment
         The growth rates ``(months, states)`` as ``float32``, the month dates and
         the postal codes of the columns.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be downloaded (there is no network connection, or
+        neither the release tag nor ``main`` has it) or the cache directory
+        cannot be written.
+    ValueError
+        If the file that was downloaded last does not match the pinned digest.
     """
-    growth, dates, states = _load_log_growth("state_employment.csv", 1_200.0)
+    growth, dates, states = _load_log_growth("state_employment.csv", 1_200.0, cache_dir)
     return StateEmployment(growth=growth, dates=dates, states=states)
 
 
@@ -350,33 +431,70 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def _download_m5(archive: Path, url: str, digest: str) -> None:
-    """Download the M5 archive to ``archive`` once its SHA-256 digest matches ``digest``.
+def _download(target: Path, url: str, digest: str) -> None:
+    """Download ``url`` to ``target`` once its SHA-256 digest matches ``digest``.
 
-    The archive streams into a ``.part`` file, which is removed on any error and replaces
-    ``archive`` only when its digest matches, so an existing ``archive`` stays in place
-    until the new one is verified. Two downloads into one cache folder at the same time
-    are not supported. The timeout bounds each socket read, not the whole transfer.
+    The download streams into a ``.part`` file, which is removed on any error and replaces
+    ``target`` only when its digest matches, so an existing ``target`` stays in place
+    until the new one is verified. Every call uses its own ``.part`` name, so two downloads
+    of one file at the same time do not collide; a process that is killed during a download
+    leaves its ``.part`` file behind. The timeout bounds each socket read, not the whole
+    transfer.
     """
     if not url.startswith("https://"):
-        msg = f"the M5 archive URL must use https, got {url!r}"
+        msg = f"a dataset URL must use https, got {url!r}"
         raise ValueError(msg)
-    partial = archive.with_name(archive.name + ".part")
+    partial = target.with_name(f"{target.name}.{uuid.uuid4().hex}.part")
     try:
         with (
             urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response,  # noqa: S310
-            partial.open("wb") as target,
+            partial.open("wb") as file,
         ):
-            shutil.copyfileobj(response, target)
+            shutil.copyfileobj(response, file)
         actual = _sha256(partial)
         if actual != digest:
-            msg = (
-                f"unexpected digest {actual} of the downloaded M5 archive; the file was discarded"
-            )
+            msg = f"unexpected digest {actual} of the download from {url}; the file was discarded"
             raise ValueError(msg)
-        partial.replace(archive)
+        partial.replace(target)
     finally:
         partial.unlink(missing_ok=True)
+
+
+def _data_file(name: str, cache_dir: str | Path | None) -> Path:
+    """Return the path of the dataset CSV ``name``: the checkout's copy or a verified download.
+
+    The file in ``DATA_DIR`` is returned as it is, without a digest check, so that a CSV
+    which a build script has just written loads before its digest is updated; a file
+    without an entry in ``DATA_SHA256`` raises ``KeyError`` there too. Without the file in
+    ``DATA_DIR`` (the wheel does not ship it) the CSV is downloaded once into
+    ``cache_dir`` and read from there while its digest matches.
+    """
+    digest = DATA_SHA256[name]
+    local = DATA_DIR / name
+    if local.is_file():
+        return local
+    directory = _default_cache_dir() / "data" if cache_dir is None else Path(cache_dir)
+    cached = directory / name
+    if cached.is_file() and _sha256(cached) == digest:
+        return cached
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        try:
+            release = importlib.metadata.version("numpyro_forecast")
+            _download(cached, DataLocation.URL.format(ref=release, name=name), digest)
+        except (importlib.metadata.PackageNotFoundError, urllib.error.HTTPError, ValueError):
+            # No release tag has the file that this code pins: a commit after the release, or
+            # a copy of the package without its metadata.
+            # shortcut: tries only the tag and main, so a non-editable install of a branch or
+            # fork cannot load a CSV that neither has; add a ref argument when that is needed.
+            _download(cached, DataLocation.URL.format(ref="main", name=name), digest)
+    except (OSError, ValueError) as error:
+        error.add_note(
+            f"The wheel does not contain {name}: the loader downloads it once. "
+            f"To skip the download, copy the file to {cached}."
+        )
+        raise
+    return cached
 
 
 def _write_m5_marker(directory: Path, content: dict[str, object]) -> None:
@@ -453,7 +571,7 @@ def _ensure_m5_files(cache_dir: str | Path | None, url: str, digest: str) -> Pat
                     (directory / M5_MARKER).unlink(missing_ok=True)
             return directory
     else:
-        _download_m5(archive, url, digest)
+        _download(archive, url, digest)
         sizes = _m5_archive_sizes(archive)
     _write_m5_marker(directory, {"digest": digest, "extracting": True})
     with zipfile.ZipFile(archive) as archive_file:
@@ -485,7 +603,7 @@ def load_m5(cache_dir: str | Path | None = None) -> M5Data:
     network connection. To use files copied from elsewhere, put the matching ``m5.zip``
     next to them.
 
-    Reading needs polars (``pip install numpyro_forecast[dataframes]``).
+    Reading needs polars (``pip install numpyro_forecast[data]``).
 
     Parameters
     ----------
@@ -498,7 +616,7 @@ def load_m5(cache_dir: str | Path | None = None) -> M5Data:
         Dense ``(days, series)`` sales and price arrays, the identifier table, the
         calendar and the official weights.
     """
-    pl = require("polars", extra="dataframes")
+    pl = require("polars", extra="data")
     directory = _ensure_m5_files(cache_dir, M5_URL, M5_SHA256)
     keys = list(M5_KEYS)
     day_columns = [f"d_{day}" for day in range(1, M5_DAYS + 1)]

@@ -18,7 +18,9 @@ for every series. `numpyro_forecast.datasets.load_us_inflation()` reads that
 file and turns the levels into annualized quarterly log rates, so the
 transformation stays in tested package code. The script prints every month it
 fills; after a rebuild, update the vintage date and the list of filled months in
-the docstring of ``load_us_inflation``.
+the docstring of ``load_us_inflation``, and the digest of the file in
+``DATA_SHA256`` of ``numpyro_forecast/datasets.py`` (the wheel does not contain
+the CSV: an install downloads it and checks that digest).
 """
 
 import csv
@@ -28,6 +30,8 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
+
+from numpyro_forecast.names import DataLocation
 
 SERIES = {"cpi": "CPIAUCSL", "core_cpi": "CPILFESL", "pce": "PCEPI", "core_pce": "PCEPILFE"}
 """CSV column name to FRED series id, in the column order of the file."""
@@ -41,8 +45,8 @@ FIRST_QUARTER = dt.date(1959, 1, 1)
 MONTHS_PER_QUARTER = 3
 """Published (or filled) months a quarter needs to be written."""
 
-OUTPUT = Path(__file__).resolve().parent.parent / "numpyro_forecast" / "data" / "us_inflation.csv"
-"""Destination of the bundled CSV."""
+OUTPUT = Path(__file__).resolve().parent.parent / DataLocation.FOLDER / "us_inflation.csv"
+"""Destination of the CSV."""
 
 
 def fetch_monthly(series_id: str) -> dict[dt.date, float]:

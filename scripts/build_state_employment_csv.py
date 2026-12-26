@@ -17,7 +17,9 @@ script stops with an error when a series skips a month inside that range.
 `numpyro_forecast.datasets.load_state_employment()` reads the file and turns
 the levels into annualized monthly log growth rates, so the transformation
 stays in tested package code. After a rebuild, update the vintage date and
-the last month in the docstring of ``load_state_employment``.
+the last month in the docstring of ``load_state_employment``, and the digest of
+the file in ``DATA_SHA256`` of ``numpyro_forecast/datasets.py`` (the wheel does
+not contain the CSV: an install downloads it and checks that digest).
 """
 
 import concurrent.futures
@@ -26,6 +28,8 @@ import datetime as dt
 import io
 import urllib.request
 from pathlib import Path
+
+from numpyro_forecast.names import DataLocation
 
 STATES = (
     "AK", "AL", "AR", "AZ", "CA", "CO", "CT", "DC", "DE", "FL", "GA", "HI", "IA",
@@ -41,10 +45,8 @@ URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
 FIRST_MONTH = dt.date(1990, 1, 1)
 """First month kept: the state series start in January 1990."""
 
-OUTPUT = (
-    Path(__file__).resolve().parent.parent / "numpyro_forecast" / "data" / "state_employment.csv"
-)
-"""Destination of the bundled CSV."""
+OUTPUT = Path(__file__).resolve().parent.parent / DataLocation.FOLDER / "state_employment.csv"
+"""Destination of the CSV."""
 
 
 def fetch_monthly(series_id: str) -> dict[dt.date, float]:

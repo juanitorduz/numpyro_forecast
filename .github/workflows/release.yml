@@ -25,6 +25,9 @@ jobs:
           python -m venv venv-wheel
           venv-wheel/bin/python -m pip install dist/numpyro_forecast-*.whl
           venv-wheel/bin/python -c "import numpyro_forecast as nf; assert nf.__version__ == '${{ github.ref_name }}', nf.__version__; print(nf.__version__)"
+      - name: Check every dataset file downloads from the release tag with its pinned digest
+        # The wheel has no dataset files: an install downloads them from this tag.
+        run: venv-wheel/bin/python scripts/check_release_data.py "${{ github.ref_name }}"
       - uses: actions/upload-artifact@v7
         with:
           name: dist
