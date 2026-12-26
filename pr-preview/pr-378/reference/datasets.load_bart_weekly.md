@@ -4,7 +4,7 @@ Load total weekly BART ridership (log scale) for the univariate example.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L77-L93)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L79-L95)
 
 ``` python
 datasets.load_bart_weekly()

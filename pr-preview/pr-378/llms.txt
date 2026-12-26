@@ -21,13 +21,14 @@
 - [models.predict](https://juanitorduz.github.io/numpyro_forecast/reference/models.predict.html): Register the observation and forecast sites for the model
 
 #### Names
-> The site, plate, dimension, variable and group names the package creates in one module and reads in another, as plain `str` constants.
+> The site, plate, dimension, variable and group names the package creates in one module and reads in another, and the location of the dataset files, as plain `str` constants.
 
 - [names.Site](https://juanitorduz.github.io/numpyro_forecast/reference/names.Site.html): NumPyro site names the building blocks register and the drivers read
 - [names.Plate](https://juanitorduz.github.io/numpyro_forecast/reference/names.Plate.html): Names of the plates the building blocks open
 - [names.Dim](https://juanitorduz.github.io/numpyro_forecast/reference/names.Dim.html): xarray dimension names of the trees `~~numpyro_forecast.convert.to_datatree()` writes
 - [names.Var](https://juanitorduz.github.io/numpyro_forecast/reference/names.Var.html): Variables of the trees `~~numpyro_forecast.convert.to_datatree()` writes
 - [names.Group](https://juanitorduz.github.io/numpyro_forecast/reference/names.Group.html): DataTree groups that `~~numpyro_forecast.convert.to_datatree()` writes
+- [names.DataLocation](https://juanitorduz.github.io/numpyro_forecast/reference/names.DataLocation.html): Where the dataset files of `numpyro_forecast.datasets` live in the repository
 - [names.future_site](https://juanitorduz.github.io/numpyro_forecast/reference/names.future_site.html): Return the name of the forecast-horizon site of the in-sample site ``name``
 - [names.FUTURE_SUFFIX](https://juanitorduz.github.io/numpyro_forecast/reference/names.FUTURE_SUFFIX.html): Suffix of a forecast-horizon site, see `future_site()`
 - [names.SAMPLE_DIMS](https://juanitorduz.github.io/numpyro_forecast/reference/names.SAMPLE_DIMS.html): The ArviZ sample dimensions shared by the posterior groups (stored in ``tree.attrs``)

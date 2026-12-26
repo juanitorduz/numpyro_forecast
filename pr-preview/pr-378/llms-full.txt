@@ -635,7 +635,7 @@ time-axis surgery: it trains, but forecasting it raises
 
 ## Names
 
-The site, plate, dimension, variable and group names the package creates in one module and reads in another, as plain `str` constants.
+The site, plate, dimension, variable and group names the package creates in one module and reads in another, and the location of the dataset files, as plain `str` constants.
 
 
 Site()
@@ -779,6 +779,40 @@ groups to an existing tree.
 <code>[PREDICTIONS_CONSTANT_DATA]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Final]{.doc-parameter-annotation}</code>
 
 :   ``"predictions_constant_data"``, the forecast covariates.
+:::
+
+DataLocation()
+
+Where the dataset files of `numpyro_forecast.datasets` live in the repository.
+
+::: {.doc-text}
+
+The wheel does not contain the files, so
+`~~numpyro_forecast.datasets.load_victoria_electricity()` and
+`~~numpyro_forecast.datasets.load_us_inflation()` download them from the
+repository. A released wheel downloads by these values for as long as it is
+installed.
+:::
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[REPOSITORY]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Final]{.doc-parameter-annotation}</code>
+
+:   ``"https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/"``,
+    the root of the raw file URLs of the repository; a git ref follows it.
+
+<code>[FOLDER]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Final]{.doc-parameter-annotation}</code>
+
+:   ``"numpyro_forecast/data/"``, the folder of the dataset files from the
+    root of the repository. A checkout and the sdist have it; the wheel has
+    no entry under it.
+
+<code>[URL]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Final]{.doc-parameter-annotation}</code>
+
+:   ``REPOSITORY``, ``"{ref}/"``, ``FOLDER`` and ``"{name}"`` joined: the
+    ``str.format`` template of the download URL of the file ``name`` at the
+    git ref ``ref``.
 :::
 
 future_site(name: str) -> str

@@ -89,13 +89,14 @@ Plain model functions that register the train/forecast sites for you.
 
 ### Names
 
-The site, plate, dimension, variable and group names the package creates in one module and reads in another, as plain `str` constants.
+The site, plate, dimension, variable and group names the package creates in one module and reads in another, and the location of the dataset files, as plain `str` constants.
 
 - `names.Site`
 - `names.Plate`
 - `names.Dim`
 - `names.Var`
 - `names.Group`
+- `names.DataLocation`
 - `names.future_site`
 - `names.FUTURE_SUFFIX`
 - `names.SAMPLE_DIMS`
