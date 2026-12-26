@@ -6,7 +6,9 @@ in the trace (``type(name) is str`` is ``False``, it pickles by class path and
 ``yaml.safe_dump`` rejects it), while a ``Final`` attribute is a plain ``str``
 at runtime and ``ty`` still reports a typo such as ``Site.FORECASTT`` as
 ``unresolved-attribute``. The values are public API: users spell them in their
-model functions and stored notebooks carry them, so they never change.
+model functions and stored notebooks carry them, so they never change. The
+values of ``DataLocation`` never change for another reason: a released wheel
+downloads its dataset files from them.
 
 Package code imports these constants instead of spelling the literals (also
 inside ``==``, ``in``, ``.get``, ``endswith`` and f-strings; enforced by
@@ -147,6 +149,35 @@ class Group:
     CONSTANT_DATA: Final = "constant_data"
     PREDICTIONS: Final = "predictions"
     PREDICTIONS_CONSTANT_DATA: Final = "predictions_constant_data"
+
+
+class DataLocation:
+    """Where the dataset files of `numpyro_forecast.datasets` live in the repository.
+
+    The wheel does not contain the files, so
+    `~~numpyro_forecast.datasets.load_victoria_electricity()` and
+    `~~numpyro_forecast.datasets.load_us_inflation()` download them from the
+    repository. A released wheel downloads by these values for as long as it is
+    installed.
+
+    Attributes
+    ----------
+    REPOSITORY
+        ``"https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/"``,
+        the root of the raw file URLs of the repository; a git ref follows it.
+    FOLDER
+        ``"numpyro_forecast/data/"``, the folder of the dataset files from the
+        root of the repository. A checkout and the sdist have it; the wheel has
+        no entry under it.
+    URL
+        ``REPOSITORY``, ``"{ref}/"``, ``FOLDER`` and ``"{name}"`` joined: the
+        ``str.format`` template of the download URL of the file ``name`` at the
+        git ref ``ref``.
+    """
+
+    REPOSITORY: Final = "https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/"
+    FOLDER: Final = "numpyro_forecast/data/"
+    URL: Final = REPOSITORY + "{ref}/" + FOLDER + "{name}"
 
 
 SAMPLE_DIMS: Final[tuple[str, str]] = (Dim.CHAIN, Dim.DRAW)

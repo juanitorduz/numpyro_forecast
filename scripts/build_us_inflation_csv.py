@@ -31,6 +31,8 @@ from pathlib import Path
 
 import numpy as np
 
+from numpyro_forecast.names import DataLocation
+
 SERIES = {"cpi": "CPIAUCSL", "core_cpi": "CPILFESL", "pce": "PCEPI", "core_pce": "PCEPILFE"}
 """CSV column name to FRED series id, in the column order of the file."""
 
@@ -43,7 +45,7 @@ FIRST_QUARTER = dt.date(1959, 1, 1)
 MONTHS_PER_QUARTER = 3
 """Published (or filled) months a quarter needs to be written."""
 
-OUTPUT = Path(__file__).resolve().parent.parent / "numpyro_forecast" / "data" / "us_inflation.csv"
+OUTPUT = Path(__file__).resolve().parent.parent / DataLocation.FOLDER / "us_inflation.csv"
 """Destination of the CSV."""
 
 

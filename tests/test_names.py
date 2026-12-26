@@ -8,7 +8,15 @@ import pytest
 from jaxtyping import TypeCheckError
 
 from numpyro_forecast import names
-from numpyro_forecast.names import FUTURE_SUFFIX, Dim, Plate, Site, Var, future_site
+from numpyro_forecast.names import (
+    FUTURE_SUFFIX,
+    DataLocation,
+    Dim,
+    Plate,
+    Site,
+    Var,
+    future_site,
+)
 from numpyro_forecast.validation import require_time_axis
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,6 +53,14 @@ def test_shared_values_are_separate_constants() -> None:
     assert Plate.TIME == Dim.TIME
     assert type(Site.OBS) is str
     assert type(Plate.TIME) is str
+
+
+def test_data_location_url_is_the_raw_file_url_of_the_repository() -> None:
+    """A released wheel downloads its dataset files from this URL."""
+    assert DataLocation.URL.format(ref="0.5.1", name="us_inflation.csv") == (
+        "https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/"
+        "0.5.1/numpyro_forecast/data/us_inflation.csv"
+    )
 
 
 def _library_names() -> set[str]:

@@ -18,6 +18,7 @@ from numpyro_forecast.datasets import (
     load_us_inflation,
     load_victoria_electricity,
 )
+from numpyro_forecast.names import DataLocation
 from numpyro_forecast.typing import Array
 
 
@@ -147,7 +148,6 @@ def test_every_data_file_has_its_digest_pinned() -> None:
     assert digests == datasets.DATA_SHA256
 
 
-_DATA_URL_ROOT = "https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/"
 _REPOSITORY = Path(__file__).resolve().parent.parent
 _RELEASE = importlib.metadata.version("numpyro_forecast")
 
@@ -165,7 +165,7 @@ def _serve_repository(
     refs = []
 
     def fake_urlopen(url: str, timeout: float) -> io.BytesIO:
-        ref, _, path = url.removeprefix(_DATA_URL_ROOT).partition("/")
+        ref, _, path = url.removeprefix(DataLocation.REPOSITORY).partition("/")
         refs.append(ref)
         if broken.get(ref) == "missing":
             raise urllib.error.HTTPError(url, 404, "Not Found", Message(), None)

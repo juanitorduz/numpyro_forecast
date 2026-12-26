@@ -21,12 +21,14 @@ import uuid
 import zipfile
 from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, NamedTuple
 
 import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Float
 
+from numpyro_forecast.names import DataLocation
 from numpyro_forecast.optional import require
 from numpyro_forecast.typing import Array
 
@@ -35,18 +37,18 @@ if TYPE_CHECKING:
 
 HOURS_PER_WEEK = 24 * 7
 
-DATA_DIR = Path(__file__).parent / "data"
-"""Folder of the dataset CSVs in a checkout or an editable install; the wheel leaves it out."""
-DATA_URL = (
-    "https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/"
-    "{ref}/numpyro_forecast/data/{name}"
+DATA_DIR = Path(__file__).parent.parent / DataLocation.FOLDER
+"""Folder of the dataset files in a checkout or an editable install; the wheel leaves it out."""
+DATA_SHA256: Mapping[str, str] = MappingProxyType(
+    {
+        "us_inflation.csv": "685054217213bbdcaeadb550eb39587bf2a39610ba870cdd08247c02e93aca8f",
+        "victoria_electricity.csv": (
+            "da8e9f3b772f4bfc797efed1038f23969a198962ed2c481a556093ab13aa3123"
+        ),
+    }
 )
-"""Download URL of the dataset CSV ``name`` at the git ref ``ref`` of the repository."""
-DATA_SHA256 = {
-    "us_inflation.csv": "685054217213bbdcaeadb550eb39587bf2a39610ba870cdd08247c02e93aca8f",
-    "victoria_electricity.csv": "da8e9f3b772f4bfc797efed1038f23969a198962ed2c481a556093ab13aa3123",
-}
-"""SHA-256 digest of every CSV in ``DATA_DIR``; a download is used only when it matches."""
+"""SHA-256 digest of every file in ``DATA_DIR``, read-only; a download is used only when it
+matches."""
 
 
 def bart_available() -> bool:
@@ -400,13 +402,13 @@ def _data_file(name: str, cache_dir: str | Path | None) -> Path:
     try:
         try:
             release = importlib.metadata.version("numpyro_forecast")
-            _download(cached, DATA_URL.format(ref=release, name=name), digest)
+            _download(cached, DataLocation.URL.format(ref=release, name=name), digest)
         except (importlib.metadata.PackageNotFoundError, urllib.error.HTTPError, ValueError):
             # No release tag has the file that this code pins: a commit after the release, or
             # a copy of the package without its metadata.
             # shortcut: tries only the tag and main, so a non-editable install of a branch or
             # fork cannot load a CSV that neither has; add a ref argument when that is needed.
-            _download(cached, DATA_URL.format(ref="main", name=name), digest)
+            _download(cached, DataLocation.URL.format(ref="main", name=name), digest)
     except (OSError, ValueError) as error:
         error.add_note(
             f"The wheel does not contain {name}: the loader downloads it once. "

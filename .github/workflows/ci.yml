@@ -76,7 +76,7 @@ jobs:
         run: |
           uv run python -c "import sys, numpyro_forecast; leaked=[m for m in ('optax','blackjax','polars') if m in sys.modules]; assert not leaked, leaked; print('base import OK')"
       - name: wheel has no dataset files
-        # The loaders download the CSVs of numpyro_forecast/data on a wheel install.
+        # The loaders download the files of numpyro_forecast/data on a wheel install.
         run: |
           uv build --wheel --out-dir dist
-          uv run python -c "import glob, zipfile; (wheel,) = glob.glob('dist/*.whl'); names = zipfile.ZipFile(wheel).namelist(); assert not [n for n in names if n.startswith('numpyro_forecast/data/')], names; print('wheel OK')"
+          uv run python scripts/check_wheel_data.py dist/*.whl
