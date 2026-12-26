@@ -15,6 +15,7 @@ from numpyro_forecast import datasets
 from numpyro_forecast.datasets import (
     bart_available,
     load_bart_hierarchical,
+    load_state_employment,
     load_us_inflation,
     load_victoria_electricity,
 )
@@ -138,6 +139,35 @@ def test_load_us_inflation_rates_are_finite() -> None:
     assert bool(jnp.all(jnp.isfinite(load_us_inflation().rates)))
 
 
+def test_load_state_employment_shapes_and_names() -> None:
+    data = load_state_employment()
+    assert data.growth.shape == (data.dates.shape[0], 51)
+    assert data.growth.dtype == jnp.float32
+    assert data.dates.dtype == np.dtype("datetime64[D]")
+    assert data.states[:3] == ("AK", "AL", "AR")
+    assert "DC" in data.states
+    assert len(set(data.states)) == 51
+
+
+def test_load_state_employment_first_month() -> None:
+    data = load_state_employment()
+    assert data.dates[0] == np.datetime64("1990-02-01")
+    california = data.states.index("CA")
+    first_rate = 1_200.0 * (np.log(12_514.4) - np.log(12_496.6))
+    assert float(data.growth[0, california]) == pytest.approx(first_rate, abs=1e-4)
+
+
+def test_load_state_employment_dates_are_consecutive_months() -> None:
+    dates = load_state_employment().dates
+    months = dates.astype("datetime64[M]")
+    assert np.all((dates - months).astype(int) == 0)
+    assert np.all(np.diff(months) == np.timedelta64(1, "M"))
+
+
+def test_load_state_employment_growth_is_finite() -> None:
+    assert bool(jnp.all(jnp.isfinite(load_state_employment().growth)))
+
+
 def test_every_data_file_has_its_digest_pinned() -> None:
     """A wheel install can only load a CSV whose digest ``DATA_SHA256`` holds."""
     digests = {
@@ -186,13 +216,15 @@ def test_csv_loaders_download_once_from_the_release_tag(
     """Without the checkout's CSVs the loaders return the same arrays from one download each."""
     demand, temperature = load_victoria_electricity()
     rates = load_us_inflation().rates
+    growth = load_state_employment().growth
     refs = _serve_repository(monkeypatch, tmp_path)
     for _ in range(2):
         downloaded_demand, downloaded_temperature = load_victoria_electricity(cache_dir=tmp_path)
         assert bool(jnp.array_equal(downloaded_demand, demand))
         assert bool(jnp.array_equal(downloaded_temperature, temperature))
         assert bool(jnp.array_equal(load_us_inflation(cache_dir=tmp_path).rates, rates))
-    assert refs == [_RELEASE, _RELEASE]
+        assert bool(jnp.array_equal(load_state_employment(cache_dir=tmp_path).growth, growth))
+    assert refs == [_RELEASE, _RELEASE, _RELEASE]
 
 
 def test_csv_loader_replaces_a_cached_file_with_another_digest(
