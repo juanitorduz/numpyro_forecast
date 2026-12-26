@@ -1,5 +1,12 @@
 """Tests for the dataset loaders."""
 
+import hashlib
+import importlib.metadata
+import io
+import urllib.error
+from email.message import Message
+from pathlib import Path
+
 import jax.numpy as jnp
 import numpy as np
 import pytest
@@ -11,6 +18,7 @@ from numpyro_forecast.datasets import (
     load_us_inflation,
     load_victoria_electricity,
 )
+from numpyro_forecast.names import DataLocation
 from numpyro_forecast.typing import Array
 
 
@@ -95,7 +103,7 @@ def test_load_bart_hierarchical_rejects_oversized_window_fake_counts() -> None:
 
 
 def test_load_victoria_electricity_shapes_and_values() -> None:
-    """The bundled CSV loads into aligned demand/temperature arrays."""
+    """The CSV loads into aligned demand/temperature arrays."""
     demand, temperature = load_victoria_electricity()
     assert demand.shape == (1_344, 1)
     assert temperature.shape == (1_344,)
@@ -128,3 +136,106 @@ def test_load_us_inflation_dates_are_consecutive_quarters() -> None:
 
 def test_load_us_inflation_rates_are_finite() -> None:
     assert bool(jnp.all(jnp.isfinite(load_us_inflation().rates)))
+
+
+def test_every_data_file_has_its_digest_pinned() -> None:
+    """A wheel install can only load a CSV whose digest ``DATA_SHA256`` holds."""
+    digests = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in datasets.DATA_DIR.iterdir()
+        if not path.name.startswith(".")
+    }
+    assert digests == datasets.DATA_SHA256
+
+
+_REPOSITORY = Path(__file__).resolve().parent.parent
+_RELEASE = importlib.metadata.version("numpyro_forecast")
+
+
+def _serve_repository(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, broken: dict[str, str] | None = None
+) -> list[str]:
+    """Hide the CSVs of the checkout, as a wheel install does, and serve them at every git ref.
+
+    A ref in ``broken`` answers with HTTP 404 (``"missing"``), with other bytes
+    (``"changed"``) or not at all (``"offline"``). Returns the list of the refs that were
+    fetched.
+    """
+    broken = broken or {}
+    refs = []
+
+    def fake_urlopen(url: str, timeout: float) -> io.BytesIO:
+        ref, _, path = url.removeprefix(DataLocation.REPOSITORY).partition("/")
+        refs.append(ref)
+        if broken.get(ref) == "missing":
+            raise urllib.error.HTTPError(url, 404, "Not Found", Message(), None)
+        if broken.get(ref) == "changed":
+            return io.BytesIO(b"another version of the file")
+        if broken.get(ref) == "offline":
+            raise urllib.error.URLError("no network")
+        return io.BytesIO((_REPOSITORY / path).read_bytes())
+
+    monkeypatch.setattr(datasets, "DATA_DIR", tmp_path / "not-in-the-wheel")
+    monkeypatch.setattr(datasets.urllib.request, "urlopen", fake_urlopen)
+    return refs
+
+
+def test_csv_loaders_download_once_from_the_release_tag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the checkout's CSVs the loaders return the same arrays from one download each."""
+    demand, temperature = load_victoria_electricity()
+    rates = load_us_inflation().rates
+    refs = _serve_repository(monkeypatch, tmp_path)
+    for _ in range(2):
+        downloaded_demand, downloaded_temperature = load_victoria_electricity(cache_dir=tmp_path)
+        assert bool(jnp.array_equal(downloaded_demand, demand))
+        assert bool(jnp.array_equal(downloaded_temperature, temperature))
+        assert bool(jnp.array_equal(load_us_inflation(cache_dir=tmp_path).rates, rates))
+    assert refs == [_RELEASE, _RELEASE]
+
+
+def test_csv_loader_replaces_a_cached_file_with_another_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cached CSV of another release is downloaded again, not read."""
+    rates = load_us_inflation().rates
+    refs = _serve_repository(monkeypatch, tmp_path)
+    (tmp_path / "us_inflation.csv").write_text("date,cpi\n")
+    assert bool(jnp.array_equal(load_us_inflation(cache_dir=tmp_path).rates, rates))
+    assert refs == [_RELEASE]
+
+
+@pytest.mark.parametrize("tag_state", ["missing", "changed"])
+def test_csv_loader_falls_back_to_main(
+    tag_state: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A release tag without the file, or with another version of it, is followed by ``main``."""
+    rates = load_us_inflation().rates
+    refs = _serve_repository(monkeypatch, tmp_path, {_RELEASE: tag_state})
+    assert bool(jnp.array_equal(load_us_inflation(cache_dir=tmp_path).rates, rates))
+    assert refs == [_RELEASE, "main"]
+
+
+def test_csv_loader_never_reads_a_download_with_another_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When no ref serves the pinned file the loader raises and caches nothing."""
+    _serve_repository(monkeypatch, tmp_path, {_RELEASE: "missing", "main": "changed"})
+    with pytest.raises(ValueError, match="unexpected digest"):
+        load_us_inflation(cache_dir=tmp_path / "cache")
+    assert list((tmp_path / "cache").iterdir()) == []
+
+
+def test_csv_loader_does_not_fall_back_without_a_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without a network the loader raises at the release tag and names the default cache file."""
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
+    refs = _serve_repository(monkeypatch, tmp_path, {_RELEASE: "offline"})
+    cache = tmp_path / ".cache" / "numpyro_forecast" / "data"
+    with pytest.raises(OSError, match="no network") as error:
+        load_us_inflation()
+    assert refs == [_RELEASE]
+    assert str(cache / "us_inflation.csv") in "".join(error.value.__notes__)
+    assert list(cache.iterdir()) == []
