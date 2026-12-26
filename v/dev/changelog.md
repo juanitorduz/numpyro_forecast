@@ -2,6 +2,40 @@
 
 This changelog is generated automatically from [GitHub Releases](https://github.com/juanitorduz/numpyro_forecast/releases).
 
+## 0.6.0
+
+*2026-12-26* · [GitHub](https://github.com/juanitorduz/numpyro_forecast/releases/tag/0.6.0)
+
+We have removed the internal `blackjax` contrib module; see:
+
+- Remove the BlackJAX contrib module and use BlackRo in the inference notebook by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/376
+
+We have delegated that responsibility to https://github.com/juanitorduz/blackro : BlackJAX and NumPyro integration layer.
+
+------------------------------------------------------------------------
+
+### What's Changed
+
+- Avoid float16 overflow in eval_rmse by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/361
+- Reject a prefix longer than the series in prefix_condition() by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/355
+- Reject empty patterns in periodic_repeat by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/357
+- Reject infinite Minnesota prior tightness by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/359
+- Bump anthropics/claude-code-action from 1.0.296 to 1.0.298 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/364
+- Bump ty from 1.3.0 to 1.4.0 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/366
+- Bump ruff from 0.17.6 to 0.17.7 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/367
+- Reject non-positive Pathfinder ELBO sample counts by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/369
+- Bump j178/prek-action from 3.1.2 to 3.1.3 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/370
+- Bump ty from 1.4.0 to 1.5.0 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/371
+- Bump ruff from 0.17.7 to 0.17.8 by [@dependabot](https://github.com/dependabot)\[bot\] in https://github.com/juanitorduz/numpyro_forecast/pull/372
+- Group the example notebooks into sections by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/375
+- Remove the BlackJAX contrib module and use BlackRo in the inference notebook by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/376
+- Exclude docs from the sdist by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/377
+- Keep the dataset files out of the wheel by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/378
+- Example: forecasting related time series, Müller and Watson Models 0 to V ([\#297](https://github.com/juanitorduz/numpyro_forecast/issues/297)) by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/301
+- Update pyproject.toml by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/379
+
+**Full Changelog**: [https://github.com/juanitorduz/numpyro_forecast/compare/0.5.1…0.6.0](https://github.com/juanitorduz/numpyro_forecast/compare/0.5.1...0.6.0)
+
 ## 0.5.1
 
 *2026-12-14* · [GitHub](https://github.com/juanitorduz/numpyro_forecast/releases/tag/0.5.1)

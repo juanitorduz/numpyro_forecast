@@ -4,7 +4,7 @@ A device exposes no host memory kind for `device="pinned_host"`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L116-L126)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.6.0/numpyro_forecast/exceptions.py#L116-L126)
 
 ``` python
 exceptions.HostMemoryKindError(message=None)

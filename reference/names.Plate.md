@@ -4,7 +4,7 @@ Names of the plates the building blocks open.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L55-L71)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.6.0/numpyro_forecast/names.py#L55-L71)
 
 ``` python
 names.Plate()

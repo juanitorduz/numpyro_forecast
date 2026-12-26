@@ -53,6 +53,9 @@ Variables of the trees [to_datatree()](../reference/convert.to_datatree.md) writ
 [names.Group](names.Group.md#numpyro_forecast.names.Group)  
 DataTree groups that [to_datatree()](../reference/convert.to_datatree.md) writes.
 
+[names.DataLocation](names.DataLocation.md#numpyro_forecast.names.DataLocation)  
+Where the dataset files of `numpyro_forecast.datasets` live in the repository.
+
 [names.future_site()](names.future_site.md#numpyro_forecast.names.future_site)  
 Return the name of the forecast-horizon site of the in-sample site `name`.
 
@@ -314,6 +317,12 @@ Load quarterly US inflation for CPI, core CPI, PCE and core PCE.
 
 [datasets.USInflation](datasets.USInflation.md#numpyro_forecast.datasets.USInflation)  
 Quarterly US inflation for four price measures.
+
+[datasets.load_state_employment()](datasets.load_state_employment.md#numpyro_forecast.datasets.load_state_employment)  
+Load monthly employment growth for the 50 US states and the District of Columbia.
+
+[datasets.StateEmployment](datasets.StateEmployment.md#numpyro_forecast.datasets.StateEmployment)  
+Monthly employment growth for the 50 US states and the District of Columbia.
 
 ## Optional dependencies
 

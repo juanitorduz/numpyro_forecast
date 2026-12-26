@@ -4,7 +4,7 @@ Monthly employment growth for the 50 US states and the District of Columbia.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L303-L322)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.6.0/numpyro_forecast/datasets.py#L303-L322)
 
 ``` python
 datasets.StateEmployment()

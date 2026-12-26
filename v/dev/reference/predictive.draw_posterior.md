@@ -4,7 +4,7 @@ Draw `num_samples` posterior samples of the latent sites from a fitted guide.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L128-L257)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.6.0/numpyro_forecast/predictive.py#L128-L257)
 
 ``` python
 predictive.draw_posterior(

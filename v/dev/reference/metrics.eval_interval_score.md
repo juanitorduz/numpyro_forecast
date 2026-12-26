@@ -4,7 +4,7 @@ Mean Winkler interval score for the central `alpha` prediction interval.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L203-L261)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.6.0/numpyro_forecast/metrics.py#L203-L261)
 
 ``` python
 metrics.eval_interval_score(
