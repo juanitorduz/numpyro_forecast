@@ -4,7 +4,7 @@ Variables of the trees [to_datatree()](../reference/convert.to_datatree.md#numpy
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L101-L118)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L103-L120)
 
 ``` python
 names.Var()

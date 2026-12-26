@@ -36,7 +36,7 @@ Register the observation and forecast sites for the model.
 
 ## Names
 
-The site, plate, dimension, variable and group names the package creates in one module and reads in another, as plain `str` constants.
+The site, plate, dimension, variable and group names the package creates in one module and reads in another, and the location of the dataset files, as plain `str` constants.
 
 [names.Site](names.Site.md#numpyro_forecast.names.Site)  
 NumPyro site names the building blocks register and the drivers read.

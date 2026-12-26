@@ -277,7 +277,7 @@ section.level2:first-of-type > h2:first-child,
 </section>
 <section id="meta" class="level3">
 <h3 class="anchored" data-anchor-id="meta">Meta</h3>
-<p><strong>Requires:</strong> Python <code>&gt;=3.12</code><br> <strong>Provides-Extra:</strong> <code>dataframes</code>, <code>optax</code>, <code>dev</code>, <code>docs</code>, <code>dynestyx</code>, <code>cuda</code>, <a href="./reference/numpyro_forecast.typing.Array.all.html" class="gdls-link gdls-code">all</a>, <code>all_cuda</code><br> <a href="package-info.html">Package Info</a></p>
+<p><strong>Requires:</strong> Python <code>&gt;=3.12</code><br> <strong>Provides-Extra:</strong> <code>dataframes</code>, <code>data</code>, <code>optax</code>, <code>dev</code>, <code>docs</code>, <code>dynestyx</code>, <code>cuda</code>, <a href="./reference/numpyro_forecast.typing.Array.all.html" class="gdls-link gdls-code">all</a>, <code>all_cuda</code><br> <a href="package-info.html">Package Info</a></p>
 </section>
 </div></div><h1 align="center">
 NumPyro Forecast
@@ -297,10 +297,11 @@ NumPyro Forecast
 <p>Optional extras:</p>
 <ul>
 <li><code>dataframes</code>: pandas and polars, so <a href="./reference/evaluate.results_to_dataframe.html#numpyro_forecast.evaluate.results_to_dataframe" class="gdls-link gdls-code">results_to_dataframe</a> can flatten backtest results.</li>
+<li><code>data</code>: polars, which <a href="./reference/datasets.load_m5.html#numpyro_forecast.datasets.load_m5" class="gdls-link gdls-code">load_m5</a> needs. The extra installs no data: the wheel has no dataset files, and the loaders of <code>numpyro_forecast.datasets</code> download them on first use.</li>
 <li><code>optax</code>: optax optimizers for SVI, wrapped with <code>numpyro.optim.optax_to_numpyro</code>.</li>
 <li><code>dynestyx</code>: the <a href="./reference/contrib.dynestyx.state_space.html#numpyro_forecast.contrib.dynestyx.state_space" class="gdls-link gdls-code">state_space</a> building block in <code>numpyro_forecast.contrib.dynestyx</code>, which fits, forecasts and exports <a href="https://github.com/BasisResearch/dynestyx">dynestyx</a> state space models with the drivers of the package; see <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html">getting started with dynestyx</a>. dynestyx declares support for Python 3.12 and 3.13 only: on Python 3.14 pip refuses it (and the <code>docs</code> and <a href="./reference/numpyro_forecast.typing.Array.all.html" class="gdls-link gdls-code">all</a> extras, which include it), uv installs it.</li>
 <li><code>cuda</code>: the CUDA jax plugin (Linux only), see <a href="#scaling-to-gpu">Scaling to GPU</a>.</li>
-<li><a href="./reference/numpyro_forecast.typing.Array.all.html" class="gdls-link gdls-code">all</a>: the three above plus the <code>dev</code> and <code>docs</code> tooling (<code>all_cuda</code> adds <code>cuda</code>).</li>
+<li><a href="./reference/numpyro_forecast.typing.Array.all.html" class="gdls-link gdls-code">all</a>: every extra above except <code>cuda</code>, plus the <code>dev</code> and <code>docs</code> tooling (<code>all_cuda</code> adds <code>cuda</code>).</li>
 </ul>
 </section>
 <section id="quickstart" class="level2">

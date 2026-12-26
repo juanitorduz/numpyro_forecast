@@ -27,10 +27,11 @@ pip install numpyro_forecast
 Optional extras:
 
 - `dataframes`: pandas and polars, so [results_to_dataframe](./reference/evaluate.results_to_dataframe.md#numpyro_forecast.evaluate.results_to_dataframe) can flatten backtest results.
+- `data`: polars, which [load_m5](./reference/datasets.load_m5.md#numpyro_forecast.datasets.load_m5) needs. The extra installs no data: the wheel has no dataset files, and the loaders of `numpyro_forecast.datasets` download them on first use.
 - `optax`: optax optimizers for SVI, wrapped with `numpyro.optim.optax_to_numpyro`.
 - `dynestyx`: the [state_space](./reference/contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) building block in `numpyro_forecast.contrib.dynestyx`, which fits, forecasts and exports [dynestyx](https://github.com/BasisResearch/dynestyx) state space models with the drivers of the package; see [getting started with dynestyx](https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_getting_started.html). dynestyx declares support for Python 3.12 and 3.13 only: on Python 3.14 pip refuses it (and the `docs` and [all](./reference/numpyro_forecast.typing.Array.all.md) extras, which include it), uv installs it.
 - `cuda`: the CUDA jax plugin (Linux only), see [Scaling to GPU](#scaling-to-gpu).
-- [all](./reference/numpyro_forecast.typing.Array.all.md): the three above plus the `dev` and `docs` tooling (`all_cuda` adds `cuda`).
+- [all](./reference/numpyro_forecast.typing.Array.all.md): every extra above except `cuda`, plus the `dev` and `docs` tooling (`all_cuda` adds `cuda`).
 
 ### Quickstart
 

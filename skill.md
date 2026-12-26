@@ -56,13 +56,14 @@ Plain model functions that register the train/forecast sites for you.
 
 ### Names
 
-The site, plate, dimension, variable and group names the package creates in one module and reads in another, as plain `str` constants.
+The site, plate, dimension, variable and group names the package creates in one module and reads in another, and the location of the dataset files, as plain `str` constants.
 
 - `names.Site`
 - `names.Plate`
 - `names.Dim`
 - `names.Var`
 - `names.Group`
+- `names.DataLocation`
 - `names.future_site`
 - `names.FUTURE_SUFFIX`
 - `names.SAMPLE_DIMS`
@@ -253,6 +254,7 @@ Package exception hierarchy raised at validation boundaries.
 31. Missing observations for a dynestyx model are NaN entries of y, the window the block reads from the covariates (NaN in data alone is ignored). LatentPathBuilder and the cuthbert Kalman and ensemble Kalman configs (KFConfig, EnKFConfig, KFSmootherConfig, EnRTSSmootherConfig with filter_source="cuthbert", and the default Filter()) skip them; the other configs reject them (including KFConfig's default cd_dynamax backend and the default Smoother()), and the particle filter returns a NaN log likelihood. The package's own building blocks have no missing-data support.
 32. start_state(name, state_dim) returns the filtered state at the last step of the earlier window, from the output of end_state(samples, name) that the caller adds to the posterior. The resumed model function moves it one transition forward itself, because dynestyx puts the initial condition at the first observation time: for a LinearGaussianStateEvolution with A, B, bias=b and cov=Q the mean is A @ mean + B @ u + b, with u the control of the last step of the earlier window, and the covariance is A @ cov @ A.T + Q (leave out the terms that the evolution does not have). The resumed model function is for the predictive drivers (forecast, predict_in_sample, to_datatree) with a fixed posterior, not for MCMC or SVI. The sites <name>_filtered_states_mean and <name>_filtered_states_cov are a filtering distribution only under a Gaussian filter (KFConfig, EKFConfig): an ensemble Kalman filter (the default Filter(), EnKFConfig), an unscented Kalman filter (UKFConfig) and a particle filter (PFConfig) record them too, as moments of an approximation, and end_state does not reject them; resuming from them is not tested. dynestyx drops a site above 100_000 elements per draw (time * state**2 for the covariance) unless the filter configuration sets record_filtered_states_mean=True, record_filtered_states_cov=True. The start_state docstring holds the recipe and the other limits.
 33. optax optimizers need the optax extra and numpyro.optim.optax_to_numpyro.
+34. The wheel has no dataset files: load_victoria_electricity and load_us_inflation download their CSV on first use into ~/.cache/numpyro_forecast/data (cache_dir sets the folder; a checkout reads its own copy), and load_m5 needs the data extra (polars). The data extra installs no data.
 
 ## Best practices
 
