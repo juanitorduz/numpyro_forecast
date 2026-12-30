@@ -287,7 +287,7 @@ The Orbit tutorial fits three variants of this model, and so do we:
 
 - **No sign restriction.** The model above.
 - **Positive coefficients.** The knot values get a prior on the positive numbers, which we give below the list.
-- **Time-point priors.** We know the coefficient of some days from another source, and we add this knowledge as an extra likelihood term on the coefficient of these days, $`\beta_{ij} \sim \text{Normal}(\beta^{0}_{ij}, s_p)`$, where $`\beta^{0}_{ij}`$ is the known value and $`s_p = 0.02`$ is a fixed standard deviation. As in the Orbit tutorial, the known values are the true coefficients, on the days 151 to 200 for $`x_1`$ and on the days 201 to 250 for $`x_2`$.
+- **Time-point priors.** We know the coefficient of some days from another source, and we add this knowledge as extra likelihood terms on the coefficient of these days. As in the Orbit tutorial, the known values are the true coefficients, on the days 151 to 200 for $`x_1`$ and on the days 201 to 250 for $`x_2`$, with the standard deviation $`0.1`$. These 50 days are the **span** of the regressor. Orbit compares the coefficient of every day of a span with each of the 50 known values, which is equal to one term per day, $`\beta_{ij} \sim \text{Normal}(\bar{\beta}^{0}_{j}, s_p)`$, where $`\bar{\beta}^{0}_{j}`$ is the mean of the 50 known values and $`s_p = 0.1 / \sqrt{50} \approx 0.014`$. *Time-point coefficient priors* derives this.
 
 For positive coefficients, each regressor has a scale $`\kappa_j`$ in the place of the mean $`a_j`$:
 
@@ -301,12 +301,11 @@ b_{jk} \sim \text{HalfNormal}(\kappa_j)
 
 With positive knot values the coefficients are positive, because the kernel weights are positive. A small scale $`\kappa_j`$ makes all the knot values of a regressor small, so this prior permits a coefficient that is close to zero.
 
-The unrestricted coefficients and the likelihood follow the Pyro model of Orbit. Five parts differ:
+The unrestricted coefficients, the time-point priors and the likelihood follow the Pyro model of Orbit. Four parts differ:
 
 - **Level.** Orbit takes the level from a first fit with no regressors ([`ktrlite.stan`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/stan/ktrlite.stan)), which has the Laplace random walk above as its prior, and its Pyro model then keeps each level knot close to the value of that fit. We sample the level and the coefficients in one fit.
 - **Positive coefficients.** Orbit folds the Normal priors of $`a_j`$ and $`b_{jk}`$ at zero, which means that it takes their absolute values. A coefficient is a weighted average of several knot values, and an average of folded values is rarely close to zero. That prior therefore says that a positive coefficient is not small, which is false for the coefficient of $`x_1`$ here. The scale $`\kappa_j`$ does not make this statement.
 - **Noise scale.** Orbit gives the noise scale a $`\text{Beta}(5, 1)`$ prior times an upper bound that it computes from the first fit. We elicit a LogNormal prior.
-- **Time-point priors.** Orbit adds 50 terms for each day with a known coefficient. We add one term, which is less precise than these 50 terms together, as *Time-point coefficient priors* explains.
 - **Left out.** We do not port the option for negative coefficients, the seasonality of the first fit, the mask for missing responses and the centering of the response.
 
 ### Prior elicitation
@@ -424,7 +423,7 @@ def kernel_coefficients(
 The last two parts are the noise and the time-point priors:
 
 - `observation_noise` samples the noise scale and returns the Student-t noise with the location zero. The building block [`predict`](../../reference/models.predict.md) of the package moves this location to the mean of the response. The degrees of freedom are the argument `df`, with the default of Orbit, 30. To learn them from the data, give them a prior and pass the sampled value as `df`. We keep 30, because the noise of the simulation is Normal, which is the limit of the Student-t distribution for a large `df`.
-- `time_point_priors` adds the extra likelihood term on the coefficient curves. We write it as the example [Electricity demand forecasting: prior calibration](electricity_forecast_calibration.md) of this package does: one observed site with a Normal distribution around the known values, inside `numpyro.handlers.mask`. The mask keeps the days and the regressors with a known coefficient, so one site holds all the terms. The mask covers all 300 days and is `False` on the test days, so the same code runs when the model forecasts.
+- `time_point_priors` adds the extra likelihood terms on the coefficient curves. We write them as the example [Electricity demand forecasting: prior calibration](electricity_forecast_calibration.md) of this package does: one observed site with a Normal distribution, inside `numpyro.handlers.mask`. The mask keeps the days and the regressors with a known coefficient, so one site holds all the terms. The mask covers all 300 days and is `False` on the test days, so the same code runs when the model forecasts. The mean and the standard deviation of the site reproduce the terms of Orbit, as *Time-point coefficient priors* derives.
 
 ``` python
 def observation_noise(df: float | Array = 30.0) -> dist.Distribution:
@@ -434,21 +433,24 @@ def observation_noise(df: float | Array = 30.0) -> dist.Distribution:
     return dist.StudentT(df, 0.0, sigma)
 
 
-PRIOR_SCALE = 0.02  # standard deviation of a time-point prior
+ORBIT_PRIOR_SD = 0.1  # the `prior_sd` of the Orbit tutorial
 WINDOW_DAYS = 50  # days with a time-point prior, for each regressor
+# Orbit compares the coefficient of a day with each of the 50 known values of its span:
+# 50 Normal terms with the standard deviation 0.1 equal one term with 0.1 / sqrt(50)
+PRIOR_SCALE = ORBIT_PRIOR_SD / WINDOW_DAYS**0.5
 
 day_index = jnp.arange(N_DAYS)[:, None]  # (days, 1)
 window_start = jnp.array([150, 200])  # (regressors,): index of the first day with a prior
 # (days, regressors): indices 150 to 199 for x1 and 200 to 249 for x2, and no test day
 known_days = (day_index >= window_start) & (day_index < window_start + WINDOW_DAYS)
+# (regressors,): the mean of the 50 known values of a span, the center of the one term
+prior_mean = true_coef.mean(axis=0, where=known_days)
 
 
 def time_point_priors(coef: Float[Array, "time regressors"]) -> None:
-    """Add a Normal term around the known coefficient, on the days that have one."""
-    num_days = coef.shape[0]
-
-    with numpyro.handlers.mask(mask=known_days[:num_days]):
-        numpyro.sample("coef_prior", dist.Normal(true_coef[:num_days], PRIOR_SCALE), obs=coef)
+    """Add the Normal term of Orbit on the coefficient of every day that has a prior."""
+    with numpyro.handlers.mask(mask=known_days[: coef.shape[0]]):
+        numpyro.sample("coef_prior", dist.Normal(prior_mean, PRIOR_SCALE), obs=coef)
 ```
 
 The function `make_model` puts the parts together. It takes the component of the coefficients as a function, and the priors on the coefficient curves as an optional second function. The three variants differ only in these two arguments, and the *Appendix* passes another function for the coefficients to the same builder. The model gives its mean to [predict](../../reference/models.predict.md#numpyro_forecast.models.predict), which registers the site `obs` over the training days and the site [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) over the horizon.
@@ -808,7 +810,7 @@ The figure shows what the sign restriction does to the sampled values:
 
 - **First model.** The knot values of $`x_1`$ go up and down from one knot to the next, and five of its six intervals reach below zero. A knot value is not the coefficient on the day of the knot: the kernel averages each knot with its neighbors, so the curve is smoother than the knot values.
 - **Positive models.** All the intervals are to the right of the dashed zero line, and most of them start close to it. They are narrower than those of the first model, most of all for $`x_1`$: for its knot on day 162, the $`94\%`$ ETI is about $`0.19`$ wide in the first model and about $`0.05`$ wide in the second.
-- **Time-point priors.** The third model has narrower intervals than the second for the knots next to the days with a prior. For the knot of $`x_1`$ on day 162, the $`94\%`$ ETI is about $`0.026`$ wide. The other knots change little.
+- **Time-point priors.** The third model has narrower intervals than the second for the knots next to the days with a prior. For the knot of $`x_1`$ on day 162, the $`94\%`$ ETI is about $`0.025`$ wide. The other knots change little.
 
 In this run no fit has a divergent transition. Now that the fits are checked, we turn the knot values into coefficient curves.
 
@@ -870,17 +872,28 @@ def plot_coefficients(
 
         if windows:
             first = int(window_start[j])
-            window = slice(first, first + WINDOW_DAYS)
-            span = ax.axvspan(days[first], days[first + WINDOW_DAYS - 1], color="C2", alpha=0.2)
+            last = first + WINDOW_DAYS - 1
+            span = ax.axvspan(days[first], days[last], color="C2", alpha=0.2)
             span.set_label("days with a time-point prior")
-            # (days in the window, 2): the edges of the 94% interval of the prior of every day
-            edges = dist.Normal(true_coef[window, j, None], PRIOR_SCALE).icdf(ETI_QUANTILES)
-            (prior_edge, _) = ax.plot(days[window], edges, color="black", linestyle=":")
-            prior_edge.set_label(f"{eti_label(CI_PROBS[0])} of the prior of one day")
+            # the 94% ETI of the prior of one day, and of the mean of the curve over the span
+            prior_lines = [
+                ax.hlines(
+                    dist.Normal(prior_mean[j], scale).icdf(ETI_QUANTILES),  # (2,)
+                    days[first],
+                    days[last],
+                    color="black",
+                    linestyle=style,
+                    label=f"{eti_label(CI_PROBS[0])} of the prior of {target}",
+                )
+                for target, scale, style in (
+                    ("one day", PRIOR_SCALE, ":"),
+                    ("the mean over the span", PRIOR_SCALE / WINDOW_DAYS**0.5, "-."),
+                )
+            ]
 
-    handles = [*handles, truth, zero, *([span, prior_edge] if windows else [])]
+    handles = [*handles, truth, zero, *([span, *prior_lines] if windows else [])]
     pc.viz["figure"].item().legend(
-        handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncols=len(handles)
+        handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncols=min(len(handles), 4)
     )
     return pc
 
@@ -929,11 +942,18 @@ The second model also has a scale $`\kappa_j`$ where the first model has a mean 
 
 The third model adds the time-point priors to the second one. Two other examples use priors of this kind. The Pyro tutorial [Forecasting with Dynamic Linear Model (DLM)](https://pyro.ai/examples/forecasting_dlm.html#Train-a-DLM-with-coefficients-priors-at-various-time-points) adds them to a random walk of the coefficients. The example [Electricity demand forecasting: prior calibration](electricity_forecast_calibration.md) of this package calibrates a coefficient curve with one masked site, as `time_point_priors` does.
 
-The prior mean of a day is the true coefficient of that day. For the standard deviation, the Orbit tutorial sets $`0.1`$ and passes the name of the regressor once per day. Orbit then compares the coefficient of every day of the window with each of the 50 prior means ([`_filter_coef_prior`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/template/ktr.py#L949-L993) and the [sampling statement](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/pyro/ktr.py#L203-L207) of the Pyro model). For one day, the product of these 50 Normal terms is proportional to one Normal term around the mean of the 50 values, with the standard deviation $`0.1 / \sqrt{50} \approx 0.014`$.
+The Orbit tutorial gives every day $`d = 1, \dots, 50`$ of the span of the regressor $`j`$ a known value $`\beta^{0}_{dj}`$, the true coefficient of that day, with the standard deviation $`0.1`$. It passes the name of the regressor once per day, and Orbit then compares the coefficient of every day of the span with each of the 50 known values ([`_filter_coef_prior`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/template/ktr.py#L949-L993) and the [sampling statement](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/pyro/ktr.py#L203-L207) of the Pyro model). So the coefficient $`\beta_{ij}`$ of a day $`i`$ of the span gets 50 Normal terms. In the log density, their sum is one Normal term plus a constant that does not depend on the coefficient:
 
-We add one term per day around the value of the day, and we choose the standard deviation $`s_p = 0.02`$, which is `PRIOR_SCALE`. This value is between the $`0.1`$ of one term of Orbit and the $`0.014`$ of its 50 terms together, and it is close to the $`0.014`$.
+``` math
+\sum_{d=1}^{50} \frac{\left(\beta_{ij} - \beta^{0}_{dj}\right)^2}{2 \cdot 0.1^2} = \frac{\left(\beta_{ij} - \bar{\beta}^{0}_{j}\right)^2}{2 \, s_p^2} + \text{constant}, \qquad s_p = \frac{0.1}{\sqrt{50}} \approx 0.014.
+```
 
-The shaded spans mark the days with a prior for each regressor. Inside the spans, the dotted lines are the $`94\%`$ ETI of the prior of one day, which is the known value plus and minus $`1.88 \, s_p`$.
+As in *The model*, $`\bar{\beta}^{0}_{j}`$ is the mean of the 50 known values. So the 50 terms of a day are equal to the one term $`\beta_{ij} \sim \text{Normal}(\bar{\beta}^{0}_{j}, s_p)`$. The function `time_point_priors` adds this term for every day of a span, with `prior_mean` for $`\bar{\beta}^{0}_{j}`$ and `PRIOR_SCALE` for $`s_p`$, so our model has the same posterior as with the $`2{,}500`$ terms that Orbit adds for a span.
+
+The shaded spans mark the days with a prior for each regressor. Inside the spans, two pairs of lines show what this prior says:
+
+- The dotted lines are the $`94\%`$ ETI of the prior of one day, $`\bar{\beta}^{0}_{j} \pm 1.88 \, s_p`$.
+- The dash-dotted lines are the $`94\%`$ ETI of the prior of the mean of the coefficient over the span, $`\bar{\beta}^{0}_{j} \pm 1.88 \, s_p / \sqrt{50}`$. The same identity holds for the sum over the 50 days of a span: it is one Normal term for this mean, with the standard deviation $`s_p / \sqrt{50} = 0.002`$, plus a part that pulls the coefficient of every day toward this mean. For the mean over the span, this is the range to expect from the posterior if the response adds nothing.
 
 ``` python
 name = "positive + time-point priors"
@@ -955,9 +975,16 @@ pc.viz["figure"].item().suptitle(
 
 ![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-25-output-1.png)
 
-Inside the two spans the intervals are narrower than without the priors. The mean width of the $`94\%`$ ETI goes from $`0.030`$ to $`0.011`$ for $`x_1`$ and from $`0.038`$ to $`0.013`$ for $`x_2`$.
+Inside the two spans the intervals are much narrower than without the priors. The mean width of the $`94\%`$ ETI goes from $`0.030`$ to $`0.009`$ for $`x_1`$ and from $`0.038`$ to $`0.010`$ for $`x_2`$.
 
-The intervals are inside the dotted lines, which are about $`0.075`$ apart, and they are much narrower. The dotted lines show the Normal term of one day, which has no sign restriction: the lower line of $`x_1`$ is below zero, and the lower line of $`x_2`$ is below zero on the last 10 days of its span. The posterior is narrower for two reasons. First, without the time-point priors the model already gives the interval of the second model, which is about $`0.03`$ to $`0.04`$ wide. Second, the terms of the 50 days of a span act together on one smooth curve, so together they are more precise than one term.
+The tutorial states the standard deviation $`0.1`$, which is larger than the coefficients, so this reduction needs an explanation. It has two steps, and each step divides the standard deviation by $`\sqrt{50}`$:
+
+- **50 terms per day.** The 50 terms that Orbit gives to a day are equal to one term with the standard deviation $`0.014`$. The dotted lines show this term. They are about $`0.053`$ apart.
+- **50 days per span.** The 50 days of a span have the same center $`\bar{\beta}^{0}_{j}`$. So their terms are 50 measurements of one value, the mean of the coefficient over the span, with the standard deviation $`0.002`$ together. The dash-dotted lines show this range. They are about $`0.0075`$ apart.
+
+In total, a span has $`50 \times 50 = 2{,}500`$ terms with the standard deviation $`0.1`$, and they fix the mean of the curve over the span. The curve is smooth, so the coefficient of one day cannot be far from this mean. The intervals of the model are therefore a little wider than the dash-dotted lines, $`0.009`$ and $`0.010`$ against $`0.0075`$.
+
+The dash-dotted lines are a range for the mean over the span, and the curve can still have a slope inside the span. For $`x_2`$ the true curve falls from $`0.045`$ to $`0.036`$ inside its span, so it is outside the dash-dotted lines at the two ends of the span. The band of the model falls with it, and the true curve is inside the $`94\%`$ ETI on all the days.
 
 ## Forecast and scores
 
@@ -1019,7 +1046,7 @@ fig.suptitle("Forecasts of the three models", fontweight="bold");
 The three panels are almost the same, because the three models have the same component for the level, and the level explains most of the response:
 
 - **In-sample.** The CRPS is about $`0.055`$ for the three models. This score uses days that the fit has seen, so it does not measure the forecast.
-- **Out-of-sample.** The CRPS is $`0.0976`$ for the first model, $`0.0921`$ for the second and $`0.0920`$ for the third. On these 30 days the positive models score lower than the first model, by about $`6\%`$ of the score. This is one split of one series, so it does not show which model forecasts better in general.
+- **Out-of-sample.** The CRPS is $`0.0976`$ for the first model, $`0.0921`$ for the second and $`0.0904`$ for the third. On these 30 days the positive models score lower than the first model, by $`6\%`$ and $`7\%`$ of the score. This is one split of one series, so it does not show which model forecasts better in general.
 
 The out-of-sample score is higher than the in-sample score because the forecast must extrapolate the level. The forecast draws the increments of the two new level knots from their prior, which has the mean zero, so the bands widen and their center is flat. The true level decreases over the test days, so the observed response is in the lower half of the bands on most of these days.
 
@@ -1073,7 +1100,7 @@ fig.suptitle("Coverage of the forecast of the response on the 30 test days", fon
 
 ![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-27-output-1.png)
 
-The three models have almost the same coverage. The $`94\%`$ ETI contains all 30 test days. The $`50\%`$ ETI contains 11 of them for the first two models and 12 for the third, where a calibrated forecast contains 15 on average. The 30 days share one path of the level, so they are not 30 independent checks, and one split cannot show whether the forecast is calibrated.
+The three models have the same coverage. The $`94\%`$ ETI contains all 30 test days, and the $`50\%`$ ETI contains 11 of them, where a calibrated forecast contains 15 on average. The 30 days share one path of the level, so they are not 30 independent checks, and one split cannot show whether the forecast is calibrated.
 
 The second figure shows the CRPS of the coefficient curves, with one panel per regressor.
 
@@ -1093,7 +1120,7 @@ fig.suptitle("CRPS of the coefficient curves on the training days", fontweight="
 
 ![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-28-output-1.png)
 
-The positive models are closer to the true curves than the first model. The time-point priors lower the score further. They give the model the true coefficients on 50 days for each regressor, so this gain does not show a better model. Every $`94\%`$ ETI contains the true curve on all the training days, which the cell asserts.
+The positive models are closer to the true curves than the first model. The time-point priors lower the score further. They give the model the mean of the true coefficients over 50 days for each regressor, so this gain does not show a better model. Every $`94\%`$ ETI contains the true curve on all the training days, which the cell asserts.
 
 ## Discussion
 
@@ -1101,7 +1128,7 @@ We wrote the KTR model of Orbit as a set of small NumPyro functions, and we repr
 
 - **Coefficient curves.** The model recovers the two true curves from 270 days on which the effect of a regressor is mostly smaller than the noise.
 - **Regressor sign.** With positive coefficients the intervals are narrower, the curves are closer to the true curves, and the forecast of the 30 test days has a lower CRPS. We did not keep the folded priors of Orbit for this variant, because they say that a positive coefficient is not close to zero. On these data they scored better for $`x_1`$: in a trial run, their CRPS for this curve was $`0.0039`$, against $`0.0050`$ for our second model.
-- **Time-point priors.** Knowledge about the coefficient of some days is one masked likelihood term, and it narrows the intervals on these days.
+- **Time-point priors.** Knowledge about the coefficient of some days is one masked likelihood term, and it narrows the intervals on these days. The tutorial states the standard deviation $`0.1`$, but Orbit applies it $`2{,}500`$ times for each span, which is equal to the standard deviation $`0.002`$ for the mean of the coefficient over the span.
 
 The results have these limits:
 
@@ -1112,7 +1139,7 @@ The results have these limits:
 The evaluation helps the models in three ways:
 
 - The forecast uses the true regressors of the 30 test days. A real forecast must know the future regressors or predict them.
-- The third variant gets the true coefficients as its prior means.
+- The third variant gets the mean of the true coefficients over each span through its time-point priors, with a small standard deviation.
 - The true curves come from a Gaussian kernel with four knots, which is the form of the KTR coefficients. This also favors KTR in the comparison with the HSGP in the *Appendix*.
 
 For a real series, the next steps are a backtest over several windows with [`backtest`](../../reference/evaluate.backtest.md) and seasonal terms from [`fourier_features`](../../reference/features.fourier_features.md) in the regression.
@@ -1230,7 +1257,7 @@ hsgp_fit = fit(rng_subkey, hsgp_model)
 assert not az.diagnose(az.from_numpyro(hsgp_fit), show_diagnostics=False)
 ```
 
-The figure compares the HSGP with the third KTR variant. Both models have positive coefficients and the same time-point priors. The top row has the coefficient curves of KTR and the bottom row those of the HSGP, on the same axes, with the dotted lines of *Time-point coefficient priors*. The title of every panel has the CRPS of the curve and the mean width of its $`94\%`$ ETI over the training days.
+The figure compares the HSGP with the third KTR variant. Both models have positive coefficients and the same time-point priors. The top row has the coefficient curves of KTR and the bottom row those of the HSGP, on the same axes, with the dotted and the dash-dotted lines of *Time-point coefficient priors*. The title of every panel has the CRPS of the curve and the mean width of its $`94\%`$ ETI over the training days.
 
 ``` python
 hsgp_posterior = hsgp_fit.get_samples()
@@ -1267,10 +1294,10 @@ pc.viz["figure"].item().suptitle(
 
 The two models recover the curves:
 
-- **Scores.** The CRPS of the HSGP curves is $`0.0051`$ for $`x_1`$ and $`0.0048`$ for $`x_2`$, against $`0.0046`$ and $`0.0045`$ for KTR. The intervals of the HSGP are narrower, with the mean widths $`0.026`$ and $`0.029`$ against $`0.029`$ and $`0.036`$. The $`94\%`$ ETI of both models contains the true curves on all the training days.
+- **Scores.** The CRPS of the HSGP curves is $`0.0053`$ for $`x_1`$ and $`0.0039`$ for $`x_2`$, against $`0.0048`$ and $`0.0043`$ for KTR, so each model is closer to the truth for one regressor. The intervals of the HSGP are narrower, with the mean widths $`0.025`$ and $`0.027`$ against $`0.028`$ and $`0.035`$. The $`94\%`$ ETI of both models contains the true curves on all the training days.
 - **What differs.** The two models differ in the construction of the curve, in the prior of its size and in the smoothness, which KTR fixes and the HSGP samples. The true curves also have the form of the KTR curves. So the scores do not show which difference matters.
-- **Shape.** The true curve of $`x_2`$ falls fast and then flattens near day 130. After the first 50 days the KTR curve follows this bend. The HSGP curve is close to a straight line, and near day 130 the true curve is in the lower part of its $`94\%`$ ETI. On the first days, where the true coefficient is the largest, the two curves are below it.
-- **Length scale.** The posterior median of the length scale is $`0.441`$ for $`x_1`$ and $`0.560`$ for $`x_2`$, next to $`0.497`$ in the prior. The data move the length scale little, so the elicited prior sets most of the smoothness of the curves, as the bandwidth does in KTR.
+- **Shape.** The true curve of $`x_2`$ falls fast and then flattens near day 130. After the first 50 days the KTR curve follows this bend. The HSGP curve is close to a straight line, and near day 120 the true curve is in the lower part of its $`94\%`$ ETI. On the first days, where the true coefficient is the largest, the two curves are below it.
+- **Length scale.** The posterior median of the length scale is $`0.449`$ for $`x_1`$ and $`0.551`$ for $`x_2`$, next to $`0.497`$ in the prior. The data move the length scale little, so the elicited prior sets most of the smoothness of the curves, as the bandwidth does in KTR.
 
 ## References
 
