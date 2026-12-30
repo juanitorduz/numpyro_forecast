@@ -281,6 +281,7 @@ sections:
         contents:
           - electricity_forecast.qmd
           - electricity_forecast_calibration.qmd
+          - kernel_time_varying_regression.qmd
           - dynestyx_getting_started.qmd
           - dynestyx_integration.qmd
 
