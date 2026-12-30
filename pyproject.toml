@@ -69,6 +69,7 @@ dev = [
     "optax>=0.2",
     "huggingface-hub>=1.22.0",
     "scikit-learn>=1.6",
+    "statsmodels>=0.14",
 ]
 docs = [
     "blackro>=0.1.0",

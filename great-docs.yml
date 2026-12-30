@@ -263,6 +263,7 @@ sections:
           - exponential_smoothing_state_space.qmd
           - arma.qmd
           - var.qmd
+          - unobserved_components.qmd
       - section: Retail and intermittent demand
         contents:
           - croston.qmd
