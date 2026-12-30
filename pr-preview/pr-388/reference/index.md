@@ -333,7 +333,7 @@ Import an optional dependency, or raise a targeted `ImportError`.
 
 ## Exceptions
 
-Package exception hierarchy raised at validation boundaries.
+Package exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.
 
 [exceptions.NumpyroForecastError](exceptions.NumpyroForecastError.md#numpyro_forecast.exceptions.NumpyroForecastError)  
 Base class for all deliberate `numpyro_forecast` errors.
@@ -358,3 +358,6 @@ A device exposes no host memory kind for `device="pinned_host"`.
 
 [exceptions.DevicePlatformError](exceptions.DevicePlatformError.md#numpyro_forecast.exceptions.DevicePlatformError)  
 A `device` platform name has no initialized JAX backend.
+
+[exceptions.MissingPosteriorSiteWarning](exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning)  
+A latent site of the model has no posterior key.

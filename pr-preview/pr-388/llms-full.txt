@@ -1951,8 +1951,17 @@ returned. The number of forecast samples equals the leading (sample) axis of
     raises ``ValueError`` instead of warning. The driver substitutes
     posterior sites by name, so such a site is drawn from its prior
     instead of from the fit, and its draws still look plausible: the
-    default ``False`` reports it as a ``UserWarning`` before any draw.
-    A partial posterior warns on purpose (see the ``Warns`` section).
+    default ``False`` reports it as a
+    `~~numpyro_forecast.exceptions.MissingPosteriorSiteWarning` before any
+    draw. A partial posterior warns on purpose (see the ``Warns``
+    section). A site that ``numpyro.handlers.substitute`` or
+    ``numpyro.handlers.condition`` sets inside ``model`` needs no key. It
+    must not have one either: a posterior key replaces the value that a
+    handler inside ``model`` sets, with no warning. A handler around the
+    driver call is applied after the posterior, so it also sets a site
+    that has a key. For a site with no key use ``condition`` there: the
+    check cannot see a ``substitute`` around the call or a
+    ``numpyro.handlers.do``, and reports the site.
 :::
 
 ## Returns {.doc-returns}
@@ -2008,20 +2017,25 @@ returned. The number of forecast samples equals the leading (sample) axis of
 <code> [UserWarning]{.doc-parameter-annotation}</code>
 
 :   If ``device="cpu"`` is requested and the JAX CPU backend is not
-    initialized, so the draws take the NumPy path of ``"host"`` instead,
-    or if a latent ``sample`` site of the model has no ``posterior`` key
+    initialized, so the draws take the NumPy path of ``"host"`` instead.
+
+<code> [MissingPosteriorSiteWarning]{.doc-parameter-annotation}</code>
+
+:   If a latent ``sample`` site of the model has no ``posterior`` key
     (``strict=True`` raises ``ValueError`` with the same text instead), so
     the site is drawn from its prior instead of from the fit. A partial
     posterior warns on purpose: silence the warning around such a call
-    with ``warnings.catch_warnings()``. A hand-written horizon sample site
-    stays out of the check only when its name carries the ``"_future"``
-    suffix, and a second likelihood site other than ``"obs"`` is reported
-    when the model gets no data (see
-    `predict_in_sample()`). The check reads site names under
-    `jax.eval_shape`, so it draws nothing, compiles nothing and leaves
-    every draw unchanged; it runs once per call, before the ``batch_size``
-    chunks, and under a caller's ``jax.jit`` at trace time, so a repeated
-    call of the compiled function reports on the first call only.
+    with ``warnings.simplefilter("ignore", MissingPosteriorSiteWarning)``
+    inside ``warnings.catch_warnings()``. A hand-written horizon sample
+    site stays out of the check only when its name carries the
+    ``"_future"`` suffix, and a second likelihood site other than
+    ``"obs"`` that takes its observations from ``data`` is reported when
+    the model gets no data (see `predict_in_sample()`). The check reads
+    site names under `jax.eval_shape`, so it draws nothing, compiles
+    nothing and leaves every draw unchanged; it runs once per call, before
+    the ``batch_size`` chunks, and under a caller's ``jax.jit`` at trace
+    time, so a repeated call of the compiled function reports on the first
+    call only.
 :::
 
 ## Notes {.doc-notes}
@@ -2141,7 +2155,12 @@ get ``data`` and raise ``ValueError`` in that case.
 :   Whether a latent site of the model that ``posterior`` holds no key for
     raises ``ValueError`` instead of warning; the rule of `forecast()`.
     The model gets no data here, so a second likelihood site other than
-    ``"obs"`` is unobserved and is reported too.
+    ``"obs"`` that takes its observations from ``data`` is unobserved and
+    is reported too, although its draw is a normal predictive draw. Such a
+    model cannot use ``strict=True`` here: keep the default ``False`` and
+    silence `~~numpyro_forecast.exceptions.MissingPosteriorSiteWarning`.
+    A second likelihood that takes its observations from ``covariates``
+    stays observed and is not reported.
 :::
 
 ## Returns {.doc-returns}
@@ -2192,16 +2211,20 @@ get ``data`` and raise ``ValueError`` in that case.
 <code> [UserWarning]{.doc-parameter-annotation}</code>
 
 :   If ``device="cpu"`` is requested and the JAX CPU backend is not
-    initialized, so the draws take the NumPy path of ``"host"`` instead,
-    or if a latent ``sample`` site of the model has no ``posterior`` key
+    initialized, so the draws take the NumPy path of ``"host"`` instead.
+
+<code> [MissingPosteriorSiteWarning]{.doc-parameter-annotation}</code>
+
+:   If a latent ``sample`` site of the model has no ``posterior`` key
     (``strict=True`` raises ``ValueError`` with the same text instead), so
     the site is drawn from its prior instead of from the fit. A partial
     posterior warns on purpose: a call with only the global sites draws
-    the latent path from the prior, which
-    ``warnings.catch_warnings()`` silences. A hand-written horizon sample
+    the latent path from the prior, and a filter on this category
+    silences the warning (see `forecast()`). A hand-written horizon sample
     site stays out of the check only when its name carries the
     ``"_future"`` suffix, and a second likelihood site other than
-    ``"obs"`` is reported because the model gets no data here.
+    ``"obs"`` that takes its observations from ``data`` is reported
+    because the model gets no data here.
 :::
 
 ## Notes {.doc-notes}
@@ -3799,10 +3822,15 @@ draws and, when a forecast horizon is present, the forecast draws.
 :   Whether a latent site of the model that ``posterior`` holds no key for
     raises ``ValueError`` instead of warning. It is passed to the two
     predictive drivers this function runs, so ``strict=True`` raises from
-    the `~~numpyro_forecast.predictive.predict_in_sample()` call, before
-    any draw of the export. Both drivers report the same text from the
-    same caller line, so one export warns once under Python's default
-    filter.
+    the first driver that finds a missing site: a site that only the
+    `~~numpyro_forecast.predictive.forecast()` call samples (a
+    hand-written horizon site without the ``"_future"`` suffix) raises
+    after the in-sample draws. A model with a second likelihood site
+    other than ``"obs"`` that takes its observations from ``data`` cannot
+    use ``strict=True``, because the in-sample call gets no data (see
+    `~~numpyro_forecast.predictive.predict_in_sample()`). Both drivers
+    report the same text from the same caller line, so one export warns
+    once under Python's default filter.
 :::
 
 ## Returns {.doc-returns}
@@ -3897,18 +3925,22 @@ draws and, when a forecast horizon is present, the forecast draws.
 
 :   If ``device="cpu"`` is requested and the JAX CPU backend is
     not initialized, so the predictive draws take the NumPy path of
-    ``"host"`` instead (once per call), or if a latent ``sample`` site of
-    the model has no ``posterior`` key (``strict=True`` raises
-    ``ValueError`` with the same text instead), so the site is drawn from
-    its prior instead of from the fit. A partial posterior warns on
-    purpose: the in-sample draws of a posterior with only the global sites
-    take the latent path from the prior, and
-    ``warnings.catch_warnings()`` silences the warning around the export.
-    A hand-written horizon sample site stays out of the check only when
-    its name carries the ``"_future"`` suffix, and a second likelihood
-    site other than ``"obs"`` is reported because
-    `~~numpyro_forecast.predictive.predict_in_sample()` calls the model
-    without data.
+    ``"host"`` instead (once per call).
+
+<code> [MissingPosteriorSiteWarning]{.doc-parameter-annotation}</code>
+
+:   If a latent ``sample`` site of the model has no ``posterior`` key
+    (``strict=True`` raises ``ValueError`` with the same text instead), so
+    the site is drawn from its prior instead of from the fit. A partial
+    posterior warns on purpose: the in-sample draws of a posterior with
+    only the global sites take the latent path from the prior, and a
+    filter on this category silences the warning around the export (see
+    `~~numpyro_forecast.predictive.forecast()`). A hand-written horizon
+    sample site stays out of the check only when its name carries the
+    ``"_future"`` suffix, and a second likelihood site other than
+    ``"obs"`` that takes its observations from ``data`` is reported
+    because `~~numpyro_forecast.predictive.predict_in_sample()` calls the
+    model without data.
 :::
 
 ## Notes {.doc-notes}
@@ -6336,7 +6368,7 @@ the backing module lazily at first use and, when it is missing, raises an
 
 ## Exceptions
 
-Package exception hierarchy raised at validation boundaries.
+Package exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.
 
 
 NumpyroForecastError(message: str | None = None)
@@ -6470,5 +6502,26 @@ message lists the available platforms and how to initialize the missing one
 via ``jax_platforms``. ``"host"``, ``"cpu"``, ``"numpy"`` and ``"pinned_host"``
 never raise this: they degrade to the NumPy path when the CPU backend is
 missing (see `~~numpyro_forecast.predictive.draw_posterior()`).
+:::
+
+MissingPosteriorSiteWarning()
+
+A latent site of the model has no posterior key.
+
+::: {.doc-text}
+
+Issued by `~~numpyro_forecast.predictive.forecast()`,
+`~~numpyro_forecast.predictive.predict_in_sample()` and
+`~~numpyro_forecast.convert.to_datatree()` with the default
+``strict=False``: the drivers substitute posterior sites by name, so the
+site is drawn from its prior instead of from the fit. Filter this warning
+by its category, because its text can change. A partial posterior that is
+passed on purpose silences only this warning:
+
+```python
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", MissingPosteriorSiteWarning)
+    draws = predict_in_sample(rng_key, model, posterior, covariates)
+```
 :::
 

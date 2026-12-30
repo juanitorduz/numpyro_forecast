@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b8e68d4586fb39b636a9406a424cddd8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-fdadf7b48734f0b19d9821772af1bfab.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -149,7 +149,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-26">v0.6.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -165,11 +165,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="43" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -250,7 +254,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L515-L698" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L515-L710" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">forecast</span>(</span>
@@ -307,7 +311,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">strict</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">bool</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="va">False</span></span></code></dt>
 <dd>
-Whether a latent site of the model that <code>posterior</code> holds no key for raises <code>ValueError</code> instead of warning. The driver substitutes posterior sites by name, so such a site is drawn from its prior instead of from the fit, and its draws still look plausible: the default <code>False</code> reports it as a <code>UserWarning</code> before any draw. A partial posterior warns on purpose (see the <code>Warns</code> section).
+Whether a latent site of the model that <code>posterior</code> holds no key for raises <code>ValueError</code> instead of warning. The driver substitutes posterior sites by name, so such a site is drawn from its prior instead of from the fit, and its draws still look plausible: the default <code>False</code> reports it as a <a href="../reference/exceptions.MissingPosteriorSiteWarning.html#numpyro_forecast.exceptions.MissingPosteriorSiteWarning" class="gdls-link gdls-code">MissingPosteriorSiteWarning</a> before any draw. A partial posterior warns on purpose (see the <code>Warns</code> section). A site that <code>numpyro.handlers.substitute</code> or <code>numpyro.handlers.condition</code> sets inside <code>model</code> needs no key. It must not have one either: a posterior key replaces the value that a handler inside <code>model</code> sets, with no warning. A handler around the driver call is applied after the posterior, so it also sets a site that has a key. For a site with no key use <code>condition</code> there: the check cannot see a <code>substitute</code> around the call or a <code>numpyro.handlers.do</code>, and reports the site.
 </dd>
 </dl>
 </div>
@@ -348,7 +352,11 @@ If <code>device</code> names a platform whose backend is not initialized (see <c
 <dl>
 <dt><code> <span class="doc-parameter-annotation">UserWarning</span></code></dt>
 <dd>
-If <code>device="cpu"</code> is requested and the JAX CPU backend is not initialized, so the draws take the NumPy path of <code>"host"</code> instead, or if a latent <code>sample</code> site of the model has no <code>posterior</code> key (<code>strict=True</code> raises <code>ValueError</code> with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: silence the warning around such a call with <code>warnings.catch_warnings()</code>. A hand-written horizon sample site stays out of the check only when its name carries the <code>"_future"</code> suffix, and a second likelihood site other than <code>"obs"</code> is reported when the model gets no data (see <a href="../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample()</a>). The check reads site names under <code>jax.eval_shape</code>, so it draws nothing, compiles nothing and leaves every draw unchanged; it runs once per call, before the <code>batch_size</code> chunks, and under a caller’s <code>jax.jit</code> at trace time, so a repeated call of the compiled function reports on the first call only.
+<p>If <code>device="cpu"</code> is requested and the JAX CPU backend is not initialized, so the draws take the NumPy path of <code>"host"</code> instead.</p>
+</dd>
+<dt><code> <span class="doc-parameter-annotation">MissingPosteriorSiteWarning</span></code></dt>
+<dd>
+If a latent <code>sample</code> site of the model has no <code>posterior</code> key (<code>strict=True</code> raises <code>ValueError</code> with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: silence the warning around such a call with <code>warnings.simplefilter("ignore", MissingPosteriorSiteWarning)</code> inside <code>warnings.catch_warnings()</code>. A hand-written horizon sample site stays out of the check only when its name carries the <code>"_future"</code> suffix, and a second likelihood site other than <code>"obs"</code> that takes its observations from <code>data</code> is reported when the model gets no data (see <a href="../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample()</a>). The check reads site names under <code>jax.eval_shape</code>, so it draws nothing, compiles nothing and leaves every draw unchanged; it runs once per call, before the <code>batch_size</code> chunks, and under a caller’s <code>jax.jit</code> at trace time, so a repeated call of the compiled function reports on the first call only.
 </dd>
 </dl>
 </div>

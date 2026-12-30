@@ -4,7 +4,7 @@ Convert an already-drawn posterior into an ArviZ-schema `xarray.DataTree`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L775-L1243)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L775-L1250)
 
 ``` python
 convert.to_datatree(
@@ -70,7 +70,7 @@ Optional dimension names for the stored covariates, one per axis, as any ordered
 Optional dimension names for the `obs` variables of `observed_data`, `posterior_predictive` and `predictions`, one per `data` axis, as any ordered one-dimensional collection of `str`. Defaults to `("time", "obs_dim")` for 2-D `data` and names the leading batch axes of a panel `obs_batch_0`, `obs_batch_1`, …, e.g. `("obs_batch_0", "time", "obs_dim")` for `(batch, time, obs)` data. Give a batch axis the name of the matching `covariate_dims` entry so the groups share it, e.g. `obs_dims=["origin", "time", "destin"]` with `covariate_dims=["origin", "time", "covariate_dim"]`; `coords` labels and `posterior_dims` entries refer to the same names. Axis `-2` must be named `"time"` (it carries the tree-wide time coordinate), the names must be distinct, and `"chain"` and `"draw"` are reserved for the sample dims.
 
 `strict: bool = False`  
-Whether a latent site of the model that `posterior` holds no key for raises `ValueError` instead of warning. It is passed to the two predictive drivers this function runs, so `strict=True` raises from the [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) call, before any draw of the export. Both drivers report the same text from the same caller line, so one export warns once under Python's default filter.
+Whether a latent site of the model that `posterior` holds no key for raises `ValueError` instead of warning. It is passed to the two predictive drivers this function runs, so `strict=True` raises from the first driver that finds a missing site: a site that only the [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) call samples (a hand-written horizon site without the `"_future"` suffix) raises after the in-sample draws. A model with a second likelihood site other than `"obs"` that takes its observations from `data` cannot use `strict=True`, because the in-sample call gets no data (see [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample)). Both drivers report the same text from the same caller line, so one export warns once under Python's default filter.
 
 ## Returns
 
@@ -97,7 +97,10 @@ If `device` names a platform whose backend is not initialized (see `resolve_devi
 ## Warns
 
 `UserWarning`  
-If `device="cpu"` is requested and the JAX CPU backend is not initialized, so the predictive draws take the NumPy path of `"host"` instead (once per call), or if a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: the in-sample draws of a posterior with only the global sites take the latent path from the prior, and `warnings.catch_warnings()` silences the warning around the export. A hand-written horizon sample site stays out of the check only when its name carries the `"_future"` suffix, and a second likelihood site other than `"obs"` is reported because [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) calls the model without data.
+If `device="cpu"` is requested and the JAX CPU backend is not initialized, so the predictive draws take the NumPy path of `"host"` instead (once per call).
+
+`MissingPosteriorSiteWarning`  
+If a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: the in-sample draws of a posterior with only the global sites take the latent path from the prior, and a filter on this category silences the warning around the export (see [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast)). A hand-written horizon sample site stays out of the check only when its name carries the `"_future"` suffix, and a second likelihood site other than `"obs"` that takes its observations from `data` is reported because [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) calls the model without data.
 
 ## Notes
 

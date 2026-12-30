@@ -160,7 +160,7 @@
 - [optional.require](https://juanitorduz.github.io/numpyro_forecast/reference/optional.require.html): Import an optional dependency, or raise a targeted ``ImportError``
 
 #### Exceptions
-> Package exception hierarchy raised at validation boundaries.
+> Package exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.
 
 - [exceptions.NumpyroForecastError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.NumpyroForecastError.html): Base class for all deliberate ``numpyro_forecast`` errors
 - [exceptions.BacktestWindowError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.BacktestWindowError.html): A backtest window configuration is invalid
@@ -170,3 +170,4 @@
 - [exceptions.DeviceMemoryError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.DeviceMemoryError.html): A memory pool ran out during posterior or predictive sampling
 - [exceptions.HostMemoryKindError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.HostMemoryKindError.html): A device exposes no host memory kind for ``device="pinned_host"``
 - [exceptions.DevicePlatformError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.DevicePlatformError.html): A ``device`` platform name has no initialized JAX backend
+- [exceptions.MissingPosteriorSiteWarning](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.MissingPosteriorSiteWarning.html): A latent site of the model has no posterior key
