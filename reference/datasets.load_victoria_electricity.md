@@ -4,7 +4,7 @@ Load hourly Victoria (Australia) electricity demand and temperature.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.6.0/numpyro_forecast/datasets.py#L161-L209)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L161-L209)
 
 ``` python
 datasets.load_victoria_electricity(cache_dir=None)

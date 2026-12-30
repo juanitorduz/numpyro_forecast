@@ -90,6 +90,10 @@
       "dev",
       "0.6.0"
     ],
+    "docs/examples/kernel_time_varying_regression.html": [
+      "dev",
+      "0.6.0"
+    ],
     "docs/examples/m5_forecasting.html": [
       "dev",
       "0.6.0"

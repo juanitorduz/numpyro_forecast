@@ -118,6 +118,12 @@ Electricity demand forecasting: prior calibration
 
 Calibrate the priors of the electricity demand model against domain knowledge about the temperature effect, iterating with prior predictive checks before refitting.
 
+![](thumbnails/kernel_time_varying_regression.png)
+
+Kernel-based time-varying regression (KTR)
+
+Port the kernel-based time-varying regression (KTR) model of Uber Orbit to a modular NumPyro model, elicit its priors with PreliZ, fit it with NUTS, reproduce the coefficient curves of the Orbit tutorial and score the forecast with CRPS and coverage.
+
 ![](thumbnails/dynestyx_getting_started.png)
 
 Getting Started with `dynestyx` State Space Models
