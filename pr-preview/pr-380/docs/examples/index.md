@@ -122,7 +122,7 @@ Calibrate the priors of the electricity demand model against domain knowledge ab
 
 Kernel-based time-varying regression (KTR)
 
-Port the kernel-based time-varying regression (KTR) model of Uber Orbit to a modular NumPyro model, elicit its priors with PreliZ, fit it with NUTS from a Pathfinder start with a low-rank mass matrix through BlackRo, reproduce the coefficient curves of the Orbit tutorial and score the forecast with CRPS and coverage.
+Port the kernel-based time-varying regression (KTR) model of Uber Orbit to a modular NumPyro model, elicit its priors with PreliZ, fit it with NUTS, reproduce the coefficient curves of the Orbit tutorial and score the forecast with CRPS and coverage.
 
 ![](thumbnails/dynestyx_getting_started.png)
 
