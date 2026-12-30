@@ -978,8 +978,8 @@ def to_datatree(
         `~~numpyro_forecast.predictive.forecast()` call samples (a
         hand-written horizon site without the ``"_future"`` suffix) raises
         after the in-sample draws. A model with a second likelihood site
-        other than ``"obs"`` cannot use ``strict=True``, because the in-sample
-        call gets no data (see
+        other than ``"obs"`` that takes its observations from ``data`` cannot
+        use ``strict=True``, because the in-sample call gets no data (see
         `~~numpyro_forecast.predictive.predict_in_sample()`). Both drivers
         report the same text from the same caller line, so one export warns
         once under Python's default filter.
@@ -1060,18 +1060,20 @@ def to_datatree(
     UserWarning
         If ``device="cpu"`` is requested and the JAX CPU backend is
         not initialized, so the predictive draws take the NumPy path of
-        ``"host"`` instead (once per call), or if a latent ``sample`` site of
-        the model has no ``posterior`` key (``strict=True`` raises
-        ``ValueError`` with the same text instead), so the site is drawn from
-        its prior instead of from the fit. A partial posterior warns on
-        purpose: the in-sample draws of a posterior with only the global sites
-        take the latent path from the prior, and
-        ``warnings.catch_warnings()`` silences the warning around the export.
-        A hand-written horizon sample site stays out of the check only when
-        its name carries the ``"_future"`` suffix, and a second likelihood
-        site other than ``"obs"`` is reported because
-        `~~numpyro_forecast.predictive.predict_in_sample()` calls the model
-        without data.
+        ``"host"`` instead (once per call).
+    MissingPosteriorSiteWarning
+        If a latent ``sample`` site of the model has no ``posterior`` key
+        (``strict=True`` raises ``ValueError`` with the same text instead), so
+        the site is drawn from its prior instead of from the fit. A partial
+        posterior warns on purpose: the in-sample draws of a posterior with
+        only the global sites take the latent path from the prior, and a
+        filter on this category silences the warning around the export (see
+        `~~numpyro_forecast.predictive.forecast()`). A hand-written horizon
+        sample site stays out of the check only when its name carries the
+        ``"_future"`` suffix, and a second likelihood site other than
+        ``"obs"`` that takes its observations from ``data`` is reported
+        because `~~numpyro_forecast.predictive.predict_in_sample()` calls the
+        model without data.
 
     Notes
     -----

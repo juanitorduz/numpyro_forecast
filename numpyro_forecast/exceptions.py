@@ -1,4 +1,4 @@
-"""Package exception hierarchy."""
+"""Package exception hierarchy and warning categories."""
 
 from typing import ClassVar
 
@@ -136,4 +136,23 @@ class DevicePlatformError(NumpyroForecastError, ValueError):
     via ``jax_platforms``. ``"host"``, ``"cpu"``, ``"numpy"`` and ``"pinned_host"``
     never raise this: they degrade to the NumPy path when the CPU backend is
     missing (see `~~numpyro_forecast.predictive.draw_posterior()`).
+    """
+
+
+class MissingPosteriorSiteWarning(UserWarning):
+    """A latent site of the model has no posterior key.
+
+    Issued by `~~numpyro_forecast.predictive.forecast()`,
+    `~~numpyro_forecast.predictive.predict_in_sample()` and
+    `~~numpyro_forecast.convert.to_datatree()` with the default
+    ``strict=False``: the drivers substitute posterior sites by name, so the
+    site is drawn from its prior instead of from the fit. Filter this warning
+    by its category, because its text can change. A partial posterior that is
+    passed on purpose silences only this warning:
+
+    ```python
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingPosteriorSiteWarning)
+        draws = predict_in_sample(rng_key, model, posterior, covariates)
+    ```
     """

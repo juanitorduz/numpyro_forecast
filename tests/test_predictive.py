@@ -36,7 +36,12 @@ from numpyro.infer.reparam import LocScaleReparam
 
 import numpyro_forecast
 from numpyro_forecast.evaluate import backtest
-from numpyro_forecast.exceptions import DeviceMemoryError, DevicePlatformError, HostMemoryKindError
+from numpyro_forecast.exceptions import (
+    DeviceMemoryError,
+    DevicePlatformError,
+    HostMemoryKindError,
+    MissingPosteriorSiteWarning,
+)
 from numpyro_forecast.models import Horizon, innovations, markov_series, predict, ssoe
 from numpyro_forecast.offload import (
     WARNING_SKIP_PREFIXES,
@@ -1821,6 +1826,30 @@ def test_missing_site_set_by_condition_around_the_call_is_not_reported(driver: s
     assert float(draws.std()) == pytest.approx(0.1008, rel=0.1)
 
 
+def _two_likelihood_model(*, from_data: bool) -> ForecastModel:
+    """A model whose second likelihood ``flag`` is observed from ``data`` or the covariates."""
+
+    def model(covariates: Array, data: Array | None = None) -> None:
+        h = Horizon.from_data(covariates, data)
+        rate = numpyro.sample("rate", dist.Beta(1.0, 1.0))
+        flag = data if from_data else covariates[: h.t_obs]
+        numpyro.sample("flag", dist.Bernoulli(rate).expand((h.t_obs, 1)).to_event(2), obs=flag)
+        predict(h, dist.Normal(0.0, 1.0), jnp.zeros((h.duration, 1)))
+
+    return model
+
+
+def test_missing_site_reports_a_second_likelihood_only_when_it_reads_data() -> None:
+    """The in-sample call passes no data: a likelihood fed from the covariates stays observed."""
+    posterior, covariates = {"rate": jnp.full(4, 0.5)}, jnp.ones((6, 1))
+    from_covariates = _two_likelihood_model(from_data=False)
+    predict_in_sample(random.PRNGKey(0), from_covariates, posterior, covariates, strict=True)
+    with pytest.warns(MissingPosteriorSiteWarning, match=r"\['flag'\]"):
+        predict_in_sample(
+            random.PRNGKey(0), _two_likelihood_model(from_data=True), posterior, covariates
+        )
+
+
 def _drift_component(covariates: Array, data: Array | None = None) -> Array:
     """A latent random-walk level, the block a scoped model puts behind its prefix."""
     h = Horizon.from_data(covariates, data)
@@ -1925,7 +1954,7 @@ def test_missing_site_partial_posterior_warns_and_keeps_its_draws() -> None:
     """
     covariates = empty_covariates(6)
     posterior = {"drift_scale": jnp.ones(4), "sigma": jnp.full(4, 0.1)}
-    with pytest.warns(UserWarning, match=r"\['drift'\]"):
+    with pytest.warns(MissingPosteriorSiteWarning, match=r"\['drift'\]"):
         draws = predict_in_sample(random.PRNGKey(3), rw_model, posterior, covariates)
     plain = Predictive(rw_model, posterior, return_sites=["obs"])(random.PRNGKey(3), covariates)
     assert np.allclose(np.asarray(draws), plain["obs"], atol=1e-5)

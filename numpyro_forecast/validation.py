@@ -11,6 +11,7 @@ import numpy as np
 import numpyro
 from jax.typing import ArrayLike
 
+from numpyro_forecast.exceptions import MissingPosteriorSiteWarning
 from numpyro_forecast.names import FUTURE_SUFFIX, Site
 from numpyro_forecast.offload import WARNING_SKIP_PREFIXES
 from numpyro_forecast.typing import Array, ForecastModel, IntScalar
@@ -250,7 +251,8 @@ def trace_model_sites(
         The site type (``"sample"``, ``"deterministic"``, ``"plate"``, ...)
         of every traced site, by name, and whether the site is observed or a
         handler inside ``model`` (``numpyro.handlers.substitute``) sets its
-        value. A ``substitute`` around the driver call leaves no such mark.
+        value. A ``substitute`` around the driver call and a
+        ``numpyro.handlers.do`` leave no such mark.
 
     Raises
     ------
@@ -351,7 +353,7 @@ def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
 
     Warns
     -----
-    UserWarning
+    MissingPosteriorSiteWarning
         If ``missing`` is non-empty and ``strict`` is false.
     """
     if not missing:
@@ -359,16 +361,17 @@ def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
     msg = (
         f"the sites {missing} of the model have no posterior key. The drivers substitute "
         "posterior sites by name, so these sites are drawn from their prior instead of from "
-        "the fit, unless a handler sets them (around a driver call use "
-        "numpyro.handlers.condition: this check cannot see numpyro.handlers.substitute there) "
-        "or they are a second likelihood (a normal predictive draw when the model gets no "
-        "data). Pass the posterior of this model's fit with its keys unchanged, or the model "
-        "the posterior was fit with (the model wrapped with time_reparam, the model scoped "
-        "with the divider the keys use, the model with the reparam of the fit)."
+        "the fit, unless a handler sets them (this check cannot see numpyro.handlers.do, or "
+        "numpyro.handlers.substitute around a driver call: use numpyro.handlers.condition) "
+        "or they are a second likelihood that takes its observations from data (a normal "
+        "predictive draw when the model gets no data). Pass the posterior of this model's "
+        "fit with its keys unchanged, or the model the posterior was fit with (the model "
+        "wrapped with time_reparam, the model scoped with the divider the keys use, the "
+        "model with the reparam of the fit)."
     )
     if strict:
         raise ValueError(msg)
-    warnings.warn(msg, UserWarning, skip_file_prefixes=WARNING_SKIP_PREFIXES)
+    warnings.warn(msg, MissingPosteriorSiteWarning, skip_file_prefixes=WARNING_SKIP_PREFIXES)
 
 
 def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
