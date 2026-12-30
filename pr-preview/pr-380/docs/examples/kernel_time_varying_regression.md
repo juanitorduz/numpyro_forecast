@@ -4,17 +4,17 @@ A regression coefficient is not always constant in time. For example, the effect
 
 **Kernel-based time-varying regression (KTR)** is such a model. [Ng, Wang and Dai (2021)](https://arxiv.org/abs/2106.03322) developed it at Uber for marketing mix models, and it is part of [Orbit](https://github.com/uber/orbit), the package of Uber for Bayesian time series forecasting ([Ng et al., 2020](https://arxiv.org/abs/2004.08492)). KTR does not sample one coefficient per time step. It samples the coefficient at a small number of time points, the **knots**, and a **kernel** turns the knot values into a smooth curve over all time steps.
 
-In this notebook we write the KTR model of Orbit ([`orbit/pyro/ktr.py`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/pyro/ktr.py)) as a NumPyro model function, and we reproduce the three results of the Orbit tutorial [Kernel-based Time-varying Regression - Part IV](https://orbit-ml.readthedocs.io/en/stable/tutorials/ktr4.html) on the simulated data of that tutorial:
+In this notebook we write the KTR model of Orbit ([`orbit/pyro/ktr.py`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/pyro/ktr.py)) as a NumPyro ([Phan et al., 2019](https://arxiv.org/abs/1912.11554)) model function, and we reproduce the three results of the Orbit tutorial [Kernel-based Time-varying Regression - Part IV](https://orbit-ml.readthedocs.io/en/stable/tutorials/ktr4.html) on the simulated data of that tutorial:
 
 - **Coefficient curves.** The posterior of the two coefficient curves against the true curves.
 - **Regressor sign.** The same curves when the model knows that the coefficients are positive.
 - **Time-point coefficient priors.** The same curves when we also know the coefficients on some days, for example from an experiment.
 
-We do not port the whole Orbit API. We elicit the priors with [PreliZ](https://preliz.readthedocs.io/), we sample the posterior with the No-U-Turn sampler (NUTS) of NumPyro ([Phan et al., 2019](https://arxiv.org/abs/1912.11554)), and we score the forecast of 30 days that the fit does not see. The *Appendix* replaces the kernel with a Hilbert space Gaussian process.
+We do not port the whole Orbit API. We elicit the priors with [PreliZ](https://preliz.readthedocs.io/), we sample the posterior with the No-U-Turn sampler (NUTS) through [BlackRo](https://juanitorduz.github.io/blackro/), and we score the forecast of 30 days that the fit does not see. The *Appendix* replaces the kernel with a Hilbert space Gaussian process.
 
 ## Prepare notebook
 
-All randomness of the model fits comes from one key, `rng_key`, which we split before every use.
+BlackRo (`pip install blackro`) runs the samplers of [BlackJAX](https://blackjax-devs.github.io/blackjax/) on a NumPyro model. All randomness of the model fits comes from one key, `rng_key`, which we split before every use.
 
 ``` python
 import warnings
@@ -33,6 +33,8 @@ import numpyro
 # one device per chain, so the chains run in parallel; this comes before JAX starts
 NUM_CHAINS = 4
 numpyro.set_host_device_count(NUM_CHAINS)
+# BlackJAX recommends double precision for the low-rank warmup
+numpyro.enable_x64()
 
 import math
 from collections.abc import Callable
@@ -40,6 +42,9 @@ from functools import partial
 from typing import Any
 
 import arviz as az
+import blackjax
+import blackro
+import jax
 import jax.numpy as jnp
 import matplotlib.pyplot as plt
 import numpy as np
@@ -47,12 +52,13 @@ import numpyro.distributions as dist
 import preliz as pz
 import xarray as xr
 from arviz_plots import PlotCollection
+from blackjax.adaptation.low_rank_adaptation import build_growing_window_schedule
 from jax import random
 from jaxtyping import Array, Float
 from matplotlib.axes import Axes
 from matplotlib.collections import PolyCollection
 from numpyro.contrib.hsgp.approximation import hsgp_squared_exponential
-from numpyro.infer import MCMC, NUTS, Predictive
+from numpyro.infer import MCMC, Predictive
 
 from numpyro_forecast import (
     Horizon,
@@ -136,7 +142,7 @@ coef_weights = gaussian_kernel(jnp.minimum(t, 1.0), coef_knots, COEF_RHO)
 knot_day = round(float(coef_knots[2]) * T_OBS)
 neighbor, own, _ = coef_weights[knot_day - 1, 1:4]
 
-fig, ax = plt.subplots()
+_, ax = plt.subplots()
 lines = ax.plot(days, coef_weights, color="C0")
 dots = ax.scatter(coef_knots * T_OBS, jnp.zeros_like(coef_knots), color="black", zorder=3)
 split = ax.axvline(T_OBS, color="black", linestyle="--")
@@ -281,7 +287,7 @@ The Orbit tutorial fits three variants of this model, and so do we:
 
 - **No sign restriction.** The model above.
 - **Positive coefficients.** The knot values get a prior on the positive numbers, which we give below the list.
-- **Time-point priors.** We know the coefficient of some days from another source, and we add this knowledge as an extra likelihood term on the coefficient of these days, $`\beta_{ij} \sim \text{Normal}(\beta^{0}_{ij}, 0.1)`$, where $`\beta^{0}_{ij}`$ is the known value. As in the Orbit tutorial, the known values are the true coefficients, on the days 151 to 200 for $`x_1`$ and on the days 201 to 250 for $`x_2`$.
+- **Time-point priors.** We know the coefficient of some days from another source, and we add this knowledge as an extra likelihood term on the coefficient of these days, $`\beta_{ij} \sim \text{Normal}(\beta^{0}_{ij}, s_p)`$, where $`\beta^{0}_{ij}`$ is the known value and $`s_p = 0.1 / \sqrt{50}`$ is a fixed standard deviation, which *Time-point coefficient priors* derives. As in the Orbit tutorial, the known values are the true coefficients, on the days 151 to 200 for $`x_1`$ and on the days 201 to 250 for $`x_2`$.
 
 For positive coefficients, each regressor has a scale $`\kappa_j`$ in the place of the mean $`a_j`$:
 
@@ -293,14 +299,14 @@ For positive coefficients, each regressor has a scale $`\kappa_j`$ in the place 
 b_{jk} \sim \text{HalfNormal}(\kappa_j)
 ```
 
-With positive knot values the coefficients are positive, because the kernel weights are positive. A small scale $`\kappa_j`$ makes all the knot values of a regressor small, so this prior permits a coefficient that is close to zero. The positive variant therefore differs from the first variant in two ways: the sign of the knot values, and a common scale in the place of a common mean for the knot values of a regressor.
+With positive knot values the coefficients are positive, because the kernel weights are positive. A small scale $`\kappa_j`$ makes all the knot values of a regressor small, so this prior permits a coefficient that is close to zero.
 
 The unrestricted coefficients and the likelihood follow the Pyro model of Orbit. Five parts differ:
 
 - **Level.** Orbit takes the level from a first fit with no regressors ([`ktrlite.stan`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/stan/ktrlite.stan)), which has the Laplace random walk above as its prior, and its Pyro model then keeps each level knot close to the value of that fit. We sample the level and the coefficients in one fit.
 - **Positive coefficients.** Orbit folds the Normal priors of $`a_j`$ and $`b_{jk}`$ at zero, which means that it takes their absolute values. A coefficient is a weighted average of several knot values, and an average of folded values is rarely close to zero. That prior therefore says that a positive coefficient is not small, which is false for the coefficient of $`x_1`$ here. The scale $`\kappa_j`$ does not make this statement.
 - **Noise scale.** Orbit gives the noise scale a $`\text{Beta}(5, 1)`$ prior times an upper bound that it computes from the first fit. We elicit a LogNormal prior.
-- **Time-point priors.** Our priors are weaker than those of Orbit, as *Time-point coefficient priors* explains.
+- **Time-point priors.** Orbit adds 50 terms for each day with a known coefficient. We add one term with the same precision.
 - **Left out.** We do not port the option for negative coefficients, the seasonality of the first fit, the mask for missing responses and the centering of the response.
 
 ### Prior elicitation
@@ -352,7 +358,7 @@ In each panel the mass between the two dashed lines is $`94\%`$. The three symme
 
 We write the model as one function per component. Each function samples the sites of its component, with the priors that we elicited, and returns what the next step needs.
 
-We start with the level. The function `local_level` samples the initial level and one increment per segment, sums the increments with `jnp.cumsum`, and `jnp.interp` interpolates linearly between the knot values. The number of segments is the argument `num_segments`, with the default of Orbit, 10. The function takes the [`Horizon`](../../reference/models.Horizon.md) of the package, which holds the number of training days `t_obs` and the number of forecast days `future`. When the model forecasts, the level needs knots after the last training day, because the interpolation is constant after the last knot. The function adds knots at the same distance until they cover the horizon, and it samples their increments in a second site, whose name [`future_site`](../../reference/names.future_site.md) builds. The fit never sees this site, so the forecast draws it from the prior.
+We start with the level. The function `local_level` samples the initial level and one increment per segment, and it interpolates linearly between the knot values. The argument `num_segments` has the default of Orbit, 10. The function takes the [`Horizon`](../../reference/models.Horizon.md) of the package, which holds the number of training days `t_obs` and the number of forecast days `future`. When the model forecasts, the level needs knots after the last training day, because the interpolation is constant after the last knot. The function adds knots at the same distance until they cover the horizon, and it samples their increments in a second site, whose name [`future_site`](../../reference/names.future_site.md) builds. The fit never sees this site, so the forecast draws it from the prior.
 
 ``` python
 def local_level(
@@ -385,7 +391,7 @@ def local_level(
     return jnp.interp(t, knots, knot_values)
 ```
 
-Next come the coefficients. The function `kernel_coefficients` samples the mean $`a_j`$ of every regressor, or the scale $`\kappa_j`$ for positive coefficients, and the knot values $`b_{jk}`$ in two nested plates. One matrix product then applies the Gaussian weights to the knot values of all regressors. The deterministic site `coef` records the coefficient curves, so a fit stores them with the sampled values.
+Next come the coefficients. The function `kernel_coefficients` samples the mean $`a_j`$ of every regressor, or the scale $`\kappa_j`$ for positive coefficients, and the knot values $`b_{jk}`$ in two nested plates. The deterministic site `coef` records the coefficient curves, so a fit stores them with the sampled values.
 
 ``` python
 def kernel_coefficients(
@@ -417,8 +423,8 @@ def kernel_coefficients(
 
 The last two parts are the noise and the time-point priors:
 
-- `observation_noise` samples the noise scale and returns the Student-t noise with the location zero. The building block [`predict`](../../reference/models.predict.md) of the package moves this location to the mean of the response. The degrees of freedom are the argument `df`, with the default of Orbit, 30. To learn them from the data, give them a prior and pass the sampled value as `df`. We do not do this here: the noise of the simulation is Normal, which is the limit of the Student-t distribution for a large `df`. In a trial run with a $`\text{Gamma}(2, 0.1)`$ prior, the central $`94\%`$ interval of `df` was $`2.7`$ to $`53.3`$ in the prior and $`10.5`$ to $`63.3`$ in the posterior, so the data rule out a small `df` and leave a wide range above it.
-- `time_point_priors` adds the extra likelihood term on the coefficient curves. We write it as the example [Electricity demand forecasting: prior calibration](electricity_forecast_calibration.md) of this package does: one observed site with a Normal distribution around the known values, inside `numpyro.handlers.mask`. The mask keeps the days and the regressors with a known coefficient, so one site holds all the terms, with no loop over days or regressors. The mask covers all 300 days and is `False` on the test days, so the same code runs when the model forecasts.
+- `observation_noise` samples the noise scale and returns the Student-t noise with the location zero. The building block [`predict`](../../reference/models.predict.md) of the package moves this location to the mean of the response. The degrees of freedom are the argument `df`, with the default of Orbit, 30. To learn them from the data, give them a prior and pass the sampled value as `df`. We keep 30, because the noise of the simulation is Normal, which is the limit of the Student-t distribution for a large `df`.
+- `time_point_priors` adds the extra likelihood term on the coefficient curves. We write it as the example [Electricity demand forecasting: prior calibration](electricity_forecast_calibration.md) of this package does: one observed site with a Normal distribution around the known values, inside `numpyro.handlers.mask`. The mask keeps the days and the regressors with a known coefficient, so one site holds all the terms. The mask covers all 300 days and is `False` on the test days, so the same code runs when the model forecasts.
 
 ``` python
 def observation_noise(df: float | Array = 30.0) -> dist.Distribution:
@@ -428,8 +434,9 @@ def observation_noise(df: float | Array = 30.0) -> dist.Distribution:
     return dist.StudentT(df, 0.0, sigma)
 
 
-PRIOR_SCALE = 0.1  # standard deviation of a time-point prior
 WINDOW_DAYS = 50  # days with a time-point prior, for each regressor
+# standard deviation of a time-point prior: the 50 terms of Orbit for a day, as one term
+PRIOR_SCALE = 0.1 / WINDOW_DAYS**0.5
 
 day_index = jnp.arange(N_DAYS)[:, None]  # (days, 1)
 window_start = jnp.array([150, 200])  # (regressors,): index of the first day with a prior
@@ -481,11 +488,47 @@ models: dict[str, ForecastModel] = {
 }
 ```
 
+`numpyro.render_model` draws the graph of a model, with the distribution of every site next to it. A gray node is observed, and a dashed node is deterministic. The first graph is the model with no sign restriction.
+
+``` python
+numpyro.render_model(
+    models["no sign restriction"], model_args=(x_train, y_train), render_distributions=True
+)
+```
+
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-12-output-1.svg)
+
+The response `obs` depends on the two level sites, on the noise scale `sigma` and on the coefficient curves `coef`. The curves come from the knot values `coef_knot`, which depend on the mean `coef_mean`.
+
+The second graph is the model with positive coefficients.
+
+``` python
+numpyro.render_model(models["positive"], model_args=(x_train, y_train), render_distributions=True)
+```
+
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-13-output-1.svg)
+
+The scale `coef_scale` takes the place of the mean, and the two sites of the coefficients are HalfNormal.
+
+The third graph is the model with the time-point priors.
+
+``` python
+numpyro.render_model(
+    models["positive + time-point priors"],
+    model_args=(x_train, y_train),
+    render_distributions=True,
+)
+```
+
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-14-output-1.svg)
+
+The graph has a second observed node, `coef_prior`. No arrow points to it, because an arrow follows the parameters of a distribution, and the coefficient curve is the observed value of this site. The term still acts on the knot values through `coef`.
+
 ### Prior predictive check
 
 Before we fit the models, we draw from the priors alone and compare the draws with the training data. The check shows whether the priors put the response and the coefficients on the right scale, with room for what the data could show. With no data, `Predictive` samples the site `obs` over the whole training window.
 
-We show every distribution over time as two bands, the $`94\%`$ and the $`50\%`$ **equal-tailed interval (ETI)**. An equal-tailed interval runs between two percentiles: the $`94\%`$ ETI runs from the $`3\%`$ percentile to the $`97\%`$ percentile. The function `plot_bands` draws the two bands of a set of draws with `az.plot_lm`, with one panel per series, the $`94\%`$ ETI as the lighter outer band and the $`50\%`$ ETI as the darker inner band. We use it for all the interval plots of this notebook.
+We show every distribution over time as two bands, the $`94\%`$ and the $`50\%`$ **equal-tailed interval (ETI)**. An equal-tailed interval runs between two percentiles: the $`94\%`$ ETI runs from the $`3\%`$ percentile to the $`97\%`$ percentile. The function `plot_bands` draws the two bands of a set of draws with `az.plot_lm`, with one panel per series, the $`94\%`$ ETI as the lighter outer band and the $`50\%`$ ETI as the darker inner band.
 
 ``` python
 CI_PROBS = (0.94, 0.5)
@@ -555,7 +598,7 @@ def plot_bands(
     return pc, handles
 ```
 
-The first figure shows the prior predictive distribution of the response for the model with no sign restriction, with the observed response. The cell draws the response and the coefficient curves from the priors of the two prior families.
+The first figure shows the prior predictive distribution of the response for the model with no sign restriction, with the observed response.
 
 ``` python
 rng_key, *prior_keys = random.split(rng_key, 3)
@@ -575,9 +618,9 @@ ax.set(xlabel="day", ylabel="response")
 ax.set_title("Prior predictive check of the response", fontweight="bold");
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-13-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-16-output-1.png)
 
-The priors put the response on the right scale and leave room around the data. On the first days the $`94\%`$ ETI runs from about $`0`$ to about $`5`$, which is the statement about the initial level. It widens over time, because the level increments add up, and on the last training days it runs from about $`-0.4`$ to about $`5.3`$. The $`50\%`$ ETI runs from about $`1.6`$ to about $`3.4`$, and the observed response is inside it after the first 30 days.
+The priors put the response on the right scale and leave room around the data. On the first days the $`94\%`$ ETI runs from about $`0`$ to about $`5`$, which is the statement about the initial level. It widens over time, because the level increments add up, and on the last training days it runs from about $`-0.5`$ to about $`5.4`$. The $`50\%`$ ETI runs from about $`1.5`$ to about $`3.4`$, and the observed response is inside it after the first 30 days.
 
 The second figure shows the prior of a coefficient curve for the two prior families, with the two true curves. The two regressors have the same prior, so we show the draws of $`x_1`$.
 
@@ -620,40 +663,48 @@ fig.legend(
 fig.suptitle("Prior of a coefficient curve", fontweight="bold");
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-14-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-17-output-1.png)
 
 The two prior families leave room for the true curves:
 
-- **No sign restriction.** The prior of a coefficient is symmetric around zero. On day 135, the middle of the training window, the $`94\%`$ ETI runs from $`-0.236`$ to $`0.231`$, which is several times the size of the true coefficients, so this prior leaves the sign and the size to the data.
-- **Positive.** On day 135 the $`94\%`$ ETI runs from $`0.002`$ to $`0.207`$. The prior has mass close to zero, and its upper end is close to that of the first family.
+- **No sign restriction.** The prior of a coefficient is symmetric around zero. On day 135, the middle of the training window, the $`94\%`$ ETI runs from $`-0.219`$ to $`0.235`$, which is several times the size of the true coefficients, so this prior leaves the sign and the size to the data.
+- **Positive.** On day 135 the $`94\%`$ ETI runs from $`0.002`$ to $`0.222`$. The prior has mass close to zero, and its upper end is close to that of the first family.
 
 The $`94\%`$ ETI of both families contains the two true curves on all the training days, which the cell asserts. We can make this check because the data are simulated.
 
-The folded priors of Orbit do not pass this check. In trial runs with them, the true curve of $`x_1`$ was below the $`94\%`$ ETI of the prior on more than half of the training days. A smaller scale for the knot values repaired the prior but not the posterior, whose $`94\%`$ ETI then missed the true curves on about 40 of the 270 days. So we change the form of the prior and not its scale. Now that we know what the priors say, we fit the models.
+The folded priors of Orbit do not pass this check: in a trial run, the true curve of $`x_1`$ was below the $`94\%`$ ETI of the prior on more than half of the training days. Now that we know what the priors say, we fit the models.
 
 ## Inference
 
-We sample the posterior of the three models with the NUTS kernel of NumPyro ([Hoffman and Gelman, 2014](https://arxiv.org/abs/1111.4246)). The function `fit` runs four chains with 1,000 warmup steps and 1,000 draws each on the 270 training days.
+We sample the posterior of the three models with NUTS ([Hoffman and Gelman, 2014](https://arxiv.org/abs/1111.4246)) through BlackRo. Every chain starts from a point that Pathfinder finds ([Zhang et al., 2022](https://arxiv.org/abs/2108.03782)), and the warmup uses the low-rank mass matrix adaptation of [Seyboldt, Carlson and Carpenter (2026)](https://arxiv.org/abs/2603.18845). The function `fit` runs four chains with 1,000 warmup steps and 2,000 draws each, with a target acceptance rate of $`0.95`$.
 
-We check every fit with `az.diagnose` of ArviZ. It reports a problem in three cases:
-
-- The fit has a **divergent transition**, which is a step where the simulation of NUTS failed.
-- The $`\hat{R}`$ of a site is above $`1.01`$ ([Vehtari et al., 2021](https://doi.org/10.1214/20-BA1221)), which means that the chains do not agree.
-- The **effective sample size (ESS)** of a site is below 400. The ESS is the number of independent draws that hold the same information as the draws of the chains.
-
-The assertion fails if a fit has one of these problems.
+The assertion checks every fit with `az.diagnose` of ArviZ, which reports a divergent transition, an $`\hat{R}`$ above $`1.01`$ and an **effective sample size (ESS)** below 400 ([Vehtari et al., 2021](https://doi.org/10.1214/20-BA1221)).
 
 ``` python
-def fit(rng_key: Array, model: ForecastModel, target_accept_prob: float = 0.8) -> MCMC:
-    """Run NUTS on the training days: four chains of 1,000 warmup steps and 1,000 draws."""
+def pathfinder_start(rng_key: Array, model: ForecastModel) -> dict[str, Array]:
+    """Run one Pathfinder path per chain and return the best point of every path."""
+    pathfinder = blackro.pathfinder(model, num_draws=1)
+    run = jax.jit(jax.vmap(lambda key: pathfinder.run(key, x_train, y_train)))
+    return run(random.split(rng_key, NUM_CHAINS)).state.position
+
+
+def fit(rng_key: Array, model: ForecastModel) -> MCMC:
+    """Run NUTS from Pathfinder starts with the low-rank mass matrix adaptation."""
+    key_start, key_nuts = random.split(rng_key)
+    adaptation = partial(
+        blackjax.window_adaptation_low_rank,
+        blackjax.nuts,
+        schedule_fn=build_growing_window_schedule,  # warmup windows that grow
+        target_acceptance_rate=0.95,
+    )
     mcmc = MCMC(
-        NUTS(model, target_accept_prob=target_accept_prob),
+        blackro.nuts(model, adaptation=adaptation),
         num_warmup=1_000,
-        num_samples=1_000,
+        num_samples=2_000,
         num_chains=NUM_CHAINS,
         progress_bar=False,
     )
-    mcmc.run(rng_key, x_train, y_train)
+    mcmc.run(key_nuts, x_train, y_train, init_params=pathfinder_start(key_start, model))
     return mcmc
 
 
@@ -666,13 +717,7 @@ assert not any(
 )
 ```
 
-The function `export` turns a fit into a `DataTree` with [`to_datatree`](../../reference/convert.to_datatree.md) of the package. One call does three things:
-
-- It stores the posterior draws with their chains. The deterministic site `coef` is one of them, so the tree holds the coefficient curves over the training days.
-- It draws the in-sample predictions of the response.
-- It draws the forecast of the 30 test days, because the covariates are 30 days longer than the training data.
-
-The three models get the same key, so a difference between their forecasts does not come from the key.
+The function `export` turns a fit into a `DataTree` with [`to_datatree`](../../reference/convert.to_datatree.md) of the package. The tree holds the posterior draws, which include the coefficient curves `coef`, and the in-sample predictions of the response. It also holds the forecast of the 30 test days, because the covariates are 30 days longer than the training data. The three models get the same key, so a difference between their forecasts does not come from the key.
 
 ``` python
 knot_days = np.round(coef_knots * T_OBS).astype(int)  # (6,): the days of the coefficient knots
@@ -703,7 +748,7 @@ rng_key, key_predict = random.split(rng_key)
 trees = {name: export(key_predict, models[name], fits[name]) for name in models}
 ```
 
-Before we compare the models, we look at the fit of the first one. The table is the summary of ArviZ for the noise scale, the two means $`a_j`$ and the 12 knot values, which the table names by the day of the knot and the regressor. It has the posterior mean and standard deviation, the $`94\%`$ ETI, the ESS and the $`\hat{R}`$.
+Before we compare the models, we look at the fit of the first one. The table is the summary of ArviZ for the noise scale, the two means $`a_j`$ and the 12 knot values, which the table names by the day of the knot and the regressor.
 
 ``` python
 name = "no sign restriction"
@@ -713,42 +758,25 @@ az.summary(trees[name], var_names=parameters, ci_kind="eti", ci_prob=CI_PROBS[0]
 
 |  | mean | sd | eti94_lb | eti94_ub | ess_bulk | ess_tail | r_hat | mcse_mean | mcse_sd |
 |----|----|----|----|----|----|----|----|----|----|
-| sigma | 0.0984 | 0.0047 | 0.09 | 0.11 | 5379 | 3066 | 1.00 | 6.4e-05 | 7.7e-05 |
-| coef_mean\[x1\] | 0.0301 | 0.041 | -0.05 | 0.11 | 7158 | 2945 | 1.00 | 0.00049 | 0.0007 |
-| coef_mean\[x2\] | 0.054 | 0.041 | -0.022 | 0.13 | 5833 | 2934 | 1.00 | 0.00053 | 0.00067 |
-| coef_knot\[1, x1\] | 0.133 | 0.043 | 0.054 | 0.22 | 2949 | 2874 | 1.00 | 0.0008 | 0.00065 |
-| coef_knot\[1, x2\] | 0.071 | 0.05 | -0.019 | 0.17 | 2961 | 2634 | 1.00 | 0.00092 | 0.00068 |
-| coef_knot\[55, x1\] | -0.015 | 0.049 | -0.11 | 0.078 | 2408 | 2626 | 1.00 | 0.00099 | 0.00076 |
-| coef_knot\[55, x2\] | 0.154 | 0.05 | 0.058 | 0.25 | 2568 | 2817 | 1.00 | 0.00099 | 0.00067 |
-| coef_knot\[109, x1\] | 0.049 | 0.049 | -0.046 | 0.14 | 2531 | 2790 | 1.00 | 0.00098 | 0.00073 |
-| coef_knot\[109, x2\] | 0.017 | 0.045 | -0.067 | 0.1 | 2586 | 3031 | 1.00 | 0.00088 | 0.0006 |
-| coef_knot\[162, x1\] | -0.008 | 0.049 | -0.098 | 0.082 | 2451 | 2917 | 1.00 | 0.00098 | 0.00068 |
-| coef_knot\[162, x2\] | 0.083 | 0.045 | -0.0027 | 0.17 | 2921 | 3291 | 1.00 | 0.00083 | 0.00054 |
-| coef_knot\[216, x1\] | 0.026 | 0.054 | -0.073 | 0.13 | 2545 | 2907 | 1.00 | 0.0011 | 0.00079 |
-| coef_knot\[216, x2\] | 0.068 | 0.046 | -0.016 | 0.15 | 2906 | 2991 | 1.00 | 0.00085 | 0.00061 |
-| coef_knot\[270, x1\] | 0.023 | 0.054 | -0.08 | 0.13 | 3131 | 3419 | 1.00 | 0.00096 | 0.00076 |
-| coef_knot\[270, x2\] | -0.014 | 0.042 | -0.094 | 0.065 | 3059 | 2807 | 1.00 | 0.00076 | 0.00058 |
+| sigma | 0.09836 | 0.0046 | 0.09 | 0.11 | 10579 | 6259 | 1.00 | 4.5e-05 | 5.4e-05 |
+| coef_mean\[x1\] | 0.0296 | 0.041 | -0.047 | 0.1 | 14653 | 5958 | 1.00 | 0.00034 | 0.00056 |
+| coef_mean\[x2\] | 0.0537 | 0.041 | -0.024 | 0.13 | 14096 | 5428 | 1.00 | 0.00035 | 0.00052 |
+| coef_knot\[1, x1\] | 0.1343 | 0.044 | 0.052 | 0.22 | 10425 | 5982 | 1.00 | 0.00044 | 0.00052 |
+| coef_knot\[1, x2\] | 0.0723 | 0.048 | -0.017 | 0.16 | 12537 | 6738 | 1.00 | 0.00043 | 0.00054 |
+| coef_knot\[55, x1\] | -0.0169 | 0.049 | -0.11 | 0.074 | 10590 | 6197 | 1.00 | 0.00047 | 0.00055 |
+| coef_knot\[55, x2\] | 0.1519 | 0.049 | 0.058 | 0.24 | 12278 | 6266 | 1.00 | 0.00045 | 0.0006 |
+| coef_knot\[109, x1\] | 0.0507 | 0.049 | -0.04 | 0.15 | 12325 | 6027 | 1.00 | 0.00044 | 0.00057 |
+| coef_knot\[109, x2\] | 0.0187 | 0.045 | -0.067 | 0.1 | 12074 | 5286 | 1.00 | 0.00041 | 0.00054 |
+| coef_knot\[162, x1\] | -0.0091 | 0.049 | -0.1 | 0.084 | 10883 | 5458 | 1.00 | 0.00047 | 0.00062 |
+| coef_knot\[162, x2\] | 0.0819 | 0.046 | -0.0052 | 0.17 | 11752 | 5655 | 1.00 | 0.00042 | 0.00052 |
+| coef_knot\[216, x1\] | 0.0269 | 0.053 | -0.074 | 0.13 | 11611 | 5730 | 1.00 | 0.00049 | 0.00061 |
+| coef_knot\[216, x2\] | 0.0689 | 0.046 | -0.018 | 0.16 | 11826 | 6152 | 1.00 | 0.00042 | 0.00051 |
+| coef_knot\[270, x1\] | 0.022 | 0.053 | -0.077 | 0.12 | 11274 | 5642 | 1.00 | 0.0005 | 0.00063 |
+| coef_knot\[270, x2\] | -0.0143 | 0.0425 | -0.095 | 0.064 | 11907 | 6453 | 1.00 | 0.00039 | 0.00047 |
 
-The fit passes the checks for these parameters: every $`\hat{R}`$ in the table is $`1.00`$, and the smallest bulk ESS is $`2{,}408`$ of $`4{,}000`$ draws. The noise scale has the posterior mean $`0.098`$, close to the true value $`0.1`$. The knot values are less certain. Their posterior standard deviations are between $`0.042`$ and $`0.054`$, which is the size of the coefficients, and the $`94\%`$ ETI of 10 of the 12 knot values contains zero.
+Every $`\hat{R}`$ in the table is $`1.00`$, and every ESS is above $`5{,}000`$. The noise scale has the posterior mean $`0.098`$, close to the true value $`0.1`$. The knot values are less certain. Their posterior standard deviations are between $`0.042`$ and $`0.053`$, which is the size of the coefficients, and the $`94\%`$ ETI of 10 of the 12 knot values contains zero.
 
-The next figure shows the same parameters as a trace plot: the density of the draws of every chain on the left, and the draws in the order of the sampling on the right.
-
-``` python
-divergences = int(fits[name].get_extra_fields()["diverging"].sum())
-
-pc = az.plot_trace_dist(
-    trees[name], var_names=parameters, compact=True, figure_kwargs={"figsize": (12, 8)}
-)
-pc.viz["figure"].item().suptitle(
-    f"Model with {name}: {divergences} divergent transitions", fontweight="bold"
-);
-```
-
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-18-output-1.png)
-
-The four chains have the same densities, and the traces have no trend and no chain that stays in one place. The fit has no divergent transition.
-
-The last figure of this section compares the knot values of the three models. Every row is the knot of one day for one regressor. The dot is the posterior mean, the thick line is the $`50\%`$ ETI and the thin line is the $`94\%`$ ETI, with one color per model. The dashed line is zero.
+The next figure compares the knot values of the three models. Every row is the knot of one day for one regressor. The dot is the posterior mean, the thick line is the $`50\%`$ ETI and the thin line is the $`94\%`$ ETI, with one color per model. The dashed line is zero.
 
 ``` python
 # (chain, draw, regressor, knot): the rows of the figure go through the knots of x1 and then of x2
@@ -756,6 +784,8 @@ knot_values = {
     name: tree["posterior"]["coef_knot"].transpose(..., "regressor", "knot")
     for name, tree in trees.items()
 }
+# the divergent transitions of the three fits together
+divergences = sum(int(mcmc.get_extra_fields()["diverging"].sum()) for mcmc in fits.values())
 
 pc = az.plot_forest(
     knot_values,
@@ -767,18 +797,21 @@ pc = az.plot_forest(
 pc.add_legend("model")
 fig = pc.viz["figure"].item()
 fig.axes[-1].axvline(0.0, color="black", linestyle="--", linewidth=1)  # the panel of the values
-fig.suptitle("Knot values of the three models", fontweight="bold");
+fig.suptitle(
+    f"Knot values of the three models ({divergences} divergent transitions in the three fits)",
+    fontweight="bold",
+);
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-19-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-21-output-1.png)
 
 The figure shows what the sign restriction does to the sampled values:
 
 - **First model.** The knot values of $`x_1`$ go up and down from one knot to the next, and five of its six intervals reach below zero. A knot value is not the coefficient on the day of the knot: the kernel averages each knot with its neighbors, so the curve is smoother than the knot values.
-- **Positive models.** All the intervals are to the right of the dashed zero line, and most of them start close to it. They are narrower than those of the first model, most of all for $`x_1`$: for its knot on day 162, the $`94\%`$ ETI is about $`0.18`$ wide in the first model and at most about $`0.05`$ wide in the positive models.
-- **Time-point priors.** The two positive models have almost the same knot values. The time-point priors act on the curves over 50 days, and they move the knot values little.
+- **Positive models.** All the intervals are to the right of the dashed zero line, and most of them start close to it. They are narrower than those of the first model, most of all for $`x_1`$: for its knot on day 162, the $`94\%`$ ETI is about $`0.19`$ wide in the first model and about $`0.05`$ wide in the second.
+- **Time-point priors.** The third model has narrower intervals than the second for the knots next to the days with a prior. For the knot of $`x_1`$ on day 162, the $`94\%`$ ETI is about $`0.02`$ wide. The other knots change little.
 
-Now that the fits are checked, we turn the knot values into coefficient curves.
+In this run no fit has a divergent transition. Now that the fits are checked, we turn the knot values into coefficient curves.
 
 ## Coefficient curves
 
@@ -802,7 +835,7 @@ coef_draws = {name: stack_draws(tree["posterior"]["coef"]) for name, tree in tre
 widths = {name: eti_width(draws) for name, draws in coef_draws.items()}
 ```
 
-Every figure of this section has one panel per regressor, with the two bands of the coefficient curve over the training days, the true curve as a solid line and zero as a dashed line. The function `plot_coefficients` draws this figure for one or more models, with one row of panels per model, and returns the plot collection, so the caller can add to it.
+Every figure of this section has one panel per regressor, with the two bands of the coefficient curve over the training days, the true curve as a solid line and zero as a dashed line. The function `plot_coefficients` draws this figure for one or more models, with one row of panels per model.
 
 ### No sign restriction
 
@@ -838,10 +871,15 @@ def plot_coefficients(
 
         if windows:
             first = int(window_start[j])
+            window = slice(first, first + WINDOW_DAYS)
             span = ax.axvspan(days[first], days[first + WINDOW_DAYS - 1], color="C2", alpha=0.2)
             span.set_label("days with a time-point prior")
+            # (days in the window, 2): the edges of the 94% interval of the prior of every day
+            edges = dist.Normal(true_coef[window, j, None], PRIOR_SCALE).icdf(ETI_QUANTILES)
+            (prior_edge, _) = ax.plot(days[window], edges, color="black", linestyle=":")
+            prior_edge.set_label(f"{eti_label(CI_PROBS[0])} of the prior of one day")
 
-    handles = [*handles, truth, zero, *([span] if windows else [])]
+    handles = [*handles, truth, zero, *([span, prior_edge] if windows else [])]
     pc.viz["figure"].item().legend(
         handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncols=len(handles)
     )
@@ -864,9 +902,9 @@ pc.viz["figure"].item().suptitle(
 );
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-21-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-23-output-1.png)
 
-The model recovers both curves: the true curves are inside the $`94\%`$ ETI on all the training days. The intervals are wide next to the coefficients, as the *Data* section led us to expect. Their mean width is $`0.058`$ for $`x_1`$ and $`0.051`$ for $`x_2`$, and the true coefficients are between $`0.01`$ and $`0.13`$. Where the true coefficient is small, the interval reaches below the zero line: for $`x_1`$ from about day 70 to the last training day, and for $`x_2`$ on about the last 20 days. In total $`4.9\%`$ of the coefficient draws are negative, although all the true coefficients are positive.
+The model recovers both curves: the true curves are inside the $`94\%`$ ETI on all the training days. The intervals are wide next to the coefficients, as the *Data* section led us to expect. Their mean width is $`0.057`$ for $`x_1`$ and $`0.051`$ for $`x_2`$, and the true coefficients are between $`0.01`$ and $`0.13`$. Where the true coefficient is small, the interval reaches below the zero line: for $`x_1`$ from about day 70 to the last training day, and for $`x_2`$ on about the last 20 days. In total $`4.9\%`$ of the coefficient draws are negative, although all the true coefficients are positive.
 
 ### Positive coefficients
 
@@ -882,19 +920,25 @@ pc.viz["figure"].item().suptitle(
 );
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-22-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-24-output-1.png)
 
-The intervals are above zero by construction, and they are narrower: the mean width of the $`94\%`$ ETI is $`0.037`$ for $`x_1`$ and $`0.044`$ for $`x_2`$, against $`0.058`$ and $`0.051`$ in the first model. The gain is larger for $`x_1`$, whose true coefficient is closer to zero, because the prior removes the negative part of the interval. The true curves are still inside the $`94\%`$ ETI on all the training days.
+The intervals are above zero by construction, and they are narrower: the mean width of the $`94\%`$ ETI is $`0.037`$ for $`x_1`$ and $`0.044`$ for $`x_2`$, against $`0.057`$ and $`0.051`$ in the first model. The gain is larger for $`x_1`$, whose true coefficient is closer to zero, because the prior removes the negative part of the interval. The true curves are still inside the $`94\%`$ ETI on all the training days.
 
-The second model also has a scale $`\kappa_j`$ where the first model has a mean $`a_j`$. In a trial run with the scale $`\kappa_j`$ and no sign restriction, the mean widths were $`0.053`$ and $`0.050`$, so the sign restriction gives most of the reduction.
+The second model also has a scale $`\kappa_j`$ where the first model has a mean $`a_j`$. In a trial run with the scale $`\kappa_j`$ and no sign restriction, the mean widths were about $`0.053`$ and $`0.051`$, so the sign restriction gives most of the reduction.
 
 ### Time-point coefficient priors
 
-The third model adds the time-point priors to the second one. Two other examples use priors of this kind. The Pyro tutorial [Forecasting with Dynamic Linear Model (DLM)](https://pyro.ai/examples/forecasting_dlm.html#Train-a-DLM-with-coefficients-priors-at-various-time-points) adds them to a random walk of the coefficients, with one observed site per time point. The example [Electricity demand forecasting: prior calibration](electricity_forecast_calibration.md) of this package calibrates a coefficient curve with one masked site, which is the form of `time_point_priors`.
+The third model adds the time-point priors to the second one. Two other examples use priors of this kind. The Pyro tutorial [Forecasting with Dynamic Linear Model (DLM)](https://pyro.ai/examples/forecasting_dlm.html#Train-a-DLM-with-coefficients-priors-at-various-time-points) adds them to a random walk of the coefficients. The example [Electricity demand forecasting: prior calibration](electricity_forecast_calibration.md) of this package calibrates a coefficient curve with one masked site, as `time_point_priors` does.
 
-We add one Normal term per day of the window, so each regressor gets 50 terms. The Orbit tutorial passes the name of the regressor once per day, and Orbit then compares the coefficient of every day of the window with each of the 50 prior means ([`_filter_coef_prior`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/template/ktr.py#L949-L993) and the [sampling statement](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/pyro/ktr.py#L203-L207) of the Pyro model). A day therefore gets 50 terms with the standard deviation $`0.1`$ where we add one, and the priors of Orbit are 50 times as precise as ours.
+The prior mean of a day is the true coefficient of that day. The standard deviation comes from the Orbit tutorial, which sets it to $`0.1`$ and passes the name of the regressor once per day. Orbit then compares the coefficient of every day of the window with each of the 50 prior means ([`_filter_coef_prior`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/template/ktr.py#L949-L993) and the [sampling statement](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/pyro/ktr.py#L203-L207) of the Pyro model). For one day, the product of these 50 Normal terms is proportional to one Normal term around the mean of the 50 values, with the standard deviation
 
-The shaded spans mark the days with a prior for each regressor. Inside the spans, the dotted lines are the edges of the $`94\%`$ ETI of the second model, which has no time-point priors.
+``` math
+s_p = \frac{0.1}{\sqrt{50}} \approx 0.014.
+```
+
+We add one term per day with this standard deviation, which is `PRIOR_SCALE`, around the value of the day.
+
+The shaded spans mark the days with a prior for each regressor. Inside the spans, the dotted lines are the $`94\%`$ ETI of the prior of one day, which is the known value plus and minus $`1.88 \, s_p`$.
 
 ``` python
 name = "positive + time-point priors"
@@ -903,26 +947,9 @@ window_width = {
     variant: (widths[variant] * known_days[:T_OBS]).sum(axis=0) / known_days.sum(axis=0)
     for variant in (name, "positive")
 }
-# (2, t_obs, regressors): the edges of the 94% ETI of the model without the priors
-edges = jnp.quantile(coef_draws["positive"], ETI_QUANTILES, axis=0)
 
 pc = plot_coefficients({name: coef_draws[name]}, windows=True, figsize=(14, 5))
-
-for j, regressor in enumerate(REGRESSORS):
-    ax = pc.get_target("t", {"series": f"{name}: coefficient of {regressor}"})
-    window = slice(int(window_start[j]), int(window_start[j]) + WINDOW_DAYS)
-    # (days in the window, 2): the lower and the upper edge
-    (edge, _) = ax.plot(days[window], edges[:, window, j].T, color="black", linestyle=":")
-
-fig = pc.viz["figure"].item()
-# a second row below the legend of `plot_coefficients`
-fig.legend(
-    [edge],
-    [f"{eti_label(CI_PROBS[0])} without the time-point priors"],
-    loc="upper center",
-    bbox_to_anchor=(0.5, -0.08),
-)
-fig.suptitle(
+pc.viz["figure"].item().suptitle(
     "Mean width of the outer band inside the spans "
     + per_regressor(window_width[name])
     + ",\nwithout the priors "
@@ -931,17 +958,19 @@ fig.suptitle(
 );
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-23-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-25-output-1.png)
 
-Inside the two spans the intervals are narrower than without the priors. The mean width of the $`94\%`$ ETI goes from $`0.030`$ to $`0.026`$ for $`x_1`$ and from $`0.038`$ to $`0.032`$ for $`x_2`$. Outside the spans the curves change little. The reduction is moderate. The noise of the response also has the standard deviation $`0.1`$ and a regressor has the standard deviation $`1`$, so a prior term with the standard deviation $`0.1`$ holds about as much information about the coefficient of its day as the observation of that day. The 50 terms therefore add about as much information as the 50 observations of the span, and the kernel also uses the observations around the span. The intervals in the figure of the Orbit tutorial narrow much more, because of its 50 terms per day.
+Inside the two spans the intervals are narrower than without the priors. The mean width of the $`94\%`$ ETI goes from $`0.030`$ to $`0.009`$ for $`x_1`$ and from $`0.038`$ to $`0.010`$ for $`x_2`$.
+
+The intervals are also narrower than the dotted lines, which are about $`0.053`$ apart, because the terms of the 50 days of a span act together on one smooth curve. The dotted lines show the Normal term of one day, which has no sign restriction, so the lower line of $`x_1`$ is below zero.
 
 ## Forecast and scores
 
-The coefficient curves are one part of the forecast, and the level is the other.
+The coefficient curves are one part of the forecast, and the level is the other. We score the predictions of the response with the **continuous ranked probability score (CRPS)** ([Gneiting and Raftery, 2007](https://doi.org/10.1198/016214506000001437)), which compares the whole predictive distribution with the value that occurred. It is in the units of the value, a lower score is better, and for a point forecast it is the absolute error. [`eval_crps`](../../reference/evaluate.eval_crps.md) of the package averages it over the days. The **in-sample** CRPS is on the 270 training days, and the **out-of-sample** CRPS is on the forecast of the 30 test days.
 
 ### Forecast
 
-The next figure shows the response of the three models, with one panel per model: the two bands of the in-sample predictions and of the forecast, which are both in the trees, with the observed response.
+The next figure shows the response of the three models, with one panel per model: the two bands of the in-sample predictions and of the forecast, with the observed response. The title of every panel has the two CRPS values of the model.
 
 ``` python
 names = list(trees)
@@ -952,7 +981,6 @@ in_sample = np.concatenate(
 forecasts = np.concatenate(
     [stack_draws(trees[name]["predictions"]["obs"]) for name in names], axis=-1
 )
-forecast_width = eti_width(forecasts)  # (horizon, models)
 
 pc, in_sample_bands = plot_bands(
     in_sample,
@@ -972,10 +1000,12 @@ for i, name in enumerate(names):
     ax = pc.get_target("t", {"series": name})
     (observed,) = ax.plot(days, data[:, 0], color="black", linewidth=1, label="observed")
     split = ax.axvline(T_OBS, color="black", linestyle="--", label="last training day")
+    # `[i]` keeps the last axis, so the draws of a model have the shape of the response
+    crps_in_sample = eval_crps(in_sample[..., [i]], y_train)
+    crps_out_of_sample = eval_crps(forecasts[..., [i]], y_test)
     ax.set(ylabel="response")
     ax.set_title(
-        f"{name}: the outer forecast band is {forecast_width[0, i]:.2f} wide "
-        f"on day {T_OBS + 1} and {forecast_width[-1, i]:.2f} on day {N_DAYS}"
+        f"{name}: CRPS {crps_in_sample:.4f} in-sample, {crps_out_of_sample:.4f} out-of-sample"
     )
 
 ax.set(xlabel="day")
@@ -989,33 +1019,31 @@ fig.legend(
 fig.suptitle("Forecasts of the three models", fontweight="bold");
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-24-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-26-output-1.png)
 
-The three panels are almost the same, because the three models have the same component for the level, and the level explains most of the response. In every panel the in-sample bands follow the response, and the forecast bands widen over the test days. For the second model the $`94\%`$ ETI is $`0.42`$ wide on day 271 and $`1.04`$ wide on day 300.
+The three panels are almost the same, because the three models have the same component for the level, and the level explains most of the response:
 
-The widening comes from the level. The forecast draws the increments of the two new level knots from their prior, which puts $`94\%`$ of its mass on a move of less than $`0.5`$ between two knots. These increments have the mean zero, so the center of the forecast is flat. The true level decreases over the test days, so the observed response is in the lower half of the bands on most of the test days.
+- **In-sample.** The CRPS is about $`0.055`$ for the three models. This score uses days that the fit has seen, so it does not measure the forecast.
+- **Out-of-sample.** The CRPS is $`0.0976`$ for the first model, $`0.0921`$ for the second and $`0.0918`$ for the third. On these 30 days the positive models score lower than the first model, by about $`6\%`$ of the score. This is one split of one series, so it does not show which model forecasts better in general.
+
+The out-of-sample score is higher than the in-sample score because the forecast must extrapolate the level. The forecast draws the increments of the two new level knots from their prior, which has the mean zero, so the bands widen and their center is flat. The true level decreases over the test days, so the observed response is in the lower half of the bands on most of these days.
 
 ### Scores
 
-We score the three models with two metrics of the package:
+We add two scores to the CRPS of the response. The first is the **coverage** of a forecast interval, which is the share of the test days inside it. [`eval_coverage`](../../reference/evaluate.eval_coverage.md) computes it for a central interval of the draws, which is the ETI of the figures. For a calibrated forecast the coverage is close to the nominal value, $`94\%`$ or $`50\%`$. The second is the CRPS of the coefficient curves on the training days against the true curves.
 
-- The **continuous ranked probability score (CRPS)** ([Gneiting and Raftery, 2007](https://doi.org/10.1198/016214506000001437)) compares the whole predictive distribution with the value that occurred. It is in the units of the value, a lower score is better, and for a point forecast it is the absolute error. [`eval_crps`](../../reference/evaluate.eval_crps.md) averages it over the days.
-- The **coverage** of an interval is the share of the values inside it. [`eval_coverage`](../../reference/evaluate.eval_coverage.md) computes it for a central interval of the draws, which is the ETI of the figures. For a calibrated forecast the coverage is close to the nominal value: about $`94\%`$ of the values are inside the $`94\%`$ ETI, and about half of them are inside the $`50\%`$ ETI.
-
-We apply the metrics to two targets. The first is the forecast of the response on the 30 test days. The second is the coefficient curves on the training days against the true curves, which we know because the data are simulated. The function `score` computes the metrics of a model from its tree, and `plot_model_bars` draws one bar per model, with one color per model.
-
-The first figure shows the CRPS of the forecast.
+The function `score` computes these scores from the tree of a model, and `plot_model_bars` draws one bar per model. The first figure shows the coverage, with the nominal coverage as a dashed line.
 
 ``` python
 MODEL_COLORS = ["C0", "C1", "C2"]
+NUM_TEST = N_DAYS - T_OBS
 
 
 def score(tree: xr.DataTree) -> dict[str, Array]:
-    """CRPS and coverage of the response forecast and of the coefficient curves of a model."""
+    """Coverage of the response forecast, and CRPS and coverage of the coefficient curves."""
     forecast_draws = stack_draws(tree["predictions"]["obs"])  # (sample, horizon, 1)
     coef = stack_draws(tree["posterior"]["coef"])  # (sample, t_obs, regressors)
     return {
-        "crps": eval_crps(forecast_draws, y_test),
         # (2,): the share of the test days inside the 94% and the 50% ETI
         "coverage": jnp.stack(
             [eval_coverage(forecast_draws, y_test, alpha=prob) for prob in CI_PROBS]
@@ -1034,22 +1062,6 @@ def plot_model_bars(ax: Axes, values: list[float], labels: list[str]) -> None:
 
 
 scores = {name: score(tree) for name, tree in trees.items()}
-crps = [float(s["crps"]) for s in scores.values()]
-
-fig, ax = plt.subplots(figsize=(10, 4))
-plot_model_bars(ax, crps, [f"{c:.4f}" for c in crps])
-ax.set(xlabel="CRPS")
-ax.set_title("CRPS of the forecast of the response on the 30 test days", fontweight="bold");
-```
-
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-25-output-1.png)
-
-The first model scores $`0.0991`$, and the two positive models score $`0.0934`$ each. On these 30 days the positive models have a lower CRPS than the first model, by about $`6\%`$ of the score, and the time-point priors do not change the score. This is one split of one series, so it does not show which model forecasts better in general.
-
-The second figure shows the coverage of the two intervals of the forecast, with the nominal coverage as a dashed line.
-
-``` python
-NUM_TEST = N_DAYS - T_OBS
 
 fig, axes = plt.subplots(ncols=2, figsize=(12, 4), sharey=True, layout="constrained")
 
@@ -1064,11 +1076,11 @@ fig.legend([nominal], ["nominal coverage"], loc="outside lower center")
 fig.suptitle("Coverage of the forecast of the response on the 30 test days", fontweight="bold");
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-26-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-27-output-1.png)
 
-The three models have the same coverage. The $`94\%`$ ETI contains all 30 test days, and the $`50\%`$ ETI contains 11 of them, where a calibrated forecast contains 15 on average. The 30 days share one path of the level, so they are far from 30 independent checks, and one split cannot show whether the forecast is calibrated.
+The three models have the same coverage. The $`94\%`$ ETI contains all 30 test days, and the $`50\%`$ ETI contains 11 of them, where a calibrated forecast contains 15 on average. The 30 days share one path of the level, so they are not 30 independent checks, and one split cannot show whether the forecast is calibrated.
 
-The third figure shows the CRPS of the coefficient curves, with one panel per regressor.
+The second figure shows the CRPS of the coefficient curves, with one panel per regressor.
 
 ``` python
 # the 94% ETI of every coefficient curve contains the true curve on all the training days
@@ -1084,21 +1096,16 @@ for j, (ax, regressor) in enumerate(zip(axes, REGRESSORS, strict=True)):
 fig.suptitle("CRPS of the coefficient curves on the training days", fontweight="bold");
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-27-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-28-output-1.png)
 
-The positive models are closer to the true curves than the first model:
-
-- **Sign restriction.** The CRPS falls from $`0.0053`$ to $`0.0050`$ for $`x_1`$ and from $`0.0068`$ to $`0.0053`$ for $`x_2`$.
-- **Time-point priors.** They lower both scores by $`0.0001`$, to $`0.0049`$ for $`x_1`$ and $`0.0052`$ for $`x_2`$. This gain is partly circular, because the prior means are the true coefficients and the score compares the curves with the true coefficients.
-- **Coverage.** The $`94\%`$ ETI of every model contains the true curve on all the training days, which the cell asserts. This is not 270 independent checks: a curve comes from six knot values, so it gives about six.
-- **Folded priors of Orbit.** In a trial run with the folded priors, the $`94\%`$ ETI also contained the true curves, and the CRPS for $`x_1`$ was $`0.0040`$, lower than the $`0.0050`$ of our second model. We changed the prior because its statement about small coefficients is wrong. On these data, our prior does not bring the curve of $`x_1`$ closer to the true curve.
+The positive models are closer to the true curves than the first model. The time-point priors lower the score further. They give the model the true coefficients on 50 days for each regressor, so this gain does not show a better model. Every $`94\%`$ ETI contains the true curve on all the training days, which the cell asserts.
 
 ## Discussion
 
 We wrote the KTR model of Orbit as a set of small NumPyro functions, and we reproduced the three results of the Orbit tutorial on its data:
 
 - **Coefficient curves.** The model recovers the two true curves from 270 days on which the effect of a regressor is mostly smaller than the noise.
-- **Regressor sign.** With positive coefficients the intervals are narrower, the curves are closer to the true curves, and the forecast of the 30 test days has a lower CRPS. We did not keep the folded priors of Orbit for this variant, because they say that a positive coefficient is not close to zero.
+- **Regressor sign.** With positive coefficients the intervals are narrower, the curves are closer to the true curves, and the forecast of the 30 test days has a lower CRPS. We did not keep the folded priors of Orbit for this variant, because they say that a positive coefficient is not close to zero. On these data they scored better for $`x_1`$: in a trial run, their CRPS for this curve was $`0.0039`$, against $`0.0050`$ for our second model.
 - **Time-point priors.** Knowledge about the coefficient of some days is one masked likelihood term, and it narrows the intervals on these days.
 
 The results have these limits:
@@ -1107,7 +1114,7 @@ The results have these limits:
 - **Level forecast.** The forecast of the level is a random walk with no drift, so its center is flat, and here the true level decreases. The model has no trend and no seasonal term.
 - **Fixed smoothing.** The number of knots and the bandwidth are fixed. The *Appendix* shows a model that samples the corresponding quantity, the length scale.
 
-The evaluation helps the models in three ways, which a comparison with other models must take into account:
+The evaluation helps the models in three ways:
 
 - The forecast uses the true regressors of the 30 test days. A real forecast must know the future regressors or predict them.
 - The third variant gets the true coefficients as its prior means.
@@ -1117,19 +1124,27 @@ For a real series, the next steps are a backtest over several windows with [`bac
 
 ## Appendix: time-varying coefficients with an HSGP
 
-The Gaussian kernel of KTR is one way to build a smooth curve from a small number of sampled values. A **Hilbert space Gaussian process (HSGP)** is another one ([Solin and Särkkä, 2020](https://arxiv.org/abs/1401.5508); [Riutort-Mayol et al., 2023](https://arxiv.org/abs/2004.11408)), which the [electricity demand example](electricity_forecast_calibration.md) also uses. It approximates a Gaussian process with $`M`$ fixed **basis functions** $`\phi_m`$, which are sine functions on an interval $`[-L, L]`$:
+The Gaussian kernel of KTR is one way to build a smooth curve from a small number of sampled values. A **Hilbert space Gaussian process (HSGP)** is another one ([Solin and Särkkä, 2020](https://arxiv.org/abs/1401.5508); [Riutort-Mayol et al., 2023](https://arxiv.org/abs/2004.11408); see [Orduz, 2024](https://juanitorduz.github.io/hsgp_intro/), for an introduction), which the [electricity demand example](electricity_forecast_calibration.md) also uses. An HSGP approximates a Gaussian process $`f_j`$ with $`M`$ fixed **basis functions** $`\phi_m`$, which are sine functions on an interval $`[-L, L]`$:
 
 ``` math
-\beta_j(t) = \sum_{m=1}^{M} \phi_m(t) \, \sqrt{S_j(\omega_m)} \, z_{jm}, \qquad \phi_m(t) = \frac{1}{\sqrt{L}} \sin\left(\omega_m (t + L)\right), \qquad \omega_m = \frac{m \pi}{2 L}.
+f_j(t) = \sum_{m=1}^{M} \phi_m(t) \, \sqrt{S_j(\omega_m)} \, z_{jm}, \qquad \phi_m(t) = \frac{1}{\sqrt{L}} \sin\left(\omega_m (t + L)\right), \qquad \omega_m = \frac{m \pi}{2 L}.
 ```
 
-Here $`\omega_m`$ is the frequency of the basis function $`m`$, $`z_{jm}`$ is the weight of this basis function for the regressor $`j`$, and $`S_j`$ is the **spectral density** of the kernel of the Gaussian process, which says how much each frequency counts. So an HSGP has the form of *Kernel smoothing*: a matrix of fixed functions times sampled values. We use the squared exponential kernel, whose spectral density is
+Here $`\omega_m`$ is the frequency of the basis function $`m`$, $`z_{jm}`$ is the weight of this basis function for the regressor $`j`$, and $`S_j`$ is the **spectral density** of the kernel of the Gaussian process, which says how much each frequency counts. So an HSGP has the form of *Kernel smoothing*: a matrix of fixed functions times sampled values. We use the squared exponential kernel with the variance one, whose spectral density is
 
 ``` math
-S_j(\omega) = \eta_j^2 \, \sqrt{2 \pi} \, \lambda_j \exp\left(-\lambda_j^2 \omega^2 / 2\right).
+S_j(\omega) = \sqrt{2 \pi} \, \lambda_j \exp\left(-\lambda_j^2 \omega^2 / 2\right).
 ```
 
-It has two parameters per regressor. The **amplitude** $`\eta_j`$ is the standard deviation of the curve, and the **length scale** $`\lambda_j`$ is the distance in time over which the curve changes. A large length scale gives the high frequencies a small weight, so the curve is smooth. The length scale has the role of the bandwidth of KTR. KTR fixes the bandwidth, and the HSGP samples the length scale. The priors are:
+The **length scale** $`\lambda_j`$ is the distance in time over which the curve changes. A large length scale gives the high frequencies a small weight, so the curve is smooth. The length scale has the role of the bandwidth of KTR. KTR fixes the bandwidth, and the HSGP samples the length scale.
+
+The curve $`f_j`$ takes positive and negative values. To get positive coefficients, as in the positive KTR variants, we pass it through the **softplus** function, $`\text{softplus}(x) = \log(1 + e^x)`$, and we multiply the result by a **scale** $`\eta_j`$:
+
+``` math
+\beta_{ij} = \eta_j \, \text{softplus}\left(f_j(t_i)\right).
+```
+
+The scale is outside the softplus because $`\text{softplus}(0) = \log 2 \approx 0.69`$. With the scale inside, a small $`\eta_j`$ would give coefficients close to $`0.69`$, far above those of these data. With the scale outside, $`f_j`$ sets the shape of the coefficient curve and $`\eta_j`$ sets its size. The priors are:
 
 ``` math
 \eta_j \sim \text{HalfNormal}(s_b)
@@ -1143,7 +1158,7 @@ It has two parameters per regressor. The **amplitude** $`\eta_j`$ is the standar
 z_{jm} \sim \text{Normal}(0, 1)
 ```
 
-- **Amplitude.** We use the coefficient scale $`s_b`$ of *Prior elicitation*, so the statement is the same: the prior puts $`94\%`$ of its mass on amplitudes below $`0.2`$.
+- **Scale.** We use the coefficient scale $`s_b`$ of *Prior elicitation*, as for the scale $`\kappa_j`$ of the positive KTR variants.
 - **Length scale.** We elicit it in the units of the time $`t`$, where $`1`$ is the training window: the length scale lies between $`0.2`$ and $`1`$. The lower bound is the distance between two coefficient knots of KTR, and the upper bound is the whole window. We ask for an Inverse-Gamma with $`94\%`$ of its mass between these bounds, which gives the two parameters $`p_\lambda`$ and $`q_\lambda`$. This family has almost no mass close to zero, where the curve would follow the noise.
 
 The next figure shows the elicited prior of the length scale.
@@ -1154,7 +1169,7 @@ length_scale_prior = pz.maxent(
     pz.InverseGamma(), *length_scale_bounds, mass=ELICITATION_MASS, plot=False
 )
 
-fig, ax = plt.subplots(figsize=(8, 4))
+_, ax = plt.subplots(figsize=(8, 4))
 length_scale_prior.plot_pdf(ax=ax, color="C0", legend=None)
 
 for bound in length_scale_bounds:
@@ -1165,14 +1180,13 @@ ax.set(xlabel="length scale, as a fraction of the training window")
 ax.set_title(f"Elicited prior of the length scale\n{length_scale_prior}", fontweight="bold");
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-28-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-29-output-1.png)
 
 The elicited prior is an $`\text{InverseGamma}(6.66, 3.15)`$. It has its mode close to $`0.4`$, and almost all of the $`6\%`$ of the mass outside the bounds is above $`1`$.
 
-The function `hsgp_coefficients` below takes the same three arguments as `kernel_coefficients`, and it does not use the [Horizon](../../reference/models.Horizon.md#numpyro_forecast.models.Horizon). It calls `hsgp_squared_exponential` of NumPyro inside the plate of the regressors, so one call builds the curves of all the regressors: the function samples the weights $`z_{jm}`$ in a plate of its own, as the site `beta`, and returns the curves with one column per regressor. Three details of the call need an explanation:
+The function `hsgp_coefficients` takes the same three arguments as `kernel_coefficients`, and it does not use the [Horizon](../../reference/models.Horizon.md#numpyro_forecast.models.Horizon). It calls `hsgp_squared_exponential` of NumPyro inside the plate of the regressors, so one call builds the curves $`f_j`$ of all the regressors. The call samples the weights $`z_{jm}`$ as the site `beta`, in a plate of its own. The argument `alpha` is the variance of the Gaussian process, which is one. Two parts of the call need care:
 
-- **Variance.** The argument `alpha` is the variance of the Gaussian process, so we pass the square of the amplitude.
-- **Shape of the length scales.** The function reads the last axis of `length` as the dimensions of the input, with one length scale per dimension. Our input has one dimension, the time, so `length` gets a last axis of size one, and the regressors are on the axis before it. With the plain vector of the two length scales the call also runs, but it reads them as the length scales of one input with two dimensions and returns wrong curves.
+- **Shape of the length scales.** The function reads the last axis of `length` as the dimensions of the input, with one length scale per dimension. Our input has one dimension, the time, so `length` gets a last axis of size one, and the regressors are on the axis before it. The plain vector of the two length scales would be the length scales of one input with two dimensions, and the call would fail with a shape error.
 - **Accuracy.** The approximation is accurate only well inside $`[-L, L]`$ and for length scales that are small next to $`L`$ (Riutort-Mayol et al., 2023, give the rules). We center the time at $`0.5`$, so the 300 days are between $`-0.5`$ and $`0.61`$, and we set $`L = 2`$ and $`M = 40`$. With these values, the error of the approximate covariance is at most about $`2\%`$ of the variance for length scales up to $`1`$.
 
 The model gets the time-point priors of the third KTR variant: `make_model` takes the two functions with no change.
@@ -1185,36 +1199,43 @@ HSGP_M = 40  # number of basis functions
 def hsgp_coefficients(
     h: Horizon, t: Float[Array, " time"], num_regressors: int
 ) -> Float[Array, "time regressors"]:
-    """Coefficient curves: one HSGP per regressor."""
-    amplitude_prior = dist.HalfNormal(elicited["coefficient"].sigma)
+    """Coefficient curves: the softplus of one HSGP per regressor, times a scale."""
+    scale_prior = dist.HalfNormal(elicited["coefficient"].sigma)
     length_prior = dist.InverseGamma(length_scale_prior.alpha, length_scale_prior.beta)
 
     with numpyro.plate("regressor", num_regressors, dim=-1):
         # (regressors,) each
-        amplitude = numpyro.sample("coef_amplitude", amplitude_prior)
+        scale = numpyro.sample("coef_scale", scale_prior)
         length_scale = numpyro.sample("coef_length_scale", length_prior)
         # (time, regressors): `length` is (regressors, 1), one length scale for the time
         curves = hsgp_squared_exponential(
-            x=t - 0.5, alpha=amplitude**2, length=length_scale[:, None], ell=HSGP_L, m=HSGP_M
+            x=t - 0.5, alpha=1.0, length=length_scale[:, None], ell=HSGP_L, m=HSGP_M
         )
 
-    return numpyro.deterministic("coef", curves)
+    # the softplus makes the curves positive, and the scale sets their size
+    return numpyro.deterministic("coef", scale * jax.nn.softplus(curves))
 
 
 hsgp_model = make_model(hsgp_coefficients, time_point_priors)
 ```
 
-The fit is the function `fit` of *Inference* with a target acceptance probability of $`0.95`$ and not the default $`0.8`$, which makes the step size smaller. In trial runs with six keys, the fit had divergent transitions for four keys with the default and for no key with $`0.95`$. The assertion checks the fit of this run with `az.diagnose`.
+The next cell renders the graph of the model.
+
+``` python
+numpyro.render_model(hsgp_model, model_args=(x_train, y_train), render_distributions=True)
+```
+
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-31-output-1.svg)
+
+The sites of the HSGP take the place of the knot values: the scale `coef_scale`, the length scale `coef_length_scale` and the weights `beta` in the plate `basis`. We fit the model with the function `fit` of *Inference*, and the assertion checks the fit with `az.diagnose`.
 
 ``` python
 rng_key, rng_subkey = random.split(rng_key)
-hsgp_fit = fit(rng_subkey, hsgp_model, target_accept_prob=0.95)
+hsgp_fit = fit(rng_subkey, hsgp_model)
 assert not az.diagnose(az.from_numpyro(hsgp_fit), show_diagnostics=False)
 ```
 
-The figure compares the HSGP with the third KTR variant, which has the same time-point priors. The top row has the coefficient curves of KTR and the bottom row those of the HSGP, on the same axes. The title of every panel has the CRPS of the curve and the mean width of its $`94\%`$ ETI over the training days. The figure needs no predictions, so the cell reads the curves of the HSGP from the draws of the fit.
-
-The two rows differ in more than the way to build a smooth curve: the KTR variant also knows that the coefficients are positive, and the HSGP has no sign restriction.
+The figure compares the HSGP with the third KTR variant. Both models have positive coefficients and the same time-point priors. The top row has the coefficient curves of KTR and the bottom row those of the HSGP, on the same axes, with the dotted lines of *Time-point coefficient priors*. The title of every panel has the CRPS of the curve and the mean width of its $`94\%`$ ETI over the training days.
 
 ``` python
 hsgp_posterior = hsgp_fit.get_samples()
@@ -1247,14 +1268,14 @@ pc.viz["figure"].item().suptitle(
 );
 ```
 
-![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-31-output-1.png)
+![](kernel_time_varying_regression_files/figure-html/_src-kernel_time_varying_regression-cell-33-output-1.png)
 
-The two models recover the curves in different ways:
+The two models recover the curves, and both have narrow intervals inside the spans:
 
-- **Scores.** The CRPS of the HSGP curves is $`0.0056`$ for $`x_1`$ and $`0.0065`$ for $`x_2`$, against $`0.0049`$ and $`0.0052`$ for KTR. The two rows differ in the sign restriction, in the prior of the size of the coefficients and in the way to build the curve, so the figure does not show which of them causes the difference.
-- **Sign.** The $`94\%`$ ETI of the HSGP reaches below zero, for $`x_1`$ after about day 125 and for $`x_2`$ on the last training days. The KTR intervals stay above zero.
-- **Shape.** The true curve of $`x_2`$ falls fast and then flattens near day 130. The KTR curve exaggerates this change, and the HSGP curve, which is close to a straight line, misses it.
-- **Length scale.** The posterior median of the length scale is $`0.53`$ for $`x_1`$ and $`0.63`$ for $`x_2`$, next to $`0.50`$ in the prior. The data move the length scale little for $`x_1`$ and somewhat up for $`x_2`$, so the elicited prior sets most of the smoothness of the curves, as the bandwidth does in KTR.
+- **Scores.** The CRPS of the HSGP curves is $`0.0050`$ for $`x_1`$ and $`0.0048`$ for $`x_2`$, against $`0.0045`$ and $`0.0043`$ for KTR. The intervals of the HSGP are narrower, with the mean widths $`0.025`$ and $`0.027`$ against $`0.028`$ and $`0.035`$. The $`94\%`$ ETI of both models contains the true curves on all the training days.
+- **What differs.** The two models differ in the construction of the curve, in the prior of its size and in the smoothness, which KTR fixes and the HSGP samples. The true curves also have the form of the KTR curves. So the scores do not show which difference matters.
+- **Shape.** The true curve of $`x_2`$ falls fast and then flattens near day 130. After the first 50 days the KTR curve follows this bend. The HSGP curve is close to a straight line, and near day 130 the true curve is close to the lower edge of its $`94\%`$ ETI. On the first days, where the true coefficient is the largest, the two curves are below it.
+- **Length scale.** The posterior median of the length scale is $`0.43`$ for $`x_1`$ and $`0.57`$ for $`x_2`$, next to $`0.50`$ in the prior. The data move the length scale little, so the elicited prior sets most of the smoothness of the curves, as the bandwidth does in KTR.
 
 ## References
 
@@ -1262,10 +1283,13 @@ The two models recover the curves in different ways:
 - Ng, E., Wang, Z., Chen, H., Yang, S. and Smyl, S. (2020). [Orbit: Probabilistic Forecast with Exponential Smoothing](https://arxiv.org/abs/2004.08492). arXiv:2004.08492. The paper of the Orbit package.
 - Uber Technologies. [Orbit](https://github.com/uber/orbit), version 1.1.5.1, Apache License 2.0. We ported the Pyro model [`orbit/pyro/ktr.py`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/pyro/ktr.py) and the level prior of [`orbit/stan/ktrlite.stan`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/stan/ktrlite.stan), with the defaults of [`orbit/template/ktr.py`](https://github.com/uber/orbit/blob/v1.1.5.1/orbit/template/ktr.py), and we used the data and the three experiments of the tutorial [Kernel-based Time-varying Regression - Part IV](https://orbit-ml.readthedocs.io/en/stable/tutorials/ktr4.html).
 - Hoffman, M. D. and Gelman, A. (2014). [The No-U-Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo](https://jmlr.org/papers/v15/hoffman14a.html). Journal of Machine Learning Research, 15(47), 1593-1623.
+- Zhang, L., Carpenter, B., Gelman, A. and Vehtari, A. (2022). [Pathfinder: Parallel quasi-Newton variational inference](https://jmlr.org/papers/v23/21-0889.html). Journal of Machine Learning Research, 23(306), 1-49.
+- Seyboldt, A., Carlson, E. L. and Carpenter, B. (2026). [Preconditioning Hamiltonian Monte Carlo by minimizing Fisher Divergence](https://arxiv.org/abs/2603.18845). arXiv:2603.18845. The low-rank mass matrix adaptation.
 - Pyro contributors. [Forecasting with Dynamic Linear Model (DLM)](https://pyro.ai/examples/forecasting_dlm.html), Pyro tutorials. The section *Train a DLM with coefficients priors at various time points* adds priors on the coefficients of some time points.
 - Vehtari, A., Gelman, A., Simpson, D., Carpenter, B. and Bürkner, P.-C. (2021). [Rank-normalization, folding, and localization: An improved $`\hat{R}`$ for assessing convergence of MCMC](https://doi.org/10.1214/20-BA1221). Bayesian Analysis, 16(2), 667-718.
 - Gneiting, T. and Raftery, A. E. (2007). [Strictly proper scoring rules, prediction, and estimation](https://doi.org/10.1198/016214506000001437). Journal of the American Statistical Association, 102(477), 359-378.
 - Solin, A. and Särkkä, S. (2020). [Hilbert space methods for reduced-rank Gaussian process regression](https://doi.org/10.1007/s11222-019-09886-w). Statistics and Computing, 30, 419-446.
 - Riutort-Mayol, G., Bürkner, P.-C., Andersen, M. R., Solin, A. and Vehtari, A. (2023). [Practical Hilbert space approximate Bayesian Gaussian processes for probabilistic programming](https://doi.org/10.1007/s11222-022-10167-2). Statistics and Computing, 33, 17.
+- Orduz, J. (2024). [A Conceptual and Practical Introduction to Hilbert Space GPs Approximation Methods](https://juanitorduz.github.io/hsgp_intro/).
 - Phan, D., Pradhan, N. and Jankowiak, M. (2019). [Composable Effects for Flexible and Accelerated Probabilistic Programming in NumPyro](https://arxiv.org/abs/1912.11554). arXiv:1912.11554.
 - Icazatti, A., Abril-Pla, O., Klami, A. and Martin, O. A. (2023). [PreliZ: A tool-box for prior elicitation](https://doi.org/10.21105/joss.05499). Journal of Open Source Software, 8(89), 5499.
