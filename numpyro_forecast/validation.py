@@ -218,17 +218,17 @@ def trace_model_sites(
     posterior: Mapping[str, ArrayLike],
     *model_args: Array,
 ) -> dict[str, tuple[str, bool]]:
-    """Return the type and the ``is_observed`` flag of every site of an abstract model trace.
+    """Return the type of every site of an abstract model trace, and whether its value is given.
 
     The model is traced the way the predictive drivers call it: one draw of
     ``posterior`` is substituted for every site that is not deterministic, as
     ``numpyro.infer.Predictive`` does, so a site the posterior provides is
     never sampled from its prior (a prior with no ``sample``, such as
     ``ImproperUniform``, traces as before). The trace runs under
-    `jax.eval_shape` on abstract values: the site names, types and
-    ``is_observed`` flags are recorded without drawing or compiling anything,
-    so no draw of the caller changes. The drivers run the same substituted
-    model under `jax.jit`, so a model they accept traces abstractly.
+    `jax.eval_shape` on abstract values: the site names, types and flags are
+    recorded without drawing or compiling anything, so no draw of the caller
+    changes. The drivers run the same substituted model under `jax.jit`, so a
+    model they accept traces abstractly.
 
     Parameters
     ----------
@@ -248,7 +248,9 @@ def trace_model_sites(
     -------
     dict[str, tuple[str, bool]]
         The site type (``"sample"``, ``"deterministic"``, ``"plate"``, ...)
-        and the ``is_observed`` flag of every traced site, by name.
+        of every traced site, by name, and whether the site is observed or a
+        handler inside ``model`` (``numpyro.handlers.substitute``) sets its
+        value. A ``substitute`` around the driver call leaves no such mark.
 
     Raises
     ------
@@ -258,17 +260,22 @@ def trace_model_sites(
     """
     require_sample_axis(posterior)
     sites: dict[str, tuple[str, bool]] = {}
+    preset: set[str] = set()
 
     @no_type_check
     def record_sites(key: Array, args: tuple[Array, ...], draw: Mapping[str, Array]) -> None:
         def posterior_value(msg: dict[str, Any]) -> Array | None:
+            # The handlers inside the model run first, so a value here is not a prior draw.
+            if msg["value"] is not None:
+                preset.add(msg["name"])
             # numpyro.infer.Predictive substitutes every site but the deterministic ones.
             return draw.get(msg["name"]) if msg["type"] != "deterministic" else None
 
         substituted = numpyro.handlers.substitute(model, substitute_fn=posterior_value)
         trace = numpyro.handlers.trace(numpyro.handlers.seed(substituted, key)).get_trace(*args)
         sites.update(
-            (name, (site["type"], bool(site.get("is_observed")))) for name, site in trace.items()
+            (name, (site["type"], name in preset or bool(site.get("is_observed"))))
+            for name, site in trace.items()
         )
 
     # One abstract draw per posterior key: the shape without the sample axis, in the dtype
@@ -286,13 +293,13 @@ def missing_posterior_sites(
 ) -> list[str]:
     """Return the sorted latent sites of ``sites`` that ``posterior`` holds no key for.
 
-    A latent site here is an unobserved ``sample`` site other than the
-    likelihood ``"obs"`` and other than a forecast-horizon site (see
-    `_is_horizon_site()`), which the drivers draw from the prior by design.
-    Only missing sites are reported: an extra ``posterior`` key is legitimate
-    (``_auto_latent`` from ``Predictive`` over an ``AutoContinuous`` guide, the
-    ``f_filtered_states_*`` keys of a dynestyx Filter fit, a derived quantity)
-    and is never read here (issue #277).
+    A latent site here is a ``sample`` site with no given value (see
+    `trace_model_sites()`) other than the likelihood ``"obs"`` and other than
+    a forecast-horizon site (see `_is_horizon_site()`), which the drivers draw
+    from the prior by design. Only missing sites are reported: an extra
+    ``posterior`` key is legitimate (``_auto_latent`` from ``Predictive`` over
+    an ``AutoContinuous`` guide, the ``f_filtered_states_*`` keys of a dynestyx
+    Filter fit, a derived quantity) and is never read here (issue #277).
 
     Parameters
     ----------
@@ -308,9 +315,9 @@ def missing_posterior_sites(
     """
     return sorted(
         name
-        for name, (site_type, observed) in sites.items()
+        for name, (site_type, given) in sites.items()
         if site_type == "sample"
-        and not observed
+        and not given
         and name != Site.OBS
         and not _is_horizon_site(name)
         and name not in posterior
@@ -350,16 +357,14 @@ def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
     if not missing:
         return
     msg = (
-        f"the latent sites {missing} of the model have no posterior key, so they are drawn "
-        "from their prior instead of from the fit: the drivers substitute posterior sites by "
-        "name. Pass the posterior of this model's fit with its keys unchanged, or the model "
+        f"the sites {missing} of the model have no posterior key. The drivers substitute "
+        "posterior sites by name, so these sites are drawn from their prior instead of from "
+        "the fit, unless a handler sets them (around a driver call use "
+        "numpyro.handlers.condition: this check cannot see numpyro.handlers.substitute there) "
+        "or they are a second likelihood (a normal predictive draw when the model gets no "
+        "data). Pass the posterior of this model's fit with its keys unchanged, or the model "
         "the posterior was fit with (the model wrapped with time_reparam, the model scoped "
-        "with the divider the keys use, the model with the reparam of the fit). A partial "
-        "posterior is a legitimate use: predict_in_sample() with only the global sites draws "
-        "the latent path from the prior, and warnings.catch_warnings() silences this warning "
-        "around such a call. Give a hand-written horizon sample site the '_future' suffix to "
-        "leave it out of this check. A second likelihood site other than 'obs' is listed here "
-        "when the model is called without data, which leaves it unobserved."
+        "with the divider the keys use, the model with the reparam of the fit)."
     )
     if strict:
         raise ValueError(msg)

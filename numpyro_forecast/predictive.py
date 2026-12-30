@@ -592,6 +592,10 @@ def forecast(
         instead of from the fit, and its draws still look plausible: the
         default ``False`` reports it as a ``UserWarning`` before any draw.
         A partial posterior warns on purpose (see the ``Warns`` section).
+        A site that ``numpyro.handlers.substitute`` or
+        ``numpyro.handlers.condition`` sets inside ``model`` needs no key. To
+        set a site around the driver call use ``condition``: the check cannot
+        see a ``substitute`` there and reports the site.
 
     Returns
     -------
@@ -780,7 +784,10 @@ def predict_in_sample(
         Whether a latent site of the model that ``posterior`` holds no key for
         raises ``ValueError`` instead of warning; the rule of `forecast()`.
         The model gets no data here, so a second likelihood site other than
-        ``"obs"`` is unobserved and is reported too.
+        ``"obs"`` is unobserved and is reported too, although its draw is a
+        normal predictive draw. Such a model cannot use ``strict=True`` here:
+        keep the default ``False`` and silence the warning with
+        ``warnings.catch_warnings()``.
 
     Returns
     -------

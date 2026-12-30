@@ -246,7 +246,7 @@ def _require_posterior_names_match_sites(
     posterior provides is never sampled from its prior (a prior with no
     ``sample``, such as ``ImproperUniform``, exports as before). The trace
     runs under `jax.eval_shape` on abstract values: the site names, types and
-    ``is_observed`` flags are recorded without computing or compiling
+    flags are recorded without computing or compiling
     anything, and no draw changes. The drivers run the same substituted model
     under `jax.jit`, so a model they accept traces abstractly.
 
@@ -974,10 +974,15 @@ def to_datatree(
         Whether a latent site of the model that ``posterior`` holds no key for
         raises ``ValueError`` instead of warning. It is passed to the two
         predictive drivers this function runs, so ``strict=True`` raises from
-        the `~~numpyro_forecast.predictive.predict_in_sample()` call, before
-        any draw of the export. Both drivers report the same text from the
-        same caller line, so one export warns once under Python's default
-        filter.
+        the first driver that finds a missing site: a site that only the
+        `~~numpyro_forecast.predictive.forecast()` call samples (a
+        hand-written horizon site without the ``"_future"`` suffix) raises
+        after the in-sample draws. A model with a second likelihood site
+        other than ``"obs"`` cannot use ``strict=True``, because the in-sample
+        call gets no data (see
+        `~~numpyro_forecast.predictive.predict_in_sample()`). Both drivers
+        report the same text from the same caller line, so one export warns
+        once under Python's default filter.
 
     Returns
     -------

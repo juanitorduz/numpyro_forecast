@@ -35,6 +35,7 @@ from numpyro.infer.autoguide import AutoDelta, AutoNormal
 from numpyro.infer.reparam import LocScaleReparam
 
 import numpyro_forecast
+from numpyro_forecast.evaluate import backtest
 from numpyro_forecast.exceptions import DeviceMemoryError, DevicePlatformError, HostMemoryKindError
 from numpyro_forecast.models import Horizon, innovations, markov_series, predict, ssoe
 from numpyro_forecast.offload import (
@@ -1742,15 +1743,19 @@ def _conjugate_posterior() -> tuple[dict[str, Array], Array, Array]:
 
 
 def _run_conjugate_driver(
-    driver: str, posterior: Mapping[str, Array], y: Array, covariates: Array, *, strict: bool
+    driver: str,
+    posterior: Mapping[str, Array],
+    y: Array,
+    covariates: Array,
+    *,
+    strict: bool,
+    model: ForecastModel = _conjugate_level_model,
 ) -> Array | np.ndarray:
     """Call one driver on `_conjugate_level_model` with the same key and ``strict``."""
     if driver == "forecast":
-        return forecast(
-            random.PRNGKey(2), _conjugate_level_model, posterior, y, covariates, strict=strict
-        )
+        return forecast(random.PRNGKey(2), model, posterior, y, covariates, strict=strict)
     return predict_in_sample(
-        random.PRNGKey(2), _conjugate_level_model, posterior, covariates[:_T_OBS], strict=strict
+        random.PRNGKey(2), model, posterior, covariates[:_T_OBS], strict=strict
     )
 
 
@@ -1791,6 +1796,29 @@ def test_missing_site_warning_and_strict_error_share_one_text(driver: str) -> No
         _run_conjugate_driver(driver, renamed, y, covariates, strict=True)
     assert str(excinfo.value) == str(records[0].message)
     assert "'level'" in str(excinfo.value)
+
+
+@pytest.mark.parametrize("handler", [numpyro.handlers.substitute, numpyro.handlers.condition])
+@pytest.mark.parametrize("driver", ["forecast", "predict_in_sample"])
+def test_missing_site_set_by_a_handler_inside_the_model_is_not_reported(
+    driver: str, handler: Callable[..., ForecastModel]
+) -> None:
+    """A scenario that fixes ``sigma`` in the model draws nothing from the prior of ``sigma``."""
+    posterior, y, covariates = _conjugate_posterior()
+    model = handler(_conjugate_level_model, data={"sigma": jnp.asarray(_NOISE)})
+    level_only = {"level": posterior["level"]}
+    draws = _run_conjugate_driver(driver, level_only, y, covariates, strict=True, model=model)
+    assert float(draws.std()) == pytest.approx(0.1008, rel=0.1)
+
+
+@pytest.mark.parametrize("driver", ["forecast", "predict_in_sample"])
+def test_missing_site_set_by_condition_around_the_call_is_not_reported(driver: str) -> None:
+    """``condition`` is the handler the message names for a site set around a driver call."""
+    posterior, y, covariates = _conjugate_posterior()
+    level_only = {"level": posterior["level"]}
+    with numpyro.handlers.condition(data={"sigma": jnp.asarray(_NOISE)}):
+        draws = _run_conjugate_driver(driver, level_only, y, covariates, strict=True)
+    assert float(draws.std()) == pytest.approx(0.1008, rel=0.1)
 
 
 def _drift_component(covariates: Array, data: Array | None = None) -> Array:
@@ -1892,17 +1920,15 @@ def test_missing_site_partial_posterior_warns_and_keeps_its_draws() -> None:
     """A partial posterior is a legitimate use: it warns and draws the same latent path.
 
     ``predict_in_sample()`` with only the global sites draws the latent path
-    from the prior on purpose. The warning says so and changes nothing: the
-    draws equal those of the same call with the warning silenced.
+    from the prior on purpose. The check changes nothing: the draws equal those
+    of a plain ``Predictive`` call, which has no check, with the same key.
     """
     covariates = empty_covariates(6)
     posterior = {"drift_scale": jnp.ones(4), "sigma": jnp.full(4, 0.1)}
     with pytest.warns(UserWarning, match=r"\['drift'\]"):
-        warned = predict_in_sample(random.PRNGKey(3), rw_model, posterior, covariates)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
-        silenced = predict_in_sample(random.PRNGKey(3), rw_model, posterior, covariates)
-    assert np.array_equal(np.asarray(warned), np.asarray(silenced))
+        draws = predict_in_sample(random.PRNGKey(3), rw_model, posterior, covariates)
+    plain = Predictive(rw_model, posterior, return_sites=["obs"])(random.PRNGKey(3), covariates)
+    assert np.allclose(np.asarray(draws), plain["obs"], atol=1e-5)
 
 
 def test_missing_site_check_adds_no_compilation(count_compilations) -> None:
@@ -1938,6 +1964,45 @@ def test_missing_site_is_reported_once_per_call_not_once_per_chunk() -> None:
             empty_covariates(8),
             batch_size=1,
         )
+    assert len([r for r in records if "have no posterior key" in str(r.message)]) == 1
+
+
+def test_missing_site_is_reported_once_over_the_windows_of_a_backtest() -> None:
+    """Issue #235: neither the fit nor the driver of a window revives the shown warning."""
+
+    def forecast_fn(
+        rng_key: Array,
+        model: ForecastModel,
+        train_data: Array,
+        train_covariates: Array,
+        test_covariates: Array,
+        num_samples: int,
+        *,
+        batch_size: int | None = None,
+    ) -> Array:
+        guide = AutoNormal(model)
+        svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
+        result = svi.run(rng_key, 5, train_covariates, train_data, progress_bar=False)
+        posterior = dict(draw_posterior(rng_key, guide, result.params, num_samples))
+        del posterior["sigma"]
+        return jnp.asarray(
+            forecast(rng_key, model, posterior, train_data, test_covariates, batch_size=batch_size)
+        )
+
+    with warnings.catch_warnings(record=True) as records:
+        warnings.simplefilter("default")
+        results = backtest(
+            random.PRNGKey(0),
+            lambda: rw_model,
+            jnp.zeros((10, 1)),
+            empty_covariates(10),
+            forecast_fn=forecast_fn,
+            min_train_window=6,
+            test_window=2,
+            stride=2,
+            num_samples=4,
+        )
+    assert len(results) == 2
     assert len([r for r in records if "have no posterior key" in str(r.message)]) == 1
 
 
