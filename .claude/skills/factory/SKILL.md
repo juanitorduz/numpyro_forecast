@@ -99,7 +99,9 @@ One agent per role: `intake`, `spec-writer`, `builder`, `reviewer-code`,
 `reviewer-modeling`, `reviewer-security`, and for grooming `groomer`,
 `groom-reviewer`, `groom-consolidator`. Each has a wrapper in both harnesses
 that sets its model, its effort level and its skills, so never pass a model or
-an effort level.
+an effort level. A wrapper names a model family (`opus`, `fable`), never a
+version, and runs the newest version of it: Claude Code's aliases do that, and
+in omp `.omp/extensions/latest-model.ts` does.
 
 - **Claude Code**: the Agent tool, in the background, with
   `subagent_type: <role>` and the prompt below.
