@@ -114,6 +114,10 @@
       "dev",
       "0.6.0"
     ],
+    "docs/examples/unobserved_components.html": [
+      "dev",
+      "0.6.0"
+    ],
     "docs/examples/var.html": [
       "dev",
       "0.6.0"
