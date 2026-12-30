@@ -367,8 +367,9 @@ def time_reparam(model: ForecastModel, transform: TimeTransform) -> ForecastMode
       posterior key that misses its site (``drift_haar`` without ``drift`` with
       the plain model, or ``a_drift_haar`` with a model still scoped with
       ``"/"``), while `~~numpyro_forecast.predictive.forecast()` and
-      `~~numpyro_forecast.predictive.predict_in_sample()` ignore such a key and
-      draw the site from the prior.
+      `~~numpyro_forecast.predictive.predict_in_sample()` ignore such a key,
+      draw the site from the prior and report it as a ``UserWarning``
+      (``strict=True`` raises ``ValueError``).
     - Measured on random-walk level models: mean-field ``AutoNormal`` reaches a
       better ELBO for both transforms (DCT slightly ahead of Haar), but an
       optimizer schedule tuned for the original coordinates does not transfer

@@ -1,15 +1,19 @@
 """Shared argument-validation helpers for the functional API submodules."""
 
 import operator
+import warnings
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from typing import Any, Literal, no_type_check
 
+import jax
 import jax.numpy as jnp
 import numpy as np
+import numpyro
 from jax.typing import ArrayLike
 
 from numpyro_forecast.names import FUTURE_SUFFIX, Site
-from numpyro_forecast.typing import Array, IntScalar
+from numpyro_forecast.offload import WARNING_SKIP_PREFIXES
+from numpyro_forecast.typing import Array, ForecastModel, IntScalar
 
 
 def require_positive_num_samples(num_samples: int) -> None:
@@ -206,6 +210,160 @@ def drop_obs_site(posterior: Mapping[str, ArrayLike]) -> dict[str, ArrayLike]:
         )
         raise ValueError(msg)
     return kept
+
+
+def trace_model_sites(
+    rng_key: Array,
+    model: ForecastModel,
+    posterior: Mapping[str, ArrayLike],
+    *model_args: Array,
+) -> dict[str, tuple[str, bool]]:
+    """Return the type and the ``is_observed`` flag of every site of an abstract model trace.
+
+    The model is traced the way the predictive drivers call it: one draw of
+    ``posterior`` is substituted for every site that is not deterministic, as
+    ``numpyro.infer.Predictive`` does, so a site the posterior provides is
+    never sampled from its prior (a prior with no ``sample``, such as
+    ``ImproperUniform``, traces as before). The trace runs under
+    `jax.eval_shape` on abstract values: the site names, types and
+    ``is_observed`` flags are recorded without drawing or compiling anything,
+    so no draw of the caller changes. The drivers run the same substituted
+    model under `jax.jit`, so a model they accept traces abstractly.
+
+    Parameters
+    ----------
+    rng_key
+        PRNG key for the ``seed`` handler of the trace (nothing is drawn).
+    model
+        The forecasting model the caller runs.
+    posterior
+        The posterior samples the caller substitutes, sample axis leading
+        (the abstract draw is one leaf without that axis).
+    *model_args
+        The model arguments the caller passes: ``(covariates, data)`` for
+        `~~numpyro_forecast.predictive.forecast()` and ``(covariates,)`` for
+        `~~numpyro_forecast.predictive.predict_in_sample()`.
+
+    Returns
+    -------
+    dict[str, tuple[str, bool]]
+        The site type (``"sample"``, ``"deterministic"``, ``"plate"``, ...)
+        and the ``is_observed`` flag of every traced site, by name.
+
+    Raises
+    ------
+    ValueError
+        If a ``posterior`` leaf has no leading sample axis (see
+        `require_sample_axis()`).
+    """
+    require_sample_axis(posterior)
+    sites: dict[str, tuple[str, bool]] = {}
+
+    @no_type_check
+    def record_sites(key: Array, args: tuple[Array, ...], draw: Mapping[str, Array]) -> None:
+        def posterior_value(msg: dict[str, Any]) -> Array | None:
+            # numpyro.infer.Predictive substitutes every site but the deterministic ones.
+            return draw.get(msg["name"]) if msg["type"] != "deterministic" else None
+
+        substituted = numpyro.handlers.substitute(model, substitute_fn=posterior_value)
+        trace = numpyro.handlers.trace(numpyro.handlers.seed(substituted, key)).get_trace(*args)
+        sites.update(
+            (name, (site["type"], bool(site.get("is_observed")))) for name, site in trace.items()
+        )
+
+    # One abstract draw per posterior key: the shape without the sample axis, in the dtype
+    # the drivers would see (jnp.result_type canonicalizes float64 when x64 is off).
+    draw = {
+        name: jax.ShapeDtypeStruct(np.shape(value)[1:], jnp.result_type(value))
+        for name, value in posterior.items()
+    }
+    jax.eval_shape(record_sites, rng_key, model_args, draw)
+    return sites
+
+
+def missing_posterior_sites(
+    sites: Mapping[str, tuple[str, bool]], posterior: Mapping[str, ArrayLike]
+) -> list[str]:
+    """Return the sorted latent sites of ``sites`` that ``posterior`` holds no key for.
+
+    A latent site here is an unobserved ``sample`` site other than the
+    likelihood ``"obs"`` and other than a forecast-horizon site (see
+    `_is_horizon_site()`), which the drivers draw from the prior by design.
+    Only missing sites are reported: an extra ``posterior`` key is legitimate
+    (``_auto_latent`` from ``Predictive`` over an ``AutoContinuous`` guide, the
+    ``f_filtered_states_*`` keys of a dynestyx Filter fit, a derived quantity)
+    and is never read here (issue #277).
+
+    Parameters
+    ----------
+    sites
+        The traced sites of the model, as `trace_model_sites()` returns them.
+    posterior
+        The posterior samples the caller substitutes.
+
+    Returns
+    -------
+    list[str]
+        The names of the latent sites with no ``posterior`` key, sorted.
+    """
+    return sorted(
+        name
+        for name, (site_type, observed) in sites.items()
+        if site_type == "sample"
+        and not observed
+        and name != Site.OBS
+        and not _is_horizon_site(name)
+        and name not in posterior
+    )
+
+
+def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
+    """Report the latent sites that have no posterior key, as a warning or an error.
+
+    The drivers substitute posterior sites by name, so a latent site with no
+    key is drawn from its prior and its draws still look plausible (issue
+    #382). The warning is attributed to the caller's own line
+    (``skip_file_prefixes``), which is what makes Python's default filter
+    report one `~~numpyro_forecast.convert.to_datatree()` call once although
+    it runs two drivers, and one `~~numpyro_forecast.evaluate.backtest()` call
+    once over its windows.
+
+    Parameters
+    ----------
+    missing
+        The latent sites with no posterior key (see
+        `missing_posterior_sites()`); nothing is reported for an empty list.
+    strict
+        Whether to raise ``ValueError`` instead of warning. The two texts are
+        the same string, and neither names the calling driver.
+
+    Raises
+    ------
+    ValueError
+        If ``missing`` is non-empty and ``strict`` is true.
+
+    Warns
+    -----
+    UserWarning
+        If ``missing`` is non-empty and ``strict`` is false.
+    """
+    if not missing:
+        return
+    msg = (
+        f"the latent sites {missing} of the model have no posterior key, so they are drawn "
+        "from their prior instead of from the fit: the drivers substitute posterior sites by "
+        "name. Pass the posterior of this model's fit with its keys unchanged, or the model "
+        "the posterior was fit with (the model wrapped with time_reparam, the model scoped "
+        "with the divider the keys use, the model with the reparam of the fit). A partial "
+        "posterior is a legitimate use: predict_in_sample() with only the global sites draws "
+        "the latent path from the prior, and warnings.catch_warnings() silences this warning "
+        "around such a call. Give a hand-written horizon sample site the '_future' suffix to "
+        "leave it out of this check. A second likelihood site other than 'obs' is listed here "
+        "when the model is called without data, which leaves it unobserved."
+    )
+    if strict:
+        raise ValueError(msg)
+    warnings.warn(msg, UserWarning, skip_file_prefixes=WARNING_SKIP_PREFIXES)
 
 
 def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:

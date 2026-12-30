@@ -24,18 +24,19 @@ from conftest import (
     fail_devices_for,
     identity_mean,
     keep_carry,
+    nuts_samples,
     rw_model,
     svi_guide_params,
 )
 from jax import random
 from jax.typing import ArrayLike
-from numpyro.infer import MCMC, NUTS, Predictive
-from numpyro.infer.autoguide import AutoNormal
+from numpyro.infer import MCMC, NUTS, SVI, Predictive, Trace_ELBO
+from numpyro.infer.autoguide import AutoDelta, AutoNormal
 from numpyro.infer.reparam import LocScaleReparam
 
 import numpyro_forecast
 from numpyro_forecast.exceptions import DeviceMemoryError, DevicePlatformError, HostMemoryKindError
-from numpyro_forecast.models import Horizon, innovations, predict, ssoe
+from numpyro_forecast.models import Horizon, innovations, markov_series, predict, ssoe
 from numpyro_forecast.offload import (
     WARNING_SKIP_PREFIXES,
     _host_memory_kind,
@@ -117,12 +118,11 @@ def test_forecast_parallel_matches_serial() -> None:
 def test_forecast_parallel_matches_serial_batched() -> None:
     model, data, guide, params = _fit_data()
     post = draw_posterior(random.PRNGKey(2), guide, params, 10)
-    kwargs = {"batch_size": 3}
     serial = forecast(
-        random.PRNGKey(3), model, post, data, empty_covariates(36), parallel=False, **kwargs
+        random.PRNGKey(3), model, post, data, empty_covariates(36), parallel=False, batch_size=3
     )
     vmapped = forecast(
-        random.PRNGKey(3), model, post, data, empty_covariates(36), parallel=True, **kwargs
+        random.PRNGKey(3), model, post, data, empty_covariates(36), parallel=True, batch_size=3
     )
     assert jnp.allclose(vmapped, serial, atol=1e-4)
 
@@ -1713,3 +1713,251 @@ def test_forecast_unchunked_host_is_host_resident() -> None:
     hosted = forecast(random.PRNGKey(3), model, post, data, empty_covariates(36), device="host")
     assert_host_resident(hosted)
     assert np.array_equal(np.asarray(plain), np.asarray(hosted))
+
+
+def _conjugate_level_model(covariates: Array, data: Array | None = None) -> None:
+    """The issue #382 model: one constant level observed with noise, both on the data scale."""
+    h = Horizon.from_data(covariates, data)
+    level = jnp.asarray(numpyro.sample("level", dist.Normal(0.0, 100.0)))
+    sigma = jnp.asarray(numpyro.sample("sigma", dist.HalfNormal(1.0)))
+    predict(h, dist.Normal(0.0, sigma), jnp.full((h.duration, 1), level))
+
+
+_LEVEL, _NOISE, _T_OBS, _HORIZON, _DRAWS = 50.0, 0.1, 60, 10, 2_000
+
+
+def _conjugate_posterior() -> tuple[dict[str, Array], Array, Array]:
+    """The closed-form posterior of `_conjugate_level_model` at a known noise scale.
+
+    Under a flat prior on the level and ``sigma`` fixed at the simulated noise
+    scale, the posterior of the level is ``Normal(mean(y), sigma / sqrt(t))``,
+    so the forecast mean and standard deviation are exact references.
+    """
+    y = _LEVEL + _NOISE * random.normal(random.PRNGKey(0), (_T_OBS, 1))
+    level = float(y.mean()) + (_NOISE / np.sqrt(_T_OBS)) * random.normal(
+        random.PRNGKey(1), (_DRAWS,)
+    )
+    posterior = {"level": level, "sigma": jnp.full(_DRAWS, _NOISE)}
+    return posterior, y, empty_covariates(_T_OBS + _HORIZON)
+
+
+def _run_conjugate_driver(
+    driver: str, posterior: Mapping[str, Array], y: Array, covariates: Array, *, strict: bool
+) -> Array | np.ndarray:
+    """Call one driver on `_conjugate_level_model` with the same key and ``strict``."""
+    if driver == "forecast":
+        return forecast(
+            random.PRNGKey(2), _conjugate_level_model, posterior, y, covariates, strict=strict
+        )
+    return predict_in_sample(
+        random.PRNGKey(2), _conjugate_level_model, posterior, covariates[:_T_OBS], strict=strict
+    )
+
+
+def test_missing_site_leaves_prior_draws_that_look_plausible() -> None:
+    """Issue #382: the renamed key costs the fit, and only the warning says so.
+
+    The complete posterior reproduces the conjugate forecast law exactly. With
+    ``level`` renamed, the driver substitutes ``sigma`` alone, draws the level
+    from its ``Normal(0, 100)`` prior and returns finite draws of the right
+    shape: nothing but the warning distinguishes them from a fitted forecast.
+    """
+    posterior, y, covariates = _conjugate_posterior()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        draws = forecast(random.PRNGKey(2), _conjugate_level_model, posterior, y, covariates)
+    expected_sd = np.sqrt(_NOISE**2 + (_NOISE / np.sqrt(_T_OBS)) ** 2)
+    assert draws.shape == (_DRAWS, _HORIZON, 1)
+    assert abs(float(y.mean()) - _LEVEL) < 0.06
+    assert abs(float(draws.mean()) - float(y.mean())) < 0.01
+    assert abs(float(draws.std()) - expected_sd) < 0.1 * expected_sd
+
+    renamed = {"lvl": posterior["level"], "sigma": posterior["sigma"]}
+    with pytest.warns(UserWarning, match=r"\['level'\]") as records:
+        prior_draws = forecast(random.PRNGKey(2), _conjugate_level_model, renamed, y, covariates)
+    assert len(records) == 1
+    assert prior_draws.shape == draws.shape
+    assert float(prior_draws.std()) > 50.0
+
+
+@pytest.mark.parametrize("driver", ["forecast", "predict_in_sample"])
+def test_missing_site_warning_and_strict_error_share_one_text(driver: str) -> None:
+    """Both drivers warn by default and raise the same text with ``strict=True``."""
+    posterior, y, covariates = _conjugate_posterior()
+    renamed = {"lvl": posterior["level"], "sigma": posterior["sigma"]}
+    with pytest.warns(UserWarning) as records:
+        _run_conjugate_driver(driver, renamed, y, covariates, strict=False)
+    with pytest.raises(ValueError) as excinfo:
+        _run_conjugate_driver(driver, renamed, y, covariates, strict=True)
+    assert str(excinfo.value) == str(records[0].message)
+    assert "'level'" in str(excinfo.value)
+
+
+def _drift_component(covariates: Array, data: Array | None = None) -> Array:
+    """A latent random-walk level, the block a scoped model puts behind its prefix."""
+    h = Horizon.from_data(covariates, data)
+    return jnp.cumsum(innovations(h, "drift", dist.Normal(0.0, 0.1)), axis=-2)
+
+
+def _scoped_level_model(covariates: Array, data: Array | None = None) -> None:
+    """`_drift_component()` scoped with ``divider="_"``, so the site is ``trend_drift``."""
+    h = Horizon.from_data(covariates, data)
+    level = numpyro.handlers.scope(_drift_component, prefix="trend", divider="_")(covariates, data)
+    predict(h, dist.Normal(0.0, 0.1), level)
+
+
+def _ar1_transition(carry: Array, _: Array | None) -> dist.Distribution:
+    return dist.Normal(0.9 * carry, 0.1)
+
+
+def _markov_level_model(covariates: Array, data: Array | None = None) -> None:
+    """An AR(1) latent from `markov_series()`, whose site lives inside a scan."""
+    h = Horizon.from_data(covariates, data)
+    z = markov_series(h, "z", jnp.zeros((1,)), _ar1_transition)
+    predict(h, dist.Normal(0.0, 0.1), z)
+
+
+_VALID_T = 6
+
+_VALID_MODELS = [
+    "nuts",
+    "svi_auto_normal",
+    "svi_auto_delta",
+    "time_reparam_haar",
+    "time_reparam_dct",
+    "loc_scale_reparam",
+    "scope_divider",
+    "markov_series",
+    "ssoe",
+]
+
+
+def _fitted_case(case: str) -> tuple[ForecastModel, Mapping[str, ArrayLike]]:
+    """Return a model and the posterior of a short real fit of it (4 draws)."""
+    data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), (_VALID_T, 1)), axis=-2)
+    if case == "nuts":
+        return rw_model, nuts_samples(_VALID_T, num_warmup=5, num_samples=4)
+    model = {
+        "svi_auto_normal": rw_model,
+        "svi_auto_delta": rw_model,
+        "time_reparam_haar": time_reparam(rw_model, "haar"),
+        "time_reparam_dct": time_reparam(rw_model, "dct"),
+        "loc_scale_reparam": _rw_decentered_model,
+        "scope_divider": _scoped_level_model,
+        "markov_series": _markov_level_model,
+        "ssoe": _ssoe_level_model,
+    }[case]
+    guide = AutoDelta(model) if case == "svi_auto_delta" else AutoNormal(model)
+    svi = SVI(model, guide, numpyro.optim.Adam(0.01), Trace_ELBO())
+    result = svi.run(random.PRNGKey(1), 20, empty_covariates(_VALID_T), data, progress_bar=False)
+    return model, draw_posterior(random.PRNGKey(2), guide, result.params, 4)
+
+
+@pytest.mark.parametrize("case", _VALID_MODELS)
+@pytest.mark.parametrize("driver", ["forecast", "predict_in_sample"])
+def test_missing_site_is_not_reported_for_a_fitted_posterior(driver: str, case: str) -> None:
+    """A posterior of a real fit covers every latent site of the model it was fit with.
+
+    The reparameterized cases are the ones a name check can get wrong: the
+    auxiliary ``drift_haar``/``drift_dct``/``drift_decentered`` site holds the
+    draws while ``drift`` itself is deterministic, a scoped site carries its
+    prefix, and the `markov_series()` and `ssoe()` sites live inside a scan.
+    """
+    model, posterior = _fitted_case(case)
+    covariates = empty_covariates(_VALID_T + 3)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        if driver == "forecast":
+            forecast(random.PRNGKey(3), model, posterior, jnp.zeros((_VALID_T, 1)), covariates)
+        else:
+            predict_in_sample(random.PRNGKey(3), model, posterior, covariates[:_VALID_T])
+
+
+def test_missing_site_is_not_reported_for_extra_posterior_keys() -> None:
+    """Issue #277: an extra key is legitimate, and the check never reads one."""
+    model, posterior = _fitted_case("svi_auto_normal")
+    extended = {
+        **posterior,
+        "_auto_latent": jnp.zeros((4, 3)),
+        "trend_slope": jnp.zeros((4, 1)),
+    }
+    covariates = empty_covariates(_VALID_T + 3)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecast(random.PRNGKey(3), model, extended, jnp.zeros((_VALID_T, 1)), covariates)
+        predict_in_sample(random.PRNGKey(3), model, extended, covariates[:_VALID_T])
+
+
+def test_missing_site_partial_posterior_warns_and_keeps_its_draws() -> None:
+    """A partial posterior is a legitimate use: it warns and draws the same latent path.
+
+    ``predict_in_sample()`` with only the global sites draws the latent path
+    from the prior on purpose. The warning says so and changes nothing: the
+    draws equal those of the same call with the warning silenced.
+    """
+    covariates = empty_covariates(6)
+    posterior = {"drift_scale": jnp.ones(4), "sigma": jnp.full(4, 0.1)}
+    with pytest.warns(UserWarning, match=r"\['drift'\]"):
+        warned = predict_in_sample(random.PRNGKey(3), rw_model, posterior, covariates)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        silenced = predict_in_sample(random.PRNGKey(3), rw_model, posterior, covariates)
+    assert np.array_equal(np.asarray(warned), np.asarray(silenced))
+
+
+def test_missing_site_check_adds_no_compilation(count_compilations) -> None:
+    """The check traces abstractly, so a chunked call still compiles exactly once."""
+    posterior = {"sigma": jnp.full(12, 0.1)}
+    data, covariates = jnp.zeros((5, 1)), empty_covariates(8)
+
+    def _run() -> int:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with count_compilations() as tally:
+                jax.block_until_ready(
+                    forecast(
+                        random.PRNGKey(3), rw_model, posterior, data, covariates, batch_size=4
+                    )
+                )
+        return tally.count
+
+    _run()
+    assert _run() == 1
+
+
+def test_missing_site_is_reported_once_per_call_not_once_per_chunk() -> None:
+    """The check runs before the chunk loop, so four chunks still report once."""
+    posterior = {"sigma": jnp.full(4, 0.1)}
+    with warnings.catch_warnings(record=True) as records:
+        warnings.simplefilter("always")
+        forecast(
+            random.PRNGKey(3),
+            rw_model,
+            posterior,
+            jnp.zeros((5, 1)),
+            empty_covariates(8),
+            batch_size=1,
+        )
+    assert len([r for r in records if "have no posterior key" in str(r.message)]) == 1
+
+
+def test_missing_site_is_reported_once_under_the_callers_jit() -> None:
+    """Inside a caller's ``jax.jit`` the check runs at trace time, so only the first call reports."""
+    data, covariates = jnp.zeros((5, 1)), empty_covariates(8)
+    jitted = jax.jit(lambda key, post: forecast(key, rw_model, post, data, covariates))
+    posterior = {"sigma": jnp.full(4, 0.1)}
+    with warnings.catch_warnings(record=True) as records:
+        warnings.simplefilter("always")
+        for seed in (3, 4):
+            jax.block_until_ready(jitted(random.PRNGKey(seed), posterior))
+    assert len([r for r in records if "have no posterior key" in str(r.message)]) == 1
+
+
+def test_missing_site_strict_raises_at_trace_time_under_the_callers_jit() -> None:
+    """``strict=True`` raises while the jitted function is traced, before any draw."""
+    data, covariates = jnp.zeros((5, 1)), empty_covariates(8)
+    jitted = jax.jit(
+        lambda key, post: forecast(key, rw_model, post, data, covariates, strict=True)
+    )
+    with pytest.raises(ValueError, match="have no posterior key"):
+        jitted(random.PRNGKey(3), {"sigma": jnp.full(4, 0.1)})
