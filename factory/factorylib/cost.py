@@ -64,7 +64,8 @@ def cost_usd(job_folder: Path, repo: Path, prices: dict[str, dict[str, float]]) 
     repo : Path
         The checkout the sessions were started in.
     prices : dict[str, dict[str, float]]
-        Per model, the price in US dollars per million tokens of ``input``,
+        Per model family (``opus`` for ``claude-opus-<version>``), the price of
+        its newest version in US dollars per million tokens of ``input``,
         ``output``, ``cache_write_5m``, ``cache_write_1h`` and ``cache_read``.
 
     Returns
@@ -92,9 +93,10 @@ def cost_usd(job_folder: Path, repo: Path, prices: dict[str, dict[str, float]]) 
             if tokens == 0:
                 continue
             # shortcut: cost counts Claude Code transcripts only; omp runs show $0.00.
-            if model not in prices:
+            family = model.removeprefix("claude-").split("-")[0]
+            if family not in prices:
                 continue
-            p = prices[model]
+            p = prices[family]
             split = u.get("cache_creation") or {}
             write_1h = split.get("ephemeral_1h_input_tokens", 0)
             write_5m = u.get("cache_creation_input_tokens", 0) - write_1h
