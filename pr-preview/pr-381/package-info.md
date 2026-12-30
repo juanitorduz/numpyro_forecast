@@ -57,7 +57,7 @@ Includes the [`cuda`](#cuda), [`data`](#data), [`dataframes`](#dataframes), [`de
 | `ruff`            | `==0.17.8`         | 2026-12-17     |      |
 | `ty`              | `==1.5.0`          | 2026-12-17     |      |
 | `optax`           | `>=0.2`            | 2026-11-11     |      |
-| `huggingface-hub` | `>=1.22.0`         | 2026-12-17     |      |
+| `huggingface-hub` | `>=1.22.0`         | 2026-12-30     |      |
 | `scikit-learn`    | `>=1.6`            | 2026-12-09     |      |
 | `statsmodels`     | `>=0.14`           | 2026-08-27     |      |
 

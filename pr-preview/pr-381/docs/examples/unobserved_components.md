@@ -1,25 +1,12 @@
 # Unobserved components and the business cycle with `numpyro_forecast`
 
-The output of an economy grows over decades, and it rises and falls around this growth in booms and recessions. To describe the business cycle, we first split a series into a **trend** and a **cycle**. The split is not unique, and the cycle that we get depends on the method. [Harvey and Jaeger (1993)](https://doi.org/10.1002/jae.3950080302) show that a mechanical filter can create cycles that are not in the data. They propose a model in the place of a filter: an **unobserved components model**, also called a structural time series model. The model states how the trend and the cycle evolve, and the data estimate both.
+The output of an economy grows over decades, and it rises and falls around this growth in booms and recessions. An **unobserved components model** splits a series into a **trend**, a **cycle** and noise, and it gives each part its own equation. [Harvey and Jaeger (1993)](https://doi.org/10.1002/jae.3950080302) use this model to describe the business cycle of the United States.
 
-In this notebook we port the statsmodels example [Detrending, Stylized Facts and the Business Cycle](https://www.statsmodels.org/devel/examples/notebooks/generated/statespace_structural_harvey_jaeger.html), which follows the paper with `statsmodels.tsa.UnobservedComponents`, to NumPyro and `numpyro_forecast`. We use the data, the models and the five fits of the example. statsmodels estimates the parameters by maximum likelihood. We give them priors and sample their posterior, so every parameter and every component comes with its uncertainty.
-
-We proceed as follows:
-
-1.  **Read Data.** The three quarterly US series of the example: output, prices and money.
-2.  **Model Specification.** The model of the example, the idea that makes it easy to fit, and the priors.
-3.  **Components.** One function per component (trend, cycle, irregular), each explained and drawn on its own, and the function that adds them.
-4.  **Prior Predictive Check.** What the priors say before the data.
-5.  **Inference.** The five fits of the example, and their diagnostics.
-6.  **Decomposition.** The trend, its slope and the cycle of output.
-7.  **Residual Check.** The one-step-ahead prediction errors.
-8.  **Comparison with statsmodels.** The same model in statsmodels, the two estimates of the cycle and the table of the parameters.
-
-We do not port the `UnobservedComponents` class. The example needs a trend, a cycle and an irregular component, and we write these three. The class of statsmodels also has seasonal, autoregressive and regression components.
+In this notebook we port the statsmodels example [Detrending, Stylized Facts and the Business Cycle](https://www.statsmodels.org/devel/examples/notebooks/generated/statespace_structural_harvey_jaeger.html), which fits the model of Harvey and Jaeger by maximum likelihood, to NumPyro and `numpyro_forecast`. We use the data, the two trends and the five fits of the example. We first fit the models with statsmodels, as the example does. Then we write the model as one function per component, and the Kalman filter of [`dynestyx`](https://github.com/BasisResearch/dynestyx) computes its likelihood through the [`state_space`](../../reference/contrib.dynestyx.state_space.md) building block of the package. We sample the posterior, and we show the estimates of statsmodels on every posterior plot.
 
 ## Prepare Notebook
 
-The first lines turn on double precision, which the Cholesky factor of the covariance matrix of the series needs. All randomness comes from one key, `rng_key`, which we split before every use.
+The first lines turn on double precision, because we compare our log-likelihood with the one of statsmodels to six decimals. All randomness comes from one key, `rng_key`, which we split before every use. Every interval in this notebook is an **equal-tailed interval (ETI)**: the $`94\%`$ ETI of a set of draws runs from their $`3\%`$ quantile to their $`97\%`$ quantile.
 
 ``` python
 import warnings
@@ -28,6 +15,9 @@ import warnings
 warnings.filterwarnings("ignore", message="IProgress not found")
 # preliz warns at import time when PyMC is not installed; this example does not use PyMC.
 warnings.filterwarnings("ignore", message="PyMC not installed", category=UserWarning)
+# The prior check gives the filter one quarter. Its 1 by 1 noise covariance then has the shape
+# (quarters, quarters), and cd_dynamax warns that it reads it as constant, which is right.
+warnings.filterwarnings("ignore", message="Emission covariance has shape", category=UserWarning)
 # arviz-plots warns whenever `aes` maps `alpha`, even to `["prob"]` as the band plots below do.
 warnings.filterwarnings(
     "ignore", message="When multiple credible intervals are plotted", category=UserWarning
@@ -41,13 +31,12 @@ NUM_CHAINS = 4
 numpyro.set_host_device_count(NUM_CHAINS)
 
 import urllib.request
-from collections.abc import Callable
 from datetime import date
-from functools import partial
 from time import perf_counter
 from typing import NamedTuple
 
 import arviz as az
+import arviz_plots as azp
 import blackro
 import jax
 import jax.numpy as jnp
@@ -58,26 +47,29 @@ import numpyro.distributions as dist
 import polars as pl
 import preliz as pz
 import statsmodels.api as sm
-from arviz_plots import PlotCollection
-from IPython.display import display
+import xarray as xr
+from dynestyx import DiscreteTimeSimulator, DynamicalModel, Filter, Smoother
+from dynestyx.configs import KFConfig, KFSmootherConfig
+from dynestyx.models import LinearGaussianObservation, LinearGaussianStateEvolution
 from jax import random
-from jax.scipy.linalg import cho_solve, solve_triangular
+from jax.scipy.linalg import block_diag
 from jaxtyping import Array, Float
 from matplotlib.artist import Artist
 from matplotlib.axes import Axes
 from matplotlib.lines import Line2D
+from numpyro import handlers
 from numpyro.infer import MCMC, NUTS, Predictive
 from statsmodels.tsa.statespace.initialization import Initialization
 from statsmodels.tsa.statespace.structural import UnobservedComponentsResultsWrapper
 
-from numpyro_forecast import Horizon, predict, predictions_to_datatree
-from numpyro_forecast.acf import acf
+from numpyro_forecast import Horizon, predictions_to_datatree
+from numpyro_forecast.contrib.dynestyx import state_space
 from numpyro_forecast.typing import ForecastModel
 
 CI_PROB = 0.94
 
 az.style.use("arviz-darkgrid")
-az.rcParams["stats.ci_kind"] = "hdi"
+az.rcParams["stats.ci_kind"] = "eti"
 az.rcParams["stats.ci_prob"] = CI_PROB
 plt.rcParams["figure.figsize"] = [12, 6]
 plt.rcParams["figure.dpi"] = 100
@@ -100,7 +92,7 @@ We use the three series of the example, which come from [FRED](https://fred.stlo
 - **Prices:** the implicit price deflator of the gross national product, [`GNPDEF`](https://fred.stlouisfed.org/series/GNPDEF).
 - **Money:** the monetary base, [`AMBSL`](https://fred.stlouisfed.org/series/AMBSL). This series is monthly, and the example takes the mean of the months of every quarter.
 
-The three series are seasonally adjusted. The example also downloads [`USRECQ`](https://fred.stlouisfed.org/series/USRECQ), which marks the quarters of the recessions of the NBER, and shades them in its figures. The function `read_fred` downloads one series and returns its quarterly values. FRED revises its series, so a later run of this notebook can give slightly different numbers. The stored outputs use the data of 2026-12-30.
+The three series are seasonally adjusted. The example also downloads [`USRECQ`](https://fred.stlouisfed.org/series/USRECQ), which marks the quarters of the recessions that the National Bureau of Economic Research (NBER) dates. The function `read_fred` downloads one series and returns its quarterly values. FRED revises its series, so a later run of this notebook can give slightly different numbers. The stored outputs use the data of 2026-12-30.
 
 ``` python
 START, END = date(1948, 1, 1), date(2008, 1, 1)  # the sample of the example
@@ -136,7 +128,7 @@ As the example does, we model the logarithm of every series. Let $`x_t`$ be the 
 y_t = 100 \, (\log x_t - \log x_1),
 ```
 
-the growth since the first quarter in percent, on the log scale. A change of $`1`$ in $`y_t`$ is a change of about $`1\%`$ in $`x_t`$. The example models $`\log x_t`$. Our series is a shifted and rescaled copy of it, so the model is the same. The three series start at zero and have the same units. So one set of priors serves the three. In *Comparison with statsmodels* we report the parameters in the units of the example.
+the growth since the first quarter in percent, on the log scale. A change of $`1`$ in $`y_t`$ is a change of about $`1\%`$ in $`x_t`$. The example models $`\log x_t`$. Our series is a shifted and rescaled copy of it, so the model is the same, and one set of priors serves the three series.
 
 Time is at axis $`-2`$ and the series at axis $`-1`$, the layout of the package. A model call gets one series as a `(quarters, 1)` array.
 
@@ -191,20 +183,14 @@ for j, (name, color) in enumerate(SERIES_COLORS.items()):
     ax.plot(date_num, data[:, j], color=color, label=f"{name}: {growth:.2f} per quarter")
 
 shade_recessions(ax)
-ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
+fig.legend(loc="outside lower center", ncols=4)
 ax.set(ylabel="growth since 1948Q1 (percent, log scale)")
 ax.set_title("Output, prices and money", **TITLE);
 ```
 
 ![](unobserved_components_files/figure-html/_src-unobserved_components-cell-5-output-1.png)
 
-The three series grow over the $`60`$ years, at different speeds and not along straight lines:
-
-- **Output** grows by $`0.84`$ percent per quarter on average. It falls or stops in every shaded span, and it recovers after it.
-- **Prices** grow by $`0.83`$ percent per quarter on average: slowly before 1965 and after 1985, and fast in the 1970s.
-- **Money** grows by $`1.35`$ percent per quarter on average, and faster after 1960 than before.
-
-So the growth rate of every series changes over the decades, which is what a trend with a moving slope can describe. The falls of output in the recessions are short next to these changes, which is what a cycle can describe. Next, we write the model.
+The three series grow over the $`60`$ years, at different speeds and not along straight lines. Output grows by $`0.84`$ percent per quarter on average, prices by $`0.83`$ and money by $`1.35`$. Output falls or stops in every shaded span, and it recovers after it. So the growth rate of a series changes over the decades, which a trend with a moving slope can describe. The falls of output in the recessions are short next to these changes, which a cycle can describe.
 
 ## Model Specification
 
@@ -225,7 +211,7 @@ The trend is a **local linear trend**. It has a **level** $`\mu_t`$ and a **slop
 \end{align*}
 ```
 
-With $`\sigma_\eta = \sigma_\zeta = 0`$ the trend is a straight line. The slope disturbances $`\zeta_t`$ bend it slowly, and the level disturbances $`\eta_t`$ shift it from one quarter to the next. Harvey and Jaeger fit two versions. The **unrestricted** model has both disturbances. The **restricted** model sets $`\sigma_\eta = 0`$, which gives a **smooth trend**.
+The slope disturbances $`\zeta_t`$ bend the trend slowly, and the level disturbances $`\eta_t`$ shift it from one quarter to the next. Harvey and Jaeger also fit a restricted model with $`\sigma_\eta = 0`$, which gives a **smooth trend**.
 
 The cycle is a **damped stochastic cycle**. It has a second state $`c^*_t`$, and the pair turns by the angle $`\lambda`$ every quarter and shrinks by the factor $`\rho`$:
 
@@ -236,41 +222,89 @@ c^*_{t+1} &= \rho \, (-c_t \sin \lambda + c^*_t \cos \lambda) + \kappa^*_{t+1}, 
 \end{align*}
 ```
 
-The **damping** $`\rho`$ is between $`0`$ and $`1`$. Without the disturbances the cycle is a cosine wave that dies out. The disturbances keep it alive and change its amplitude and its phase. One turn takes $`p = 2 \pi / \lambda`$ quarters, the **period**. The distribution of the cycle is the same in every quarter, with the mean zero and a standard deviation that we call the **cycle scale** $`s_c`$. The *Cycle* section shows that $`s_c = \sigma_\kappa / \sqrt{1 - \rho^2}`$.
+The **damping** $`\rho`$ is between $`0`$ and $`1`$. Without the disturbances the cycle is a cosine wave that dies out. The disturbances keep it alive and change its amplitude and its phase. One turn takes $`p = 2 \pi / \lambda`$ quarters, the **period**.
 
 The **irregular** component is white noise, $`\varepsilon_t \sim \text{Normal}(0, \sigma_\varepsilon)`$.
 
-### Curves in the Place of States
+## Maximum Likelihood with statsmodels
 
-The model has four unobserved curves over the quarters: the level, the slope, the cycle and the irregular component. A direct translation to NumPyro samples the curves together with the parameters. We tried this with the two samplers of *Inference*, in runs that are not part of this notebook, and the four chains did not agree. The irregular component is small, so the data fix the sum $`\mu_t + c_t`$ in every quarter almost exactly, while each of the two curves is free.
+The example fits five models: output with the local linear trend, and prices and money with each of the two trends. The function `statsmodels_model` repeats the call of the example for one series with its quarterly dates. The example fits $`\log x_t`$ with the method of Powell as the optimizer. statsmodels (Seabold and Perktold, 2010) computes the likelihood with the **Kalman filter** (Harvey, 1989), which goes through the quarters once and integrates the level, the slope and the cycle out. It assumes almost nothing about the first quarter: every curve starts from a Normal distribution with the variance $`10^6`$, and the likelihood leaves the first four quarters out. We keep the five results, and we show them on every posterior plot below.
 
-We use a property of the model in the place of a stronger sampler. Every curve is a sum of Normal variables, so the values of a curve in all the quarters are jointly Normal. Such a curve has a mean and a covariance matrix over the quarters. The three components are independent, so their means and their covariance matrices add. Let $`y`$ be the series as a vector, $`K_\mu`$ and $`K_c`$ the covariance matrices of the level and of the cycle, and $`I`$ the identity matrix. Then
+``` python
+# the five fits of the example: a label, the series and its trend
+FITS = {
+    f"{name}, {trend}": (name, trend)
+    for name, trend in (
+        ("output", "local linear trend"),
+        ("prices", "local linear trend"),
+        ("prices", "smooth trend"),
+        ("money", "local linear trend"),
+        ("money", "smooth trend"),
+    )
+}
+OUTPUT = "output, local linear trend"
 
-``` math
-y \sim \text{MultivariateNormal}\left(\text{E}[\mu], \; K_\mu + K_c + \sigma_\varepsilon^2 I\right).
+
+def statsmodels_model(series: np.ndarray, trend: str) -> sm.tsa.UnobservedComponents:
+    """Build the model of the example for one series."""
+    return sm.tsa.UnobservedComponents(
+        series,
+        level=trend,
+        cycle=True,
+        damped_cycle=True,
+        stochastic_cycle=True,
+        dates=dates,
+        freq="QS",
+    )
+
+
+statsmodels_fits = {
+    label: statsmodels_model(np.log(tables[name][SERIES[name]].to_numpy()), trend).fit(
+        method="powell", disp=False
+    )
+    for label, (name, trend) in FITS.items()
+}
 ```
 
-The curves are integrated out, and the sampler sees only the parameters. This is the likelihood that the Kalman filter of statsmodels computes. We get the curves back after the fit, in *Decomposition*.
+## State Space Form
 
-So a component of our model is a function that samples its parameters and returns the mean and the covariance matrix of its curve. The building block [`predict`](../../reference/models.predict.md) of the package takes noise that is correlated over time as a `MultivariateNormal` with the location zero, and it moves the location to the mean.
+The direct translation of the model to NumPyro samples the level, the slope and the cycle of every quarter, for example with the building blocks [`innovations`](../../reference/models.innovations.md) and [`markov_series`](../../reference/models.markov_series.md) of the package. We tried it for the output series in six runs that are not part of this notebook, and the chains did not agree in any of them. The convergence statistic $`\hat{R}`$ is below $`1.01`$ when the chains agree, and its largest value over the parameters was between $`2.43`$ and $`3.65`$. The data fix the sum $`\mu_t + c_t`$ in every quarter almost exactly, while each of the two curves is free, and this shape is hard for a sampler.
 
-### Prior Elicitation
+So we integrate the curves out, as statsmodels does. We collect the four curves in the **state** vector $`\alpha_t = (\mu_t, \nu_t, c_t, c^*_t)^\top`$. The equations of *Model Specification* then are two matrix equations, the **state space form** of the model (Durbin and Koopman, 2012):
+
+``` math
+\begin{align*}
+y_t &= Z \alpha_t + \varepsilon_t \\
+\alpha_{t+1} &= T \alpha_t + \omega_{t+1}
+\end{align*}
+```
+
+- The **design** vector $`Z`$ holds the weight of every state in the series.
+- The **transition** matrix $`T`$ moves the states by one quarter.
+- The vector $`\omega_t`$ holds the disturbances of the states. They are independent, and the vector $`q`$ holds their standard deviations.
+- In the first quarter, the states are independent Normal variables, each with its own mean and standard deviation.
+
+The Kalman filter works for every model of this form. We do not write it: `dynestyx` has one, and [state_space](../../reference/contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) connects it to a model function. A component of our model is a function that samples its parameters and returns these five arrays for its own states, as a `StateSpace`.
+
+## Prior Elicitation
 
 For each prior, we state what we believe on the scale of the data. `pz.maxent` of [PreliZ](https://preliz.readthedocs.io/) takes a family, two bounds and a mass. It returns the member of the family with the largest entropy that puts this mass between the bounds. We use the mass $`94\%`$ for every prior. Recall that $`y_t`$ is in percent, so a value of $`1`$ is one percent of the series.
 
-- **Initial level** $`\mu_1`$: the series starts at zero, and the first level is the first value without its cycle and its noise. A Normal with the mean $`0`$, between $`-10`$ and $`10`$.
-- **Initial slope** $`\nu_1`$: the growth per quarter is between $`-1`$ and $`3`$ percent, which is $`-4`$ to $`12`$ percent per year. A Normal.
+- **Initial level** $`\mu_1`$: the series starts at zero. A Normal with the mean $`0`$, between $`-10`$ and $`10`$.
+- **Initial slope** $`\nu_1`$: the growth per quarter is between $`-1`$ and $`3`$ percent. A Normal.
 - **Level disturbance** $`\sigma_\eta`$: a shock moves the level by less than one percent in a quarter. A HalfNormal, below $`1`$.
 - **Slope disturbance** $`\sigma_\zeta`$: the growth rate changes by less than half a percentage point from one quarter to the next. A HalfNormal, below $`0.5`$.
-- **Cycle scale** $`s_c`$: the size of $`\sigma_\kappa`$ is hard to judge, so we state our belief about the standard deviation of the cycle itself. It is between $`0.2`$ and $`5`$ percent of the series. A Gamma, which has no mass at zero. With a cycle of size zero, the data say nothing about the period and the damping, and the posterior gets a second region with no cycle in it.
+- **Cycle scale** $`s_c`$: the standard deviation of the cycle, which is easier to judge than $`\sigma_\kappa`$. It is between $`0.2`$ and $`5`$ percent of the series. A Gamma, which has no mass at zero: with a cycle of size zero, the data say nothing about the period and the damping.
 - **Damping** $`\rho`$: a business cycle lasts for years, so a shock to the cycle does not die in a quarter. A Beta, between $`0.5`$ and $`0.99`$.
 - **Irregular** $`\sigma_\varepsilon`$: the noise of one quarter is below one percent. A HalfNormal, below $`1`$.
-- **Period** $`p`$: we do not elicit it. A business cycle lasts between $`1.5`$ and $`12`$ years (Durbin and Koopman, 2012), and statsmodels uses these two values as the bounds of the period for quarterly data. A Uniform between $`6`$ and $`48`$ quarters.
+- **Period** $`p`$: we do not elicit it. A business cycle lasts between $`1.5`$ and $`12`$ years (Durbin and Koopman, 2012), and statsmodels bounds the period of a quarterly series by these two values. A Uniform between $`6`$ and $`48`$ quarters.
 
 ``` python
 # the prior mass between the bounds, fixed here and not tied to the plotted intervals
 ELICITATION_MASS = 0.94
-PERIOD_BOUNDS = (6.0, 48.0)  # quarters
+PERIOD_BOUNDS = (6.0, 48.0)  # quarters, the bounds of statsmodels
+frequency_bounds = np.array(statsmodels_fits[OUTPUT].model.cycle_frequency_bound)
+assert np.allclose(2 * np.pi / frequency_bounds, PERIOD_BOUNDS[::-1])
 
 # what we elicit: the family and the two bounds
 statements = {
@@ -302,7 +336,7 @@ fig.legend([line], ["elicited bounds"], loc="outside lower center")
 fig.suptitle("Priors", **TITLE);
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-6-output-1.png)
+![](unobserved_components_files/figure-html/_src-unobserved_components-cell-7-output-1.png)
 
 In each of the first seven panels, the mass between the two dashed lines is $`94\%`$. With the Uniform prior of the period, the priors are:
 
@@ -338,197 +372,75 @@ s_c \sim \text{Gamma}(2.77, 1.16)
 p \sim \text{Uniform}(6, 48)
 ```
 
-The two parameters of the Gamma are its shape and its rate. The three HalfNormal priors have their largest density at zero. So they do not push a standard deviation away from zero. The data decide whether the trend needs level disturbances and whether the series has noise. The prior of the cycle scale has its mode close to $`1.5`$ percent, and the prior of the damping has its mode close to $`0.85`$. Now that we have the priors, we write the components.
+The two parameters of the Gamma are its shape and its rate. The three HalfNormal priors have their largest density at zero, so they do not push a standard deviation away from zero. The data decide whether the trend needs level disturbances and whether the series has noise. The prior of the cycle scale has its mode close to $`1.5`$ percent, and the prior of the damping has its mode close to $`0.85`$.
 
 ## Components
 
-We now write one function per component. Each function samples the parameters of its component with the priors above, and it returns the mean and the covariances of its curve. The functions take the [`Horizon`](../../reference/models.Horizon.md) of the package, which holds the number of quarters.
+We now write one function per component, with the priors above.
 
 ### Trend
 
-To find the mean and the covariance of the level, we write it as a function of the initial values and of the disturbances. The slope of quarter $`t`$ is the initial slope plus all the slope disturbances up to $`t`$, and the level adds up the slopes and the level disturbances:
+The trend has two states, the level and the slope. The series contains the level. The level of the next quarter is the level plus the slope, and the slope stays:
 
 ``` math
-\begin{align*}
-\nu_t &= \nu_1 + \sum_{j=2}^{t} \zeta_j \\
-\mu_t &= \mu_1 + (t - 1) \, \nu_1 + \sum_{j=2}^{t-1} (t - j) \, \zeta_j + \sum_{j=2}^{t} \eta_j
-\end{align*}
+Z = \begin{pmatrix} 1 & 0 \end{pmatrix}, \qquad
+T = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}, \qquad
+q = (\sigma_\eta, \sigma_\zeta).
 ```
 
-The disturbance $`\zeta_j`$ changes the slope of every later quarter, so it moves the level of quarter $`t`$ by $`t - j`$ times its size. In matrix form, with the disturbances as vectors and with $`\tau_t = t - 1`$, the number of quarters since the first one,
-
-``` math
-\nu = \nu_1 + B \zeta, \qquad \mu = \mu_1 + \nu_1 \tau + A \zeta + B \eta,
-```
-
-where $`B_{tj} = 1`$ for $`j \leq t`$ and $`A_{tj} = \max(t - j, 0)`$. The function `trend_weights` builds the two matrices: `walk` is $`B`$, the weights of a random walk, and `integrated` is $`A`$, the weights of a random walk that is added up a second time.
-
-Let's check the matrix form before we use it. The function `trend_recursion` computes the level and the slope from the two equations of the trend, one quarter after the other. We draw five sets of disturbances and assert that the equations and the matrices give the same paths. The figure shows the paths of the level for the two trends, which share the slope disturbances.
+The initial level and the initial slope have the Normal priors of *Prior Elicitation*. These priors are the distribution of the two states in the first quarter, so we do not sample the two values. The function `local_linear_trend` samples the two standard deviations of the disturbances. For the smooth trend, `stochastic_level=False`, it sets $`\sigma_\eta`$ to $`10^{-4}`$ percent and not to zero, because `dynestyx` needs a positive variance for every state. A disturbance of this size changes nothing that we can see.
 
 ``` python
-def trend_weights(duration: int) -> tuple[Float[Array, "time steps"], Float[Array, "time steps"]]:
-    """Weight of every disturbance in every quarter: a random walk, and one added up twice."""
-    t = jnp.arange(duration, dtype=float)
-    # (time, time - 1): the first quarter has no disturbance
-    walk = (t[:, None] >= t[None, 1:]).astype(float)
-    integrated = jnp.clip(t[:, None] - t[None, 1:], 0.0)
-    return walk, integrated
+class StateSpace(NamedTuple):
+    """A linear Gaussian state space model, or the part of one component."""
+
+    design: Float[Array, " state"]  # the weight of every state in the series
+    transition: Float[Array, "state state"]
+    disturbance_sd: Float[Array, " state"]
+    initial_mean: Float[Array, " state"]
+    initial_sd: Float[Array, " state"]
 
 
-def trend_recursion(
-    level_init: float,
-    slope_init: float,
-    level_shocks: Float[Array, " steps"],
-    slope_shocks: Float[Array, " steps"],
-) -> tuple[Float[Array, " time"], Float[Array, " time"]]:
-    """Compute the level and the slope from the two equations of the trend."""
-
-    def step(state: tuple[Array, Array], shocks: tuple[Array, Array]) -> tuple:
-        level, slope = state
-        eta, zeta = shocks
-        state = (level + slope + eta, slope + zeta)
-        return state, state
-
-    init = (jnp.asarray(level_init), jnp.asarray(slope_init))
-    _, (level, slope) = jax.lax.scan(step, init, (level_shocks, slope_shocks))
-    return jnp.append(init[0], level), jnp.append(init[1], slope)
-
-
-NUM_PATHS = 5
-level_init, slope_init = 0.0, 0.8
-rng_key, key_level, key_slope = random.split(rng_key, 3)
-# (paths, quarters - 1): the disturbances, with the standard deviations 1 and 0.03
-level_shocks = 1.0 * random.normal(key_level, (NUM_PATHS, num_quarters - 1))
-slope_shocks = 0.03 * random.normal(key_slope, (NUM_PATHS, num_quarters - 1))
-
-recursion = jax.vmap(partial(trend_recursion, level_init, slope_init))
-trend_paths = {
-    "smooth trend": recursion(jnp.zeros_like(level_shocks), slope_shocks),
-    "local linear trend": recursion(level_shocks, slope_shocks),
-}
-
-walk, integrated = trend_weights(num_quarters)
-quarter = jnp.arange(num_quarters)
-level_paths, slope_paths = trend_paths["local linear trend"]  # (paths, quarters) each
-assert jnp.allclose(slope_paths, slope_init + slope_shocks @ walk.T)
-assert jnp.allclose(
-    level_paths,
-    level_init + slope_init * quarter + slope_shocks @ integrated.T + level_shocks @ walk.T,
-)
-
-fig, axes = plt.subplots(ncols=2, figsize=(14, 5), sharey=True, layout="constrained")
-
-for ax, (name, (level_path, _)) in zip(axes, trend_paths.items(), strict=True):
-    lines = ax.plot(date_num, level_path.T)
-    (line,) = ax.plot(date_num, level_init + slope_init * quarter, color="black", linestyle="--")
-    format_dates(ax)
-    ax.set_title(name)
-
-axes[0].set(ylabel="level")
-fig.legend(
-    [lines[0], line],
-    ["path of the level (one color per path)", "no disturbances"],
-    loc="outside lower center",
-    ncols=2,
-)
-fig.suptitle("Paths of the level for each trend", **TITLE);
-```
-
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-7-output-1.png)
-
-The dashed line is the trend with no disturbances, a straight line with the slope $`0.8`$. In the left panel, the slope disturbances bend every path away from this line, slowly and with no kinks: after $`60`$ years the five paths end between about $`125`$ and $`280`$. In the right panel the paths have the same bends, because they share the slope disturbances, and the level disturbances add steps from quarter to quarter. The two assertions pass, so the equations and the matrices give the same paths.
-
-The matrix form gives the covariances. For a matrix $`W`$ and independent disturbances $`u`$ with the standard deviation $`\sigma`$, the covariance matrix of $`W u`$ is $`\sigma^2 W W^\top`$. The initial level and the initial slope have the Normal priors of *Prior Elicitation*. Let $`m_1`$ and $`s_1`$ be the mean and the standard deviation of the prior of $`\mu_1`$, and $`n_1`$ and $`r_1`$ those of the prior of $`\nu_1`$. The two initial values enter the level linearly, so they are part of the curve, and we do not sample them. With $`\mathbf{1}`$ the vector of ones:
-
-``` math
-\begin{align*}
-\text{E}[\mu] &= m_1 \mathbf{1} + n_1 \tau \\
-K_\mu &= s_1^2 \, \mathbf{1} \mathbf{1}^\top + r_1^2 \, \tau \tau^\top + \sigma_\zeta^2 \, A A^\top + \sigma_\eta^2 \, B B^\top \\
-\text{Cov}(\nu, \mu) &= r_1^2 \, \mathbf{1} \tau^\top + \sigma_\zeta^2 \, B A^\top
-\end{align*}
-```
-
-A component returns its curve as a `Curve`, which holds what we need to know about a jointly Normal curve:
-
-- [mean](../../reference/numpyro_forecast.typing.Array.mean.md): the mean of every quarter.
-- `cross`: the covariance matrix of the curve with the series $`y`$. For a component that is a term of the sum $`y = \mu + c + \varepsilon`$, this is the covariance matrix of the component itself, because the other terms are independent of it.
-- [var](../../reference/numpyro_forecast.typing.Array.var.md): the variance of every quarter.
-
-The function `local_linear_trend` samples the two standard deviations of the disturbances and returns two curves, the level and the slope. The slope is not a term of the series, so its `cross` is its covariance with the level. With `stochastic_level=False` the function leaves $`\sigma_\eta`$ out, which is the smooth trend.
-
-``` python
-class Curve(NamedTuple):
-    """A jointly Normal curve over the quarters."""
-
-    mean: Float[Array, " time"]
-    cross: Float[Array, "time time"]  # covariance with the observed series
-    var: Float[Array, " time"]
-
-
-def local_linear_trend(h: Horizon, stochastic_level: bool = True) -> tuple[Curve, Curve]:
+def local_linear_trend(stochastic_level: bool = True) -> StateSpace:
     """Level and slope of a local linear trend, or of a smooth trend."""
     initial_level, initial_slope = elicited["level_init"], elicited["slope_init"]
     sigma_slope = numpyro.sample("sigma_slope", dist.HalfNormal(elicited["sigma_slope"].sigma))
-
-    # these arrays depend only on the number of quarters: JAX computes them once, at compile time
-    with jax.ensure_compile_time_eval():
-        t = jnp.arange(h.duration, dtype=float)  # (time,): quarters since the first one
-        walk, integrated = trend_weights(h.duration)
-        # (time, time) each: the covariances for disturbances with the standard deviation one
-        walk_cov, integrated_cov = walk @ walk.T, integrated @ integrated.T
-        cross_cov = walk @ integrated.T  # the slope in the rows, the level in the columns
-        # (time, time): the part of the initial level and of the initial slope
-        initial_cov = initial_level.sigma**2 + initial_slope.sigma**2 * t[:, None] * t
-
-    level_cov = initial_cov + sigma_slope**2 * integrated_cov
+    sigma_level = jnp.asarray(1e-4)  # the smooth trend: almost zero, dynestyx needs it positive
 
     if stochastic_level:
         sigma_level = numpyro.sample("sigma_level", dist.HalfNormal(elicited["sigma_level"].sigma))
-        level_cov = level_cov + sigma_level**2 * walk_cov
 
-    level = Curve(initial_level.mu + initial_slope.mu * t, level_cov, jnp.diagonal(level_cov))
-    slope = Curve(
-        jnp.full_like(t, initial_slope.mu),
-        initial_slope.sigma**2 * t + sigma_slope**2 * cross_cov,
-        # the slope of quarter t has the initial slope and t disturbances
-        initial_slope.sigma**2 + sigma_slope**2 * t,
+    return StateSpace(
+        design=jnp.array([1.0, 0.0]),  # the series contains the level
+        transition=jnp.array([[1.0, 1.0], [0.0, 1.0]]),  # level + slope, and the slope
+        disturbance_sd=jnp.stack([sigma_level, sigma_slope]),
+        initial_mean=jnp.array([initial_level.mu, initial_slope.mu]),
+        initial_sd=jnp.array([initial_level.sigma, initial_slope.sigma]),
     )
-    return level, slope
-
-
-Trend = Callable[[Horizon], tuple[Curve, Curve]]
-TRENDS: dict[str, Trend] = {
-    "local linear trend": local_linear_trend,
-    "smooth trend": partial(local_linear_trend, stochastic_level=False),
-}
 ```
 
 ### Cycle
 
-We need the covariance of the cycle between two quarters. Write the two states as a vector $`z_t = (c_t, c^*_t)^\top`$, so that the two equations of the cycle are
+The cycle has two states, $`c_t`$ and $`c^*_t`$, and the series contains the first one. The transition matrix is the damping times a rotation by the angle $`\lambda`$:
 
 ``` math
-z_{t+1} = \rho \, R \, z_t + (\kappa_{t+1}, \kappa^*_{t+1})^\top, \qquad
-R = \begin{pmatrix} \cos \lambda & \sin \lambda \\ -\sin \lambda & \cos \lambda \end{pmatrix}.
+Z = \begin{pmatrix} 1 & 0 \end{pmatrix}, \qquad
+T = \rho \begin{pmatrix} \cos \lambda & \sin \lambda \\ -\sin \lambda & \cos \lambda \end{pmatrix}, \qquad
+q = (\sigma_\kappa, \sigma_\kappa), \qquad
+\lambda = \frac{2 \pi}{p}.
 ```
 
-The matrix $`R`$ is a rotation by the angle $`\lambda`$. Let $`P`$ be the covariance matrix of $`z_t`$, which is the same in every quarter. One step of the equation gives $`P = \rho^2 R P R^\top + \sigma_\kappa^2 I`$. A rotation leaves a multiple of the identity matrix as it is, so the solution is
+A cycle has no first quarter: the wave was there before the sample. So the two states start from the distribution that the transition keeps from one quarter to the next, the **stationary distribution** of the cycle. Take two independent states with the mean $`0`$ and the variance $`s_c^2`$. A rotation does not change this distribution, so after one quarter the variance is $`\rho^2 s_c^2 + \sigma_\kappa^2`$. It is $`s_c^2`$ again for
 
 ``` math
-P = s_c^2 \, I, \qquad s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
+s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 ```
 
-This is the cycle scale of *Model Specification*. After $`k`$ quarters, the state is $`(\rho R)^k z_t`$ plus disturbances that are independent of $`z_t`$. The matrix $`R^k`$ is a rotation by the angle $`k \lambda`$, whose first entry is $`\cos(k \lambda)`$. So the covariance of the cycle between two quarters that are $`k`$ quarters apart is
-
-``` math
-\text{Cov}(c_t, c_{t+k}) = s_c^2 \, \rho^{k} \cos(\lambda k), \qquad \lambda = \frac{2 \pi}{p}.
-```
-
-This is a cosine wave of the period $`p`$ that the damping shrinks. The function `stochastic_cycle` samples the period, the damping and the cycle scale. It computes the formula for every distance $`k`$ once and fills the matrix from these values. It also records $`\sigma_\kappa = s_c \sqrt{1 - \rho^2}`$ as the deterministic site `sigma_cycle`, because this is the parameter that statsmodels reports.
+This standard deviation $`s_c`$ is the cycle scale of *Prior Elicitation*. The function `stochastic_cycle` samples the period, the damping and the cycle scale. It records $`\sigma_\kappa = s_c \sqrt{1 - \rho^2}`$ as the deterministic site `sigma_cycle`, because this is the parameter that statsmodels reports.
 
 ``` python
-def stochastic_cycle(h: Horizon) -> Curve:
-    """Damped stochastic cycle: a stationary curve with a damped cosine covariance."""
+def stochastic_cycle() -> StateSpace:
+    """Damped stochastic cycle, which starts from its stationary distribution."""
     period = numpyro.sample("cycle_period", dist.Uniform(*PERIOD_BOUNDS))
     damping = numpyro.sample(
         "cycle_damping", dist.Beta(elicited["cycle_damping"].alpha, elicited["cycle_damping"].beta)
@@ -536,122 +448,91 @@ def stochastic_cycle(h: Horizon) -> Curve:
     scale = numpyro.sample(
         "cycle_scale", dist.Gamma(elicited["cycle_scale"].alpha, elicited["cycle_scale"].beta)
     )
-    numpyro.deterministic("sigma_cycle", scale * jnp.sqrt(1 - damping**2))
+    sigma = numpyro.deterministic("sigma_cycle", scale * jnp.sqrt(1 - damping**2))
 
-    t = jnp.arange(h.duration)  # (time,)
-    # (time,): the covariance between two quarters that are 0, 1, ... quarters apart
-    autocovariance = scale**2 * damping**t * jnp.cos(2 * jnp.pi * t / period)
-    cov = autocovariance[jnp.abs(t[:, None] - t)]  # (time, time)
-    return Curve(jnp.zeros(h.duration), cov, jnp.diagonal(cov))
-```
-
-We check the formula against the equations of the cycle: the covariance over $`k`$ quarters is the first entry of $`s_c^2 (\rho R)^k`$, which the cell computes with matrix powers. Then we draw paths of the cycle for two values of the damping, with a period of $`24`$ quarters and a cycle scale of $`2`$ percent. `numpyro.handlers.condition` fixes the three parameters of the function at these values.
-
-``` python
-# (quarters, 0): the model reads no covariates, only the number of quarters
-covariates = jnp.zeros((num_quarters, 0))
-cycle_period, cycle_scale = 24.0, 2.0
-angle = 2 * jnp.pi / cycle_period
-rotation = jnp.array([[jnp.cos(angle), jnp.sin(angle)], [-jnp.sin(angle), jnp.cos(angle)]])
-
-rng_key, rng_subkey = random.split(rng_key)
-fig, axes = plt.subplots(ncols=2, figsize=(14, 5), sharey=True, layout="constrained")
-
-for ax, damping in zip(axes, (0.7, 0.95), strict=True):
-    values = {"cycle_period": cycle_period, "cycle_scale": cycle_scale, "cycle_damping": damping}
-
-    with numpyro.handlers.condition(data={site: jnp.asarray(v) for site, v in values.items()}):
-        cycle = stochastic_cycle(Horizon.from_data(covariates, None))
-
-    from_equations = jnp.stack(
-        [
-            cycle_scale**2 * jnp.linalg.matrix_power(damping * rotation, k)[0, 0]
-            for k in range(num_quarters)
-        ]
+    angle = 2 * jnp.pi / period
+    rotation = jnp.array([[jnp.cos(angle), jnp.sin(angle)], [-jnp.sin(angle), jnp.cos(angle)]])
+    return StateSpace(
+        design=jnp.array([1.0, 0.0]),  # the series contains the first state
+        transition=damping * rotation,
+        disturbance_sd=sigma * jnp.ones(2),
+        initial_mean=jnp.zeros(2),
+        initial_sd=scale * jnp.ones(2),
     )
-    assert jnp.allclose(cycle.cross[0], from_equations)
-
-    # (3, quarters): the same key for the two panels
-    paths = dist.MultivariateNormal(cycle.mean, covariance_matrix=cycle.cross).sample(
-        rng_subkey, (3,)
-    )
-    ax.plot(date_num, paths.T)
-    format_dates(ax)
-    ax.set_title(rf"damping $\rho = {damping}$")
-
-axes[0].set(ylabel="cycle")
-fig.suptitle("Paths of the cycle for two values of the damping", **TITLE);
 ```
-
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-10-output-1.png)
-
-The two panels have the same cycle scale, $`2`$ percent, and most values are between $`-4`$ and $`4`$ in both. With the damping $`0.7`$, a shock loses half of its size in two quarters, and the wave is hard to see. With the damping $`0.95`$, a shock needs more than three years to lose half of its size, and the paths show waves of about six years, the period of $`24`$ quarters. The size and the timing of the waves differ from path to path, and they change along a path. A business cycle looks like the right panel, which is why the prior of the damping has most of its mass above $`0.5`$.
 
 ### Irregular
 
-The irregular component is independent from quarter to quarter, so its covariance matrix is $`\sigma_\varepsilon^2`$ times the identity matrix.
+The irregular component has no state: it is the noise $`\varepsilon_t`$ of the first equation of the state space form. The function `irregular` samples its standard deviation.
 
 ``` python
-def irregular(h: Horizon) -> Curve:
-    """White noise."""
-    sigma = numpyro.sample("sigma_irregular", dist.HalfNormal(elicited["sigma_irregular"].sigma))
-    cov = sigma**2 * jnp.eye(h.duration)
-    return Curve(jnp.zeros(h.duration), cov, jnp.diagonal(cov))
+def irregular() -> Float[Array, ""]:
+    """Sample the standard deviation of the white noise."""
+    return numpyro.sample("sigma_irregular", dist.HalfNormal(elicited["sigma_irregular"].sigma))
 ```
 
-### The Model Function
+## Model Function
 
-The function `components` calls the three functions and adds the means and the covariance matrices of the three terms of the series. The function `make_model` takes the trend as a function, which is the only part that differs between the unrestricted and the restricted model, and it returns a model function `(covariates, data=None)`. The model gives the mean and the covariance to [predict](../../reference/models.predict.md#numpyro_forecast.models.predict), which registers the site `obs`.
+The function `combine` joins the arrays of the components into one state space model. It concatenates the vectors, and it puts the transition matrices on the diagonal of one matrix, because a component does not act on the states of another one. The function `make_model` returns a model function `(covariates, data=None)` for one of the two trends. The model function gives the arrays to `dynestyx` as a `DynamicalModel` with three parts:
+
+- **Initial condition:** the distribution of the states in the first quarter.
+- **State evolution:** the transition matrix and the covariance matrix of the disturbances.
+- **Observation model:** the design vector and the variance of the irregular component.
+
+[state_space](../../reference/contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) then hands this model and the series to `dynestyx`. The model function reads the series from the covariates, so the covariate array of a model call is the series itself, and the length of `data` sets how many quarters are observed. What `dynestyx` computes depends on the **handler** around the call of the model function, a `with` block that changes what the model function does when it runs:
+
+- A `Filter` adds the likelihood of the Kalman filter to the model, which is what a sampler needs.
+- A `Smoother` adds the same likelihood. It also records the mean and the variance of every state in every quarter given the whole series, which is what the decomposition needs.
 
 ``` python
-def components(
-    h: Horizon, trend: Trend
-) -> tuple[dict[str, Curve], Float[Array, " time"], Float[Array, "time time"]]:
-    """Return the curves that we decompose, and the mean and the covariance of the series."""
-    level, slope = trend(h)
-    cycle = stochastic_cycle(h)
-    noise = irregular(h)
-    curves = {"level": level, "slope": slope, "cycle": cycle}  # the curves that we plot
-    # the series is the sum of the level, the cycle and the irregular component
-    mean = level.mean + cycle.mean + noise.mean
-    cov = level.cross + cycle.cross + noise.cross
-    return curves, mean, cov
+def combine(*parts: StateSpace) -> StateSpace:
+    """Join independent components into one state space model."""
+    return StateSpace(
+        design=jnp.concatenate([part.design for part in parts]),
+        transition=block_diag(*(part.transition for part in parts)),
+        disturbance_sd=jnp.concatenate([part.disturbance_sd for part in parts]),
+        initial_mean=jnp.concatenate([part.initial_mean for part in parts]),
+        initial_sd=jnp.concatenate([part.initial_sd for part in parts]),
+    )
 
 
-def make_model(trend: Trend) -> ForecastModel:
-    """Build a `(covariates, data=None)` model from a function for the trend."""
+def make_model(stochastic_level: bool) -> ForecastModel:
+    """Build a `(covariates, data=None)` model with a local linear trend or a smooth trend."""
 
     def model(
-        covariates: Float[Array, "time 0"], data: Float[Array, "t_obs 1"] | None = None
+        covariates: Float[Array, "time 1"], data: Float[Array, "t_obs 1"] | None = None
     ) -> None:
         h = Horizon.from_data(covariates, data)
-        _, mean, cov = components(h, trend)
-        # noise correlated over time: `predict` moves its location to the mean, (time, 1)
-        predict(h, dist.MultivariateNormal(jnp.zeros(h.duration), cov), mean[:, None])
+        y = covariates[..., : h.t_obs, :1]  # (t_obs, 1): the series, read from the covariates
+        # four states: the level, the slope and the two states of the cycle
+        ssm = combine(local_linear_trend(stochastic_level), stochastic_cycle())
+        sigma_irregular = irregular()
+        dynamics = DynamicalModel(
+            initial_condition=dist.MultivariateNormal(
+                ssm.initial_mean, jnp.diag(ssm.initial_sd**2)
+            ),
+            state_evolution=LinearGaussianStateEvolution(
+                A=ssm.transition, cov=jnp.diag(ssm.disturbance_sd**2)
+            ),
+            observation_model=LinearGaussianObservation(
+                H=ssm.design[None, :], R=sigma_irregular**2 * jnp.eye(1)
+            ),
+        )
+        state_space(h, "f", y, dynamics)
 
     return model
 
 
-models = {name: make_model(trend) for name, trend in TRENDS.items()}
-
-numpyro.render_model(
-    models["local linear trend"], model_args=(covariates, data[:, :1]), render_distributions=True
-)
+MODELS = {"local linear trend": make_model(True), "smooth trend": make_model(False)}
 ```
-
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-12-output-1.svg)
-
-The graph has no latent curve and no time plate. The six parameters point at the observed node `obs`, whose distribution is the multivariate Normal over the quarters (`_MVNWithObsAxis` is the name that it has after [predict](../../reference/models.predict.md#numpyro_forecast.models.predict) gives it the observation axis). The node `sigma_cycle` is the deterministic site of the cycle. The smooth trend has the same graph without `sigma_level`.
 
 ## Prior Predictive Check
 
-Before we fit the models, we draw series from the priors alone and compare them with the three observed series. The check shows whether the priors put the growth of a series and its changes from quarter to quarter on the right scale. With no data, `Predictive` samples the site `obs` over all the quarters.
-
-We show a distribution over time as two bands, the $`94\%`$ and the $`50\%`$ **highest density interval (HDI)**, the narrowest interval with that mass. The first panel shows the growth since the first quarter, and the second panel shows the growth per quarter, $`y_t - y_{t-1}`$.
+Before we fit the models, we draw series from the priors alone and compare them with the three observed series. Every series is zero in the first quarter, so we give the model this quarter as its data. `Predictive` draws the parameters from their priors. Under a `DiscreteTimeSimulator` of `dynestyx`, the building block then draws the other $`240`$ quarters from the model given the first one, as the site [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast). We show a distribution over time as two bands, the $`94\%`$ ETI and the $`50\%`$ ETI. The first panel shows the growth since the first quarter, and the second panel shows the growth per quarter, $`y_t - y_{t-1}`$.
 
 ``` python
-HDI_PROBS = (CI_PROB, 0.5)
-HDI_ALPHAS = (0.3, 0.6)  # the 94% band is lighter than the 50% band
+CI_PROBS = (CI_PROB, 0.5)
+CI_ALPHAS = (0.3, 0.6)  # the 94% band is lighter than the 50% band
 
 
 def percent_label(share: float, digits: int = 0) -> str:
@@ -659,15 +540,9 @@ def percent_label(share: float, digits: int = 0) -> str:
     return rf"${share:.{digits}%}$".replace("%", r"\%")
 
 
-def hdi_label(prob: float) -> str:
-    r"""Legend label of an HDI band, for example ``$94\%$ HDI``."""
-    return f"{percent_label(prob)} HDI"
-
-
-def quarter_label(index: int) -> str:
-    """Name a quarter of the sample, for example ``1948Q1`` for the index 0."""
-    year, quarter = divmod(4 * START.year + index, 4)
-    return f"{year}Q{quarter + 1}"
+def eti_label(prob: float) -> str:
+    r"""Legend label of an ETI band, for example ``$94\%$ ETI``."""
+    return f"{percent_label(prob)} ETI"
 
 
 def plot_bands(
@@ -678,8 +553,8 @@ def plot_bands(
     color: str = "C0",
     label: str = "",
     figsize: tuple[int, int] = (12, 6),
-) -> tuple[PlotCollection, list[Artist]]:
-    """Plot the HDI bands of `draws` against `x`, one panel per entry of `panels`.
+) -> tuple[azp.PlotCollection, list[Artist]]:
+    """Plot the ETI bands of `draws` against `x`, one panel per entry of `panels`.
 
     Returns the plot collection and the band handles, labeled with the `label` prefix.
     """
@@ -688,7 +563,7 @@ def plot_bands(
         y="obs",
         x="t",
         plot_dim="time",
-        ci_prob=HDI_PROBS,
+        ci_prob=CI_PROBS,
         smooth=False,
         visuals={
             "ci_band": {"color": color},
@@ -698,86 +573,88 @@ def plot_bands(
             "ylabel": False,
         },
         aes={"alpha": ["prob"]},
-        alpha=HDI_ALPHAS,
+        alpha=CI_ALPHAS,
         col_wrap=1,
         figure_kwargs={"figsize": figsize, "sharex": True},
     )
     handles = []
 
-    for prob in HDI_PROBS:
+    for prob in CI_PROBS:
         band = pc.viz["ci_band"]["t"].sel(series=panels[0], prob=prob).item()
-        band.set_label(f"{label}{hdi_label(prob)}")
+        band.set_label(f"{label}{eti_label(prob)}")
         handles.append(band)
 
     return pc, handles
 
 
+# the Kalman filter of dynestyx; without a configuration, `Filter()` is an approximate filter
+kalman = Filter(filter_config=KFConfig(filter_source="cd_dynamax"))
+# (quarters, 1): a series that is zero in the first quarter; the model reads only this quarter
+zero_series = jnp.zeros((num_quarters, 1))
+
 rng_key, rng_subkey = random.split(rng_key)
-prior_predictive = Predictive(models["local linear trend"], num_samples=1_000)
-prior_obs = prior_predictive(rng_subkey, covariates)["obs"]  # (sample, quarters, 1)
+prior_predictive = Predictive(
+    MODELS["local linear trend"], num_samples=1_000, return_sites=["forecast"]
+)
+
+with DiscreteTimeSimulator(n_simulations=1), kalman:
+    # (sample, quarters - 1, 1)
+    prior_obs = prior_predictive(rng_subkey, zero_series, zero_series[:1])["forecast"]
+
 # (sample, quarters - 1, 2): the series from the second quarter on, and its growth per quarter
-prior_draws = jnp.concatenate([prior_obs[:, 1:], jnp.diff(prior_obs, axis=1)], axis=-1)
+prior_draws = jnp.concatenate([prior_obs, jnp.diff(prior_obs, axis=1, prepend=0.0)], axis=-1)
 
 panels = ["growth since 1948Q1", "growth per quarter"]
 pc, handles = plot_bands(
-    prior_draws, date_num[1:], panels, color="C4", label="prior ", figsize=(12, 9)
+    prior_draws, date_num[1:], panels, color="C3", label="prior ", figsize=(12, 9)
 )
 
 observed_growth = jnp.diff(data, axis=0)  # (quarters - 1, 3)
-assert (observed_growth.min().round(1), observed_growth.max().round(1)) == (-2.6, 5.7)
-# (quarters - 1, 2): the 94% HDI of the growth per quarter; `az.hdi` reduces the last axis
-growth_hdi = az.hdi(np.asarray(prior_draws[..., 1]).T, prob=CI_PROB)
-inside = ((growth_hdi[:, :1] <= observed_growth) & (observed_growth <= growth_hdi[:, 1:])).mean()
+# (quarters - 1, 2): the 94% ETI of the growth per quarter; `az.eti` reduces the last axis
+growth_eti = az.eti(np.asarray(prior_draws[..., 1]).T, prob=CI_PROB)
+inside = ((growth_eti[:, :1] <= observed_growth) & (observed_growth <= growth_eti[:, 1:])).mean()
 
 for j, (panel, observed) in enumerate(zip(panels, (data[1:], observed_growth), strict=True)):
     ax = pc.get_target("t", {"series": panel})
-    lines = ax.plot(date_num[1:], observed)
+    lines = ax.plot(date_num[1:], observed, label=list(SERIES))
     format_dates(ax)
-    low, high = az.hdi(np.asarray(prior_draws[:, -1, j]), prob=CI_PROB)  # the last quarter
+    low, high = az.eti(np.asarray(prior_draws[:, -1, j]), prob=CI_PROB)  # the last quarter
     ax.set(ylabel="percent")
-    ax.set_title(
-        f"{panel}: prior {hdi_label(CI_PROB)} from {low:.0f} to {high:.0f} in "
-        f"{quarter_label(num_quarters - 1)}"
-    )
+    ax.set_title(f"{panel}: prior {eti_label(CI_PROB)} from {low:.0f} to {high:.0f} in 2008Q1")
 
 pc.viz["figure"].item().legend(
-    [*handles, *lines],
-    [handle.get_label() for handle in handles] + list(SERIES),
+    handles=[*handles, *lines],
     loc="upper center",
     bbox_to_anchor=(0.5, 0.0),
     ncols=5,
 )
 pc.viz["figure"].item().suptitle(
     f"Prior predictive check: {percent_label(float(inside), 1)} of the observed growth rates\n"
-    f"are inside the prior {hdi_label(CI_PROB)} of their quarter",
+    f"are inside the prior {eti_label(CI_PROB)} of their quarter",
     **TITLE,
 );
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-13-output-1.png)
+![](unobserved_components_files/figure-html/_src-unobserved_components-cell-12-output-1.png)
 
 The priors are weak on purpose, and the check shows what they permit:
 
-- **Growth since 1948Q1.** In 2008Q1 the $`94\%`$ HDI of the prior runs from $`-953`$ to $`1{,}280`$ percent, where the three series are between $`200`$ and $`323`$. The band is this wide because the slope is a random walk. The prior of its disturbances permits a change of the growth rate of up to half a point per quarter, and these changes add up over $`240`$ quarters.
-- **Growth per quarter.** In 2008Q1 the $`94\%`$ HDI runs from $`-9`$ to $`9`$ percent per quarter. The observed growth rates are between $`-2.6`$ and $`5.7`$, and all of them are inside the $`94\%`$ band of their quarter. The $`50\%`$ band, from about $`-1`$ to $`3`$, contains most of them.
+- **Growth since 1948Q1.** In 2008Q1 the $`94\%`$ ETI of the prior runs from $`-990`$ to $`1{,}577`$ percent, where the three series are between $`200`$ and $`323`$. The band is this wide because the slope is a random walk, and its changes add up over $`240`$ quarters.
+- **Growth per quarter.** In 2008Q1 the $`94\%`$ ETI runs from $`-9`$ to $`11`$ percent per quarter, and $`100.0\%`$ of the observed growth rates are inside the $`94\%`$ band of their quarter.
 
-So the priors put the growth of one quarter on the scale of the data, and they leave the size of the long swings to the data. Now that we know what the priors say, we fit the models.
+So the priors put the growth of one quarter on the scale of the data, and they leave the size of the long swings to the data.
 
 ## Inference
 
-The example fits five models: output with the local linear trend, and prices and money with each of the two trends. We fit the same five.
+We fit the five models of the example. One evaluation of the posterior density is one run of the Kalman filter over the $`241`$ quarters. We sample with **microcanonical Langevin Monte Carlo (MCLMC)** ([Robnik et al., 2023](https://jmlr.org/papers/v24/22-1450.html)). [BlackRo](https://juanitorduz.github.io/blackro/) runs the samplers of BlackJAX on a NumPyro model, and its `blackro.mclmc(model)` is a kernel for the `MCMC` class of NumPyro. MCLMC has no accept or reject step. So its draws have a small bias, which the step size controls, and it reports no **divergent transitions**, the steps where the numerical path of a sampler such as the No-U-Turn Sampler (NUTS) fails. The [comparing inference methods](inference_methods_comparison.md) example describes the sampler.
 
-The posterior has five or six dimensions, and one evaluation of its density needs the Cholesky factor of a $`241`$ by $`241`$ matrix, so a gradient is the expensive part. We sample with **microcanonical Langevin Monte Carlo (MCLMC)** ([Robnik et al., 2023](https://jmlr.org/papers/v24/22-1450.html)). [BlackRo](https://juanitorduz.github.io/blackro/) runs the samplers of BlackJAX on a NumPyro model, and its `blackro.mclmc(model)` is a kernel for the `MCMC` class of NumPyro. A step of MCLMC costs two gradients. MCLMC has no accept or reject step. So its draws have a small bias, which the step size controls, and it reports no divergent transitions. The [comparing inference methods](inference_methods_comparison.md) example describes the sampler.
-
-The function `fit` runs four chains. Successive steps of MCLMC are close to each other, so we keep every tenth step.
+We run four chains under the `Filter`. Successive steps of MCLMC are close to each other, so we keep every tenth step. For every draw, the filter also records its log-likelihood and the mean and the covariance matrix of the states of every quarter. We do not need these sites here, so `handlers.block` hides them.
 
 ``` python
-FITS = (
-    ("output", "local linear trend"),
-    ("prices", "local linear trend"),
-    ("prices", "smooth trend"),
-    ("money", "local linear trend"),
-    ("money", "smooth trend"),
+# the deterministic sites of the filter: the covariances alone are 123 MB per fit
+RECORDED = (
+    "f_marginal_loglik",
+    *(f"f_filtered_states_{part}" for part in ("mean", "cov", "cov_diag")),
 )
 
 
@@ -787,27 +664,55 @@ def series_data(name: str) -> Float[Array, "t_obs 1"]:
     return data[:, index : index + 1]
 
 
-def fit(rng_key: Array, model: ForecastModel, y: Float[Array, "t_obs 1"]) -> tuple[MCMC, float]:
-    """Run four MCLMC chains and return the sampler and the wall time in seconds."""
-    mcmc = MCMC(
-        blackro.mclmc(model),
+def run(
+    rng_key: Array, mcmc: MCMC, y: Float[Array, "t_obs 1"], **kwargs: tuple[str, ...]
+) -> float:
+    """Run a sampler on one series under the Kalman filter and return the wall time in seconds."""
+    start = perf_counter()
+
+    with kalman:
+        mcmc.run(rng_key, y, y, **kwargs)  # the series is the covariate array and the data
+
+    jax.block_until_ready(mcmc.get_samples())
+    return perf_counter() - start
+
+
+rng_key, *fit_keys = random.split(rng_key, len(FITS) + 1)
+fits, seconds = {}, {}
+
+for key, (label, (name, trend)) in zip(fit_keys, FITS.items(), strict=True):
+    fits[label] = MCMC(
+        blackro.mclmc(handlers.block(MODELS[trend], hide=RECORDED)),
         num_warmup=2_000,
         num_samples=10_000,
         thinning=10,
         num_chains=NUM_CHAINS,
         progress_bar=False,
     )
-    start = perf_counter()
-    mcmc.run(rng_key, covariates, y)
-    jax.block_until_ready(mcmc.get_samples())
-    return mcmc, perf_counter() - start
+    seconds[label] = run(key, fits[label], series_data(name))
+```
 
+MCLMC has no accept step, so we check it against a sampler that has one: we fit the output model again with the NUTS of NumPyro, with a dense mass matrix.
 
-rng_key, *fit_keys = random.split(rng_key, len(FITS) + 1)
-fits, seconds = {}, {}
+``` python
+NUTS_LABEL = f"{OUTPUT} (NUTS)"
 
-for key, (name, trend) in zip(fit_keys, FITS, strict=True):
-    fits[name, trend], seconds[name, trend] = fit(key, models[trend], series_data(name))
+rng_key, rng_subkey = random.split(rng_key)
+fits[NUTS_LABEL] = MCMC(
+    NUTS(
+        handlers.block(MODELS["local linear trend"], hide=RECORDED),
+        dense_mass=True,
+        target_accept_prob=0.95,
+    ),
+    num_warmup=1_000,
+    num_samples=1_000,
+    num_chains=NUM_CHAINS,
+    progress_bar=False,
+)
+seconds[NUTS_LABEL] = run(
+    rng_subkey, fits[NUTS_LABEL], series_data("output"), extra_fields=("diverging",)
+)
+divergences = int(fits[NUTS_LABEL].get_extra_fields()["diverging"].sum())
 ```
 
 We check every fit with three numbers over all its parameters:
@@ -816,12 +721,12 @@ We check every fit with three numbers over all its parameters:
 - the smallest bulk **effective sample size (ESS)**, the number of independent draws with the same information about the center of the posterior
 - the smallest tail ESS, the same for the tails of the posterior
 
-The function `diagnose` computes them with ArviZ, and the cell asserts them for every fit. The figure shows the wall time of every fit, with the three numbers.
+The function `diagnose` computes them with ArviZ. The cell asserts for every MCLMC fit that the largest $`\hat{R}`$ is below $`1.01`$ and that the bulk ESS is above $`400`$. The figure shows the wall time of every fit, with the three numbers.
 
 ``` python
-def diagnose(mcmc: MCMC) -> dict[str, float]:
-    """Compute the largest r_hat and the smallest bulk and tail ESS over the parameters."""
-    summary = az.summary(az.from_numpyro(mcmc), kind="diagnostics", round_to="none")
+def diagnose(draws: xr.DataTree) -> dict[str, float]:
+    """Compute the largest r_hat and the smallest bulk and tail ESS over all the variables."""
+    summary = az.summary(draws, kind="diagnostics", round_to="none")
     return {
         "r_hat": float(summary["r_hat"].max()),
         "ess_bulk": float(summary["ess_bulk"].min()),
@@ -829,593 +734,404 @@ def diagnose(mcmc: MCMC) -> dict[str, float]:
     }
 
 
-def diagnostics_label(numbers: dict[str, float], seconds: float) -> str:
-    """Write the diagnostics of a fit as one line of text."""
-    return (
-        f"{seconds:.0f} s: largest r_hat {numbers['r_hat']:.3f}, smallest ESS "
-        f"{numbers['ess_bulk']:,.0f} (bulk) and {numbers['ess_tail']:,.0f} (tail)"
+# the draws by chain; `az.from_numpyro` would run the model with no handler around it
+idata = {
+    label: az.from_dict(
+        {"posterior": {k: np.asarray(v) for k, v in mcmc.get_samples(group_by_chain=True).items()}}
     )
+    for label, mcmc in fits.items()
+}
+diagnostics = {label: diagnose(draws) for label, draws in idata.items()}
 
+bar_labels = [
+    f"{seconds[label]:.0f} s: largest r_hat {numbers['r_hat']:.3f}, smallest ESS "
+    f"{numbers['ess_bulk']:,.0f} (bulk) and {numbers['ess_tail']:,.0f} (tail)"
+    for label, numbers in diagnostics.items()
+]
+bar_labels[-1] += f", {divergences} divergent transitions"
 
-diagnostics = {key: diagnose(mcmc) for key, mcmc in fits.items()}
-
-for numbers in diagnostics.values():
-    assert numbers["r_hat"] < 1.01
-    assert numbers["ess_bulk"] > 400
-
-fit_labels = [f"{name}, {trend}" for name, trend in FITS]
-fig, ax = plt.subplots(figsize=(12, 4))
-bars = ax.barh(fit_labels, list(seconds.values()), color="C0")
-ax.bar_label(
-    bars,
-    labels=[diagnostics_label(diagnostics[key], seconds[key]) for key in FITS],
-    padding=4,
-)
+fig, ax = plt.subplots(figsize=(12, 4.5))
+bars = ax.barh(list(fits), list(seconds.values()), color=["C0"] * len(FITS) + ["C1"])
+ax.bar_label(bars, labels=bar_labels, padding=4)
 ax.invert_yaxis()
-# room for the labels of the bars
-ax.set(xlabel="wall time (seconds)", xlim=(0, 3.2 * max(seconds.values())))
-ax.set_title("Diagnostics of the five fits", **TITLE);
+ax.set(xlabel="wall time (seconds)", xlim=(0, 3.6 * max(seconds.values())))
+ax.set_title("Diagnostics of the five MCLMC fits and of the NUTS fit", **TITLE)
+
+for label in FITS:
+    assert diagnostics[label]["r_hat"] < 1.01
+    assert diagnostics[label]["ess_bulk"] > 400
 ```
 
 ![](unobserved_components_files/figure-html/_src-unobserved_components-cell-15-output-1.png)
 
-Every fit passes the checks: the largest $`\hat{R}`$ is $`1.006`$, and the smallest bulk ESS is $`799`$ of $`4{,}000`$ draws. Every fit takes about one minute or less, with the compilation. The tail ESS is lower, down to $`278`$ for the price model with the smooth trend, so the ends of the $`94\%`$ intervals of this model are less exact than their centers.
+The six fits pass the checks:
 
-The next figure shows the fit of the output model as a trace plot: the density of the draws of every chain on the left, and the draws in the order of the sampling on the right.
+- **MCLMC.** A fit takes between $`40`$ and $`45`$ seconds. The largest $`\hat{R}`$ is $`1.005`$, the smallest bulk ESS is $`1{,}014`$ and the smallest tail ESS is $`536`$, of $`4{,}000`$ draws.
+- **NUTS.** The fit takes almost twice as long as an MCLMC fit. It has no divergent transition, its largest $`\hat{R}`$ is $`1.007`$, and its smallest ESS are $`588`$ (bulk) and $`540`$ (tail). *Parameters* compares its draws with those of MCLMC.
+
+The next figure shows the draws of the output model, with the estimates of the example as dashed lines. The function `to_sites` gives these estimates the names and the units of our sites: a variance becomes a standard deviation in percent, and the frequency $`\lambda`$ becomes the period.
 
 ``` python
-output_key = ("output", "local linear trend")
+ESTIMATE_LABEL = "statsmodels, the fit of the example"
 
-pc = az.plot_trace_dist(
-    az.from_numpyro(fits[output_key]), compact=True, figure_kwargs={"figsize": (12, 14)}
+
+def to_sites(
+    result: UnobservedComponentsResultsWrapper, percent: float = 100.0
+) -> dict[str, float]:
+    """Return the estimates of statsmodels under the names and in the units of our sites.
+
+    `percent` is the factor from the unit of the fitted series to percent: 100 for `log x`.
+    """
+    estimates = dict(zip(result.model.param_names, result.params, strict=True))
+    damping = estimates["damping.cycle"]
+    names = {"irregular": "irregular", "level": "level", "slope": "trend", "cycle": "cycle"}
+    sites = {
+        f"sigma_{ours}": percent * np.sqrt(estimates[f"sigma2.{theirs}"])
+        for ours, theirs in names.items()
+        if f"sigma2.{theirs}" in estimates  # the smooth trend has no level disturbance
+    }
+    return sites | {
+        "cycle_damping": damping,
+        "cycle_period": 2 * np.pi / estimates["frequency.cycle"],
+        "cycle_scale": sites["sigma_cycle"] / np.sqrt(1 - damping**2),
+    }
+
+
+estimates = {label: to_sites(result) for label, result in statsmodels_fits.items()}
+
+pc = az.plot_trace_dist(idata[OUTPUT], compact=True, figure_kwargs={"figsize": (12, 17)})
+pc.map(
+    azp.visuals.vline,
+    "statsmodels",
+    data=xr.Dataset(estimates[OUTPUT]),
+    coords={"column": "dist"},  # the density panels
+    ignore_aes="all",
+    color="black",
+    linestyle="--",
 )
-pc.viz["figure"].item().suptitle("Output, local linear trend: the draws of MCLMC", **TITLE);
+fig = pc.viz["figure"].item()
+fig.legend(
+    [Line2D([], [], color="black", linestyle="--")], [ESTIMATE_LABEL], loc="outside lower center"
+)
+fig.suptitle("Output, local linear trend: the draws of MCLMC", **TITLE);
 ```
 
 ![](unobserved_components_files/figure-html/_src-unobserved_components-cell-16-output-1.png)
 
-The four chains have the same densities, and the traces have no trend. The densities of `sigma_irregular` and `sigma_level` are highest at zero: the data do not ask for noise or for level disturbances in output. The density of the period has its mode at about $`18`$ quarters and a right tail that reaches the upper bound of $`48`$. Near draw $`600`$, one chain stays close to this bound for a short time, so the tail of the period is the part of the posterior that the chains explore the slowest.
+The four chains have the same densities, and the traces have no trend:
 
-MCLMC has no accept step, so we check it once against a sampler that has one: we fit the output model again with the NUTS of NumPyro. The figure has one panel per parameter, in the order and the units of Table I of Harvey and Jaeger and of the example: the variances of the disturbances of the slope, of the level and of the cycle, the damping, the period, and the variance of the irregular component. The variances are those of the series $`\log x_t`$, times $`10^7`$, which is $`1{,}000 \, \sigma^2`$ for a standard deviation $`\sigma`$ of our series in percent.
+- **Period.** The density of the period has its mode at about $`18`$ quarters and a right tail that reaches the upper bound of $`48`$.
+- **statsmodels.** Every estimate of the example is at a value where the posterior has density. The estimates of the period, about $`14`$ quarters, and of the damping, about $`0.87`$, are in the left tails.
+
+## Parameters
+
+Table I of Harvey and Jaeger, which the example reproduces, lists the estimates of the five models. We show it as two forest plots, in the units of our sites: one for the four standard deviations and the damping, and one for the period. A row is one fit, and the output model has a second row for the NUTS fit. The table reports variances of $`\log x_t`$ times $`10^7`$, which is $`1{,}000 \, \sigma^2`$ for a standard deviation $`\sigma`$ in percent.
+
+The plots have three markers for statsmodels. The crosses are the estimates of the example. The other two are new fits of the two price models, with our series $`y_t`$ in the place of $`\log x_t`$:
+
+- **Diamonds.** A second run of the optimizer for the model of the example. The model does not depend on the unit of the series, but the path of the optimizer does. The cell asserts that this run reaches a higher value of the likelihood of the example than the example itself.
+- **Plus signs.** A fit with the initial distribution of our model: the priors of the initial level and of the initial slope, the stationary distribution of the cycle, and a likelihood with all the quarters. The function `with_our_start` sets this distribution.
 
 ``` python
-# the columns of Table I: the site, its symbol, and whether the site is a standard deviation
-TABLE_COLUMNS = {
-    "slope": ("sigma_slope", r"$\sigma_\zeta^2 \times 10^7$", True),
-    "level": ("sigma_level", r"$\sigma_\eta^2 \times 10^7$", True),
-    "cycle": ("sigma_cycle", r"$\sigma_\kappa^2 \times 10^7$", True),
-    "damping": ("cycle_damping", r"$\rho$", False),
-    "period": ("cycle_period", r"$2 \pi / \lambda$ (quarters)", False),
-    "irregular": ("sigma_irregular", r"$\sigma_\varepsilon^2 \times 10^7$", True),
-}
-
-
-def table_units(values: Array, is_scale: bool) -> Array:
-    """Turn a standard deviation in percent into a variance of the log series times 1e7."""
-    return 1_000 * values**2 if is_scale else values
-
-
-def plot_parameters(
-    rows: dict[str, dict[str, Array]], colors: list[str], figsize: tuple[int, int]
-) -> tuple[plt.Figure, np.ndarray, Artist]:
-    """Plot the posterior of the parameters of Table I, one row per entry of `rows`.
-
-    Every value of `rows` maps the sites to their draws. Returns the figure, the axes and
-    a handle for the legend.
-    """
-    fig, axes = plt.subplots(nrows=2, ncols=3, figsize=figsize, sharey=True, layout="constrained")
-
-    for ax, (name, (site, symbol, is_scale)) in zip(axes.flat, TABLE_COLUMNS.items(), strict=True):
-        for row, (draws, color) in enumerate(zip(rows.values(), colors, strict=True)):
-            if site not in draws:  # the smooth trend has no level disturbance
-                continue
-
-            values = np.asarray(table_units(draws[site], is_scale))
-
-            for prob, width in zip(HDI_PROBS, (1.5, 4.0), strict=True):
-                ax.plot(az.hdi(values, prob=prob), [row, row], color=color, linewidth=width)
-
-            ax.plot(values.mean(), row, "o", color=color, markeredgecolor="white")
-
-        ax.set_title(f"{name} {symbol}")
-
-    axes[0, 0].set_yticks(range(len(rows)), list(rows))
-    axes[0, 0].invert_yaxis()
-    glyph = Line2D([], [], color="black", linewidth=4.0, marker="o", markeredgecolor="white")
-    glyph.set_label(
-        f"posterior mean, {hdi_label(HDI_PROBS[1])} (thick) and {hdi_label(HDI_PROBS[0])} (thin)"
+def with_our_start(model: sm.tsa.UnobservedComponents) -> sm.tsa.UnobservedComponents:
+    """Give a statsmodels model for our series the initial distribution of our model."""
+    initial_level, initial_slope = elicited["level_init"], elicited["slope_init"]
+    initialization = Initialization(model.k_states)
+    initialization.set(
+        (0, 2),  # the level and the slope
+        "known",
+        constant=[initial_level.mu, initial_slope.mu],
+        stationary_cov=np.diag([initial_level.sigma**2, initial_slope.sigma**2]),
     )
-    return fig, axes, glyph
+    initialization.set((2, 4), "stationary")  # the two states of the cycle
+    model.ssm.initialization = initialization
+    model.loglikelihood_burn = 0  # every quarter counts
+    return model
 
 
-rng_key, rng_subkey = random.split(rng_key)
-nuts = MCMC(
-    NUTS(models[output_key[1]], dense_mass=True, target_accept_prob=0.9),
-    num_warmup=1_000,
-    num_samples=1_000,
-    num_chains=NUM_CHAINS,
-    progress_bar=False,
-)
-start = perf_counter()
-nuts.run(rng_subkey, covariates, series_data("output"), extra_fields=("diverging",))
-jax.block_until_ready(nuts.get_samples())
-nuts_seconds = perf_counter() - start
-divergences = int(nuts.get_extra_fields()["diverging"].sum())
-
-samplers = {"MCLMC": fits[output_key].get_samples(), "NUTS": nuts.get_samples()}
-# the largest difference of the posterior means, in posterior standard deviations of NUTS
+# the posterior means of the two samplers, in posterior standard deviations of NUTS
+nuts_draws = fits[NUTS_LABEL].get_samples()
 mean_gap = max(
-    float(jnp.abs(samplers["MCLMC"][site].mean() - draws.mean()) / draws.std())
-    for site, draws in samplers["NUTS"].items()
+    float(jnp.abs(fits[OUTPUT].get_samples()[site].mean() - draws.mean()) / draws.std())
+    for site, draws in nuts_draws.items()
 )
 assert mean_gap < 0.2
 
-fig, axes, glyph = plot_parameters(samplers, ["C0", "C3"], figsize=(14, 5))
-fig.legend(handles=[glyph], loc="outside lower center")
+estimates[NUTS_LABEL] = estimates[OUTPUT]  # the same model
+rerun_estimates, twin_estimates = {}, {}  # the two new fits of the price models
+
+for label, (name, trend) in FITS.items():
+    if name != "prices":
+        continue
+
+    series = np.asarray(series_data(name)[:, 0])  # in percent
+    rerun = statsmodels_model(series, trend).fit(method="powell", disp=False)
+    twin = with_our_start(statsmodels_model(series, trend)).fit(method="powell", disp=False)
+    rerun_estimates[label] = to_sites(rerun, percent=1.0)
+    twin_estimates[label] = to_sites(twin, percent=1.0)
+
+    # in the unit of the example: a variance in percent is 100**2 variances of log x
+    in_log_units = [
+        value / 100**2 if parameter.startswith("sigma2") else value
+        for parameter, value in zip(rerun.model.param_names, rerun.params, strict=True)
+    ]
+    example = statsmodels_fits[label]
+    assert example.model.loglike(in_log_units) > example.llf
+
+# marker: the estimates of every fit, and the legend label
+markers = {
+    "x": (estimates, ESTIMATE_LABEL),
+    "D": (rerun_estimates, "statsmodels, a second run of the optimizer (prices)"),
+    "+": (twin_estimates, "statsmodels, with the initial distribution of our model (prices)"),
+}
+rows = [OUTPUT, NUTS_LABEL, *list(FITS)[1:]]
+# the draws of all the fits with the dimension `fit`; a smooth trend has no `sigma_level`
+posterior = xr.concat(
+    [idata[label].posterior.to_dataset() for label in rows], dim="fit"
+).assign_coords(fit=rows)
+
+
+def on_rows(values: dict[str, dict[str, float]]) -> xr.Dataset:
+    """Put estimates on the rows of the forest plots, with NaN where a fit has none."""
+    return xr.Dataset(
+        {
+            site: ("fit", [values.get(label, {}).get(site, np.nan) for label in rows])
+            for site in posterior.data_vars
+        },
+        coords={"fit": rows},
+    )
+
+
+def plot_forest(var_names: list[str], figsize: tuple[float, float]) -> plt.Figure:
+    """Plot the posterior of `var_names` for every fit, with the estimates of statsmodels."""
+    pc = az.plot_forest(
+        posterior,
+        var_names=var_names,
+        combined=True,
+        point_estimate="mean",
+        figure_kwargs={"figsize": figsize},
+    )
+
+    for i, (marker, (values, _)) in enumerate(markers.items()):
+        pc.map(
+            azp.visuals.scatter_x,
+            f"statsmodels_{i}",
+            data=on_rows(values)[var_names],
+            coords={"column": "forest"},
+            color="black",
+            marker=marker,
+            zorder=3,
+        )
+
+    fig = pc.viz["figure"].item()
+    interval = Line2D([], [], color="C0", linewidth=3, marker="o", markerfacecolor="white")
+    fig.legend(
+        [
+            interval,
+            *(Line2D([], [], color="black", marker=m, linestyle="none") for m in markers),
+        ],
+        [
+            f"posterior mean, {eti_label(0.5)} (thick) and {eti_label(CI_PROB)} (thin)",
+            *(label for _, label in markers.values()),
+        ],
+        loc="outside lower center",
+    )
+    return fig
+
+
+fig = plot_forest(
+    ["sigma_slope", "sigma_level", "sigma_cycle", "cycle_damping", "sigma_irregular"], (12.0, 11.0)
+)
 fig.suptitle(
-    f"Output: the posterior means differ by at most {mean_gap:.2f} posterior standard deviations\n"
-    f"NUTS: {divergences} divergent transitions, "
-    f"{diagnostics_label(diagnose(nuts), nuts_seconds)}",
-    fontweight="bold",
+    "Standard deviations (percent) and damping\nMCLMC and NUTS for output: "
+    f"the means differ by at most {mean_gap:.2f} standard deviations",
+    **TITLE,
 );
 ```
 
 ![](unobserved_components_files/figure-html/_src-unobserved_components-cell-17-output-1.png)
 
-NUTS is the weaker of the two fits. It takes about twice as long as the MCLMC fit of the same model, and it misses the three limits of a NUTS fit:
+The figure compares the two samplers, and the posterior with the estimates of statsmodels:
 
-- It has $`4`$ divergent transitions, where the limit is none.
-- Its largest $`\hat{R}`$ is $`1.022`$, above the limit of $`1.01`$.
-- Its smallest bulk ESS is $`233`$, below the limit of $`400`$.
+- **Samplers.** For output, the rows of MCLMC and of NUTS have almost the same intervals. The posterior means of all the parameters, the period included, differ by at most $`0.07`$ posterior standard deviations of NUTS, which the cell asserts to be below $`0.2`$.
+- **Output and money.** The crosses are inside the $`94\%`$ ETI, or they are at zero, where no draw of a standard deviation can be. The intervals of `sigma_level` and of `sigma_irregular` start close to zero, so the data do not ask for level disturbances or for noise.
+- **Prices.** The crosses of the damping are far from the intervals: the example estimates a cycle that dies fast, with a damping of $`0.43`$, where the $`94\%`$ ETI starts at about $`0.85`$. With the smooth trend, the cross of `sigma_cycle` is also just below its interval. This has two causes. First, the optimizer of the example stops at a local maximum of the likelihood: the diamonds have a higher likelihood and a damping of $`0.92`$. Second, the example lets the cycle start at any value, so one early wave that dies out can take the place of the cycle: at the diamonds, `sigma_cycle` is zero. With the initial distribution of our model, the plus signs, statsmodels estimates a damping of $`0.94`$ and a `sigma_cycle` of $`0.26`$, inside the $`94\%`$ ETI.
 
-So this check is coarse. The posterior means of the two samplers differ by at most $`0.10`$ posterior standard deviations, which the cell asserts to be below $`0.2`$, and the intervals are close to each other in every panel. A larger bias of MCLMC would show here, and a smaller one would not. Now that the fits are checked, we use them.
+The second forest plot shows the period of the cycle.
+
+``` python
+fig = plot_forest(["cycle_period"], (12.0, 4.5))
+fig.suptitle("Period of the cycle (quarters)", **TITLE);
+```
+
+![](unobserved_components_files/figure-html/_src-unobserved_components-cell-18-output-1.png)
+
+The data leave a wide range for the period:
+
+- **Output.** The $`94\%`$ ETI runs from about $`13`$ to $`30`$ quarters, which is about three to seven and a half years. The estimate of statsmodels, $`14`$ quarters, is at its lower end.
+- **Prices.** The crosses are at $`6.6`$ quarters, close to the lower bound of $`6`$, and the diamonds at $`10`$ quarters, where the $`94\%`$ ETI starts at about $`11`$ quarters. The plus signs are at $`18`$ quarters, inside the $`94\%`$ ETI.
+- **Money.** The $`94\%`$ ETI runs from about $`13`$ to $`46`$ quarters with the local linear trend, next to the upper bound of the prior. The data say that money has slow swings, and they do not fix their length.
 
 ## Decomposition
 
-The fit gives the parameters. We now get the curves back. A curve $`f`$ of the model (the level, the slope or the cycle) and the series $`y`$ are jointly Normal. Let $`m_f`$ and $`m_y`$ be the means of the curve and of the series, $`K_{yy}`$ the covariance matrix of the series, $`K_{ff}`$ the covariance matrix of the curve, and $`K_{fy}`$ the covariance of the curve with the series, which is the field `cross` of a `Curve`. Given the parameters, the distribution of the curve given the data is Normal too (Rasmussen and Williams, 2006, equation A.6):
+We now read the components of output. `Predictive` runs the model function once per posterior draw under a `Smoother`, which records the mean and the variance of every state in every quarter given the whole series. The level, the slope and the cycle are the first three states. A draw of a component in one quarter is a draw from the Normal distribution with the recorded mean and variance, so the bands carry the uncertainty of the parameters and of the curve. The black lines are the smoothed components of statsmodels, in percent.
 
-``` math
-\begin{align*}
-\text{E}[f \mid y] &= m_f + K_{fy} K_{yy}^{-1} (y - m_y) \\
-\text{Cov}[f \mid y] &= K_{ff} - K_{fy} K_{yy}^{-1} K_{yf}
-\end{align*}
-```
-
-These are the formulas of Gaussian process regression. For this model, the Kalman smoother of statsmodels computes the same means and variances. We check the means in *Comparison with statsmodels*.
-
-The function `make_decomposition` builds a second model function from the same components. For every curve, it registers the mean of the first formula as the site `<name>_mean`, and it samples every quarter from a Normal with this mean and with the variance on the diagonal of the second formula. `Predictive` runs this function once per posterior draw, so the draws of a curve carry the uncertainty of the parameters and of the curve.
-
-**Remark:** The draws are right for every quarter on its own, which is what a band needs. They are not paths, because we draw the quarters independently. A quantity of several quarters, such as the change of the cycle over a year, needs draws from the full covariance matrix.
-
-The function also records the vector $`e = L^{-1} (y - m_y)`$, where $`L`$ is the Cholesky factor of $`K_{yy}`$. We use it in *Residual Check*.
+**Remark:** The draws are right for every quarter on its own, which is what a band needs. They are not paths, because we draw the quarters independently.
 
 ``` python
-def make_decomposition(trend: Trend) -> ForecastModel:
-    """Build a function that draws the curves of a model given the data and the parameters."""
+COMPONENTS = ("level", "slope", "cycle")  # the first three states
+smoother = Smoother(smoother_config=KFSmootherConfig(filter_source="cd_dynamax"))
+output = series_data("output")
 
-    def decomposition(
-        covariates: Float[Array, "time 0"], data: Float[Array, "t_obs 1"] | None = None
-    ) -> None:
-        h = Horizon.from_data(covariates, data)
-        curves, mean, cov = components(h, trend)
-        cholesky = jnp.linalg.cholesky(cov[: h.t_obs, : h.t_obs])
-        residual = data[:, 0] - mean[: h.t_obs]  # (t_obs,)
-        numpyro.deterministic("error", solve_triangular(cholesky, residual, lower=True))
-
-        for name, curve in curves.items():
-            cross = curve.cross[:, : h.t_obs]  # (time, t_obs): covariance with the observations
-            gain = cho_solve((cholesky, True), cross.T).T  # (time, t_obs): cross @ inv(cov)
-            curve_mean = numpyro.deterministic(f"{name}_mean", curve.mean + gain @ residual)
-            # round-off can make a small variance negative
-            variance = jnp.clip(curve.var - (gain * cross).sum(axis=-1), 1e-12)
-            numpyro.sample(name, dist.Normal(curve_mean, jnp.sqrt(variance)).to_event(1))
-
-    return decomposition
-
-
-def decompose(
-    rng_key: Array, trend: str, parameters: dict[str, Array], y: Float[Array, "t_obs 1"]
-) -> dict[str, Array]:
-    """Draw the curves of a model, one draw per set of parameter values."""
-    predictive = Predictive(make_decomposition(TRENDS[trend]), posterior_samples=parameters)
-    return predictive(rng_key, covariates, y)
-
-
-rng_key, rng_subkey = random.split(rng_key)
-output = decompose(
-    rng_subkey, output_key[1], fits[output_key].get_samples(), series_data("output")
+rng_key, key_smoother, key_noise = random.split(rng_key, 3)
+predictive = Predictive(
+    MODELS["local linear trend"],
+    posterior_samples=fits[OUTPUT].get_samples(group_by_chain=True),
+    return_sites=["f_marginal_loglik", "f_smoothed_states_mean", "f_smoothed_states_cov_diag"],
+    batch_ndims=2,
 )
-```
 
-The next figure shows the decomposition of output: the level with the observed series, the slope, and the cycle. Its title has the largest $`\hat{R}`$ and the smallest bulk ESS of the means of the three curves over all the quarters, which `curve_diagnostics` computes.
+with smoother:
+    smoothed = predictive(key_smoother, output, output)
 
-``` python
-curve_names = ["level", "slope", "cycle"]
+# (chain, draw, quarters, 3): the mean and the variance of the level, the slope and the cycle
+means = smoothed["f_smoothed_states_mean"][..., :3]
+variances = smoothed["f_smoothed_states_cov_diag"][..., :3]
 
-
-def curve_diagnostics(draws: dict[str, Array]) -> tuple[float, float]:
-    """Compute the largest r_hat and the smallest bulk ESS of the curve means."""
-    means = az.from_dict(
-        {
-            "posterior": {
-                name: np.asarray(draws[f"{name}_mean"]).reshape(NUM_CHAINS, -1, num_quarters)
-                for name in curve_names
-            }
-        }
+component_diagnostics = diagnose(
+    az.from_dict(
+        {"posterior": {name: np.asarray(means[..., i]) for i, name in enumerate(COMPONENTS)}}
     )
-    r_hat = az.rhat(means)
-    ess = az.ess(means, method="bulk")
-    return (
-        max(float(value.max()) for value in r_hat.data_vars.values()),
-        min(float(value.min()) for value in ess.data_vars.values()),
-    )
+)
+assert component_diagnostics["r_hat"] < 1.01
+assert component_diagnostics["ess_bulk"] > 400
 
+# (sample, quarters, 3): one draw of every component in every quarter for every posterior draw
+component_draws = (means + jnp.sqrt(variances) * random.normal(key_noise, means.shape)).reshape(
+    -1, num_quarters, 3
+)
 
-curve_r_hat, curve_ess = curve_diagnostics(output)
-assert curve_r_hat < 1.01
-assert curve_ess > 400
+# the smoothed components of statsmodels: from log(x) to percent since the first quarter
+reference = statsmodels_fits[OUTPUT]
+reference_curves = {
+    "level": 100 * (reference.level["smoothed"] - np.log(tables["output"]["GNPC96"][0])),
+    "slope": 100 * reference.trend["smoothed"],
+    "cycle": 100 * reference.cycle["smoothed"],
+}
 
-# (sample, quarters, 3)
-curve_draws = jnp.stack([output[name] for name in curve_names], axis=-1)
-pc, handles = plot_bands(curve_draws, date_num, curve_names, figsize=(12, 11))
+pc, handles = plot_bands(
+    component_draws[..., :2], date_num, ["level", "slope"], label="posterior ", figsize=(12, 8)
+)
 
-for name in curve_names:
+for name in ("level", "slope"):
     ax = pc.get_target("t", {"series": name})
+    (line,) = ax.plot(date_num, reference_curves[name], color="black", label="statsmodels")
     shade = shade_recessions(ax)
-    curve_mean = output[f"{name}_mean"].mean(axis=0)  # (quarters,): the posterior mean
-    low, high = int(curve_mean.argmin()), int(curve_mean.argmax())
     ax.set(ylabel="percent")
-    ax.set_title(
-        f"{name}: posterior mean from {curve_mean[low]:.2f} in {quarter_label(low)} "
-        f"to {curve_mean[high]:.2f} in {quarter_label(high)}"
-    )
+    ax.set_title(name)
 
-ax = pc.get_target("t", {"series": "level"})
-(observed,) = ax.plot(date_num, series_data("output")[:, 0], color="black", linewidth=1)
-zero = pc.get_target("t", {"series": "cycle"}).axhline(0.0, color="black", linestyle="--")
 pc.viz["figure"].item().legend(
-    [*handles, observed, zero, shade],
-    [handle.get_label() for handle in handles] + ["observed output", "zero", shade.get_label()],
+    handles=[*handles, line, shade],
     loc="upper center",
     bbox_to_anchor=(0.5, 0.0),
-    ncols=5,
+    ncols=4,
 )
 pc.viz["figure"].item().suptitle(
-    "Decomposition of output\n"
-    f"curve means: largest r_hat {curve_r_hat:.3f}, smallest bulk ESS {curve_ess:,.0f}",
+    "The trend of output\ncomponent means: largest r_hat "
+    f"{component_diagnostics['r_hat']:.3f}, smallest bulk ESS "
+    f"{component_diagnostics['ess_bulk']:,.0f}",
     **TITLE,
 );
 ```
 
 ![](unobserved_components_files/figure-html/_src-unobserved_components-cell-19-output-1.png)
 
-The model splits output into three curves with clear roles:
+The model splits the trend of output into a level and a slope:
 
-- **Level.** The level follows output and leaves out its short swings. Its band is narrow at the scale of the panel.
-- **Slope.** The growth of the trend is not constant. Its posterior mean is highest in 1950Q2, at $`1.35`$ percent per quarter, and lowest in 1980Q1, at $`0.45`$. The bands show a second peak in the mid 1960s, and values of about $`0.7`$ after 2001. The $`94\%`$ band is about one percentage point wide, so the data fix the growth of the trend only roughly.
-- **Cycle.** The cycle falls in every shaded span. Its posterior mean is lowest in 1949Q4, at $`-5.37`$ percent of output. In the recessions of 1954, 1958, 1975 and 1982 the $`50\%`$ band reaches below $`-3`$. The posterior mean is highest in 1973Q2, at $`3.49`$, before the recession of 1974. After 1984 the swings are smaller, and the $`50\%`$ band stays above $`-2.5`$.
+- **Level.** The band of the level and the level of statsmodels are on top of each other at the scale of the panel, except in the first two years, where the line of statsmodels starts below the band.
+- **Slope.** The growth of the trend is not constant. The $`50\%`$ band moves between about $`0.3`$ and $`1.5`$ percent per quarter, with peaks in 1950, in the mid 1960s, in 1977, in 1984 and in the late 1990s. The $`94\%`$ band is about $`0.8`$ percentage points wide, so the data fix the growth of the trend only roughly.
+- **statsmodels.** The slope of statsmodels starts at $`1.9`$, above the band, and it is inside the $`94\%`$ band after 1950. It moves more from year to year than our bands, because its estimate of `sigma_slope` is in the right tail of the posterior.
 
-The model does not know the dates of the recessions. It finds them because a recession is a fall of output that is too fast for the slope and too long for the irregular component. The means of the three curves pass the same checks as the parameters, with the numbers in the title of the figure.
+The component means pass the checks of the parameters, with the numbers in the title of the figure.
 
-## Residual Check
-
-A decomposition always adds up to the data, so it cannot show whether the model is wrong. We check the model with its **one-step-ahead prediction errors**. The vector $`e = L^{-1} (y - m_y)`$ of *Decomposition* holds them. The matrix $`L`$ is lower triangular, so $`e_t`$ depends only on the quarters up to $`t`$. It is the difference between $`y_t`$ and its prediction from the earlier quarters, divided by the standard deviation of this prediction. Harvey (1989) calls this the prediction error decomposition. If the model is right, the $`e_t`$ are independent draws from a standard Normal distribution, for every value of the parameters. The tests at the end of the `summary` of statsmodels, which the example prints for output, check the same errors.
-
-We check three consequences with the errors of every posterior draw of the output model:
-
-- **Size.** About $`4.6\%`$ of the errors are larger than $`2`$ in absolute value.
-- **Constant variance.** The errors of the first $`80`$ quarters and of the last $`80`$ quarters have the same variance.
-- **No autocorrelation.** For white noise, the autocorrelation at $`95\%`$ of the lags is between $`\pm 1.96 / \sqrt{T}`$, with $`T = 241`$ quarters. We compute the autocorrelations with [`acf`](../../reference/acf.acf.md) of the package.
+The next figure shows the cycle. Its title has the heteroskedasticity statistic of the statsmodels fit. statsmodels predicts every quarter from the earlier quarters. A **standardized prediction error** is the difference between a quarter and its prediction, divided by the standard deviation of this prediction. The statistic is the mean square of these errors in the last third of the sample over that of the first third.
 
 ``` python
-MAX_LAG = 16
-errors = output["error"]  # (sample, quarters)
-# (sample, lags, 1): the autocorrelation of the errors of every draw, without the lag zero
-error_acf = acf(errors, MAX_LAG)[:, 1:, None]
-lags = np.arange(1, MAX_LAG + 1)
-# the 95% bounds of the autocorrelation of white noise
-bound = 1.96 / np.sqrt(num_quarters)
-outside = (jnp.abs(errors) > 2).mean()
-variance_ratio = errors[:, -80:].var() / errors[:, :80].var()
-
-pc, handles = plot_bands(error_acf, lags, ["autocorrelation"], label="posterior ")
-ax = pc.get_target("t", {"series": "autocorrelation"})
-upper = ax.axhline(bound, color="black", linestyle="--")
-ax.axhline(-bound, color="black", linestyle="--")
-ax.legend(
-    [*handles, upper],
-    [handle.get_label() for handle in handles] + [r"$95\%$ bounds of white noise"],
-    loc="upper left",
-    bbox_to_anchor=(1.01, 1.0),
+pc, handles = plot_bands(component_draws[..., 2:], date_num, ["cycle"], label="posterior ")
+ax = pc.get_target("t", {"series": "cycle"})
+(line,) = ax.plot(date_num, reference_curves["cycle"], color="black", label="statsmodels")
+shade = shade_recessions(ax)
+ax.axhline(0.0, color="black", linestyle="--")
+pc.viz["figure"].item().legend(
+    handles=[*handles, line, shade],
+    loc="upper center",
+    bbox_to_anchor=(0.5, 0.0),
+    ncols=4,
 )
-ax.set(xlabel="lag (quarters)", ylabel="autocorrelation")
+ax.set(ylabel="percent of output")
+# the heteroskedasticity statistic of the statsmodels fit
+variance_ratio = reference.test_heteroskedasticity("breakvar")[0, 0]
 ax.set_title(
-    f"Standardized errors of output: {percent_label(float(outside), 1)} are larger than 2 in absolute "
-    f"value,\nvariance of the last 80 quarters over the first 80: {variance_ratio:.2f}",
+    "The cycle of output\nstandardized errors of statsmodels: mean square, last "
+    f"over first third = {variance_ratio:.2f}",
     fontweight="bold",
 );
 ```
 
 ![](unobserved_components_files/figure-html/_src-unobserved_components-cell-20-output-1.png)
 
-The model passes the first check, fails the second, and fails the third at two of the $`16`$ lags:
+The cycle is the business cycle of the example:
 
-- **Size.** $`5.5\%`$ of the errors are larger than $`2`$ in absolute value, close to the $`4.6\%`$ of a standard Normal.
-- **Constant variance.** The variance of the errors of the last $`80`$ quarters is $`0.23`$ times that of the first $`80`$. Output is much less volatile after the mid 1980s, and the model has one variance per disturbance for the whole sample, so its bands are too narrow early and too wide late. The heteroskedasticity test in the `summary` of the example rejects a constant variance for the same reason.
-- **No autocorrelation.** The autocorrelations are small, between about $`-0.2`$ and $`0.2`$, and they are not all inside the bounds. The $`50\%`$ band is below the lower bound at the lags $`13`$ and $`15`$, and it reaches a bound at the lags $`1`$, $`3`$, $`5`$, $`10`$ and $`12`$.
+- **Recessions.** The cycle falls in every shaded span. The model does not know the dates of the recessions. It finds them because a recession is a fall of output that is too fast for the slope and too long for the irregular component. In the deep recessions, such as those of 1949, 1958, 1975 and 1982, the $`50\%`$ band reaches below $`-3`$ percent.
+- **statsmodels.** The cycle of statsmodels has its peaks and its troughs in almost the same quarters, and it is inside the $`94\%`$ band after 1949. It starts at $`7.5`$ percent, where our band is between about $`-1`$ and $`4`$.
+- **Volatility.** The swings are smaller after 1984, and the statistic in the title is $`0.26`$: the standardized prediction errors of statsmodels are much smaller in the last third of the sample than in the first. The model has one variance per disturbance for the whole sample, so it cannot describe this change.
 
-So the model describes the trend and the cycle of output, and it does not describe the change of its volatility. Next, we compare our results with statsmodels.
-
-## Comparison with statsmodels
-
-We now fit the five models with statsmodels, in two ways:
-
-- **The example.** The series is $`\log x_t`$ with its quarterly dates, and the settings are those of the example: the optimizer of Powell, and the default start of the states. The model has four states: the level, the slope and the two states of the cycle. In the first quarter, statsmodels gives each state a Normal distribution with the variance $`10^6`$. It leaves the first four quarters out of the likelihood. These are the fits of the page of the example.
-- **Our initial distribution.** The series is our $`y_t`$. The level and the slope start from the Normal priors of *Prior Elicitation*, the cycle starts from its distribution with the cycle scale $`s_c`$, and every quarter counts in the likelihood. From its default start, the optimizer of Powell stops at different points for small changes of the data. So we start the fit with the local linear trend at the estimates of the smooth trend, which is the same model with a level variance of zero.
-
-The second way makes the model of statsmodels the same as ours, and the cell checks this at the estimates of statsmodels. The function `to_sites` gives the estimates the names and the units of our sites, and `log_likelihood` evaluates our likelihood. The assertions say that:
-
-- our log likelihood equals the log likelihood of statsmodels, for the five models
-- our means of the level, of the slope and of the cycle given the data equal the smoothed states of statsmodels, for the output model
-- our standardized errors equal the standardized one-step-ahead errors of statsmodels, for the output model
+The two models differ in the first quarter, where the cycle of statsmodels can start at any value. The next cell gives statsmodels the initial distribution of our model with `with_our_start`, and it runs the Kalman smoother of statsmodels at the first posterior draw, with no optimization.
 
 ``` python
-def fit_statsmodels(name: str, trend: str, same_start: bool) -> UnobservedComponentsResultsWrapper:
-    """Fit a model with statsmodels by maximum likelihood, with the optimizer of the example.
-
-    Without `same_start`, the series and the settings are those of the example. With it, the
-    series is ours and the states start from the initial distribution of our model.
-    """
-    index = list(SERIES).index(name)
-    model = sm.tsa.UnobservedComponents(
-        np.asarray(data[:, index] if same_start else jnp.log(levels[:, index])),
-        level=trend,
-        cycle=True,
-        damped_cycle=True,
-        stochastic_cycle=True,
-        # with quarterly dates, statsmodels bounds the period of the cycle by 1.5 and 12 years
-        dates=dates,
-        freq="QS",
-    )
-    assert np.allclose(2 * np.pi / np.array(model.cycle_frequency_bound), PERIOD_BOUNDS[::-1])
-    start_params = None
-
-    if same_start:
-        # the four states are the level, the slope and the two states of the cycle
-        initial_level, initial_slope = elicited["level_init"], elicited["slope_init"]
-        initialization = Initialization(model.k_states)
-        initialization.set(
-            (0, 2),
-            "known",
-            constant=[initial_level.mu, initial_slope.mu],
-            stationary_cov=np.diag([initial_level.sigma**2, initial_slope.sigma**2]),
-        )
-        initialization.set((2, 4), "stationary")
-        model.ssm.initialization = initialization
-        # with a proper initial distribution, every quarter counts in the likelihood
-        model.loglikelihood_burn = 0
-
-        if trend == "local linear trend":
-            # the estimates of the smooth trend, with a level variance of zero in the second place
-            smooth = fit_statsmodels(name, "smooth trend", same_start=True)
-            start_params = np.insert(smooth.params, 1, 0.0)
-
-    return model.fit(start_params=start_params, method="powell", disp=False)
+def assert_close(ours: Array, theirs: np.ndarray | float, decimals: int) -> None:
+    """Assert that two results agree to a number of decimals."""
+    np.testing.assert_allclose(ours, theirs, rtol=0, atol=10.0**-decimals)
 
 
-def to_sites(result: UnobservedComponentsResultsWrapper, scale: float) -> dict[str, Array]:
-    """Return the estimates of statsmodels under the names of our sites, each as one draw.
-
-    `scale` turns a standard deviation in the units of the fitted series into percent.
-    """
-    estimates = dict(zip(result.model.param_names, result.params, strict=True))
-    damping = estimates["damping.cycle"]
-    sites = {
-        "sigma_irregular": scale * np.sqrt(estimates["sigma2.irregular"]),
-        "sigma_slope": scale * np.sqrt(estimates["sigma2.trend"]),
-        "sigma_cycle": scale * np.sqrt(estimates["sigma2.cycle"]),
-        "cycle_period": 2 * np.pi / estimates["frequency.cycle"],
-        "cycle_damping": damping,
-        "cycle_scale": scale * np.sqrt(estimates["sigma2.cycle"] / (1 - damping**2)),
-    }
-
-    if "sigma2.level" in estimates:
-        sites["sigma_level"] = scale * np.sqrt(estimates["sigma2.level"])
-
-    return {site: jnp.asarray([value]) for site, value in sites.items()}
-
-
-def log_likelihood(trend: str, parameters: dict[str, Array], y: Float[Array, "t_obs 1"]) -> Array:
-    """Compute the log likelihood of our model at one set of parameter values."""
-    values = {site: draws[0] for site, draws in parameters.items()}
-
-    with numpyro.handlers.condition(data=values):
-        _, mean, cov = components(Horizon.from_data(covariates, y), TRENDS[trend])
-
-    return dist.MultivariateNormal(mean, covariance_matrix=cov).log_prob(y[:, 0])
-
-
-# the example: the series log(x) and the settings of statsmodels; ours: our series and start
-results = {
-    start: {
-        (name, trend): fit_statsmodels(name, trend, same_start=start == "ours")
-        for name, trend in FITS
-    }
-    for start in ("example", "ours")
-}
-estimates = {
-    start: {
-        key: to_sites(result, scale=100.0 if start == "example" else 1.0)
-        for key, result in fitted.items()
-    }
-    for start, fitted in results.items()
-}
-
-for key, (name, trend) in zip(results["ours"], FITS, strict=True):
-    ours = log_likelihood(trend, estimates["ours"][key], series_data(name))
-    assert jnp.allclose(ours, results["ours"][key].llf, atol=1e-4)
-
-rng_key, rng_subkey = random.split(rng_key)
-result = results["ours"][output_key]
-at_estimates = decompose(
-    rng_subkey, output_key[1], estimates["ours"][output_key], series_data("output")
+# the first posterior draw, with the parameters in the order of statsmodels
+first = {site: float(values[0]) for site, values in fits[OUTPUT].get_samples().items()}
+# our series and our initial distribution
+twin = with_our_start(statsmodels_model(np.asarray(output[:, 0]), "local linear trend"))
+twin_smoothed = twin.smooth(
+    [
+        first["sigma_irregular"] ** 2,
+        first["sigma_level"] ** 2,
+        first["sigma_slope"] ** 2,
+        first["sigma_cycle"] ** 2,
+        2 * np.pi / first["cycle_period"],
+        first["cycle_damping"],
+    ]
 )
+assert_close(smoothed["f_marginal_loglik"][0, 0], twin_smoothed.llf, decimals=6)
 
-for name, component in (("level", result.level), ("slope", result.trend), ("cycle", result.cycle)):
-    assert jnp.allclose(at_estimates[f"{name}_mean"][0], component["smoothed"], atol=1e-6)
+twin_components = (twin_smoothed.level, twin_smoothed.trend, twin_smoothed.cycle)
 
-assert jnp.allclose(at_estimates["error"][0], result.standardized_forecasts_error[0], atol=1e-6)
+for i, component in enumerate(twin_components):
+    assert_close(means[0, 0, :, i], component["smoothed"], decimals=4)
+    assert_close(variances[0, 0, :, i], component["smoothed_cov"], decimals=4)
 ```
 
-The assertions pass: with the same initial distribution, the Kalman filter and smoother of statsmodels and our multivariate Normal are one model. The differences that remain come from the start of the states and from the estimation.
-
-The next figure compares the cycle of output: our posterior bands, and the smoothed cycle of the fit of the example in black, in percent.
-
-``` python
-pc, handles = plot_bands(output["cycle"][..., None], date_num, ["cycle"], label="posterior ")
-ax = pc.get_target("t", {"series": "cycle"})
-# (quarters,): the smoothed cycle of the example, from the units of log(x) to percent
-example_cycle = 100 * results["example"][output_key].cycle["smoothed"]
-cycle_mean = output["cycle_mean"].mean(axis=0)  # (quarters,): our posterior mean
-# the correlation over all the quarters, and without the first two years
-correlations = [jnp.corrcoef(cycle_mean[k:], example_cycle[k:])[0, 1] for k in (0, 8)]
-
-(line,) = ax.plot(date_num, example_cycle, color="black")
-shade = shade_recessions(ax)
-ax.axhline(0.0, color="black", linestyle="--")
-ax.legend(
-    [*handles, line, shade],
-    [handle.get_label() for handle in handles] + ["statsmodels, example", shade.get_label()],
-    loc="upper left",
-    bbox_to_anchor=(1.01, 1.0),
-)
-ax.set(ylabel="percent of output")
-ax.set_title(
-    "The cycle of output: correlation of our posterior mean with the example\n"
-    f"{correlations[0]:.2f} over all the quarters, {correlations[1]:.2f} without the first eight",
-    fontweight="bold",
-);
-```
-
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-22-output-1.png)
-
-The two cycles have their peaks and their troughs in the same quarters, and they differ in two ways:
-
-- **Start.** The cycle of the example starts above $`7`$ percent in 1948Q1, where our band is between about $`-1`$ and $`4.5`$. With a variance of $`10^6`$ for its first value, the cycle of statsmodels takes whatever the first quarters leave, and ours starts from a distribution with the standard deviation $`s_c`$. The correlation of the two curves is $`0.84`$ over all the quarters and $`0.94`$ without the first eight.
-- **Size.** After the first years, the cycle of the example is inside our $`94\%`$ band, and its troughs are less deep than ours. The estimates below show why: the example gives the cycle of output a smaller variance and a shorter period.
-
-We end with Table I of Harvey and Jaeger and of the example, in the units of the figure of *Inference*. The table has three rows per model: the estimates of the two statsmodels fits, and our posterior means.
-
-``` python
-STARTS = {
-    "example": ("X", "statsmodels, the example"),
-    "ours": ("P", "statsmodels, our initial distribution"),
-}
-# the values of every model by source: one draw for an estimate, all the draws for the posterior
-sources = {label: estimates[start] for start, (_, label) in STARTS.items()} | {
-    "posterior mean": {key: fits[key].get_samples() for key in FITS}
-}
-rows = [
-    {"series": name, "trend": trend, "source": source}
-    | {
-        column: float(table_units(values[name, trend][site], is_scale).mean())
-        if site in values[name, trend]
-        else None  # the smooth trend has no level disturbance
-        for column, (site, _, is_scale) in TABLE_COLUMNS.items()
-    }
-    for name, trend in FITS
-    for source, values in sources.items()
-]
-table = pl.DataFrame(rows).with_columns(pl.col(pl.Float64).round(2))
-
-with pl.Config(tbl_rows=len(rows), tbl_cols=len(table.columns), fmt_str_lengths=40):
-    display(table)
-```
-
-shape: (15, 9)
-
-| series | trend | source | slope | level | cycle | damping | period | irregular |
-|----|----|----|----|----|----|----|----|----|
-| str | str | str | f64 | f64 | f64 | f64 | f64 | f64 |
-| "output" | "local linear trend" | "statsmodels, the example" | 31.99 | 27.7 | 387.12 | 0.87 | 13.98 | 13.99 |
-| "output" | "local linear trend" | "statsmodels, our initial distribution" | 12.74 | 0.0 | 524.83 | 0.91 | 18.39 | 0.0 |
-| "output" | "local linear trend" | "posterior mean" | 16.05 | 103.98 | 453.56 | 0.91 | 19.21 | 10.9 |
-| "prices" | "local linear trend" | "statsmodels, the example" | 61.92 | 0.0 | 20.71 | 0.43 | 6.56 | 0.0 |
-| "prices" | "local linear trend" | "statsmodels, our initial distribution" | 17.16 | 0.0 | 67.28 | 0.94 | 18.06 | 0.0 |
-| "prices" | "local linear trend" | "posterior mean" | 30.49 | 12.93 | 45.69 | 0.93 | 18.05 | 2.68 |
-| "prices" | "smooth trend" | "statsmodels, the example" | 61.9 | null | 20.7 | 0.43 | 6.55 | 0.0 |
-| "prices" | "smooth trend" | "statsmodels, our initial distribution" | 17.14 | null | 67.25 | 0.94 | 18.05 | 0.0 |
-| "prices" | "smooth trend" | "posterior mean" | 28.47 | null | 56.99 | 0.93 | 18.74 | 2.83 |
-| "money" | "local linear trend" | "statsmodels, the example" | 18.79 | 69.84 | 192.21 | 0.89 | 23.19 | 0.0 |
-| "money" | "local linear trend" | "statsmodels, our initial distribution" | 10.48 | 0.0 | 286.19 | 0.95 | 33.55 | 0.0 |
-| "money" | "local linear trend" | "posterior mean" | 28.53 | 70.44 | 192.52 | 0.9 | 29.71 | 5.47 |
-| "money" | "smooth trend" | "statsmodels, the example" | 18.93 | null | 247.15 | 0.89 | 23.8 | 0.0 |
-| "money" | "smooth trend" | "statsmodels, our initial distribution" | 10.28 | null | 286.45 | 0.95 | 33.53 | 0.0 |
-| "money" | "smooth trend" | "posterior mean" | 26.27 | null | 252.92 | 0.9 | 31.29 | 5.53 |
-
-The rows of the example reproduce the table on its page (the development version of the documentation, as of 2026-12-30). The damping agrees with the page to its printed digits for the five models, and the period to within $`0.04`$ quarters. The variances differ from the page by less than $`1\%`$, except in the money model with the local linear trend. There we get a level variance of $`69.84`$ where the page has $`63.68`$, and the slope variance and the cycle variance differ by $`1\%`$ and $`2\%`$.
-
-In the table of the page, the first two columns of the three unrestricted rows are swapped: the column with the header $`\sigma_\zeta^2`$ holds the variance of the level disturbances. We read the estimates by their names.
-
-The last figure shows the table with the posterior in the place of a point estimate. The two markers are the estimates of the two statsmodels fits.
-
-``` python
-fig, axes, glyph = plot_parameters(
-    {label: fits[key].get_samples() for label, key in zip(fit_labels, FITS, strict=True)},
-    [SERIES_COLORS[name] for name, _ in FITS],
-    figsize=(14, 7),
-)
-
-markers = {}
-
-for ax, (site, _, is_scale) in zip(axes.flat, TABLE_COLUMNS.values(), strict=True):
-    for row, key in enumerate(FITS):
-        for start, (marker, _) in STARTS.items():
-            if site in estimates[start][key]:
-                value = table_units(estimates[start][key][site][0], is_scale)
-                (markers[start],) = ax.plot(value, row, marker, color="black")
-                markers[start].set(markersize=9, markerfacecolor="none")
-
-fig.legend(
-    [glyph, *markers.values()],
-    [glyph.get_label(), *(label for _, label in STARTS.values())],
-    loc="outside lower center",
-    ncols=3,
-)
-fig.suptitle("Table I: the parameters of the five models", **TITLE);
-```
-
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-24-output-1.png)
-
-The figure shows what the data fix and what they do not:
-
-- **Output.** The three sets of results agree on a persistent cycle. The damping is $`0.87`$ in the example, and $`0.91`$ with our initial distribution and in the posterior mean. The period is $`13.98`$ quarters in the example, $`18.39`$ with our initial distribution and $`19.21`$ in the posterior mean. Its $`94\%`$ HDI runs from about $`12`$ to $`27`$ quarters, which is three to seven years.
-- **Level disturbances.** The $`50\%`$ HDI of the level variance starts at zero for the three series. With our initial distribution, the maximum likelihood fit starts at a level variance of zero and stays there for the three series. The damping and the period of prices and of money change little between the two trends. The posterior mean of the cycle variance is larger with the smooth trend, because the cycle takes over what the level disturbances explained. The data do not ask for level disturbances, so the restriction of Harvey and Jaeger costs little.
-- **Irregular.** The $`50\%`$ HDI of the irregular variance starts at zero for every model. The series have almost no noise that the trend and the cycle do not explain.
-- **Prices.** The example estimates a short and weak cycle, with a damping of $`0.43`$ and a period of $`6.55`$ to $`6.56`$ quarters. With our initial distribution, maximum likelihood gives a damping of $`0.94`$ and a period of about $`18`$ quarters, close to the posterior means. The two statsmodels fits differ in the start of the states, in the units of the series and in the path of the optimizer, and we did not separate the three. So the maximum likelihood estimate of the cycle of prices changes with the settings of the fit. The posterior puts the damping of prices between about $`0.87`$ and $`0.99`$, far from the estimate of the example.
-- **Money.** The $`94\%`$ HDI of the period runs from about $`14`$ to $`47`$ quarters with the local linear trend and from about $`17`$ to $`48`$ with the smooth trend, next to the upper bound of the prior. The data say that money has slow swings, and they do not fix their length.
-- **Maximum likelihood and the posterior.** The estimates with our initial distribution are inside the $`94\%`$ HDI of every parameter, or at zero, the lower end of the interval of a variance. A point estimate shows one value, and for a variance this value is often zero. The posterior shows how wide the range of plausible values is, which matters most for the parameters that the data fix badly.
+The assertions pass. With the same initial distribution, the log-likelihood of statsmodels equals the one of `dynestyx` to six decimals, and the means and the variances of the smoothed components to four. So the two are one model, and the black lines differ from the bands only through the initial distribution and through the estimation: one set of parameter values against a posterior.
 
 ## Conclusion
 
 We ported the statsmodels example to NumPyro with the data, the two trends and the five fits of the example:
 
-- **Components as curves.** A trend, a cycle and an irregular component are three functions that return a mean and a covariance matrix. The model adds them and gives the sum to [predict](../../reference/models.predict.md#numpyro_forecast.models.predict) as one multivariate Normal distribution. The parameters are the only sample sites, so the fit has five or six dimensions.
-- **The same model as statsmodels.** With the same initial distribution, our likelihood, our decomposition and our prediction errors equal those of the Kalman filter and smoother of statsmodels, which the notebook asserts.
-- **Uncertainty.** The posterior shows that the data fix the damping of the three cycles, and that they say little about the level disturbances, the irregular component and the period of the cycle of money. The maximum likelihood estimates of the cycle of prices change with the settings of the fit.
-- **Stylized facts.** The cycle of output falls in every recession of the NBER, and the posterior mean of the growth of its trend moves between $`0.45`$ and $`1.35`$ percent per quarter.
+- **Components in state space form.** A trend and a cycle are two functions that return their part of a state space model. The building block [state_space](../../reference/contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) gives the model to the Kalman filter of `dynestyx`, which integrates the states out. With the same initial distribution, its results equal those of statsmodels, which the notebook asserts.
+- **A posterior next to every estimate.** For output and money, the estimates of the example are inside the posterior intervals or at zero. For the damping and the period of prices they are not: the optimizer of the example stops at a local maximum, and the example lets the cycle start at any value. The posterior also shows what the data fix badly: the level disturbances, the irregular component and the period of the cycle of money.
 
-The approach has these limits:
+The approach has two limits:
 
-- **Cost.** The likelihood needs the Cholesky factor of a matrix with one row per quarter, so its cost grows with the cube of the length of the series. For a long series, a Kalman filter has a cost that is linear in the length: see [getting started with dynestyx](dynestyx_getting_started.md) for the [state_space](../../reference/contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) building block of the package.
-- **Normal noise.** The curves can be integrated out because every disturbance is Normal. A model with other disturbances needs the curves as sample sites.
-- **Constant variances.** Every disturbance has one variance for the whole sample, and the residual check shows that output is less volatile after the mid 1980s.
-- **No forecast.** The example estimates and decomposes, and so does this notebook. No result here measures the quality of a forecast, which [`backtest`](../../reference/evaluate.backtest.md) does in the [trend inflation](trend_inflation.md) example for a related model.
+- **Normal noise.** The Kalman filter is exact because every disturbance is Normal.
+- **Constant variances.** Every disturbance has one variance for the whole sample, and output is less volatile after the mid 1980s.
 
-Two next steps are short:
-
-1.  **Forecast.** Pass covariates with more rows than the data. [predict](../../reference/models.predict.md#numpyro_forecast.models.predict) then conditions the multivariate Normal on the observed quarters, [`forecast`](../../reference/predictive.forecast.md) draws the new quarters, and the function that `make_decomposition` builds returns the curves over the horizon, because every `Curve` has its covariance with the observed quarters.
-2.  **More components.** A seasonal component or a regression term is one more function that returns a `Curve`, added in `components`.
+The example estimates and decomposes, and so does this notebook. The same model function also forecasts: with more rows in the covariates than in the data, [state_space](../../reference/contrib.dynestyx.state_space.md#numpyro_forecast.contrib.dynestyx.state_space) draws the new quarters under a `DiscreteTimeSimulator`, as in the prior predictive check. The [getting started with dynestyx](dynestyx_getting_started.md) example shows this with [`forecast`](../../reference/predictive.forecast.md).
 
 ## References
 
@@ -1424,10 +1140,7 @@ Two next steps are short:
 - Seabold, S. and Perktold, J. (2010). [Statsmodels: Econometric and statistical modeling with Python](https://doi.org/10.25080/Majora-92bf1922-011). Proceedings of the 9th Python in Science Conference.
 - Harvey, A. C. (1989). [Forecasting, Structural Time Series Models and the Kalman Filter](https://doi.org/10.1017/CBO9781107049994). Cambridge University Press.
 - Durbin, J. and Koopman, S. J. (2012). [Time Series Analysis by State Space Methods](https://doi.org/10.1093/acprof:oso/9780199641178.001.0001), second edition. Oxford University Press.
-- Rasmussen, C. E. and Williams, C. K. I. (2006). [Gaussian Processes for Machine Learning](https://gaussianprocess.org/gpml/). MIT Press.
 - Robnik, J., De Luca, G. B., Silverstein, E. and Seljak, U. (2023). [Microcanonical Hamiltonian Monte Carlo](https://jmlr.org/papers/v24/22-1450.html). Journal of Machine Learning Research, 24(311), 1-34.
-- Robnik, J. and Seljak, U. (2024). [Fluctuation without dissipation: Microcanonical Langevin Monte Carlo](https://arxiv.org/abs/2303.18221). arXiv:2303.18221.
 - Vehtari, A., Gelman, A., Simpson, D., Carpenter, B. and Bürkner, P.-C. (2021). [Rank-normalization, folding, and localization: An improved $`\hat{R}`$ for assessing convergence of MCMC](https://doi.org/10.1214/20-BA1221). Bayesian Analysis, 16(2), 667-718.
 - Icazatti, A., Abril-Pla, O., Klami, A. and Martin, O. A. (2023). [PreliZ: A tool-box for prior elicitation](https://doi.org/10.21105/joss.05499). Journal of Open Source Software, 8(89), 5499.
-- Data: [GNPC96](https://fred.stlouisfed.org/series/GNPC96) and [GNPDEF](https://fred.stlouisfed.org/series/GNPDEF) of the U.S. Bureau of Economic Analysis, and [AMBSL](https://fred.stlouisfed.org/series/AMBSL) and [USRECQ](https://fred.stlouisfed.org/series/USRECQ) of the Federal Reserve Bank of St. Louis. All four are retrieved from FRED, Federal Reserve Bank of St. Louis.
 - Related examples: [trend inflation](trend_inflation.md), [getting started with dynestyx](dynestyx_getting_started.md), [comparing inference methods](inference_methods_comparison.md).

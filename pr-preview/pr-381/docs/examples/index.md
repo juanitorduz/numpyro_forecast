@@ -50,7 +50,7 @@ Fit a Bayesian VAR(2) to US macroeconomic growth rates with NUTS, forecast 30 qu
 
 Unobserved components and the business cycle
 
-Port the statsmodels example on detrending and the business cycle of Harvey and Jaeger to NumPyro. A local linear trend, a damped stochastic cycle and an irregular component are Gaussian curves whose covariances add. Priors from PreliZ, MCLMC sampling with BlackRo, the decomposition of US output and a comparison with the maximum likelihood estimates of statsmodels.
+Port the statsmodels example on detrending and the business cycle of Harvey and Jaeger to NumPyro. A local linear trend, a damped stochastic cycle and an irregular component in state space form, with the Kalman filter of dynestyx through the state_space building block. Priors from PreliZ, MCLMC sampling with BlackRo, and the maximum likelihood estimates of statsmodels on every posterior plot.
 
 ## Retail and intermittent demand
 
@@ -123,6 +123,12 @@ Forecast hourly electricity demand in Victoria, Australia with a varying-coeffic
 Electricity demand forecasting: prior calibration
 
 Calibrate the priors of the electricity demand model against domain knowledge about the temperature effect, iterating with prior predictive checks before refitting.
+
+![](thumbnails/kernel_time_varying_regression.png)
+
+Kernel-based time-varying regression (KTR)
+
+Port the kernel-based time-varying regression (KTR) model of Uber Orbit to a modular NumPyro model, elicit its priors with PreliZ, fit it with NUTS, reproduce the coefficient curves of the Orbit tutorial and score the forecast with CRPS and coverage.
 
 ![](thumbnails/dynestyx_getting_started.png)
 
