@@ -8,8 +8,10 @@ from typing import Any, cast
 import jax
 import jax.numpy as jnp
 import numpy as np
+import numpyro
 import numpyro.distributions as dist
 import pytest
+from conftest import normal_log_pdf
 from jax import random
 from numpyro.handlers import seed, trace
 
@@ -17,6 +19,7 @@ from numpyro_forecast import surgery
 from numpyro_forecast.models import Horizon, predict
 from numpyro_forecast.surgery import (
     _ELEMENTWISE_FAMILIES,
+    cell_log_prob,
     prefix_condition,
     register_elementwise,
     shift_loc,
@@ -754,3 +757,90 @@ def test_expanded_event_shaped_base_with_time_axis_is_rejected() -> None:
         slice_time(noise, slice(1, 4))
     with pytest.raises(NotImplementedError, match="is not supported"):
         prefix_condition(noise, jnp.zeros((2, 3)))
+
+
+_FUTURE = 4
+
+
+@pytest.mark.parametrize(
+    "wrap",
+    [
+        lambda d: d.to_event(1),
+        lambda d: d.expand((3, _FUTURE, 2)),
+        lambda d: d.mask(jnp.arange(_FUTURE)[:, None] != 1),
+        lambda d: d.mask(False).expand((3, _FUTURE, 2)).to_event(2),
+    ],
+    ids=["independent", "expanded", "masked", "nested"],
+)
+def test_cell_log_prob_of_a_wrapper_equals_the_base_family(
+    wrap: Callable[[dist.Distribution], dist.Distribution],
+) -> None:
+    base = dist.StudentT(5.0, jnp.linspace(-1.0, 1.0, _FUTURE * 2).reshape(_FUTURE, 2), 0.7)
+    wrapped = wrap(base)
+    value = random.normal(random.PRNGKey(0), wrapped.shape())
+    got = cell_log_prob(wrapped, value)
+    assert got.shape == value.shape
+    np.testing.assert_array_equal(got, base.log_prob(value))
+
+
+@pytest.mark.parametrize("plate", [(), (2,)], ids=["bare", "plate"])
+@pytest.mark.parametrize("layout", ["series", "time"])
+def test_cell_log_prob_of_a_normal_event_is_the_marginal_of_each_cell(
+    layout: str, plate: tuple[int, ...]
+) -> None:
+    with jax.enable_x64(True):
+        size = 3 if layout == "series" else _FUTURE
+        factor = random.normal(random.PRNGKey(0), (size, size))
+        cov = factor @ factor.T + jnp.eye(size)
+        if layout == "series":
+            mean = random.normal(random.PRNGKey(1), (_FUTURE, 3))
+            variance = jnp.diag(cov)
+            fn = dist.MultivariateNormal(mean, covariance_matrix=cov)
+        else:
+            mean = random.normal(random.PRNGKey(1), (_FUTURE, 1))
+            variance = jnp.diag(cov)[:, None]
+            fn = shift_loc(dist.MultivariateNormal(jnp.zeros(_FUTURE), cov), mean)
+            assert fn.event_shape == (_FUTURE, 1)
+        fn = fn.expand((*plate, *fn.batch_shape))
+        value = random.normal(random.PRNGKey(2), fn.shape())
+        got = cell_log_prob(fn, value)
+    assert got.shape == (*plate, _FUTURE, size if layout == "series" else 1)
+    expected = normal_log_pdf(np.asarray(value), np.asarray(mean), np.asarray(variance))
+    np.testing.assert_allclose(got, expected, rtol=1e-10)
+
+
+def test_cell_log_prob_of_a_low_rank_normal_is_the_marginal_of_each_cell() -> None:
+    with jax.enable_x64(True):
+        fn = dist.LowRankMultivariateNormal(
+            random.normal(random.PRNGKey(0), (_FUTURE, 3)),
+            random.normal(random.PRNGKey(1), (3, 2)),
+            jnp.array([0.5, 1.0, 2.0]),
+        )
+        value = random.normal(random.PRNGKey(2), fn.shape())
+        got = cell_log_prob(fn, value)
+        expected = dist.Normal(fn.mean, jnp.sqrt(fn.variance)).log_prob(value)
+    assert got.shape == (_FUTURE, 3)
+    np.testing.assert_allclose(got, expected, rtol=1e-10)
+
+
+def test_cell_log_prob_rejects_a_multivariate_student_t() -> None:
+    fn = dist.MultivariateStudentT(4.0, jnp.zeros((_FUTURE, 3)), jnp.eye(3))
+    with pytest.raises(ValueError, match=r"MultivariateStudentT with event shape \(3,\)"):
+        cell_log_prob(fn, jnp.zeros((_FUTURE, 3)))
+
+
+@pytest.mark.parametrize(
+    "make_fn",
+    [lambda: dist.TruncatedNormal(0.0, 1.0, low=0.0), lambda: dist.Gamma(2.0, 1.0)],
+    ids=["truncated", "gamma"],
+)
+def test_cell_log_prob_outside_the_support_is_minus_inf_with_validation_off(
+    make_fn: Callable[[], dist.Distribution],
+) -> None:
+    value = jnp.ones((_FUTURE, 1)).at[1, 0].set(-1.0)
+    with numpyro.validation_enabled(False):
+        fn = make_fn()
+        assert jnp.asarray(fn.log_prob(value))[1, 0] != -jnp.inf
+        got = cell_log_prob(fn, value)
+    assert got[1, 0] == -jnp.inf
+    assert bool(jnp.all(jnp.isfinite(jnp.delete(got, 1, axis=0))))

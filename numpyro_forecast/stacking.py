@@ -5,18 +5,19 @@ $\sum_k w_k p_k$, with weights $w$ on the simplex that are learned from the
 cells of a backtest. A cell is one realized value: one window, one series, one
 horizon step and one column of the data.
 
-**Array layout.** Every function of this module takes plain arrays. The sample
-axis is first, the model axis is last, and the cell axes are between them: draws
-have shape ``(sample, *cells, models)``, and a per-cell quantity has shape
-``(*cells, models)``. Weights have shape ``(models,)`` or any shape that
-broadcasts to ``(*cells, models)`` without making it larger. A weight array that
-would enlarge the cells raises ``ValueError``. The check cannot see a misplaced
-axis of the same length, so write weights that change by horizon step with
-every axis to their right: ``(future, 1, models)`` for cells
-``(window, future, obs)``.
+**Array layout.** Every function of this module but `stacking_cells()` takes
+plain arrays. The sample axis is first, the model axis is last, and the cell
+axes are between them: draws have shape ``(sample, *cells, models)``, and a
+per-cell quantity has shape ``(*cells, models)``. Weights have shape
+``(models,)`` or any shape that broadcasts to ``(*cells, models)`` without
+making it larger. A weight array that would enlarge the cells raises
+``ValueError``. The check cannot see a misplaced axis of the same length, so
+write weights that change by horizon step with every axis to their right:
+``(future, 1, models)`` for cells ``(window, future, obs)``.
 
-`~~numpyro_forecast.evaluate.stacking_cells()` stacks the results of several
-backtests into the arrays that these functions take.
+`stacking_cells()` stacks the results of several backtests into the arrays that
+the other functions take. It is the only function of this module that knows the
+result classes of `~~numpyro_forecast.evaluate`.
 
 **Two routes to the weights.**
 
@@ -58,7 +59,9 @@ Yuling Yao, Aki Vehtari, Daniel Simpson, Andrew Gelman (2018). "Using Stacking
 to Average Bayesian Predictive Distributions". *Bayesian Analysis*.
 """
 
-from typing import NamedTuple, no_type_check
+from collections.abc import Mapping, Sequence
+from itertools import pairwise
+from typing import Any, NamedTuple, no_type_check
 
 import jax
 import jax.numpy as jnp
@@ -69,6 +72,7 @@ from jax.scipy.special import logsumexp
 from jax.typing import ArrayLike
 from jaxtyping import Bool, Float, Num, Real
 
+from numpyro_forecast.evaluate import BacktestResult, VectorizedBacktestResult
 from numpyro_forecast.metrics import crps_empirical
 from numpyro_forecast.offload import float_view
 from numpyro_forecast.typing import Array
@@ -669,3 +673,285 @@ def stacking_weights(
     )
     weights = weights / weights.sum()
     return StackingSolution(jnp.where(jnp.isfinite(gap), weights, jnp.nan), gap)
+
+
+class StackingCells(NamedTuple):
+    """Cells of several backtests, stacked along a last model axis.
+
+    The result of `stacking_cells()`. A cell is one value of the truth: one
+    test window, one forecast step and one observation column (and one index
+    of every batch axis). The model axis follows the key order of the
+    ``results`` mapping.
+
+    Attributes
+    ----------
+    truth
+        Truth of every cell, with shape ``(window, *batch, future, obs)``.
+    draws
+        Forecast draws of every model, with shape
+        ``(sample, window, *batch, future, obs, models)``, or ``None`` when
+        no result kept its predictions.
+    log_density
+        Forecast log density of every model at the truth, with shape
+        ``(window, *batch, future, obs, models)``, or ``None`` when no result
+        holds it.
+    log_density_ess
+        Effective sample size of every ``log_density`` cell, with the same
+        shape, or ``None`` when no result holds it.
+    """
+
+    truth: Num[np.ndarray, " window *batch future obs"]
+    draws: Num[np.ndarray, " sample window *batch future obs models"] | None
+    log_density: Float[np.ndarray, " window *batch future obs models"] | None
+    log_density_ess: Float[np.ndarray, " window *batch future obs models"] | None
+
+
+def _require_test_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) -> None:
+    """Check that the models scored the same ``(t1, t2)`` test blocks and that these can stack.
+
+    ``blocks`` maps each model to the test blocks of its windows, in window
+    order. Every model must have the blocks of the first one, and those blocks
+    must have one length and must not overlap. The training start ``t0`` is
+    not part of a block, so a rolling and an expanding backtest pass.
+    """
+    if not blocks:
+        msg = "results is empty: pass the backtest results of at least one model"
+        raise ValueError(msg)
+    first_name, first = next(iter(blocks.items()))
+    for name, model_blocks in blocks.items():
+        if not model_blocks:
+            msg = f"model {name!r} has no window"
+            raise ValueError(msg)
+        if len(model_blocks) != len(first):
+            msg = (
+                f"model {name!r} has {len(model_blocks)} windows, but model {first_name!r} has "
+                f"{len(first)}: the models must score the same (t1, t2) test blocks"
+            )
+            raise ValueError(msg)
+        for window, (block, first_block) in enumerate(zip(model_blocks, first, strict=True)):
+            if block != first_block:
+                msg = (
+                    f"model {name!r}, window {window}: the test block (t1, t2) is {block}, but "
+                    f"model {first_name!r} scored {first_block}; the models must score the "
+                    "same test blocks"
+                )
+                raise ValueError(msg)
+    length = first[0][1] - first[0][0]
+    for window, (t1, t2) in enumerate(first):
+        if t2 - t1 != length:
+            msg = (
+                f"model {first_name!r}, window {window}: the test block (t1, t2) = ({t1}, {t2}) "
+                f"has {t2 - t1} steps, but window 0 has {length}; pass test_window to the "
+                "backtest so that every block has the same length"
+            )
+            raise ValueError(msg)
+    order = sorted(range(len(first)), key=first.__getitem__)
+    for before, after in pairwise(order):
+        if first[after][0] < first[before][1]:
+            msg = (
+                f"model {first_name!r}: the test blocks of windows {before} and {after} "
+                f"overlap, (t1, t2) = {first[before]} and {first[after]}; run the backtest "
+                "with stride >= test_window, or keep every thin-th window with thin"
+            )
+            raise ValueError(msg)
+
+
+def _windows(
+    result: Sequence[BacktestResult] | VectorizedBacktestResult, thin: int
+) -> list[BacktestResult]:
+    """List every ``thin``-th window of a backtest as a `BacktestResult`.
+
+    A window of a `VectorizedBacktestResult` gets NumPy arrays, a NaN
+    ``walltime`` and no metrics.
+    """
+    if not isinstance(result, VectorizedBacktestResult):
+        return list(result[::thin])
+    num_windows = result.t1.shape[0]
+    # The window axis is first, so each item of a field is one window.
+    columns = [
+        [None] * num_windows if value is None else np.asarray(value)
+        for value in (result.predictions, result.truth, result.log_density, result.log_density_ess)
+    ]
+    rows = zip(result.t0.tolist(), result.t1.tolist(), result.t2.tolist(), *columns, strict=True)
+    return [
+        BacktestResult(
+            t0=t0,
+            t1=t1,
+            t2=t2,
+            num_samples=result.num_samples,
+            walltime=float("nan"),
+            metrics={},
+            prediction=prediction,
+            truth=truth,
+            log_density=log_density,
+            log_density_ess=log_density_ess,
+        )
+        for t0, t1, t2, prediction, truth, log_density, log_density_ess in list(rows)[::thin]
+    ]
+
+
+def _stack_models(values: Sequence[Sequence[Any]], *, window_axis: int) -> np.ndarray:
+    """Stack the arrays ``values[model][window]`` along a window axis and a last model axis.
+
+    The dtype is the joint dtype of the models under the promotion rules of JAX.
+    """
+    models = [np.stack(model_values, axis=window_axis) for model_values in values]
+    return np.stack(models, axis=-1, dtype=jnp.result_type(*(model.dtype for model in models)))
+
+
+def stacking_cells(
+    results: Mapping[str, Sequence[BacktestResult] | VectorizedBacktestResult],
+    *,
+    thin: int = 1,
+) -> StackingCells:
+    """Stack the results of several backtests along a new last model axis.
+
+    The models must have scored the same test blocks, and the blocks must not
+    overlap, so that each cell counts once. The truth comes from the results
+    (``BacktestResult.truth``, ``VectorizedBacktestResult.truth``) and not
+    from the data, so the draws and the truth of a cell are on the same scale
+    when a backtest ran with a ``transform``. The training start ``t0`` is not
+    compared: a rolling and an expanding backtest with the same test blocks
+    stack. The results of `~~numpyro_forecast.evaluate.backtest()` and of
+    `~~numpyro_forecast.evaluate.backtest_vectorized()` can be mixed. The next
+    step is `mixture_crps_terms()` for the draws and `stacking_weights()` for
+    the densities. One backtest per candidate model gives the cells:
+
+    ```python
+    results = {
+        name: backtest(
+            rng_key,
+            model_fn,
+            data,
+            covariates,
+            forecast_fn=forecast_fn,
+            min_train_window=140,
+            test_window=14,
+            stride=14,
+            keep_predictions=True,
+        )
+        for name, model_fn in candidates.items()
+    }
+    cells = stacking_cells(results)
+    cells.draws.shape  # (sample, window, future, obs, models)
+    ```
+
+    Parameters
+    ----------
+    results
+        Mapping of model name to the result of its backtest: the list that
+        `backtest()` returns or the `VectorizedBacktestResult` of
+        `backtest_vectorized()`, run with ``keep_predictions=True`` for the
+        draws and with ``log_density=True`` for the densities. The key order
+        is the order of the model axis.
+    thin
+        Keep every ``thin``-th window of every result (``[::thin]``), before
+        any check. A backtest that ran with ``stride=1`` and
+        ``test_window=h`` is usable with ``thin=h`` without a new run.
+
+    Returns
+    -------
+    StackingCells
+        The truth and the stacked draws and densities as NumPy arrays.
+        ``draws`` is ``None`` when no result kept its predictions.
+        ``log_density`` and ``log_density_ess`` are ``None`` when no result
+        holds them, and when a result holds them with another shape than its
+        truth (a ``transform`` that changes the shape of the truth leaves the
+        densities, which are on the scale of the data, without a matching
+        truth).
+
+    Raises
+    ------
+    ValueError
+        If ``thin`` is below 1, if ``results`` is empty or a model has no
+        window, or, with the model and the window in the message: if the
+        models did not score the same ``(t1, t2)`` test blocks, if the blocks
+        have different lengths (pass ``test_window`` to the backtest), if two
+        blocks overlap (use ``stride >= test_window`` or ``thin``), if a
+        result has no ``truth`` (run the backtest with
+        ``keep_predictions=True`` or ``log_density=True``), if the shapes of
+        the truth or the shapes
+        or sample counts of the draws differ, or if the truth of a model is
+        not the truth of the first model (for example after different
+        ``transform`` functions). Also if some models hold the draws or the
+        densities and another model does not: the message names that model
+        and the flag to set (``keep_predictions=True``, ``log_density=True``).
+    """
+    if thin < 1:
+        msg = f"thin must be 1 or more, got {thin}"
+        raise ValueError(msg)
+    windows = {name: _windows(result, thin) for name, result in results.items()}
+    _require_test_blocks({name: [(r.t1, r.t2) for r in rows] for name, rows in windows.items()})
+    first_name, first = next(iter(windows.items()))
+    no_draws = [name for name, rows in windows.items() if any(r.prediction is None for r in rows)]
+    no_density = [
+        name
+        for name, rows in windows.items()
+        if any(r.log_density is None or r.log_density_ess is None for r in rows)
+    ]
+    for without, field_name, flag in (
+        (no_draws, "forecast draws", "keep_predictions=True"),
+        (no_density, "forecast log densities", "log_density=True"),
+    ):
+        if without and len(without) < len(windows):
+            msg = (
+                f"model {without[0]!r} holds no {field_name}, but another model does: run "
+                f"its backtest with {flag}"
+            )
+            raise ValueError(msg)
+    keep_draws, keep_density = not no_draws, not no_density
+    first_draws = first[0].prediction
+    num_draws = None if first_draws is None else first_draws.shape[0]
+    truths: list[Array | np.ndarray] = []
+    for name, rows in windows.items():
+        for window, r in enumerate(rows):
+            where = f"model {name!r}, window {window} (t1={r.t1}, t2={r.t2})"
+            truth, draws = r.truth, r.prediction
+            if truth is None:
+                msg = (
+                    f"{where} has no truth: run the backtest with keep_predictions=True "
+                    "or log_density=True"
+                )
+                raise ValueError(msg)
+            if rows is first:
+                truths.append(truth)
+            shape = truths[0].shape
+            if truth.shape != shape:
+                msg = (
+                    f"{where}: the truth has shape {truth.shape}, but window 0 of model "
+                    f"{first_name!r} has shape {shape}"
+                )
+                raise ValueError(msg)
+            if draws is not None and draws.shape != (num_draws, *shape):
+                msg = (
+                    f"{where}: the draws have shape {draws.shape}, but the cells need "
+                    f"{(num_draws, *shape)}: the sample count of window 0 of model "
+                    f"{first_name!r}, then the shape of the truth"
+                )
+                raise ValueError(msg)
+            for value in (r.log_density, r.log_density_ess):
+                keep_density = keep_density and value is not None and value.shape == shape
+            if rows is not first and not np.array_equal(truth, truths[window], equal_nan=True):
+                msg = (
+                    f"{where}: the truth is not the truth of model {first_name!r}, so the two "
+                    "models were scored on different values (for example with different "
+                    "transform functions)"
+                )
+                raise ValueError(msg)
+    models = list(windows.values())
+    draws = log_density = log_density_ess = None
+    if keep_draws:
+        draws = _stack_models([[r.prediction for r in rows] for rows in models], window_axis=1)
+    if keep_density:
+        log_density = _stack_models(
+            [[r.log_density for r in rows] for rows in models], window_axis=0
+        )
+        log_density_ess = _stack_models(
+            [[r.log_density_ess for r in rows] for rows in models], window_axis=0
+        )
+    return StackingCells(
+        truth=np.stack([np.asarray(truth) for truth in truths]),
+        draws=draws,
+        log_density=log_density,
+        log_density_ess=log_density_ess,
+    )

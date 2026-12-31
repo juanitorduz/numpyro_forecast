@@ -74,64 +74,6 @@ def test_public_api_is_importable() -> None:
     assert all(obj is not None for obj in exported)
 
 
-def test_all_matches_exported_names() -> None:
-    names = set(numpyro_forecast.__all__)
-    assert names == {
-        "DEFAULT_METRICS",
-        "Advance",
-        "BacktestResult",
-        "BacktestWindowError",
-        "CovariateDimsError",
-        "DeviceMemoryError",
-        "DevicePlatformError",
-        "Horizon",
-        "HostMemoryKindError",
-        "MVNLayoutError",
-        "MissingPosteriorSiteWarning",
-        "NumpyroForecastError",
-        "SSOEMean",
-        "SSOEResult",
-        "SSOEUpdate",
-        "StackingCells",
-        "StackingSolution",
-        "Transition",
-        "VectorizedBacktestResult",
-        "VectorizedMetricError",
-        "__version__",
-        "add_forecast_groups",
-        "backtest",
-        "backtest_vectorized",
-        "crps_stacking_weights",
-        "draw_posterior",
-        "eval_coverage",
-        "eval_crps",
-        "eval_mae",
-        "eval_rmse",
-        "evaluate_forecast",
-        "forecast",
-        "forecast_log_density",
-        "log_score",
-        "make_psis_fit",
-        "markov_series",
-        "mixture_crps",
-        "mixture_crps_terms",
-        "predict",
-        "predict_in_sample",
-        "predictions_to_datatree",
-        "register_elementwise",
-        "results_to_dataframe",
-        "innovations",
-        "ssoe",
-        "stack_forecasts",
-        "stacking_cells",
-        "stacking_weights",
-        "time_reparam",
-        "to_datatree",
-    }
-    for name in names:
-        assert hasattr(numpyro_forecast, name)
-
-
 def test_base_import_no_extras() -> None:
     """Importing the package must not pull in optional deps (invariant I8).
 

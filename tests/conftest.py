@@ -197,6 +197,11 @@ def empty_covariates(duration: int) -> Array:
     return jnp.zeros((duration, 0))
 
 
+def normal_log_pdf(value: np.ndarray, mean: np.ndarray, variance: np.ndarray) -> np.ndarray:
+    """The normal log density written out, independent of NumPyro."""
+    return -0.5 * (value - mean) ** 2 / variance - 0.5 * np.log(2 * np.pi * variance)
+
+
 def rw_body(h: Horizon, covariates: Array) -> None:
     """Random-walk model body using the model building blocks (shared test helper)."""
     drift_scale = numpyro.sample("drift_scale", dist.LogNormal(-1.0, 1.0))

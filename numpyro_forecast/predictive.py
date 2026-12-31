@@ -894,6 +894,7 @@ def forecast_log_density(
     *,
     batch_size: int | None = None,
     device: jax.Device | str | None = None,
+    strict: bool = False,
 ) -> Float[Array | np.ndarray, " sample *batch future obs"]:
     """Return the log density of ``truth`` under the forecast distribution of each draw.
 
@@ -958,10 +959,10 @@ def forecast_log_density(
 
     The site is observed at the simulated path, so it uses no randomness and
     `forecast()` returns the same draws with and without the line. The function
-    checks rule 2, the shape of the site and the keys of ``posterior``. It
-    cannot check rule 1: a hand-written line with a wrong distribution (for
-    example a wrong scale) gives wrong densities and no error. Test such a line
-    with known parameters against the closed-form density at each step.
+    checks rule 2 and the shape of the site. It cannot check rule 1: a
+    hand-written line with a wrong distribution (for example a wrong scale)
+    gives wrong densities and no error. Test such a line with known parameters
+    against the closed-form density at each step.
 
     **Which models can be scored.**
 
@@ -1009,6 +1010,11 @@ def forecast_log_density(
         Where each chunk is placed as soon as it is computed and where the
         stitched result lives; the same placement contract as the ``device``
         argument of `draw_posterior()`.
+    strict
+        Whether a latent site of the model that ``posterior`` holds no key for
+        raises ``ValueError`` instead of warning; the rule of `forecast()`.
+        Such a site is drawn from its prior, so the density would be the
+        density of another model than the fit.
 
     Returns
     -------
@@ -1031,11 +1037,20 @@ def forecast_log_density(
         sample site, if its ``"forecast"`` site is not registered with the
         value of that site, if that value does not have the shape of ``truth``
         (a predictor shared by the ``n`` series of ``data`` needs a size-``n``
-        plate at ``dim=-1`` or shape ``(duration, n)``), if no key of
-        ``posterior`` names a latent sample site of the model (the SVI
-        ``params`` in place of the posterior draws), or if the observation
-        family has an event and is not a normal family (``MultivariateNormal``
-        or ``LowRankMultivariateNormal``).
+        plate at ``dim=-1`` or shape ``(duration, n)``), with ``strict=True``
+        if a latent ``sample`` site of the model has no ``posterior`` key (the
+        text of the warning below), or if the observation family has an event
+        and is not a normal family (``MultivariateNormal`` or
+        ``LowRankMultivariateNormal``).
+
+    Warns
+    -----
+    MissingPosteriorSiteWarning
+        If a latent ``sample`` site of the model has no ``posterior`` key
+        (``strict=True`` raises ``ValueError`` with the same text instead), for
+        example when ``posterior`` holds the SVI ``params`` and not the
+        posterior draws. The check is the one of `forecast()`, with its rules
+        for horizon sites and for sites that a handler sets.
 
     Notes
     -----
@@ -1061,6 +1076,8 @@ def forecast_log_density(
             "truth like the data, for example truth.astype(data.dtype)"
         )
         raise ValueError(msg)
+    sites = trace_model_sites(rng_key, model, posterior, covariates, data)
+    report_missing_posterior_sites(missing_posterior_sites(sites, posterior), strict=strict)
     site = future_site(Site.OBS)
 
     @no_type_check
@@ -1074,7 +1091,7 @@ def forecast_log_density(
         model_trace = trace(seed(substitute(model, substitute_fn=sample_sites), key)).get_trace(
             covariates, data
         )
-        require_density_site(model_trace, draw.keys(), truth.shape)
+        require_density_site(model_trace, truth.shape)
         log_prob = cell_log_prob(model_trace[site]["fn"], truth)
         # NumPyro scores a NaN as outside the support; a missing value has no density.
         return jnp.where(jnp.isnan(truth), jnp.nan, log_prob)

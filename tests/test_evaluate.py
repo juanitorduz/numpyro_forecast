@@ -8,27 +8,34 @@ from typing import Any, TypedDict, cast
 import jax
 import jax.numpy as jnp
 import numpy as np
+import numpyro
+import numpyro.distributions as dist
 import pytest
 from conftest import (
     commit_host,
     poisson_counts,
     poisson_model,
+    rw_model,
     rw_model_factory,
     svi_forecast_fn,
     svi_in_sample_fn,
 )
 from jax import Array, random
+from numpyro.infer import Predictive
+from numpyro.infer.autoguide import AutoNormal
 
 from numpyro_forecast.evaluate import (
     DEFAULT_METRICS,
     BacktestResult,
     _expanding_windows,
     _iter_windows,
+    _reduce_log_density,
     _resolve_window_type,
     _rolling_windows,
     _run_window,
     _slice_window,
     backtest,
+    backtest_vectorized,
     eval_coverage,
     eval_crps,
     eval_mae,
@@ -37,8 +44,10 @@ from numpyro_forecast.evaluate import (
 )
 from numpyro_forecast.exceptions import BacktestWindowError, DeviceMemoryError
 from numpyro_forecast.metrics import crps_empirical, eval_pinball, make_mase
-from numpyro_forecast.predictive import forecast, predict_in_sample
-from numpyro_forecast.typing import ForecastFn, ForecastModel, Metric
+from numpyro_forecast.models import Horizon, predict
+from numpyro_forecast.names import Site
+from numpyro_forecast.predictive import forecast, forecast_log_density, predict_in_sample
+from numpyro_forecast.typing import FitFn, ForecastFn, ForecastModel, Metric
 from numpyro_forecast.validation import scalar_metric_value
 
 FLOAT6 = getattr(jnp, "float6_e2m3fn", None)
@@ -2170,3 +2179,312 @@ def test_backtest_scores_a_metric_that_binds_by_none(rng_key: Array) -> None:
     )
     assert len(results) == 3
     assert all(np.isfinite(r.metrics["crps"]) for r in results)
+
+
+_DENSITY_DURATION, _DENSITY_TRAIN, _DENSITY_TEST, _DENSITY_SAMPLES = 26, 20, 3, 16
+_DENSITY_WINDOWS = 2
+_DENSITY_SERIES = 2
+_DENSITY_FIELDS = ("log_density", "log_density_ess")
+
+
+def panel_model(covariates: Array, data: Array | None = None) -> None:
+    """Constant-mean series under a series plate at ``dim=-3``, with two columns each."""
+    h = Horizon.from_data(covariates, data)
+    with numpyro.plate("series", _DENSITY_SERIES, dim=-3):
+        bias = numpyro.sample("bias", dist.Normal(0.0, 10.0))
+    predict(h, dist.Normal(0.0, 1.0), jnp.broadcast_to(bias, (_DENSITY_SERIES, h.duration, 2)))
+
+
+def no_site_model(covariates: Array, data: Array | None = None) -> None:
+    """A model whose ``forecast`` site has no ``obs_future`` sample site behind it."""
+    h = Horizon.from_data(covariates, data)
+    bias = jnp.asarray(numpyro.sample("bias", dist.Normal(0.0, 10.0)))
+    with numpyro.plate("time", h.t_obs, dim=-2):
+        numpyro.sample("obs", dist.Normal(bias, 1.0), obs=data)
+    if h.future:
+        numpyro.deterministic("forecast", jnp.broadcast_to(bias, (h.future, 1)))
+
+
+def _density_series(shape: tuple[int, ...] = (_DENSITY_DURATION, 1)) -> tuple[Array, Array]:
+    data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), shape), axis=-2)
+    return data, jnp.zeros((_DENSITY_DURATION, 0))
+
+
+def _density_fit(calls: list[int]) -> FitFn:
+    """Build a ``fit_fn`` that returns prior draws: no test here checks the quality of a fit."""
+
+    def fit_fn(
+        rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+    ) -> dict[str, Array]:
+        calls.append(train_data.shape[-2])
+        draws = Predictive(model, num_samples=_DENSITY_SAMPLES)(rng_key, train_covariates)
+        return {name: value for name, value in draws.items() if name != Site.OBS}
+
+    return fit_fn
+
+
+def _density_forecast_fn(
+    rng_key: Array,
+    model: ForecastModel,
+    train_data: Array,
+    train_covariates: Array,
+    full_covariates: Array,
+    num_samples: int,
+    *,
+    fit: dict[str, Array],
+    batch_size: int | None = None,
+) -> Array | np.ndarray:
+    return forecast(rng_key, model, fit, train_data, full_covariates, batch_size=batch_size)
+
+
+def _density_backtest(
+    rng_key: Array,
+    model: ForecastModel = rw_model,
+    data_shape: tuple[int, ...] = (_DENSITY_DURATION, 1),
+    *,
+    calls: list[int] | None = None,
+    **kwargs: Any,
+) -> list[BacktestResult]:
+    data, covariates = _density_series(data_shape)
+    return backtest(
+        rng_key,
+        lambda: model,
+        data,
+        covariates,
+        fit_fn=_density_fit([] if calls is None else calls),
+        forecast_fn=_density_forecast_fn,
+        train_window=_DENSITY_TRAIN,
+        test_window=_DENSITY_TEST,
+        stride=_DENSITY_TEST,
+        num_samples=_DENSITY_SAMPLES,
+        **kwargs,
+    )
+
+
+def _density_vectorized(
+    rng_key: Array,
+    model: ForecastModel = rw_model,
+    data_shape: tuple[int, ...] = (_DENSITY_DURATION, 1),
+    **kwargs: Any,
+) -> Any:
+    data, covariates = _density_series(data_shape)
+    return backtest_vectorized(
+        rng_key,
+        lambda: model,
+        data,
+        covariates,
+        train_window=_DENSITY_TRAIN,
+        test_window=_DENSITY_TEST,
+        stride=_DENSITY_TEST,
+        guide=kwargs.pop("guide", None) or AutoNormal(model),
+        num_steps=20,
+        num_samples=_DENSITY_SAMPLES,
+        **kwargs,
+    )
+
+
+def _density_fields(result: Any) -> tuple[np.ndarray, np.ndarray]:
+    assert result.log_density is not None
+    assert result.log_density_ess is not None
+    return np.asarray(result.log_density), np.asarray(result.log_density_ess)
+
+
+def _assert_same_fields(got: Any, expected: Any, skip: tuple[str, ...]) -> None:
+    got_fields, expected_fields = got.to_dict(), expected.to_dict()
+    assert got_fields.keys() == expected_fields.keys()
+    for name in got_fields.keys() - set(skip):
+        jax.tree.map(np.testing.assert_array_equal, got_fields[name], expected_fields[name])
+
+
+def test_reduce_log_density_gives_the_estimate_and_the_effective_sample_size() -> None:
+    densities = jnp.array([[1.0, 0.0, 0.5, 0.0], [3.0, 0.0, 0.5, 0.0], [0.0, 0.0, 0.5, 4.0]])
+    estimate, ess = _reduce_log_density(jnp.log(densities))
+    np.testing.assert_allclose(
+        estimate, [np.log(4 / 3), -np.inf, np.log(0.5), np.log(4 / 3)], rtol=1e-6
+    )
+    np.testing.assert_allclose(ess, [1.6, 0.0, 3.0, 1.0], rtol=1e-6)
+
+
+def test_reduce_log_density_passes_a_missing_cell_on_as_nan() -> None:
+    estimate, ess = _reduce_log_density(jnp.array([[jnp.nan, -1.0], [jnp.nan, -1.0]]))
+    np.testing.assert_array_equal(np.isnan(estimate), [True, False])
+    np.testing.assert_array_equal(np.isnan(ess), [True, False])
+
+
+def test_log_density_without_fit_fn_raises_before_any_forecast(rng_key: Array) -> None:
+    data, covariates = _density_series()
+    calls: list[int] = []
+
+    def forecast_fn(*args: object, batch_size: int | None = None) -> Array:
+        calls.append(1)
+        return jnp.zeros((_DENSITY_SAMPLES, _DENSITY_TEST, 1))
+
+    with pytest.raises(ValueError, match="log_density=True requires fit_fn"):
+        backtest(
+            rng_key,
+            lambda: rw_model,
+            data,
+            covariates,
+            forecast_fn=forecast_fn,
+            train_window=_DENSITY_TRAIN,
+            test_window=_DENSITY_TEST,
+            num_samples=_DENSITY_SAMPLES,
+            log_density=True,
+        )
+    assert calls == []
+
+
+def test_log_density_with_a_fit_that_is_not_a_mapping_raises_before_the_forecast(
+    rng_key: Array,
+) -> None:
+    data, covariates = _density_series()
+    calls: list[int] = []
+
+    def forecast_fn(*args: object, fit: object, batch_size: int | None = None) -> Array:
+        calls.append(1)
+        return jnp.zeros((_DENSITY_SAMPLES, _DENSITY_TEST, 1))
+
+    with pytest.raises(TypeError, match=r"fit_fn must return a mapping.*it returned a list"):
+        backtest(
+            rng_key,
+            lambda: rw_model,
+            data,
+            covariates,
+            fit_fn=lambda *args: [jnp.zeros(_DENSITY_SAMPLES)],
+            forecast_fn=forecast_fn,
+            train_window=_DENSITY_TRAIN,
+            test_window=_DENSITY_TEST,
+            num_samples=_DENSITY_SAMPLES,
+            log_density=True,
+        )
+    assert calls == []
+
+
+def test_log_density_changes_no_other_field(rng_key: Array) -> None:
+    """The draws, the metrics and the truth do not depend on ``log_density``."""
+    plain = _density_backtest(rng_key, keep_predictions=True)
+    scored = _density_backtest(rng_key, keep_predictions=True, log_density=True)
+    assert len(plain) == len(scored) == _DENSITY_WINDOWS
+    for plain_window, scored_window in zip(plain, scored, strict=True):
+        _assert_same_fields(scored_window, plain_window, skip=("walltime", *_DENSITY_FIELDS))
+        assert plain_window.log_density is None
+        assert plain_window.log_density_ess is None
+        assert scored_window.log_density is not None
+
+
+def test_the_density_key_is_the_third_fold_of_the_base_key(rng_key: Array) -> None:
+    """The stored fields equal the reduction of a hand-made pass with ``fold_in(rng_key, 3)``."""
+    data, covariates = _density_series()
+    result = _density_backtest(rng_key, log_density=True)[0]
+    train_data, truth = (
+        data[:_DENSITY_TRAIN],
+        data[_DENSITY_TRAIN : _DENSITY_TRAIN + _DENSITY_TEST],
+    )
+    posterior = _density_fit([])(
+        random.fold_in(rng_key, 2), rw_model, train_data, covariates[:_DENSITY_TRAIN]
+    )
+    expected, expected_ess = _reduce_log_density(
+        jnp.asarray(
+            forecast_log_density(
+                random.fold_in(rng_key, 3),
+                rw_model,
+                posterior,
+                train_data,
+                covariates[: _DENSITY_TRAIN + _DENSITY_TEST],
+                truth,
+            )
+        )
+    )
+    density, ess = _density_fields(result)
+    np.testing.assert_allclose(density, expected, rtol=1e-6)
+    np.testing.assert_allclose(ess, expected_ess, rtol=1e-6)
+    other, _ = _reduce_log_density(
+        jnp.asarray(
+            forecast_log_density(
+                random.fold_in(rng_key, 2),
+                rw_model,
+                posterior,
+                train_data,
+                covariates[: _DENSITY_TRAIN + _DENSITY_TEST],
+                truth,
+            )
+        )
+    )
+    assert not np.allclose(density, other, rtol=1e-6)
+
+
+def test_a_model_that_cannot_be_scored_fails_before_the_first_fit(rng_key: Array) -> None:
+    calls: list[int] = []
+    with pytest.raises(ValueError, match=r"no sample site 'obs_future'"):
+        _density_backtest(rng_key, no_site_model, calls=calls, log_density=True)
+    assert calls == []
+    assert len(_density_backtest(rng_key, no_site_model, calls=calls)) == _DENSITY_WINDOWS
+    assert calls == [_DENSITY_TRAIN] * _DENSITY_WINDOWS
+
+
+@pytest.mark.parametrize(
+    ("model", "data_shape"),
+    [(rw_model, (_DENSITY_DURATION, 1)), (panel_model, (_DENSITY_SERIES, _DENSITY_DURATION, 2))],
+    ids=["univariate", "panel"],
+)
+def test_density_fields_have_the_shape_of_the_test_window(
+    rng_key: Array, model: ForecastModel, data_shape: tuple[int, ...]
+) -> None:
+    cell_shape = (*data_shape[:-2], _DENSITY_TEST, data_shape[-1])
+    data, _ = _density_series(data_shape)
+    for result in _density_backtest(rng_key, model, data_shape, log_density=True):
+        assert result.prediction is None
+        assert result.truth is not None
+        density, ess = _density_fields(result)
+        assert density.shape == ess.shape == result.truth.shape == cell_shape
+        assert np.all(np.isfinite(density))
+        assert np.all((ess > 0) & (ess <= _DENSITY_SAMPLES))
+
+    vectorized = _density_vectorized(rng_key, model, data_shape, log_density=True)
+    assert vectorized.predictions is None
+    starts = [_DENSITY_TRAIN + w * _DENSITY_TEST for w in range(_DENSITY_WINDOWS)]
+    np.testing.assert_array_equal(
+        vectorized.truth, np.stack([data[..., t1 : t1 + _DENSITY_TEST, :] for t1 in starts])
+    )
+    for value in (vectorized.log_density, vectorized.log_density_ess):
+        assert value.shape == (_DENSITY_WINDOWS, *cell_shape)
+    assert np.all(np.isfinite(vectorized.log_density))
+    assert np.all(
+        (vectorized.log_density_ess > 0) & (vectorized.log_density_ess <= _DENSITY_SAMPLES)
+    )
+
+
+def test_truth_is_stored_after_transform_and_the_density_is_on_the_data_scale(
+    rng_key: Array,
+) -> None:
+    data, _ = _density_series()
+    plain = _density_backtest(rng_key, log_density=True)
+    doubled = _density_backtest(rng_key, log_density=True, transform=lambda p, t: (2 * p, 2 * t))
+    for plain_window, doubled_window in zip(plain, doubled, strict=True):
+        truth = data[plain_window.t1 : plain_window.t2]
+        np.testing.assert_array_equal(plain_window.truth, truth)
+        np.testing.assert_array_equal(doubled_window.truth, 2 * truth)
+        np.testing.assert_array_equal(doubled_window.log_density, plain_window.log_density)
+        np.testing.assert_array_equal(doubled_window.log_density_ess, plain_window.log_density_ess)
+
+
+def test_vectorized_log_density_changes_no_other_field(rng_key: Array) -> None:
+    plain = _density_vectorized(rng_key, keep_predictions=True)
+    scored = _density_vectorized(rng_key, keep_predictions=True, log_density=True)
+    _assert_same_fields(scored, plain, skip=_DENSITY_FIELDS)
+    assert plain.log_density is None
+    assert plain.log_density_ess is None
+
+
+def test_vectorized_model_that_cannot_be_scored_fails_before_the_fit(rng_key: Array) -> None:
+    calls: list[int] = []
+
+    def guide(covariates: Array, data: Array | None = None) -> None:
+        calls.append(1)
+        numpyro.sample("bias", dist.Normal(jnp.asarray(numpyro.param("loc", 0.0)), 1.0))
+
+    with pytest.raises(ValueError, match=r"no sample site 'obs_future'"):
+        _density_vectorized(rng_key, no_site_model, guide=guide, log_density=True)
+    assert calls == []
+    assert _density_vectorized(rng_key, no_site_model, guide=guide).log_density is None
+    assert calls
