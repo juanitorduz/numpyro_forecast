@@ -962,3 +962,92 @@ def test_resumed_forecasts_run_under_jit_with_vmap_and_lax_map() -> None:
     assert batched.shape == (3, 8, FUTURE, 1)
     assert jnp.allclose(batched, looped, atol=1e-5)
     assert jnp.allclose(chunked, looped, atol=1e-5)
+
+
+def _missing_site_reports(call: Callable[[], object]) -> list[str]:
+    """Run ``call`` and return the texts of the warnings that name a missing posterior site."""
+    with warnings.catch_warnings(record=True) as records:
+        warnings.simplefilter("always")
+        call()
+    return [str(r.message) for r in records if "have no posterior key" in str(r.message)]
+
+
+def _filter_fit_posterior(n: int) -> dict[str, Array]:
+    """``PARAMS`` plus the ``f_filtered_states_*`` keys a Filter fit records."""
+    posterior = _repeat(PARAMS, n)
+    with Filter(filter_config=KFConfig(filter_source="cuthbert")):
+        recorded = Predictive(
+            local_level,
+            posterior_samples=posterior,
+            parallel=True,
+            return_sites=["f_filtered_states_mean", "f_filtered_states_cov"],
+        )(random.PRNGKey(0), TRAIN, TRAIN)
+    return {**posterior, **{site: jnp.asarray(value) for site, value in recorded.items()}}
+
+
+def test_missing_site_is_not_reported_by_the_smoother_and_filter_recipes() -> None:
+    """The block registers a factor and deterministic sites, which need no posterior key.
+
+    The ``f_filtered_states_*`` keys of a Filter fit are extra keys of the
+    posterior, and the check never reads an extra key (issue #277).
+    """
+    filtered = _filter_fit_posterior(2)
+    with DiscreteTimeSimulator(n_simulations=1), smoother:
+        assert not _missing_site_reports(
+            lambda: predict_in_sample(random.PRNGKey(0), local_level, filtered, TRAIN)
+        )
+        assert not _missing_site_reports(
+            lambda: forecast(random.PRNGKey(1), local_level, filtered, TRAIN, COVARIATES)
+        )
+    with (
+        DiscreteTimeSimulator(n_simulations=1),
+        Filter(filter_config=KFConfig(filter_source="cuthbert")),
+    ):
+        assert not _missing_site_reports(
+            lambda: forecast(random.PRNGKey(2), local_level, filtered, TRAIN, COVARIATES)
+        )
+
+
+def test_missing_site_is_not_reported_by_the_start_state_recipe() -> None:
+    """A resumed model reads its start state from two substituted sites, not from a prior."""
+    posterior = TREND_DRAWS | _filtered_end(
+        KFConfig(filter_source="cuthbert"), _trend(resume=False), TREND_DRAWS, SERIES[:18]
+    )
+    with (
+        DiscreteTimeSimulator(n_simulations=1),
+        Filter(filter_config=KFConfig(filter_source="cuthbert")),
+    ):
+        assert not _missing_site_reports(
+            lambda: forecast(
+                random.PRNGKey(0), _trend(resume=True), posterior, SERIES[18:24], SERIES[18:]
+            )
+        )
+
+
+def test_missing_site_names_the_latent_path_of_a_builder_without_a_path_posterior() -> None:
+    """Issue #382: the ``LatentPathBuilder`` hazard of the block's notes is now reported.
+
+    A builder posterior carries ``f_state_path_params`` and passes. A Smoother
+    or Filter fit has no such key, so the builder draws the path from its
+    prior: the driver now names the site instead of staying silent.
+    """
+    n = 2
+    path = jnp.linspace(-1.0, 1.0, T_OBS)[:, None]
+    builder = LatentPathBuilder()
+    with builder:
+        numpyro.handlers.trace(numpyro.handlers.seed(local_level, random.PRNGKey(0))).get_trace(
+            TRAIN, TRAIN
+        )
+        assert not _missing_site_reports(
+            lambda: predict_in_sample(
+                random.PRNGKey(1),
+                local_level,
+                _repeat({**PARAMS, "f_state_path_params": path}, n),
+                TRAIN,
+            )
+        )
+        reported = _missing_site_reports(
+            lambda: predict_in_sample(random.PRNGKey(1), local_level, _repeat(PARAMS, n), TRAIN)
+        )
+    assert len(reported) == 1
+    assert "f_state_path_params" in reported[0]

@@ -824,8 +824,9 @@ def test_require_no_slash_in_site_names_lists_every_offending_key(
 
     The advice is one change to the model and the posterior together: the
     message must say so, because ``forecast()`` and ``predict_in_sample()``
-    ignore a key that matches no site and draw that site from the prior
-    (``to_datatree()`` raises for a half-applied rename, issue #277).
+    ignore a key that matches no site and draw that site from the prior with
+    a ``UserWarning`` (``to_datatree()`` raises for a half-applied rename,
+    issue #277).
     """
     with pytest.raises(
         ValueError, match=re.escape(f"posterior sites {offending} have names that contain '/'")
@@ -836,7 +837,7 @@ def test_require_no_slash_in_site_names_lists_every_offending_key(
     assert f"for example {example.replace('/', '_')!r} instead of {example!r}" in message
     assert "divider='_'" in message
     assert "the model and the posterior must change together" in message
-    assert "from the prior with no error" in message
+    assert "from the prior with a UserWarning (strict=True raises ValueError" in message
     assert "keep predict outside every scope" in message
 
 
@@ -2444,3 +2445,33 @@ def test_predictions_to_datatree_plot_lm_integer_smoke() -> None:
             visuals={"ci_band": {"color": "C0"}, "pe_line": {"color": "C0"}},
         )
     assert pc.viz["ci_band"]["t"].sel(series=labels[-1], prob=0.94).item() is not None
+
+
+def _partial_rw_posterior() -> dict[str, Array]:
+    """A random-walk posterior with the global sites only, so ``drift`` has no key."""
+    return {"drift_scale": jnp.ones(4), "sigma": jnp.full(4, 0.1)}
+
+
+def test_to_datatree_missing_site_warns_and_strict_raises() -> None:
+    """Issue #382: the export forwards ``strict`` to the drivers it runs.
+
+    ``strict=True`` raises from the ``predict_in_sample()`` call, which still
+    happens before any draw of the export, with the text of the warning.
+    """
+    data, covariates = _series(6), empty_covariates(9)
+    posterior = _partial_rw_posterior()
+    with pytest.warns(UserWarning, match=r"\['drift'\]") as records:
+        tree = to_datatree(random.PRNGKey(0), rw_model, posterior, data, covariates)
+    with pytest.raises(ValueError) as excinfo:
+        to_datatree(random.PRNGKey(0), rw_model, posterior, data, covariates, strict=True)
+    assert str(excinfo.value) == str(records[0].message)
+    assert "predictions" in tree.children
+
+
+def test_to_datatree_missing_site_is_reported_once_under_the_default_filter() -> None:
+    """One export warns once although both drivers report, because both point at its caller."""
+    data, covariates = _series(6), empty_covariates(9)
+    with warnings.catch_warnings(record=True) as records:
+        warnings.simplefilter("default")
+        to_datatree(random.PRNGKey(0), rw_model, _partial_rw_posterior(), data, covariates)
+    assert len([r for r in records if "have no posterior key" in str(r.message)]) == 1

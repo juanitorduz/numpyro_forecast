@@ -411,8 +411,9 @@ def state_space(
     - Under a ``LatentPathBuilder`` the drivers need the posterior draws of
       ``f"{name}_state_path_params"``, which only a fit under a builder has. A
       posterior from a ``Filter`` or ``Smoother`` fit has no path, and the
-      builder then draws the path from its prior without an error: export such
-      fits under a ``Smoother``.
+      builder then draws the path from its prior; the drivers report that
+      missing site as a ``UserWarning``, and ``strict=True`` raises
+      ``ValueError`` instead. Export such fits under a ``Smoother``.
     - The ``LatentPathBuilder`` around a driver call must be the instance that
       fitted the model: it caches the observation missingness layout per site
       name and shape from the concrete observations of the fit, and the jitted
