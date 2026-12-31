@@ -47,6 +47,7 @@ from numpyro_forecast.evaluate import (
     eval_mae,
     eval_rmse,
     evaluate_forecast,
+    make_psis_fit,
     results_to_dataframe,
 )
 from numpyro_forecast.exceptions import (
@@ -118,6 +119,7 @@ __all__ = [
     "forecast",
     "forecast_log_density",
     "innovations",
+    "make_psis_fit",
     "markov_series",
     "predict",
     "predict_in_sample",

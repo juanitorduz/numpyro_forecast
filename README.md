@@ -143,7 +143,7 @@ Every driver (`forecast`, `predict_in_sample`, `to_datatree`, `backtest`) takes 
 
 ![Rolling-origin backtest forecasts on weekly BART ridership](https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/backtest_univariate.png)
 
-Rolling-origin backtest from the [univariate example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html): every window refits the model and forecasts the next block, shown with its $50\%$ and $94\%$ HDI bands.
+Rolling-origin backtest from the [univariate example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html): every window refits the model and forecasts the next block, shown with its $50\%$ and $94\%$ HDI bands. For a backtest with many windows of a model that is fitted with MCMC, `make_psis_fit` wraps a `fit_fn` so that the backtest keeps a fit for the next windows while its importance weights are reliable.
 
 When several models are candidates, stacking combines their forecasts with weights learned from backtests. The functions are in `numpyro_forecast.stacking`: `stacking_cells` collects the backtests of the models, and `crps_stacking_weights` (from the forecast draws) or `stacking_weights` (from the log densities that `backtest(..., log_density=True)` stores) return the weights of the mixture with the best mean score. `stack_forecasts` draws from the stacked forecast. The [model stacking example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html) goes through the workflow.
 

@@ -26,6 +26,7 @@ from jaxtyping import Float, Real
 from numpyro import handlers
 from numpyro.infer import SVI, Predictive, Trace_ELBO, init_to_uniform
 from numpyro.infer.autoguide import AutoGuide
+from numpyro.infer.util import compute_log_probs
 from numpyro.optim import Adam
 
 from numpyro_forecast.exceptions import BacktestWindowError, VectorizedMetricError
@@ -990,26 +991,34 @@ def _reduce_log_density(
     return total - jnp.log(log_density.shape[0]), jnp.where(jnp.isneginf(total), 0.0, ess)
 
 
+def _init_trace(
+    model: ForecastModel, covariates: Array, data: Array
+) -> Mapping[str, Mapping[str, Any]]:
+    """Trace ``model`` on one window with ``init_to_uniform`` values at its sample sites.
+
+    For a function that runs under ``jax.eval_shape``: the model then does no
+    computation, and a model with improper priors works.
+    """
+    # This handler order: under seed(substitute(...)) init_to_uniform gets no key.
+    seeded = handlers.seed(model, rng_seed=0)
+    initialized = handlers.substitute(seeded, substitute_fn=init_to_uniform)
+    return handlers.trace(initialized).get_trace(covariates, data)
+
+
 def _require_scorable_density(
     model: ForecastModel, data: Array, covariates: Array, truth: Array
 ) -> None:
     """Trace ``model`` on the shapes of one window and check that it can be scored.
 
-    ``jax.eval_shape`` runs the model on abstract values with
-    ``init_to_uniform`` values at its sample sites, so the trace does no
-    computation and also works for a model with improper priors. The checks
-    of `forecast_log_density()` that need no posterior run on that trace, so
-    a model without a usable ``"obs_future"`` site raises the same
-    ``ValueError`` here, before any fit. An error of the model itself
-    propagates.
+    The checks of `forecast_log_density()` that need no posterior run on the
+    trace of `_init_trace()`, so a model without a usable ``"obs_future"``
+    site raises the same ``ValueError`` here, before any fit. An error of the
+    model itself propagates.
     """
 
     @no_type_check
     def cells(covariates: Array, data: Array, truth: Array) -> Array:
-        # This handler order: under seed(substitute(...)) init_to_uniform gets no key.
-        seeded = handlers.seed(model, random.PRNGKey(0))
-        initialized = handlers.substitute(seeded, substitute_fn=init_to_uniform)
-        model_trace = handlers.trace(initialized).get_trace(covariates, data)
+        model_trace = _init_trace(model, covariates, data)
         require_density_site(model_trace, truth.shape)
         return cell_log_prob(model_trace[future_site(Site.OBS)]["fn"], truth)
 
@@ -1620,6 +1629,306 @@ def backtest(
         )
 
     return results
+
+
+def _latent_shapes(
+    model: ForecastModel, covariates: Array, data: Array
+) -> dict[str, tuple[int, ...]]:
+    """Map each latent sample site of ``model`` on one training window to its shape."""
+
+    @no_type_check
+    def latents(covariates: Array, data: Array) -> dict[str, Array]:
+        return {
+            name: site["value"]
+            for name, site in _init_trace(model, covariates, data).items()
+            if site["type"] == "sample" and not site["is_observed"]
+        }
+
+    return {name: value.shape for name, value in jax.eval_shape(latents, covariates, data).items()}
+
+
+def _log_joint_pass(model: ForecastModel) -> Callable[..., dict[str, Array]]:
+    """Build the compiled pass of ``model`` over the sample axis of posterior draws.
+
+    The pass maps ``(draws, covariates, data)`` to the terms that
+    ``numpyro.infer.util.log_density`` adds: the log density of every sample
+    site, latent and observed, times its ``scale``, by site name and with the
+    sample axis first. It compiles once per shape of its arguments, so the
+    rolling windows of one model object share one program.
+    """
+
+    @no_type_check
+    def window_terms(
+        draws: Mapping[str, Array], covariates: Array, data: Array
+    ) -> dict[str, Array]:
+        def site_terms(draw: Mapping[str, Array]) -> dict[str, Array]:
+            return compute_log_probs(model, (covariates, data), {}, draw, sum_log_prob=False)[0]
+
+        return jax.vmap(site_terms)(draws)
+
+    return jax.jit(window_terms)
+
+
+def _window_log_joint(
+    log_joint_pass: Callable[..., dict[str, Array]],
+    draws: Mapping[str, Array | np.ndarray],
+    covariates: Array,
+    data: Array,
+) -> Float[np.ndarray, " sample"]:
+    """Return the log joint density of one training window for each draw.
+
+    The sum over the sites and over every axis but the sample axis runs in
+    float64 on the host. The difference of two such sums is the log ratio of
+    `make_psis_fit()`: summed in float32, the ratios of a window with about
+    100,000 cells or more take few distinct values, Pareto $k$ is then often
+    not a number, and many windows are fitted again (from about 500,000 cells
+    nearly all).
+    """
+    terms = log_joint_pass(draws, covariates, data)
+    return np.sum(
+        [np.asarray(v).reshape(v.shape[0], -1).sum(-1, dtype=np.float64) for v in terms.values()],
+        axis=0,
+    )
+
+
+def make_psis_fit(
+    fit_fn: FitFn,
+    *,
+    k_threshold: float = 0.7,
+    min_ess_fraction: float = 0.5,
+    history: list[tuple[float, float, bool]] | None = None,
+) -> FitFn:
+    r"""Wrap the ``fit_fn`` of a `backtest()` so that it fits only the windows that need a fit.
+
+    A backtest fits the model once per window. The closure that this function
+    returns calls ``fit_fn`` at the first window. At a later window it gives
+    the draws of the last fit importance weights for the new training data and
+    resamples them, and it calls ``fit_fn`` again only when the weights are not
+    reliable. This is leave-future-out cross-validation with Pareto smoothed
+    importance sampling (PSIS), the method of
+    [Bürkner, Gabry and Vehtari (2020)](https://arxiv.org/abs/1902.06281),
+    applied to the windows of `backtest()`.
+
+    Let $D$ be the training data of a window. The posterior of window $w$ and
+    the posterior of an earlier fitted window $\star$ differ by the ratio of
+    the two joint densities:
+
+    $$
+    p(\theta \mid D_w) \propto p(\theta \mid D_\star) \,
+    \frac{p(\theta, D_w)}{p(\theta, D_\star)} .
+    $$
+
+    The draws of the fit at $\star$, with weights from this ratio, therefore
+    stand in for a fit at $w$. Each joint density is one pass over the draws
+    with the model on the training window. It sums the terms of
+    ``numpyro.infer.util.log_density``: the log density of every sample site,
+    latent and observed, times its ``scale``. A prior that depends on the
+    training data and a site under ``numpyro.handlers.scale`` are thus
+    counted. The same ratio is valid for expanding windows and for rolling
+    windows, where old observations also leave.
+
+    The weights come from ``arviz_stats.base.array_stats.psislw``, which
+    smooths their tail and returns the Pareto shape estimate $k$. The closure
+    keeps the last fit only when both guards pass:
+
+    - $k$ is at most ``k_threshold``. A $k$ that is not a number (very wide
+      log ratios, a window that adds no term such as a block of masked
+      observations, fewer than 25 draws) fails this test, so the window is
+      fitted again.
+    - The effective sample size of the weights, $1 / \sum_s w_s^2$, is at
+      least ``min_ess_fraction`` times the number of draws. $k$ measures the
+      tail of the weights and not how few draws carry them, so $k$ alone
+      keeps a fit for too many windows.
+
+    A window whose latent sample sites have other names or shapes than those
+    of the last fit is fitted again without a look at the weights.
+
+    The closure returns a mapping of the latent sample sites at every window:
+    those of a new fit, or the draws of the last fit resampled with the
+    weights (systematic resampling: one uniform number for all strata, which
+    keeps the order of the draws). It
+    drops the deterministic sites of the fit, because they hold the values of
+    the window of that fit;
+    `~~numpyro_forecast.predictive.forecast()` and
+    `~~numpyro_forecast.predictive.predict_in_sample()` compute them again
+    from the returned draws.
+
+    The option can pay when a fit costs much more than a pass over the
+    training window. Check ``history`` on a short run first: it shows how
+    many windows keep the last fit.
+
+    - An MCMC posterior whose sites do not depend on the training length can
+      gain: an additive `~~numpyro_forecast.models.ssoe()` model or a
+      regression through `~~numpyro_forecast.models.predict()`. A window
+      that keeps the last fit costs one pass and one trace of the model, and
+      the first window after a fit costs one pass more.
+    - When every window needs a new fit, the closure costs more than the
+      plain fit: each such window adds up to two passes. A model with one
+      latent per time step (`~~numpyro_forecast.models.innovations()`,
+      `~~numpyro_forecast.models.markov_series()`) is fitted again at every
+      window. On expanding windows its shapes change, and a window then adds
+      only the trace of the model.
+    - It is not for an SVI posterior. The weights correct for the new data and
+      not for the error of the guide, and an SVI fit costs about as much as a
+      pass. Use `backtest_vectorized()`.
+
+    The model must be a function of its two arguments, ``covariates`` and
+    ``data``, alone. The closure holds the last fit, so build a new closure
+    for each `backtest()` call and each model:
+
+    ```python
+    from numpyro.infer import MCMC, NUTS
+
+
+    def nuts_fit(rng_key, model, train_data, train_covariates):
+        mcmc = MCMC(NUTS(model), num_warmup=500, num_samples=400, progress_bar=False)
+        mcmc.run(rng_key, train_covariates, train_data)
+        return mcmc.get_samples()
+
+
+    def forecast_fn(
+        rng_key,
+        model,
+        train_data,
+        train_covariates,
+        full_covariates,
+        num_samples,
+        *,
+        fit,
+        batch_size=None,
+    ):
+        return forecast(rng_key, model, fit, train_data, full_covariates, batch_size=batch_size)
+
+
+    history = []
+    results = backtest(
+        rng_key,
+        model_fn,
+        data,
+        covariates,
+        fit_fn=make_psis_fit(nuts_fit, history=history),
+        forecast_fn=forecast_fn,
+        min_train_window=140,
+        test_window=14,
+        stride=14,
+        num_samples=400,
+    )
+    num_fits = sum(refit for _, _, refit in history)
+    ```
+
+    Parameters
+    ----------
+    fit_fn
+        The fit to wrap (see `~~numpyro_forecast.typing.FitFn`). It must
+        return the posterior mapping of an MCMC run, site name to array with
+        the sample axis first, for example ``mcmc.get_samples()``. The draws
+        must be a sample of the posterior: a fit that did not converge is
+        kept for the next windows, and the guards do not see it.
+    k_threshold
+        Largest Pareto $k$ at which the last fit is kept. ``-inf`` fits every
+        window again.
+    min_ess_fraction
+        Smallest effective sample size of the weights, as a fraction of the
+        number of draws, at which the last fit is kept. The default is the
+        safe end; a lower value keeps a fit for more windows at a larger
+        error.
+    history
+        Optional list that receives one ``(k, weight_ess, refit)`` tuple per
+        window, in window order. A window with no weights (the first fit, and
+        a new fit after a change of the latent sites) gets
+        ``(nan, nan, True)``.
+
+    Returns
+    -------
+    FitFn
+        A closure for the ``fit_fn`` argument of `backtest()`. The pass over
+        the draws compiles once per model object and window shape: once for
+        the rolling windows of ``reuse_model=True``, and once per window for
+        expanding windows.
+
+    Raises
+    ------
+    TypeError
+        From the closure, at the window of the fit, if ``fit_fn`` does not
+        return a mapping. Return ``mcmc.get_samples()``.
+    ValueError
+        From the closure, at the window of the fit, if the mapping lacks a
+        latent sample site of the model or holds one whose shape is not the
+        sample axis followed by the shape of the site. Return
+        ``mcmc.get_samples()``.
+    """
+    from arviz_stats.base import array_stats
+
+    draws: dict[str, Array | np.ndarray] = {}
+    shapes: dict[str, tuple[int, ...]] | None = None
+    fit_window: tuple[Array, Array] | None = None
+    reference: np.ndarray | None = None
+    pass_model: ForecastModel | None = None
+    log_joint_pass: Callable[..., dict[str, Array]] | None = None
+
+    @no_type_check
+    def fit(
+        rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array, /
+    ) -> dict[str, Array | np.ndarray]:
+        nonlocal draws, shapes, fit_window, reference, pass_model, log_joint_pass
+        if model is not pass_model:
+            pass_model, log_joint_pass = model, _log_joint_pass(model)
+        k = ess = float("nan")
+        window_shapes = _latent_shapes(model, train_covariates, train_data)
+        if window_shapes == shapes:
+            if reference is None:
+                # Not at the fit: a window with other latent shapes never needs this pass.
+                reference = _window_log_joint(log_joint_pass, draws, *fit_window)
+            log_ratio = (
+                _window_log_joint(log_joint_pass, draws, train_covariates, train_data) - reference
+            )
+            try:
+                # arviz-stats warns on the weights of a window that is fitted again anyway.
+                with np.errstate(all="ignore"):
+                    log_weights, k = array_stats.psislw(-log_ratio, r_eff=1, axis=-1)
+            except ValueError:
+                # Older arviz-stats raises for a flat tail and for fewer than 25 draws,
+                # where newer versions return a NaN k: both lead to a new fit.
+                log_weights = np.full_like(log_ratio, np.nan)
+            weights = np.exp(log_weights)
+            k, ess, num_draws = float(k), float(1.0 / np.sum(weights**2)), weights.shape[0]
+            # One test for both guards: it is false for a NaN, so a NaN k is fitted again.
+            if k <= k_threshold and ess >= min_ess_fraction * num_draws:
+                # Systematic resampling, which keeps the order of the draws.
+                points = (np.arange(num_draws) + float(random.uniform(rng_key))) / num_draws
+                index = np.minimum(np.searchsorted(np.cumsum(weights), points), num_draws - 1)
+                if history is not None:
+                    history.append((k, ess, False))
+                return {name: value[index] for name, value in draws.items()}
+        posterior = fit_fn(rng_key, model, train_data, train_covariates)
+        if not isinstance(posterior, Mapping):
+            msg = (
+                "make_psis_fit needs a fit_fn that returns the posterior mapping of an MCMC "
+                "run (site name to array, sample axis first), for example mcmc.get_samples(), "
+                f"but fit_fn returned a {type(posterior).__name__}"
+            )
+            raise TypeError(msg)
+        wrong = [
+            name
+            for name, shape in window_shapes.items()
+            if name not in posterior or posterior[name].shape[1:] != shape
+        ]
+        if wrong:
+            msg = (
+                f"the fit lacks the latent sample sites {wrong} of the model, or holds them "
+                "with a shape that is not (sample, *site shape); fit_fn must return the "
+                "posterior mapping of an MCMC run, for example mcmc.get_samples()"
+            )
+            raise ValueError(msg)
+        # The latent sample sites only: a deterministic site holds the values of this window.
+        draws = {name: posterior[name] for name in window_shapes}
+        shapes = window_shapes
+        fit_window, reference = (train_covariates, train_data), None
+        if history is not None:
+            history.append((k, ess, True))
+        return draws
+
+    return fit
 
 
 @dataclass(frozen=True)

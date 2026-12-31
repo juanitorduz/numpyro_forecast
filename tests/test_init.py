@@ -36,6 +36,7 @@ def test_all_matches_exported_names() -> None:
         "evaluate_forecast",
         "forecast",
         "forecast_log_density",
+        "make_psis_fit",
         "markov_series",
         "predict",
         "predict_in_sample",
