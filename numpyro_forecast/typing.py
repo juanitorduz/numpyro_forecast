@@ -4,8 +4,8 @@ Keeping these in a dependency-free module avoids import cycles between
 ``evaluate`` and the rest of the package.
 """
 
-from collections.abc import Callable
-from typing import Any, Protocol, runtime_checkable
+from collections.abc import Callable, Mapping
+from typing import Any, NamedTuple, Protocol, runtime_checkable
 
 import jax
 import numpy as np
@@ -183,6 +183,35 @@ class Guide(Protocol):
         """Run the guide against ``covariates`` and optional ``data``."""
 
 
+class ForecastOutput(NamedTuple):
+    """The forecast draws of a backtest window together with the posterior behind them.
+
+    A forecast closure of `~~numpyro_forecast.evaluate.backtest()` (a
+    `ForecastFn` or a `FitForecastFn`) returns it in place of the bare draws
+    when ``backtest(..., log_density=True)`` needs the posterior: ``backtest``
+    then scores the realized values of the window with
+    `~~numpyro_forecast.predictive.forecast_log_density()` on ``posterior``.
+    With ``fit_fn``, a closure whose fit is the posterior mapping returns
+    ``ForecastOutput(draws, fit)``.
+
+    Attributes
+    ----------
+    draws
+        Forecast samples with the sample axis first, shape
+        ``(num_samples, *batch, t2 - t1, obs)``, as `ForecastFn` returns them.
+    posterior
+        Posterior samples of the latent sites of the fit, sample axis leading
+        (``mcmc.get_samples()`` or
+        `~~numpyro_forecast.predictive.draw_posterior()`, not the SVI
+        ``params``). It may hold more draws than ``draws``: the density pass
+        draws one future path per posterior row, and more paths lower the
+        error of its estimate.
+    """
+
+    draws: Array | np.ndarray
+    posterior: Mapping[str, Any]
+
+
 @runtime_checkable
 class ForecastFn(Protocol):
     """A closure that forecasts a model's test horizon and may fit the model first.
@@ -204,7 +233,9 @@ class ForecastFn(Protocol):
     (Python protocols never inspect signatures). At the ``backtest`` call site
     ``ty`` checks that the closure matches this Protocol or `FitForecastFn`,
     but not that it matches the ``fit_fn`` mode: ``backtest`` checks that
-    before the first fit.
+    before the first fit. Return `ForecastOutput` (the draws and the posterior
+    behind them) when ``backtest(..., log_density=True)`` must score the
+    posterior; return the bare draws otherwise.
     """
 
     def __call__(
@@ -218,7 +249,7 @@ class ForecastFn(Protocol):
         /,
         *,
         batch_size: int | None = None,
-    ) -> Array | np.ndarray:
+    ) -> Array | np.ndarray | ForecastOutput:
         """Return forecast draws for the test window, fitting the model if needed."""
 
 
@@ -257,7 +288,10 @@ class FitForecastFn(Protocol):
     This is the shared-fit counterpart of `ForecastFn`. It receives the object
     returned by `FitFn` as the keyword-only ``fit`` argument; all other
     arguments, return shapes, host-offload behavior, and ``batch_size``
-    forwarding follow the `ForecastFn` contract.
+    forwarding follow the `ForecastFn` contract. Return
+    ``ForecastOutput(draws, posterior)`` when ``backtest(..., log_density=True)``
+    must score the posterior (``ForecastOutput(draws, fit)`` when ``fit`` is the
+    posterior mapping); return the bare draws otherwise.
     """
 
     def __call__(
@@ -272,7 +306,7 @@ class FitForecastFn(Protocol):
         *,
         fit: Any,
         batch_size: int | None = None,
-    ) -> Array | np.ndarray:
+    ) -> Array | np.ndarray | ForecastOutput:
         """Return forecast draws for the test window from ``fit``."""
 
 

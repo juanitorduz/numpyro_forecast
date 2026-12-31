@@ -889,6 +889,9 @@ def test_backtest_result_to_dict() -> None:
         "metrics",
         "train_metrics",
         "prediction",
+        "truth",
+        "log_density",
+        "log_density_ess",
     }
 
 
@@ -1394,6 +1397,41 @@ def test_backtest_keep_predictions_stores_oos_samples(rng_key: Array) -> None:
     for r in results:
         assert r.prediction is not None
         assert r.prediction.shape == (20, 4, 1)
+
+
+@pytest.mark.parametrize("with_transform", [False, True], ids=["plain", "transform"])
+def test_backtest_truth_is_the_scored_truth_of_each_window(
+    rng_key: Array, with_transform: bool
+) -> None:
+    """``truth`` holds the window's truth after ``transform``, only with kept predictions."""
+    data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
+
+    def transform(pred: Array, truth: Array) -> tuple[Array, Array]:
+        return jnp.exp(pred), jnp.exp(truth)
+
+    def run(keep_predictions: bool) -> list[BacktestResult]:
+        return backtest(
+            rng_key,
+            rw_model_factory,
+            data,
+            jnp.zeros((24, 0)),
+            forecast_fn=_canned_forecast_fn,
+            transform=transform if with_transform else None,
+            test_window=4,
+            min_train_window=12,
+            stride=4,
+            num_samples=20,
+            keep_predictions=keep_predictions,
+        )
+
+    kept = run(keep_predictions=True)
+    assert len(kept) == 3
+    for r in kept:
+        expected = data[r.t1 : r.t2]
+        assert r.truth is not None
+        np.testing.assert_array_equal(r.truth, jnp.exp(expected) if with_transform else expected)
+        assert r.to_dict()["truth"] is r.truth
+    assert all(r.truth is None and r.prediction is None for r in run(keep_predictions=False))
 
 
 def test_backtest_keeps_numpy_predictions_from_host_forecast_fn(rng_key: Array) -> None:

@@ -30,6 +30,7 @@ with install_import_hook("numpyro_forecast", "numpyro_forecast.typecheck.typeche
         predictive,
         priors,
         reparam,
+        stacking,
         surgery,
         var,
     )
@@ -38,6 +39,7 @@ from numpyro_forecast.convert import add_forecast_groups, predictions_to_datatre
 from numpyro_forecast.evaluate import (
     DEFAULT_METRICS,
     BacktestResult,
+    StackingCells,
     VectorizedBacktestResult,
     backtest,
     backtest_vectorized,
@@ -46,7 +48,9 @@ from numpyro_forecast.evaluate import (
     eval_mae,
     eval_rmse,
     evaluate_forecast,
+    make_psis_fit,
     results_to_dataframe,
+    stacking_cells,
 )
 from numpyro_forecast.exceptions import (
     BacktestWindowError,
@@ -70,8 +74,22 @@ from numpyro_forecast.models import (
     predict,
     ssoe,
 )
-from numpyro_forecast.predictive import draw_posterior, forecast, predict_in_sample
+from numpyro_forecast.predictive import (
+    draw_posterior,
+    forecast,
+    forecast_log_density,
+    predict_in_sample,
+)
 from numpyro_forecast.reparam import time_reparam
+from numpyro_forecast.stacking import (
+    StackingSolution,
+    crps_stacking_weights,
+    log_score,
+    mixture_crps,
+    mixture_crps_terms,
+    stack_forecasts,
+    stacking_weights,
+)
 from numpyro_forecast.surgery import register_elementwise
 
 try:
@@ -94,6 +112,8 @@ __all__ = [
     "SSOEMean",
     "SSOEResult",
     "SSOEUpdate",
+    "StackingCells",
+    "StackingSolution",
     "Transition",
     "VectorizedBacktestResult",
     "VectorizedMetricError",
@@ -101,6 +121,7 @@ __all__ = [
     "add_forecast_groups",
     "backtest",
     "backtest_vectorized",
+    "crps_stacking_weights",
     "draw_posterior",
     "eval_coverage",
     "eval_crps",
@@ -108,14 +129,22 @@ __all__ = [
     "eval_rmse",
     "evaluate_forecast",
     "forecast",
+    "forecast_log_density",
     "innovations",
+    "log_score",
+    "make_psis_fit",
     "markov_series",
+    "mixture_crps",
+    "mixture_crps_terms",
     "predict",
     "predict_in_sample",
     "predictions_to_datatree",
     "register_elementwise",
     "results_to_dataframe",
     "ssoe",
+    "stack_forecasts",
+    "stacking_cells",
+    "stacking_weights",
     "time_reparam",
     "to_datatree",
 ]

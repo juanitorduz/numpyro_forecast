@@ -1,14 +1,14 @@
 """Shared argument-validation helpers for the functional API submodules."""
 
 import operator
-from collections.abc import Mapping, Sequence
-from typing import Literal
+from collections.abc import Collection, Mapping, Sequence
+from typing import Any, Literal
 
 import jax.numpy as jnp
 import numpy as np
 from jax.typing import ArrayLike
 
-from numpyro_forecast.names import FUTURE_SUFFIX, Site
+from numpyro_forecast.names import FUTURE_SUFFIX, Site, future_site
 from numpyro_forecast.typing import Array, IntScalar
 
 
@@ -206,6 +206,85 @@ def drop_obs_site(posterior: Mapping[str, ArrayLike]) -> dict[str, ArrayLike]:
         )
         raise ValueError(msg)
     return kept
+
+
+def require_density_site(
+    model_trace: Mapping[str, Mapping[str, Any]],
+    posterior_names: Collection[str] | None,
+    truth_shape: tuple[int, ...],
+) -> None:
+    """Raise ``ValueError`` unless the trace of a horizon call can be scored per cell.
+
+    The contract of `~~numpyro_forecast.predictive.forecast_log_density()`:
+    the trace has a sample site ``"obs_future"``, the ``"forecast"`` site is
+    registered with the value of that site (the same array, not a function of
+    it), the value has the shape of the truth, and the posterior names at
+    least one latent sample site. The checks read names, object identity and
+    static shapes only, so they also run on tracers under ``jit``, ``vmap``
+    and ``jax.eval_shape``.
+
+    Parameters
+    ----------
+    model_trace
+        The NumPyro trace of one model call with a horizon: site name to
+        message.
+    posterior_names
+        The keys of the posterior that the call substituted, or ``None`` to
+        skip their check (a trace made before any fit has no posterior).
+    truth_shape
+        The shape ``(*batch, future, obs)`` of the realized values.
+
+    Raises
+    ------
+    ValueError
+        If the trace has no ``"obs_future"`` sample site, if the ``"forecast"``
+        site is missing or holds another array than that site, if the value
+        does not have the shape ``truth_shape``, or if no name of
+        ``posterior_names`` is a sample site of the trace that is not observed.
+        Each message names the fix.
+    """
+    name = future_site(Site.OBS)
+    site = model_trace.get(name)
+    if site is None or site["type"] != "sample":
+        msg = (
+            f"the model has no sample site {name!r} over the horizon, so it has no forecast "
+            f'log density. predict() registers it; an ssoe() model adds numpyro.sample("{name}", '
+            f"..., obs=r.y_future) next to its {Site.FORECAST!r} site, with the distribution "
+            "of the forecast given the simulated path (for example dist.Normal(r.mu_future, "
+            "sigma))."
+        )
+        raise ValueError(msg)
+    forecast = model_trace.get(Site.FORECAST)
+    if forecast is None or forecast["value"] is not site["value"]:
+        msg = (
+            f"the {Site.FORECAST!r} site must be registered with the value of the {name!r} "
+            f"site (the same array), but the model registers another array or no "
+            f"{Site.FORECAST!r} site. The density of {name!r} then describes another "
+            f"distribution than the one forecast() samples. Register the distribution of the "
+            f"transformed forecast at {name!r}, or stack from the forecast draws."
+        )
+        raise ValueError(msg)
+    shape = np.shape(site["value"])
+    if shape != truth_shape:
+        msg = (
+            f"the {name!r} site has shape {shape} per draw, but the truth has shape "
+            f"{truth_shape}: the site must carry every axis of data. A predictor shared by "
+            "the n series of data needs a size-n plate at dim=-1 or shape (duration, n), as "
+            "forecast() also requires."
+        )
+        raise ValueError(msg)
+    if posterior_names is not None and not any(
+        key in model_trace
+        and model_trace[key]["type"] == "sample"
+        and not model_trace[key]["is_observed"]
+        for key in posterior_names
+    ):
+        msg = (
+            f"no key of the posterior {sorted(posterior_names)} names a latent sample site of "
+            "the model, so the density would come from the prior. Pass the posterior draws, "
+            "for example mcmc.get_samples() or draw_posterior(...), not the SVI params."
+        )
+        raise ValueError(msg)
 
 
 def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
