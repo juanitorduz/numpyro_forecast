@@ -4,7 +4,7 @@ Sample the in-sample posterior predictive of the `obs` site.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L673-L811)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L713-L877)
 
 ``` python
 predictive.predict_in_sample(
@@ -16,6 +16,7 @@ predictive.predict_in_sample(
     batch_size=None,
     parallel=True,
     device=None,
+    strict=False,
 )
 ```
 
@@ -44,6 +45,9 @@ Whether `Predictive` vectorizes over the sample axis with `vmap` (`True`, faster
 `device: jax.Device | str | None = None`  
 Where each chunk of draws is placed as soon as it is drawn and where the stitched result lives; the same placement contract as the `device` argument of [draw_posterior()](../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) (`"host"` for pageable host memory as a CPU-committed `jax.Array`, or a NumPy array when no CPU backend is initialized; `"numpy"`; `"pinned_host"`; a `jax.Device` or platform name; `None` for the default device), including its mixing rules for host-committed results. With `batch_size` set on an accelerator, any host target bounds accelerator memory by a single chunk instead of the full `(sample, time, obs)` array; the draw values are unchanged, only where the result lives. The bound requires `batch_size` strictly below the sample count: at or above it, the single-shot path runs and the full array is materialized on the default device before the one transfer. The result feeds straight into [to_datatree()](../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) and the `batch_size`-chunked evaluation metrics in `evaluate`, which accept host-resident draws.
 
+`strict: bool = False`  
+Whether a latent site of the model that `posterior` holds no key for raises `ValueError` instead of warning; the rule of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast). The model gets no data here, so a second likelihood site other than `"obs"` that takes its observations from `data` is unobserved and is reported too, although its draw is a normal predictive draw. Such a model cannot use `strict=True` here: keep the default `False` and silence [MissingPosteriorSiteWarning](../reference/exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning). A second likelihood that takes its observations from `covariates` stays observed and is not reported.
+
 ## Returns
 
 `Num[Array, " sample *batch time obs"]`  
@@ -52,7 +56,7 @@ In-sample posterior-predictive draws of the `obs` site (with `device="host"` com
 ## Raises
 
 `ValueError`  
-If `posterior` is empty, a `posterior` leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of `posterior` (one that ends in `"_future"` or contains `"_future_"`, or `"forecast"`) has a non-empty leaf, if `"obs"` is the only key of `posterior`, if `covariates` has fewer than two axes (time must be at axis `-2`) or no time steps, if a `posterior` value of an [innovations()](../reference/models.innovations.md#numpyro_forecast.models.innovations) site does not have one step per `covariates` row (a posterior drawn for a different training length), or if the `"obs"` draws do not have time at axis `-2` with one step per `covariates` row.
+If `posterior` is empty, a `posterior` leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of `posterior` (one that ends in `"_future"` or contains `"_future_"`, or `"forecast"`) has a non-empty leaf, if `"obs"` is the only key of `posterior`, if `covariates` has fewer than two axes (time must be at axis `-2`) or no time steps, if a `posterior` value of an [innovations()](../reference/models.innovations.md#numpyro_forecast.models.innovations) site does not have one step per `covariates` row (a posterior drawn for a different training length), or if the `"obs"` draws do not have time at axis `-2` with one step per `covariates` row, or, with `strict=True`, if a latent `sample` site of the model has no `posterior` key (the text of the `UserWarning` below).
 
 `HostMemoryKindError`  
 If `device="pinned_host"` is requested on a device that exposes no host memory kind (see `_host_memory_kind()`).
@@ -64,6 +68,9 @@ If `device` names a platform whose backend is not initialized (see `resolve_devi
 
 `UserWarning`  
 If `device="cpu"` is requested and the JAX CPU backend is not initialized, so the draws take the NumPy path of `"host"` instead.
+
+`MissingPosteriorSiteWarning`  
+If a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: a call with only the global sites draws the latent path from the prior, and a filter on this category silences the warning (see [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast)). A hand-written horizon sample site stays out of the check only when its name carries the `"_future"` suffix, and a second likelihood site other than `"obs"` that takes its observations from `data` is reported because the model gets no data here.
 
 ## Notes
 

@@ -711,7 +711,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="exceptions" class="level2 doc-group">
 <h2 class="doc-group anchored" data-anchor-id="exceptions">Exceptions</h2>
 <div class="doc-description">
-<p>Package exception hierarchy raised at validation boundaries.</p>
+<p>Package exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.</p>
 </div>
 <dl>
 <dt><a href="../reference/exceptions.NumpyroForecastError.html#numpyro_forecast.exceptions.NumpyroForecastError" class="doc-class doc-label doc-label-exception">exceptions.NumpyroForecastError</a></dt>
@@ -745,6 +745,10 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/exceptions.DevicePlatformError.html#numpyro_forecast.exceptions.DevicePlatformError" class="doc-class doc-label doc-label-exception">exceptions.DevicePlatformError</a></dt>
 <dd>
 <p>A <code>device</code> platform name has no initialized JAX backend.</p>
+</dd>
+<dt><a href="../reference/exceptions.MissingPosteriorSiteWarning.html#numpyro_forecast.exceptions.MissingPosteriorSiteWarning" class="doc-class doc-label doc-label-exception">exceptions.MissingPosteriorSiteWarning</a></dt>
+<dd>
+<p>A latent site of the model has no posterior key.</p>
 </dd>
 </dl>
 

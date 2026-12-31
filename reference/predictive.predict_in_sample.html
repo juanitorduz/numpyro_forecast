@@ -255,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L673-L811" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L713-L877" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">predict_in_sample</span>(</span>
@@ -267,7 +267,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="va">batch_size</span><span class="op">=</span><span class="cn">None</span>,</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">parallel</span><span class="op">=</span><span class="bn">True</span>,</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="va">device</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="va">strict</span><span class="op">=</span><span class="bn">False</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
 <p>Runs <code>Predictive</code> with the in-sample <code>covariates</code> and the supplied posterior latent draws. Unlike <a href="../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a> there is no forecast horizon: <code>covariates</code> span only the observed window, so the model’s <code>obs</code> site is sampled at every step. The number of predictive samples equals the leading (sample) axis of <code>posterior</code> (see <a href="../reference/predictive.draw_posterior.html" class="gdls-link gdls-code">draw_posterior()</a>). The model gets <code>data=None</code>, so the draws have the axes that the model gives <code>obs</code>, and the driver has no data to check them against: a predictor shared by <code>n</code> series without a size-<code>n</code> plate at <code>dim=-1</code> draws one column. <a href="../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a> and <a href="../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree()</a> get <code>data</code> and raise <code>ValueError</code> in that case.</p>
@@ -302,7 +303,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">device</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">jax.Device | str | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-Where each chunk of draws is placed as soon as it is drawn and where the stitched result lives; the same placement contract as the <code>device</code> argument of <a href="../reference/predictive.draw_posterior.html" class="gdls-link gdls-code">draw_posterior()</a> (<code>"host"</code> for pageable host memory as a CPU-committed <code>jax.Array</code>, or a NumPy array when no CPU backend is initialized; <code>"numpy"</code>; <code>"pinned_host"</code>; a <code>jax.Device</code> or platform name; <code>None</code> for the default device), including its mixing rules for host-committed results. With <code>batch_size</code> set on an accelerator, any host target bounds accelerator memory by a single chunk instead of the full <code>(sample, time, obs)</code> array; the draw values are unchanged, only where the result lives. The bound requires <code>batch_size</code> strictly below the sample count: at or above it, the single-shot path runs and the full array is materialized on the default device before the one transfer. The result feeds straight into <a href="../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree()</a> and the <code>batch_size</code>-chunked evaluation metrics in <code>evaluate</code>, which accept host-resident draws.
+<p>Where each chunk of draws is placed as soon as it is drawn and where the stitched result lives; the same placement contract as the <code>device</code> argument of <a href="../reference/predictive.draw_posterior.html" class="gdls-link gdls-code">draw_posterior()</a> (<code>"host"</code> for pageable host memory as a CPU-committed <code>jax.Array</code>, or a NumPy array when no CPU backend is initialized; <code>"numpy"</code>; <code>"pinned_host"</code>; a <code>jax.Device</code> or platform name; <code>None</code> for the default device), including its mixing rules for host-committed results. With <code>batch_size</code> set on an accelerator, any host target bounds accelerator memory by a single chunk instead of the full <code>(sample, time, obs)</code> array; the draw values are unchanged, only where the result lives. The bound requires <code>batch_size</code> strictly below the sample count: at or above it, the single-shot path runs and the full array is materialized on the default device before the one transfer. The result feeds straight into <a href="../reference/convert.to_datatree.html" class="gdls-link gdls-code">to_datatree()</a> and the <code>batch_size</code>-chunked evaluation metrics in <code>evaluate</code>, which accept host-resident draws.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">strict</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">bool</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="va">False</span></span></code></dt>
+<dd>
+Whether a latent site of the model that <code>posterior</code> holds no key for raises <code>ValueError</code> instead of warning; the rule of <a href="../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a>. The model gets no data here, so a second likelihood site other than <code>"obs"</code> that takes its observations from <code>data</code> is unobserved and is reported too, although its draw is a normal predictive draw. Such a model cannot use <code>strict=True</code> here: keep the default <code>False</code> and silence <code>MissingPosteriorSiteWarning</code>. A second likelihood that takes its observations from <code>covariates</code> stays observed and is not reported.
 </dd>
 </dl>
 </div>
@@ -324,7 +329,7 @@ In-sample posterior-predictive draws of the <code>obs</code> site (with <code>de
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-<p>If <code>posterior</code> is empty, a <code>posterior</code> leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of <code>posterior</code> (one that ends in <code>"_future"</code> or contains <code>"_future_"</code>, or <code>"forecast"</code>) has a non-empty leaf, if <code>"obs"</code> is the only key of <code>posterior</code>, if <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>) or no time steps, if a <code>posterior</code> value of an <a href="../reference/models.innovations.html" class="gdls-link gdls-code">innovations()</a> site does not have one step per <code>covariates</code> row (a posterior drawn for a different training length), or if the <code>"obs"</code> draws do not have time at axis <code>-2</code> with one step per <code>covariates</code> row.</p>
+<p>If <code>posterior</code> is empty, a <code>posterior</code> leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of <code>posterior</code> (one that ends in <code>"_future"</code> or contains <code>"_future_"</code>, or <code>"forecast"</code>) has a non-empty leaf, if <code>"obs"</code> is the only key of <code>posterior</code>, if <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>) or no time steps, if a <code>posterior</code> value of an <a href="../reference/models.innovations.html" class="gdls-link gdls-code">innovations()</a> site does not have one step per <code>covariates</code> row (a posterior drawn for a different training length), or if the <code>"obs"</code> draws do not have time at axis <code>-2</code> with one step per <code>covariates</code> row, or, with <code>strict=True</code>, if a latent <code>sample</code> site of the model has no <code>posterior</code> key (the text of the <code>UserWarning</code> below).</p>
 </dd>
 <dt><code> <span class="doc-parameter-annotation">HostMemoryKindError</span></code></dt>
 <dd>
@@ -343,7 +348,11 @@ If <code>device</code> names a platform whose backend is not initialized (see <c
 <dl>
 <dt><code> <span class="doc-parameter-annotation">UserWarning</span></code></dt>
 <dd>
-If <code>device="cpu"</code> is requested and the JAX CPU backend is not initialized, so the draws take the NumPy path of <code>"host"</code> instead.
+<p>If <code>device="cpu"</code> is requested and the JAX CPU backend is not initialized, so the draws take the NumPy path of <code>"host"</code> instead.</p>
+</dd>
+<dt><code> <span class="doc-parameter-annotation">MissingPosteriorSiteWarning</span></code></dt>
+<dd>
+If a latent <code>sample</code> site of the model has no <code>posterior</code> key (<code>strict=True</code> raises <code>ValueError</code> with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: a call with only the global sites draws the latent path from the prior, and a filter on this category silences the warning (see <a href="../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a>). A hand-written horizon sample site stays out of the check only when its name carries the <code>"_future"</code> suffix, and a second likelihood site other than <code>"obs"</code> that takes its observations from <code>data</code> is reported because the model gets no data here.
 </dd>
 </dl>
 </div>

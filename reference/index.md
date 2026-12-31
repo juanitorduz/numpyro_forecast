@@ -333,7 +333,7 @@ Import an optional dependency, or raise a targeted `ImportError`.
 
 ## Exceptions
 
-Package exception hierarchy raised at validation boundaries.
+Package exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.
 
 [exceptions.NumpyroForecastError](exceptions.NumpyroForecastError.md#numpyro_forecast.exceptions.NumpyroForecastError)  
 Base class for all deliberate `numpyro_forecast` errors.

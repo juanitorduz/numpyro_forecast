@@ -294,6 +294,9 @@
       "dev",
       "0.6.0"
     ],
+    "reference/exceptions.MissingPosteriorSiteWarning.html": [
+      "dev"
+    ],
     "reference/exceptions.NumpyroForecastError.html": [
       "dev",
       "0.6.0"
