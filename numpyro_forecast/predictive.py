@@ -58,11 +58,14 @@ from numpyro_forecast.typing import Array, ForecastModel
 from numpyro_forecast.validation import (
     drop_empty_horizon_sites,
     drop_obs_site,
+    missing_posterior_sites,
+    report_missing_posterior_sites,
     require_covariates_extend_data,
     require_density_site,
     require_positive_num_samples,
     require_sample_axis,
     require_time_axis,
+    trace_model_sites,
 )
 
 
@@ -526,6 +529,7 @@ def forecast(
     batch_size: int | None = None,
     parallel: bool = True,
     device: jax.Device | str | None = None,
+    strict: bool = False,
 ) -> Num[Array | np.ndarray, " sample *batch future obs"]:
     """Sample forecasts for the steps in ``[t, duration)`` from a posterior.
 
@@ -588,6 +592,22 @@ def forecast(
         The result feeds straight into `~~numpyro_forecast.convert.to_datatree()`
         and the ``batch_size``-chunked evaluation metrics in
         `~~numpyro_forecast.evaluate`, which accept host-resident draws.
+    strict
+        Whether a latent site of the model that ``posterior`` holds no key for
+        raises ``ValueError`` instead of warning. The driver substitutes
+        posterior sites by name, so such a site is drawn from its prior
+        instead of from the fit, and its draws still look plausible: the
+        default ``False`` reports it as a
+        `~~numpyro_forecast.exceptions.MissingPosteriorSiteWarning` before any
+        draw. A partial posterior warns on purpose (see the ``Warns``
+        section). A site that ``numpyro.handlers.substitute`` or
+        ``numpyro.handlers.condition`` sets inside ``model`` needs no key. It
+        must not have one either: a posterior key replaces the value that a
+        handler inside ``model`` sets, with no warning. A handler around the
+        driver call is applied after the posterior, so it also sets a site
+        that has a key. For a site with no key use ``condition`` there: the
+        check cannot see a ``substitute`` around the call or a
+        ``numpyro.handlers.do``, and reports the site.
 
     Returns
     -------
@@ -615,7 +635,9 @@ def forecast(
         ``duration - t`` steps, or if they do not have the other axes of
         ``data`` (a predictor shared by the ``n`` series of ``data`` needs a
         size-``n`` plate at ``dim=-1`` or shape ``(duration, n)``; without
-        either, the model draws one forecast for all series).
+        either, the model draws one forecast for all series), or, with
+        ``strict=True``, if a latent ``sample`` site of the model has no
+        ``posterior`` key (the text of the ``UserWarning`` below).
     HostMemoryKindError
         If ``device="pinned_host"`` is requested on a device that exposes no
         host memory kind (see
@@ -629,6 +651,22 @@ def forecast(
     UserWarning
         If ``device="cpu"`` is requested and the JAX CPU backend is not
         initialized, so the draws take the NumPy path of ``"host"`` instead.
+    MissingPosteriorSiteWarning
+        If a latent ``sample`` site of the model has no ``posterior`` key
+        (``strict=True`` raises ``ValueError`` with the same text instead), so
+        the site is drawn from its prior instead of from the fit. A partial
+        posterior warns on purpose: silence the warning around such a call
+        with ``warnings.simplefilter("ignore", MissingPosteriorSiteWarning)``
+        inside ``warnings.catch_warnings()``. A hand-written horizon sample
+        site stays out of the check only when its name carries the
+        ``"_future"`` suffix, and a second likelihood site other than
+        ``"obs"`` that takes its observations from ``data`` is reported when
+        the model gets no data (see `predict_in_sample()`). The check reads
+        site names under `jax.eval_shape`, so it draws nothing, compiles
+        nothing and leaves every draw unchanged; it runs once per call, before
+        the ``batch_size`` chunks, and under a caller's ``jax.jit`` at trace
+        time, so a repeated call of the compiled function reports on the first
+        call only.
 
     Notes
     -----
@@ -657,6 +695,8 @@ def forecast(
     """
     require_covariates_extend_data(data, covariates)
     posterior = drop_empty_horizon_sites(posterior)
+    sites = trace_model_sites(rng_key, model, posterior, covariates, data)
+    report_missing_posterior_sites(missing_posterior_sites(sites, posterior), strict=strict)
     steps = covariates.shape[-2] - data.shape[-2]
     predictive = _compiled_predictive(model, Site.FORECAST, parallel=parallel)
 
@@ -686,6 +726,7 @@ def predict_in_sample(
     batch_size: int | None = None,
     parallel: bool = True,
     device: jax.Device | str | None = None,
+    strict: bool = False,
 ) -> Num[Array | np.ndarray, " sample *batch time obs"]:
     """Sample the in-sample posterior predictive of the ``obs`` site.
 
@@ -754,6 +795,16 @@ def predict_in_sample(
         The result feeds straight into `~~numpyro_forecast.convert.to_datatree()`
         and the ``batch_size``-chunked evaluation metrics in
         `~~numpyro_forecast.evaluate`, which accept host-resident draws.
+    strict
+        Whether a latent site of the model that ``posterior`` holds no key for
+        raises ``ValueError`` instead of warning; the rule of `forecast()`.
+        The model gets no data here, so a second likelihood site other than
+        ``"obs"`` that takes its observations from ``data`` is unobserved and
+        is reported too, although its draw is a normal predictive draw. Such a
+        model cannot use ``strict=True`` here: keep the default ``False`` and
+        silence `~~numpyro_forecast.exceptions.MissingPosteriorSiteWarning`.
+        A second likelihood that takes its observations from ``covariates``
+        stays observed and is not reported.
 
     Returns
     -------
@@ -774,9 +825,11 @@ def predict_in_sample(
         ``covariates`` has fewer than two axes (time must be at axis ``-2``)
         or no time steps, if a ``posterior`` value of an
         `~~numpyro_forecast.models.innovations()` site does not have one step
-        per ``covariates`` row (a posterior drawn for a different training
-        length), or if the ``"obs"`` draws do not have time at axis ``-2`` with
-        one step per ``covariates`` row.
+        per ``covariates`` row (a posterior drawn for a different
+        training length), or if the ``"obs"`` draws do not have time at axis
+        ``-2`` with one step per ``covariates`` row, or, with ``strict=True``,
+        if a latent ``sample`` site of the model has no ``posterior`` key (the
+        text of the ``UserWarning`` below).
     HostMemoryKindError
         If ``device="pinned_host"`` is requested on a device that exposes no
         host memory kind (see
@@ -790,6 +843,17 @@ def predict_in_sample(
     UserWarning
         If ``device="cpu"`` is requested and the JAX CPU backend is not
         initialized, so the draws take the NumPy path of ``"host"`` instead.
+    MissingPosteriorSiteWarning
+        If a latent ``sample`` site of the model has no ``posterior`` key
+        (``strict=True`` raises ``ValueError`` with the same text instead), so
+        the site is drawn from its prior instead of from the fit. A partial
+        posterior warns on purpose: a call with only the global sites draws
+        the latent path from the prior, and a filter on this category
+        silences the warning (see `forecast()`). A hand-written horizon sample
+        site stays out of the check only when its name carries the
+        ``"_future"`` suffix, and a second likelihood site other than
+        ``"obs"`` that takes its observations from ``data`` is reported
+        because the model gets no data here.
 
     Notes
     -----
@@ -799,6 +863,8 @@ def predict_in_sample(
     """
     require_time_axis("covariates", covariates)
     posterior = drop_obs_site(drop_empty_horizon_sites(posterior))
+    sites = trace_model_sites(rng_key, model, posterior, covariates)
+    report_missing_posterior_sites(missing_posterior_sites(sites, posterior), strict=strict)
     steps = covariates.shape[-2]
     # No data argument: the model must see ``data=None`` to sample ``obs``.
     predictive = _compiled_predictive(model, Site.OBS, parallel=parallel)

@@ -13,13 +13,11 @@ groups are then assembled with `xarray.DataTree.from_dict()`.
 """
 
 from collections.abc import Collection, Mapping, Sequence
-from typing import Any, cast, get_args, no_type_check
+from typing import Any, cast, get_args
 
 import arviz_base
 import jax
-import jax.numpy as jnp
 import numpy as np
-import numpyro
 import xarray
 from jax import random
 from jax.typing import ArrayLike
@@ -33,7 +31,6 @@ from numpyro_forecast.names import (
     SAMPLE_DIMS,
     Dim,
     Group,
-    Site,
     Var,
 )
 from numpyro_forecast.offload import resolve_device
@@ -43,9 +40,11 @@ from numpyro_forecast.typing import Array, ForecastModel
 from numpyro_forecast.validation import (
     drop_empty_horizon_sites,
     drop_obs_site,
+    missing_posterior_sites,
     require_covariates_cover_data,
     require_no_horizon_sites,
     require_sample_axis,
+    trace_model_sites,
 )
 
 _TIME_REPARAM_SUFFIXES = tuple(f"_{transform}" for transform in get_args(TimeTransform))
@@ -210,7 +209,8 @@ def _require_no_slash_in_site_names(posterior: Mapping[str, ArrayLike]) -> None:
             "together: pass the model scoped with divider='_' and the posterior with its keys "
             "renamed the same way: to_datatree() raises for a renamed key that matches no "
             "site of the model, while forecast() and predict_in_sample() ignore such a key "
-            "and draw that site from the prior with no error."
+            "and draw that site from the prior with a UserWarning (strict=True raises "
+            "ValueError instead)."
         )
         raise ValueError(msg)
 
@@ -224,8 +224,9 @@ def _require_posterior_names_match_sites(
     """Raise ``ValueError`` when a ``posterior`` key misses the model site it was meant for.
 
     The drivers substitute posterior sites by name and ignore a key that
-    matches no site, so the site it was meant for is drawn from the prior
-    with no error (issue #277). Three realistic mistakes produce that: a
+    matches no site, so the site it was meant for is drawn from the prior,
+    which they report as a ``UserWarning`` (``strict=True`` raises
+    ``ValueError``; issue #382). Three realistic mistakes produce that: a
     half-applied divider rename (the keys renamed to ``trend_drift`` while
     the model still scopes with ``"/"``, issue #238), the posterior of a
     `~~numpyro_forecast.reparam.time_reparam()` fit passed with the plain
@@ -245,7 +246,7 @@ def _require_posterior_names_match_sites(
     posterior provides is never sampled from its prior (a prior with no
     ``sample``, such as ``ImproperUniform``, exports as before). The trace
     runs under `jax.eval_shape` on abstract values: the site names, types and
-    ``is_observed`` flags are recorded without computing or compiling
+    flags are recorded without computing or compiling
     anything, and no draw changes. The drivers run the same substituted model
     under `jax.jit`, so a model they accept traces abstractly.
 
@@ -270,37 +271,9 @@ def _require_posterior_names_match_sites(
         other than ``"obs"`` with no posterior key once ``"/"`` is replaced by
         ``"_"`` in that name. The message lists each such key with its site.
     """
-    sites: dict[str, tuple[str, bool]] = {}
-
-    @no_type_check
-    def record_sites(key: Array, model_covariates: Array, draw: Mapping[str, Array]) -> None:
-        def posterior_value(msg: dict[str, Any]) -> Array | None:
-            # numpyro.infer.Predictive substitutes every site but the deterministic ones.
-            return draw.get(msg["name"]) if msg["type"] != "deterministic" else None
-
-        substituted = numpyro.handlers.substitute(model, substitute_fn=posterior_value)
-        trace = numpyro.handlers.trace(numpyro.handlers.seed(substituted, key)).get_trace(
-            model_covariates
-        )
-        sites.update(
-            (name, (site["type"], bool(site.get("is_observed")))) for name, site in trace.items()
-        )
-
-    # One abstract draw per key that predict_in_sample substitutes (it drops the empty
-    # horizon keys): the shape without the sample axis, in the dtype the drivers would
-    # see (jnp.result_type canonicalizes float64 when x64 is off).
-    draw = {
-        name: jax.ShapeDtypeStruct(np.shape(value)[1:], jnp.result_type(value))
-        for name, value in drop_empty_horizon_sites(posterior).items()
-    }
-    jax.eval_shape(record_sites, rng_key, covariates, draw)
-    # "obs" is the likelihood: the trace runs without data, so it is an unobserved site
-    # here, but no posterior key ever stands for it (to_datatree drops an "obs" key).
-    missing = sorted(
-        name
-        for name, (site_type, observed) in sites.items()
-        if site_type == "sample" and not observed and name != Site.OBS and name not in posterior
-    )
+    # The empty horizon keys are the ones predict_in_sample drops before it substitutes.
+    sites = trace_model_sites(rng_key, model, drop_empty_horizon_sites(posterior), covariates)
+    missing = missing_posterior_sites(sites, posterior)
     pairs = []
     for key in posterior:
         if key in sites:
@@ -814,6 +787,7 @@ def to_datatree(
     posterior_dims: Mapping[str, Collection[str]] | None = None,
     covariate_dims: Collection[str] | None = None,
     obs_dims: Collection[str] | None = None,
+    strict: bool = False,
 ) -> "xarray.DataTree":
     r"""Convert an already-drawn posterior into an ArviZ-schema `xarray.DataTree`.
 
@@ -865,7 +839,8 @@ def to_datatree(
         renamed the same way. Both must change: the drivers substitute
         posterior sites by name, and `~~numpyro_forecast.predictive.forecast()`
         and `~~numpyro_forecast.predictive.predict_in_sample()` ignore a key
-        that matches no site and draw that site from the prior with no error.
+        that matches no site and draw that site from the prior, which they
+        report as a ``UserWarning`` (``strict=True`` raises ``ValueError``).
         ``to_datatree`` traces the in-sample model call of
         `~~numpyro_forecast.predictive.predict_in_sample()` abstractly, with
         the posterior substituted as the driver does (no draw, no compile),
@@ -995,6 +970,19 @@ def to_datatree(
         ``-2`` must be named ``"time"`` (it carries the tree-wide time
         coordinate), the names must be distinct, and ``"chain"`` and
         ``"draw"`` are reserved for the sample dims.
+    strict
+        Whether a latent site of the model that ``posterior`` holds no key for
+        raises ``ValueError`` instead of warning. It is passed to the two
+        predictive drivers this function runs, so ``strict=True`` raises from
+        the first driver that finds a missing site: a site that only the
+        `~~numpyro_forecast.predictive.forecast()` call samples (a
+        hand-written horizon site without the ``"_future"`` suffix) raises
+        after the in-sample draws. A model with a second likelihood site
+        other than ``"obs"`` that takes its observations from ``data`` cannot
+        use ``strict=True``, because the in-sample call gets no data (see
+        `~~numpyro_forecast.predictive.predict_in_sample()`). Both drivers
+        report the same text from the same caller line, so one export warns
+        once under Python's default filter.
 
     Returns
     -------
@@ -1045,7 +1033,9 @@ def to_datatree(
         or if the in-sample draws do not have one time step per ``data`` row or
         the forecast draws one per ``covariates`` row past ``data`` (see
         `~~numpyro_forecast.predictive.predict_in_sample()` and
-        `~~numpyro_forecast.predictive.forecast()`). Also if ``obs_dims`` does
+        `~~numpyro_forecast.predictive.forecast()`), or, with ``strict=True``,
+        if a latent ``sample`` site of the model has no ``posterior`` key (the
+        text of the ``UserWarning`` below). Also if ``obs_dims`` does
         not name every ``data`` axis, does not name axis ``-2`` ``"time"``,
         repeats a name or uses ``"chain"`` or ``"draw"``, if the in-sample
         or forecast draws do not have one axis per ``obs_dims`` name (the
@@ -1071,6 +1061,19 @@ def to_datatree(
         If ``device="cpu"`` is requested and the JAX CPU backend is
         not initialized, so the predictive draws take the NumPy path of
         ``"host"`` instead (once per call).
+    MissingPosteriorSiteWarning
+        If a latent ``sample`` site of the model has no ``posterior`` key
+        (``strict=True`` raises ``ValueError`` with the same text instead), so
+        the site is drawn from its prior instead of from the fit. A partial
+        posterior warns on purpose: the in-sample draws of a posterior with
+        only the global sites take the latent path from the prior, and a
+        filter on this category silences the warning around the export (see
+        `~~numpyro_forecast.predictive.forecast()`). A hand-written horizon
+        sample site stays out of the check only when its name carries the
+        ``"_future"`` suffix, and a second likelihood site other than
+        ``"obs"`` that takes its observations from ``data`` is reported
+        because `~~numpyro_forecast.predictive.predict_in_sample()` calls the
+        model without data.
 
     Notes
     -----
@@ -1183,6 +1186,7 @@ def to_datatree(
         covariates_insample,
         batch_size=batch_size,
         device=resolved_device,
+        strict=strict,
     )
     _require_in_sample_draws_like_data(predictive, data)
     pp_ds = arviz_base.dict_to_dataset(
@@ -1220,6 +1224,7 @@ def to_datatree(
             covariates,
             batch_size=batch_size,
             device=resolved_device,
+            strict=strict,
         )
         _require_draws_match_obs_dims("the forecast draws", forecast_samples, resolved_obs_dims)
         predictions_ds, predictions_constant_ds = _forecast_group_datasets(

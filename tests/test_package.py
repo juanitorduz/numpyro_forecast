@@ -87,6 +87,7 @@ def test_all_matches_exported_names() -> None:
         "Horizon",
         "HostMemoryKindError",
         "MVNLayoutError",
+        "MissingPosteriorSiteWarning",
         "NumpyroForecastError",
         "SSOEMean",
         "SSOEResult",
