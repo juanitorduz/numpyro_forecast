@@ -209,6 +209,20 @@ def test_cell_log_prob_of_a_normal_event_is_the_marginal_of_each_cell(
     np.testing.assert_allclose(got, expected, rtol=1e-10)
 
 
+def test_cell_log_prob_of_a_low_rank_normal_is_the_marginal_of_each_cell() -> None:
+    with jax.enable_x64(True):
+        fn = dist.LowRankMultivariateNormal(
+            random.normal(random.PRNGKey(0), (FUTURE, 3)),
+            random.normal(random.PRNGKey(1), (3, 2)),
+            jnp.array([0.5, 1.0, 2.0]),
+        )
+        value = random.normal(random.PRNGKey(2), fn.shape())
+        got = cell_log_prob(fn, value)
+        expected = dist.Normal(fn.mean, jnp.sqrt(fn.variance)).log_prob(value)
+    assert got.shape == (FUTURE, 3)
+    np.testing.assert_allclose(got, expected, rtol=1e-10)
+
+
 def test_cell_log_prob_rejects_a_multivariate_student_t() -> None:
     fn = dist.MultivariateStudentT(4.0, jnp.zeros((FUTURE, 3)), jnp.eye(3))
     with pytest.raises(ValueError, match=r"MultivariateStudentT with event shape \(3,\)"):

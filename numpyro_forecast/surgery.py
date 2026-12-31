@@ -712,8 +712,9 @@ def cell_log_prob(fn: dist.Distribution, value: Array) -> Array:
     value does not depend on the mask.
 
     - A family with an empty event shape returns its ``log_prob(value)``.
-    - A ``MultivariateNormal`` (an event over the series) and the time-correlated
-      normal of `~~numpyro_forecast.models.predict()` (an event over time)
+    - A ``MultivariateNormal`` or ``LowRankMultivariateNormal`` (an event over
+      the series) and the time-correlated normal of
+      `~~numpyro_forecast.models.predict()` (an event over time)
       return the log density of the normal marginal of each cell, a normal with
       the mean and the variance of the cell. The correlation between the cells
       is not scored.
@@ -741,23 +742,26 @@ def cell_log_prob(fn: dist.Distribution, value: Array) -> Array:
     Raises
     ------
     ValueError
-        If the family of ``fn`` has an event and is not a normal family.
+        If the family of ``fn`` has an event and is not a normal family
+        (``MultivariateNormal`` or ``LowRankMultivariateNormal``).
     """
     family = fn
     while isinstance(
         family, dist.Independent | dist.ExpandedDistribution | dist.MaskedDistribution
     ):
         family = family.base_dist
-    if isinstance(family, dist.MultivariateNormal | _MVNWithObsAxis):
+    if isinstance(
+        family, dist.MultivariateNormal | dist.LowRankMultivariateNormal | _MVNWithObsAxis
+    ):
         family = dist.Normal(family.mean, jnp.sqrt(family.variance))
     elif family.event_shape:
         msg = (
             f"cell_log_prob() has no log density per cell for {type(family).__name__} with "
             f"event shape {tuple(family.event_shape)}. It supports a family with an empty "
             "event shape (also inside Independent, ExpandedDistribution and "
-            "MaskedDistribution wrappers) and a MultivariateNormal, whose cells have normal "
-            "marginals. Use an elementwise observation family, or stack from the forecast "
-            "draws."
+            "MaskedDistribution wrappers) and a MultivariateNormal or "
+            "LowRankMultivariateNormal, whose cells have normal marginals. Use an "
+            "elementwise observation family, or stack from the forecast draws."
         )
         raise ValueError(msg)
     # numpyro's annotation reaches ty as ``Constraint | None``; no distribution sets None.

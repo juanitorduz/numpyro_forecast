@@ -1611,12 +1611,16 @@ def _latent_shapes(
     """Map each latent sample site of ``model`` on one training window to its shape.
 
     ``jax.eval_shape`` traces the model on abstract values, so the model does
-    no computation.
+    no computation, and ``init_to_uniform`` gives the values of its sample
+    sites, so a model with improper priors works.
     """
 
     @no_type_check
     def latents(covariates: Array, data: Array) -> dict[str, Array]:
-        model_trace = handlers.trace(handlers.seed(model, rng_seed=0)).get_trace(covariates, data)
+        # This handler order: under seed(substitute(...)) init_to_uniform gets no key.
+        seeded = handlers.seed(model, rng_seed=0)
+        initialized = handlers.substitute(seeded, substitute_fn=init_to_uniform)
+        model_trace = handlers.trace(initialized).get_trace(covariates, data)
         return {
             name: site["value"]
             for name, site in model_trace.items()

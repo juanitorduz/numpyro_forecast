@@ -219,8 +219,8 @@ def mixture_crps_terms(
     Returns
     -------
     tuple[Float[Array, "*cells models"], Float[Array, "*cells models models"]]
-        The terms ``(a, b)`` per cell. ``b`` is exactly symmetric. Both are
-        linear in the objective, so their mean over cells is all that
+        The terms ``(a, b)`` per cell. ``b`` is exactly symmetric. The
+        objective is linear in both, so their mean over cells is all that
         `crps_stacking_weights()` needs. A cell whose realized value is NaN is
         NaN in ``a`` and in ``b``, so ``jax.numpy.nanmean`` leaves it out of
         both terms.
@@ -290,15 +290,6 @@ def mixture_crps(
     return (a_arr * w).sum(axis=-1) - 0.5 * jnp.einsum("...k,...kl,...l->...", w, b_arr, w)
 
 
-def _project_simplex(v: Float[Array, " models"]) -> Float[Array, " models"]:
-    """Return the Euclidean projection of ``v`` on the probability simplex."""
-    num = v.shape[0]
-    sorted_desc = jnp.sort(v)[::-1]
-    excess = jnp.cumsum(sorted_desc) - 1.0
-    rho = jnp.sum(sorted_desc - excess / jnp.arange(1, num + 1) > 0)
-    return jnp.maximum(v - excess[rho - 1] / rho, 0.0)
-
-
 def crps_stacking_weights(
     a: Float[ArrayLike, " models"],
     b: Float[ArrayLike, " models models"],
@@ -314,17 +305,27 @@ def crps_stacking_weights(
     f(w) = \sum_k w_k a_k - \tfrac{1}{2} \sum_{k,l} w_k w_l B_{kl} ,
     $$
 
-    with projected gradient steps. The objective is linear in the terms, so the
-    solver takes their mean over the cells, and the caller chooses the mean:
+    with exact steps along pairs of models. The objective is linear in the terms,
+    so the solver takes their mean over the cells, and the caller chooses the mean:
     the plain mean for equal cell weights, a weighted mean over the window axis
     for recency weights, ``jax.numpy.nanmean`` to leave out a cell with a missing
     realized value. For a window bootstrap, take the per-window means once and
     map the solver over the resampled means with ``jax.vmap``.
 
-    The terms are divided by the CRPS of equal weights, so ``tol`` is a fraction
-    of that CRPS and does not depend on the unit of the data. The step is
-    $1 / \max(\lambda, 10^{-3})$, with $\lambda$ the largest absolute eigenvalue
-    of $P B P$ and $P = I - \mathbf{1}\mathbf{1}^\top / K$. The loop stops when
+    The terms are divided by the CRPS of the best single model, so ``tol`` is a
+    fraction of that CRPS and does not depend on the unit of the data. A step
+    moves weight from the model $o$ with the largest gradient among the models
+    that have weight to the model $j$ with the smallest gradient. The amount is
+    the minimizer of $f$ along that direction,
+
+    $$
+    \frac{\nabla f(w)_o - \nabla f(w)_j}{2 B_{oj} - B_{oo} - B_{jj}} ,
+    $$
+
+    and at most $w_o$ (all of $w_o$ when the denominator is not positive). A step
+    between two models does not depend on the scale of a third model, so one
+    candidate with a very large CRPS does not slow the solver down. The loop
+    stops when
 
     $$
     \text{gap}(w) = \nabla f(w)^\top w - \min_k \nabla f(w)_k
@@ -348,8 +349,8 @@ def crps_stacking_weights(
     b
         Second term, averaged over the cells, with shape ``(models, models)``.
     tol
-        Largest gap at which the loop stops, as a fraction of the CRPS of equal
-        weights.
+        Largest gap at which the loop stops, as a fraction of the CRPS of the
+        best single model.
     max_iter
         Largest number of steps.
 
@@ -361,14 +362,10 @@ def crps_stacking_weights(
     """
     a_arr, b_arr = float_view(a), float_view(b)
     num = a_arr.shape[0]
-    equal = jnp.full((num,), 1.0 / num, a_arr.dtype)
-    scale = equal @ a_arr - 0.5 * equal @ b_arr @ equal
+    scale = (a_arr - 0.5 * jnp.diagonal(b_arr)).min()
     # near-exact forecasts give a scale that rounds to zero or below it: keep the unit then
-    scale = jnp.where(scale > jnp.finfo(a_arr.dtype).eps * a_arr.max(), scale, 1.0)
+    scale = jnp.where(scale > jnp.finfo(a_arr.dtype).eps * a_arr.min(), scale, 1.0)
     a_arr, b_arr = a_arr / scale, b_arr / scale
-    center = jnp.eye(num, dtype=a_arr.dtype) - 1.0 / num
-    curvature = jnp.abs(jnp.linalg.eigvalsh(center @ b_arr @ center)).max()
-    step = 1.0 / jnp.maximum(curvature, 1e-3)
 
     @no_type_check
     def gradient_and_gap(w: Array) -> tuple[Array, Array]:
@@ -380,9 +377,16 @@ def crps_stacking_weights(
         state: tuple[Array, Array, Array, Array | int],
     ) -> tuple[Array, Array, Array, Array | int]:
         w, grad, _, i = state
-        w = _project_simplex(w - step * grad)
+        j = grad.argmin()
+        o = jnp.where(w > 0, grad, -jnp.inf).argmax()
+        curvature = 2.0 * b_arr[o, j] - b_arr[o, o] - b_arr[j, j]
+        convex = curvature > 0
+        amount = (grad[o] - grad[j]) / jnp.where(convex, curvature, 1.0)
+        amount = jnp.where(convex, jnp.minimum(amount, w[o]), w[o])
+        w = w.at[j].add(amount).at[o].add(-amount)
         return (w, *gradient_and_gap(w), i + 1)
 
+    equal = jnp.full((num,), 1.0 / num, a_arr.dtype)
     weights, _, gap, _ = lax.while_loop(
         lambda state: (state[2] > tol) & (state[3] < max_iter),
         body,
@@ -563,11 +567,11 @@ def stacking_weights(
     value or with no finite density.
 
     The cost is two passes over the cells per iteration. With the true
-    distribution among three models on 20,000 cells, the loop needs 49 passes,
-    where the plain update needs 2,687. Models that are almost the same get no
-    such gain, because the extrapolated point leaves the simplex: 8 models with
-    means $10^{-3}$ apart on 300 cells are at a gap of $3 \cdot 10^{-5}$ after
-    10,000 iterations.
+    distribution among three models on 20,000 cells in float64, the loop needs
+    49 passes, where the plain update needs 2,687. Models that are almost the
+    same get no such gain, because the extrapolated point leaves the simplex: 8
+    models with means $10^{-3}$ apart on 300 cells are at a gap of
+    $3 \cdot 10^{-5}$ after 10,000 iterations.
 
     Stacking weights are not posterior model probabilities, and a model with
     weight zero is not thereby wrong: the other models already cover what it

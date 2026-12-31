@@ -22,7 +22,7 @@ from numpyro_forecast.stacking import (
 
 CELLS = (5, 2, 4, 1)
 LEGAL_WEIGHT_SHAPES = [(3,), (4, 1, 3), (1, 2, 1, 1, 3), (5, 2, 4, 1, 3)]
-ENLARGING_WEIGHT_SHAPES = [(7, 5, 2, 4, 1, 3), (4, 4, 3), (2, 4, 6, 3)]
+ENLARGING_WEIGHT_SHAPES = [(7, 5, 2, 4, 1, 3), (4, 4, 3), (2, 4, 6, 3), (3, 1, 3)]
 
 
 def _weights_of_shape(shape: tuple[int, ...]) -> Array:
@@ -253,6 +253,19 @@ def test_crps_weights_do_not_depend_on_the_unit_of_the_data() -> None:
             np.testing.assert_allclose(
                 crps_stacking_weights(a * factor, b * factor).weights, reference, atol=1e-9
             )
+
+
+@pytest.mark.parametrize("shift", [1e2, 1e4, 1e7])
+def test_crps_weights_ignore_a_candidate_that_is_far_off(shift: float) -> None:
+    truth_key, draws_key = random.split(random.PRNGKey(0))
+    draws = random.normal(draws_key, (200, 300, 3)) + jnp.array([0.0, 2.0, shift])
+    a, b = mixture_crps_terms(draws, random.normal(truth_key, (300,)))
+    a, b = a.mean(axis=0), b.mean(axis=0)
+    solution = crps_stacking_weights(a, b)
+    without = crps_stacking_weights(a[:2], b[:2, :2])
+    assert solution.gap <= 1e-6
+    assert solution.weights[2] < 1e-6
+    np.testing.assert_allclose(solution.weights[:2], without.weights, atol=1e-3)
 
 
 @pytest.mark.parametrize("num_draws", [50, 400])

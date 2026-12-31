@@ -24,7 +24,7 @@ from numpyro_forecast.evaluate import (
 )
 from numpyro_forecast.models import Horizon, predict, ssoe
 from numpyro_forecast.predictive import forecast
-from numpyro_forecast.typing import FitFn, ForecastModel
+from numpyro_forecast.typing import ForecastModel
 
 PRIOR_SCALE = 10.0
 CENTER_SCALE = 0.1
@@ -52,6 +52,13 @@ def mean_model(covariates: Array, data: Array | None = None) -> None:
     mu = jnp.asarray(numpyro.sample("mu", dist.Normal(0.0, PRIOR_SCALE)))
     level = numpyro.deterministic("level", mu + jnp.zeros((h.duration, 1)))
     predict(h, dist.Normal(0.0, 1.0), jnp.asarray(level))
+
+
+def improper_prior_model(covariates: Array, data: Array | None = None) -> None:
+    """A normal mean with unit noise and an improper flat prior."""
+    h = Horizon.from_data(covariates, data)
+    mu = jnp.asarray(numpyro.sample("mu", dist.ImproperUniform(dist.constraints.real, (), ())))
+    predict(h, dist.Normal(0.0, 1.0), mu + jnp.zeros((h.duration, 1)))
 
 
 def ar1_model(covariates: Array, data: Array | None = None) -> None:
@@ -100,16 +107,6 @@ def _mean_fit(num_draws: int, calls: list[int] | None = None, prior_scale: float
         precision = 1.0 / prior_scale**2 + train_data.shape[-2]
         loc = train_data.sum() / precision
         return {"mu": loc + random.normal(rng_key, (num_draws,)) / jnp.sqrt(precision)}
-
-    return fit
-
-
-def _nuts_fit(calls: list[int]) -> FitFn:
-    def fit(rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array):
-        calls.append(train_data.shape[-2])
-        mcmc = MCMC(NUTS(model), num_warmup=100, num_samples=100, progress_bar=False)
-        mcmc.run(rng_key, train_covariates, train_data)
-        return mcmc.get_samples()
 
     return fit
 
@@ -200,14 +197,14 @@ def test_k_threshold_minus_inf_refits_every_window_and_equals_the_plain_backtest
         "keep_predictions": True,
     }
     plain = backtest(
-        random.PRNGKey(1), lambda: mean_model, data, covariates, fit_fn=_nuts_fit([]), **common
+        random.PRNGKey(1), lambda: mean_model, data, covariates, fit_fn=_mean_fit(100), **common
     )
     wrapped = backtest(
         random.PRNGKey(1),
         lambda: mean_model,
         data,
         covariates,
-        fit_fn=make_psis_fit(_nuts_fit(calls), k_threshold=-math.inf, history=history),
+        fit_fn=make_psis_fit(_mean_fit(100, calls), k_threshold=-math.inf, history=history),
         **common,
     )
 
@@ -220,6 +217,27 @@ def test_k_threshold_minus_inf_refits_every_window_and_equals_the_plain_backtest
     for got, expected in zip(wrapped, plain, strict=True):
         np.testing.assert_array_equal(got.prediction, expected.prediction)
         assert got.metrics == expected.metrics
+
+
+def test_a_model_with_an_improper_prior_runs_and_the_guards_decide_the_second_window() -> None:
+    data = _noise(48) + 2.0
+    history: list[tuple[float, float, bool]] = []
+    results = backtest(
+        random.PRNGKey(1),
+        lambda: improper_prior_model,
+        data,
+        jnp.zeros((48, 0)),
+        fit_fn=make_psis_fit(_mean_fit(400, prior_scale=math.inf), history=history),
+        forecast_fn=_forecast_fn,
+        min_train_window=40,
+        test_window=4,
+        stride=4,
+        num_samples=100,
+    )
+
+    assert len(results) == len(history) == 2
+    assert math.isfinite(history[1][0])
+    assert math.isfinite(history[1][1])
 
 
 def test_backtest_keeps_the_fit_and_history_has_one_entry_per_window() -> None:
@@ -365,7 +383,21 @@ def test_an_innovations_model_is_fitted_again_at_every_window(window_type: str) 
     data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), (28, 1)), axis=-2)
     calls: list[int] = []
     history: list[tuple[float, float, bool]] = []
-    fit = make_psis_fit(_nuts_fit(calls), history=history)
+
+    def increments_fit(
+        rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+    ) -> dict[str, Array]:
+        """Draws of the drift around the increments of the window, as its posterior has them."""
+        calls.append(train_data.shape[-2])
+        increments = jnp.diff(train_data, axis=-2, prepend=0.0)
+        noise = random.normal(rng_key, (100, *train_data.shape))
+        return {
+            "drift_scale": jnp.full(100, 0.1),
+            "sigma": jnp.full(100, 0.1),
+            "drift": increments + 0.05 * noise,
+        }
+
+    fit = make_psis_fit(increments_fit, history=history)
     for t1 in (20, 24, 28):
         t0 = t1 - 20 if window_type == "rolling" else 0
         fit(random.PRNGKey(1), rw_model, data[t0:t1], jnp.zeros((t1 - t0, 0)))

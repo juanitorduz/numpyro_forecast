@@ -301,6 +301,24 @@ def test_walltime_does_not_include_the_density_pass(
     assert next(ticks) == 3 * WINDOWS
 
 
+def test_backtest_passes_batch_size_to_the_density_pass(
+    rng_key: Array, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[int | None] = []
+
+    def recording_pass(*args: Any, **kwargs: Any) -> Array | np.ndarray:
+        seen.append(kwargs["batch_size"])
+        return forecast_log_density(*args, **kwargs)
+
+    monkeypatch.setattr("numpyro_forecast.evaluate.forecast_log_density", recording_pass)
+    results = _backtest(rng_key, log_density=True, batch_size=5)
+    assert seen == [5] * WINDOWS
+    for result in results:
+        density, ess = _density_fields(result)
+        assert density.shape == ess.shape == (TEST, 1)
+        assert np.isfinite(density).all()
+
+
 def test_vectorized_density_keys_come_from_a_parent_that_no_window_uses(
     rng_key: Array, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -968,7 +968,8 @@ def forecast_log_density(
         plate at ``dim=-1`` or shape ``(duration, n)``), if no key of
         ``posterior`` names a latent sample site of the model (the SVI
         ``params`` in place of the posterior draws), or if the observation
-        family has an event and is not a normal family.
+        family has an event and is not a normal family (``MultivariateNormal``
+        or ``LowRankMultivariateNormal``).
 
     Notes
     -----
