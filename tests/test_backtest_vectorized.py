@@ -518,35 +518,6 @@ def test_keep_predictions_shape() -> None:
     assert result.predictions.shape == (num_windows, 15, TEST, 1)
 
 
-@pytest.mark.parametrize("keep_predictions", [True, False])
-def test_truth_is_the_data_of_each_test_window(keep_predictions: bool) -> None:
-    """``truth`` stacks ``data[t1:t2]`` per window, only with kept predictions."""
-    data, cov = _series(TRAIN + TEST + 6)
-    result = backtest_vectorized(
-        random.PRNGKey(0),
-        lambda: rw_model,
-        data,
-        cov,
-        train_window=TRAIN,
-        test_window=TEST,
-        guide=AutoNormal(rw_model),
-        stride=3,
-        num_steps=5,
-        num_samples=10,
-        keep_predictions=keep_predictions,
-    )
-    if not keep_predictions:
-        assert result.truth is None
-        return
-    expected = jnp.stack(
-        [data[a:b] for a, b in zip(result.t1.tolist(), result.t2.tolist(), strict=True)]
-    )
-    assert result.truth is not None
-    assert result.truth.shape == (3, TEST, 1)
-    np.testing.assert_array_equal(result.truth, expected)
-    assert result.to_dict()["truth"] is result.truth
-
-
 def test_window_streams_are_disjoint() -> None:
     """Per-window init/posterior/forecast keys are pairwise distinct, never a parent.
 

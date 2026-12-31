@@ -29,12 +29,14 @@ distribution of each posterior draw, through the same chunking driver.
 """
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any, cast, no_type_check
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 from jax import random
+from jax.scipy.special import logsumexp
 from jax.tree_util import tree_map
 from jax.typing import ArrayLike
 from jaxtyping import Float, Num, PyTree, Shaped
@@ -47,6 +49,7 @@ from numpyro_forecast.offload import (
     ResolvedDevice,
     chunk_indices,
     draw_chunked,
+    float_view,
     leaf_view,
     oom_advice,
     resolve_device,
@@ -54,7 +57,7 @@ from numpyro_forecast.offload import (
     transfer,
 )
 from numpyro_forecast.surgery import cell_log_prob
-from numpyro_forecast.typing import Array, ForecastModel
+from numpyro_forecast.typing import Array, ForecastModel, LogPredictiveDensity
 from numpyro_forecast.validation import (
     drop_empty_horizon_sites,
     drop_obs_site,
@@ -910,17 +913,13 @@ def forecast_log_density(
 
     **Reductions.** The result has one value per draw and cell. The mean of the
     densities over the draws estimates the forecast density of a cell, and the
-    effective sample size of that mean tells how many draws carry it:
+    effective sample size of that mean tells how many draws carry it.
+    `log_predictive_density()` returns both:
 
     ```python
     ld = forecast_log_density(rng_key, model, posterior, data, covariates, truth)
-    total = logsumexp(ld, axis=0)
-    log_density = total - jnp.log(ld.shape[0])
-    ess = jnp.where(jnp.isneginf(total), 0.0, jnp.exp(2 * total - logsumexp(2 * ld, axis=0)))
+    log_density, ess = log_predictive_density(ld)
     ```
-
-    The effective sample size is set to zero where the estimate is ``-inf``,
-    because the expression is NaN there.
 
     **Limit of the estimate.** The estimate averages the density of the
     observation noise over the sampled paths. It is low on average, and it is
@@ -1078,41 +1077,172 @@ def forecast_log_density(
         raise ValueError(msg)
     sites = trace_model_sites(rng_key, model, posterior, covariates, data)
     report_missing_posterior_sites(missing_posterior_sites(sites, posterior), strict=strict)
-    site = future_site(Site.OBS)
-
-    @no_type_check
-    def one(
-        key: Array, draw: Mapping[str, Array], covariates: Array, data: Array, truth: Array
-    ) -> Array:
-        @no_type_check
-        def sample_sites(msg: Mapping[str, Any]) -> Array | None:
-            return draw.get(msg["name"]) if msg["type"] != "deterministic" else None
-
-        model_trace = trace(seed(substitute(model, substitute_fn=sample_sites), key)).get_trace(
-            covariates, data
-        )
-        require_density_site(model_trace, truth.shape)
-        log_prob = cell_log_prob(model_trace[site]["fn"], truth)
-        # NumPyro scores a NaN as outside the support; a missing value has no density.
-        return jnp.where(jnp.isnan(truth), jnp.nan, log_prob)
-
     # Built per call with the model closed over, for the reasons of `_compiled_predictive()`.
-    @no_type_check
-    def run(
-        key: Array,
-        post: Mapping[str, Array | np.ndarray],
-        covariates: Array,
-        data: Array,
-        truth: Array,
-    ) -> Array:
-        keys = random.split(key, next(iter(post.values())).shape[0])
-        return jax.vmap(one, in_axes=(0, 0, None, None, None))(keys, post, covariates, data, truth)
-
-    jitted = jax.jit(run)
+    jitted = jax.jit(
+        lambda key, post, covariates, data, truth: draws_log_density(
+            key, model, post, covariates, data, truth
+        )
+    )
     return _chunked_draws(
         rng_key,
         lambda key, post: jitted(key, post, covariates, data, truth),
         posterior,
         batch_size,
         resolve_device(device),
+    )
+
+
+def posterior_site_value(draw: Mapping[str, Array], msg: Mapping[str, Any]) -> Array | None:
+    """Return the posterior value of the site of a NumPyro message, or ``None``.
+
+    The substitute rule of ``numpyro.infer.Predictive``: every site that the
+    draw holds gets its value, but a deterministic site is computed again.
+    Bind the draw with ``functools.partial`` to get the ``substitute_fn`` of
+    ``numpyro.handlers.substitute``.
+
+    Parameters
+    ----------
+    draw
+        One posterior draw: site name to value, without a sample axis.
+    msg
+        The message of a site.
+
+    Returns
+    -------
+    Array or None
+        The value of the site in ``draw``, or ``None`` when the site is
+        deterministic or the draw does not hold it.
+    """
+    return draw.get(msg["name"]) if msg["type"] != "deterministic" else None
+
+
+def draw_log_density(
+    rng_key: Array,
+    model: ForecastModel,
+    draw: Mapping[str, Array],
+    covariates: Array,
+    data: Array,
+    truth: Shaped[Array, " *batch future obs"],
+) -> Float[Array, " *batch future obs"]:
+    """Return the log density of ``truth`` under the forecast distribution of one draw.
+
+    One pass of `forecast_log_density()`: the model runs once with the sample
+    sites of ``draw`` substituted (`posterior_site_value()`), the future
+    latents are drawn with ``rng_key``, and the distribution of the
+    ``"obs_future"`` site scores each cell of ``truth``
+    (`~~numpyro_forecast.surgery.cell_log_prob()`).
+
+    Parameters
+    ----------
+    rng_key
+        PRNG key of the future path.
+    model
+        The forecasting model.
+    draw
+        One posterior draw: site name to value, without a sample axis.
+    covariates
+        Covariates over the training window and the horizon.
+    data
+        Data of the training window.
+    truth
+        Realized values over the horizon.
+
+    Returns
+    -------
+    Float[Array, "*batch future obs"]
+        The log density of each cell. A cell with a missing (NaN) realized
+        value is NaN: NumPyro scores a NaN as outside the support, but a
+        missing value has no density.
+
+    Raises
+    ------
+    ValueError
+        If the model fails a check of
+        `~~numpyro_forecast.validation.require_density_site()` or of
+        `~~numpyro_forecast.surgery.cell_log_prob()`.
+    """
+    substituted = substitute(model, substitute_fn=partial(posterior_site_value, draw))
+    model_trace = trace(seed(substituted, rng_key)).get_trace(covariates, data)
+    require_density_site(model_trace, truth.shape)
+    log_prob = cell_log_prob(model_trace[future_site(Site.OBS)]["fn"], truth)
+    return jnp.where(jnp.isnan(truth), jnp.nan, log_prob)
+
+
+def draws_log_density(
+    rng_key: Array,
+    model: ForecastModel,
+    posterior: Mapping[str, Array | np.ndarray],
+    covariates: Array,
+    data: Array,
+    truth: Shaped[Array, " *batch future obs"],
+) -> Float[Array, " sample *batch future obs"]:
+    """Return the log density of ``truth`` under the forecast distribution of each draw.
+
+    The pass of `forecast_log_density()` over one chunk of posterior draws:
+    one key per draw, then `draw_log_density()` under ``jax.vmap``.
+
+    Parameters
+    ----------
+    rng_key
+        PRNG key of the chunk.
+    model
+        The forecasting model.
+    posterior
+        Posterior draws of the chunk, with the sample axis first.
+    covariates
+        Covariates over the training window and the horizon.
+    data
+        Data of the training window.
+    truth
+        Realized values over the horizon.
+
+    Returns
+    -------
+    Float[Array, "sample *batch future obs"]
+        The log density of each cell for each draw.
+    """
+    keys = random.split(rng_key, next(iter(posterior.values())).shape[0])
+    return jax.vmap(lambda key, draw: draw_log_density(key, model, draw, covariates, data, truth))(
+        keys, posterior
+    )
+
+
+def log_predictive_density(
+    log_density: Float[ArrayLike, " sample *cells"],
+) -> LogPredictiveDensity:
+    r"""Reduce the per-draw log densities of `forecast_log_density()` over the draws.
+
+    With $L_s$ the log density of a cell under draw $s$ of $S$, the estimate of
+    the log predictive density of the cell and its effective sample size are
+
+    $$
+    \log \frac{1}{S} \sum_s \exp L_s, \qquad
+    \frac{\left( \sum_s \exp L_s \right)^2}{\sum_s \exp 2 L_s} ,
+    $$
+
+    both computed in log space. The effective sample size is the number of
+    draws that carry the mean: near $S$ when every draw counts, near one when
+    one draw dominates.
+
+    Parameters
+    ----------
+    log_density
+        Log densities with the sample axis first, the result of
+        `forecast_log_density()`. A host-resident result is moved to the
+        default device.
+
+    Returns
+    -------
+    LogPredictiveDensity
+        The estimate per cell and its effective sample size. The effective
+        sample size is zero where the estimate is ``-inf`` (the expression is
+        NaN there). A cell with a missing (NaN) realized value has NaN
+        densities, and both results are NaN for it. The function works under
+        ``jax.jit`` and ``jax.vmap``.
+    """
+    log_p = float_view(log_density)
+    total = logsumexp(log_p, axis=0)
+    ess = jnp.exp(2 * total - logsumexp(2 * log_p, axis=0))
+    return LogPredictiveDensity(
+        total - jnp.log(log_p.shape[0]), jnp.where(jnp.isneginf(total), 0.0, ess)
     )

@@ -657,6 +657,64 @@ def transfer(draws: Array, device: ResolvedDevice) -> Array | np.ndarray:
     return jax.device_put(draws, device).block_until_ready()
 
 
+def host_resident(leaf: Array | np.ndarray) -> Array | np.ndarray:
+    """Return ``leaf`` in host memory, placed as ``device="host"`` places draws.
+
+    A NumPy array and a host-resident jax array (`leaf_view()`) come back as
+    they are. Another array is moved with `transfer()` to the ``"host"``
+    target: one device-to-host copy from an accelerator, and no copy of the
+    values on a machine with a CPU backend only.
+
+    Parameters
+    ----------
+    leaf
+        A concrete array (not a tracer).
+
+    Returns
+    -------
+    Array | np.ndarray
+        The values of ``leaf`` in host memory: a jax array committed to the
+        CPU device, or a NumPy array.
+    """
+    if isinstance(leaf, np.ndarray) or isinstance(leaf_view(leaf), np.ndarray):
+        return leaf
+    return transfer(leaf, resolve_device("host"))
+
+
+def host_array(leaf: Array | np.ndarray) -> np.ndarray:
+    """Return ``leaf`` as a NumPy array in pageable host memory.
+
+    The entry point for a function that stores its result on the host, such as
+    `~~numpyro_forecast.stacking.stacking_cells()`, which builds an
+    ``xarray.Dataset``. A NumPy array and a host-resident jax array
+    (`leaf_view()`) come back as they are or as a zero-copy view. An
+    accelerator array is moved with `transfer()` to the ``"host"`` target, one
+    device-to-host copy.
+
+    ``numpy.asarray()`` on an accelerator array would give the same values, but
+    jax keeps the host copy on the array, so the copy lives as long as the
+    array does. With a CPU backend the copy of `transfer()` is its own array,
+    and nothing stays on ``leaf``. Without a CPU backend (``JAX_PLATFORMS``
+    set to the accelerator only) there is no host device to move to, and the
+    copy does stay on ``leaf``.
+
+    Parameters
+    ----------
+    leaf
+        A concrete array (not a tracer).
+
+    Returns
+    -------
+    np.ndarray
+        The values of ``leaf`` on the host. Do not write to the result: it may
+        share memory with ``leaf``.
+    """
+    view = leaf_view(leaf)
+    if isinstance(view, np.ndarray):
+        return view
+    return np.asarray(transfer(view, resolve_device("host")))
+
+
 _ZERO_COPY_ALIGNMENT = 64
 """Byte alignment jax's CPU client requires to alias a NumPy buffer instead of copying it."""
 
