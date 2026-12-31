@@ -73,10 +73,11 @@
 - [predictive.forecast_log_density](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.forecast_log_density.html): Return the log density of ``truth`` under the forecast distribution of each draw
 
 #### Backtesting & evaluation
-> Rolling-window backtesting and forecast metrics.
+> Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
 
 - [evaluate.backtest](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest.html): Backtest a forecasting model on a moving window of ``(train, test)`` data
 - [evaluate.backtest_vectorized](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest_vectorized.html): Rolling-window backtest with all windows fitted in one vmapped SVI run
+- [evaluate.make_psis_fit](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.make_psis_fit.html): Wrap the ``fit_fn`` of a `backtest()` so that it fits only the windows that need a fit
 - [evaluate.BacktestResult](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.BacktestResult.html): Per-window result of a `backtest()` run
 - [evaluate.VectorizedBacktestResult](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.VectorizedBacktestResult.html): Result of a `backtest_vectorized()` run (all windows at once)
 - [evaluate.WindowType](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.WindowType.html): Backtest windowing strategy: an expanding (``t0=0``) or fixed-size rolling window

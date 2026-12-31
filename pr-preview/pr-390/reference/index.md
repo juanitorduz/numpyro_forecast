@@ -144,13 +144,16 @@ Return the log density of `truth` under the forecast distribution of each draw.
 
 ## Backtesting & evaluation
 
-Rolling-window backtesting and forecast metrics.
+Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
 
 [evaluate.backtest()](evaluate.backtest.md#numpyro_forecast.evaluate.backtest)  
 Backtest a forecasting model on a moving window of `(train, test)` data.
 
 [evaluate.backtest_vectorized()](evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized)  
 Rolling-window backtest with all windows fitted in one vmapped SVI run.
+
+[evaluate.make_psis_fit()](evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit)  
+Wrap the `fit_fn` of a [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) so that it fits only the windows that need a fit.
 
 [evaluate.BacktestResult](evaluate.BacktestResult.md#numpyro_forecast.evaluate.BacktestResult)  
 Per-window result of a [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) run.

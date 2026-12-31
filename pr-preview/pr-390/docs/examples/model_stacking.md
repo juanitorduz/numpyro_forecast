@@ -14,6 +14,7 @@ We go through the workflow on the series of the univariate example:
 - weights that minimize the CRPS of the mixture, from the forecast draws;
 - weights that maximize the log score of the mixture, from the log densities of the realized values;
 - a bootstrap over the backtest windows that shows how uncertain the scores and the weights are;
+- a backtest that reuses MCMC fits between windows, to make a backtest with many windows cheaper;
 - the stacked forecast.
 
 Two rules hold wherever we score the stacked forecast by the CRPS or by the log score. We learn the weights on one set of backtest windows and score them on later windows. And we show every score next to the score of equal weights and of the single models, because learned weights are not always better.
@@ -49,6 +50,7 @@ from numpyro_forecast import (
     eval_coverage,
     forecast,
     innovations,
+    make_psis_fit,
     predict,
     ssoe,
 )
@@ -962,7 +964,119 @@ So `10` windows say that the local level gets most of the weight: the $`94\%`$ H
 
 The replicates pile up at the two ends of the scale, so the mean of a weight is outside of its $`50\%`$ HDI. The thick lines of the local level end at `1`, and those of the seasonal difference start at `0`. The $`50\%`$ HDI of the seasonal trend has no visible width: at least half of the replicates give this candidate a weight of zero.
 
-The bootstrap has two more limits. It treats the fit windows as a sample of the windows to come, so it cannot show a change that comes after them. And it describes the variation between windows only, not the noise of the sampler, which gives other draws and other scores with another random key. With these limits in mind, we now forecast with the weights.
+The bootstrap has two more limits. It treats the fit windows as a sample of the windows to come, so it cannot show a change that comes after them. And it describes the variation between windows only, not the noise of the sampler, which gives other draws and other scores with another random key. Before we forecast with the weights, we look at the cost of the backtest itself.
+
+## A faster backtest
+
+Every window of a backtest costs one MCMC fit, and this cost limits the number of forecast origins that we can score. The package has an option that removes most of these fits for some models. Its idea is that the posterior of a window with a few more weeks of data is close to the posterior of the window before. **Pareto smoothed importance sampling** (PSIS) uses this: it gives each draw of the last fit a weight, the ratio of the joint density of the model on the new training window to its joint density on the window of the fit, and the weighted draws stand in for a new fit (Bürkner et al. 2020).
+
+[`make_psis_fit`](../../reference/evaluate.make_psis_fit.md) wraps a `fit_fn` with this logic. At each window it keeps the last fit only if two guards pass, and it calls the wrapped `fit_fn` again if one of them fails:
+
+- the Pareto $`k`$ of the weights, a diagnostic of their tail, is at most `0.7`;
+- the effective sample size of the weights is at least half of the number of draws.
+
+The option needs a posterior with the same parameters in every window, and it works best when there are few of them. Of our candidates, this is the seasonal difference, which has four parameters. The local level has one latent value per week, so its posterior changes its shape with every window, and the wrapper would fit it again at every window.
+
+The weights can only bridge a small change of the data. So we do not repeat the backtest above, where each window adds `13` weeks. We run a backtest with a forecast origin at every week of the held-out period, which has many more windows and adds one week at a time. The function `run_weekly_backtest` runs it with a given `fit_fn` and returns the results and the wall time. We call it twice, so that we can compare the cost: first with the wrapped fit, where the list `history` receives the two diagnostics and the decision of each window, and then with the plain fit, which fits the model at every origin. The figure shows the two diagnostics of the run with reuse at each origin: the Pareto $`k`$ in the upper panel and the effective sample size of the weights in the lower panel. The dashed lines are the two guards, and a vertical line marks each new fit. The title gives the cost of both runs.
+
+``` python
+fast_name = "seasonal difference"
+
+
+def run_weekly_backtest(fit_fn: FitFn) -> tuple[list[BacktestResult], float]:
+    """Backtest the seasonal difference at every held-out week; return results and seconds."""
+    start_seconds = perf_counter()
+    weekly_results = backtest(
+        backtest_key,
+        lambda: candidates[fast_name],
+        data,
+        covariates,
+        fit_fn=fit_fn,
+        forecast_fn=forecast_fn,
+        min_train_window=int(split_weeks[num_fit]),  # the first held-out window
+        test_window=HORIZON,
+        stride=1,  # a forecast origin every week
+        num_samples=NUM_DRAWS,
+        keep_predictions=True,
+    )
+    return weekly_results, perf_counter() - start_seconds
+
+
+history: list[tuple[float, float, bool]] = []
+reuse_r_hats: list[float] = []
+# a new fit only where a guard fails; its largest R-hat goes to reuse_r_hats
+weekly_results, weekly_seconds = run_weekly_backtest(
+    make_psis_fit(make_nuts_fit(reuse_r_hats), history=history)
+)
+# the baseline: a fit at every origin; only its wall time is used
+plain_results, plain_seconds = run_weekly_backtest(make_nuts_fit([]))
+num_origins = len(weekly_results)
+
+k_hat, weight_ess, refit = (np.array(values) for values in zip(*history, strict=True))
+origins = np.array([r.t1 for r in weekly_results])
+gaps = np.diff(origins[refit])  # weeks between two fits
+fig, axes = plt.subplots(nrows=2, figsize=(12, 7), sharex=True, layout="constrained")
+axes[0].plot(origins, k_hat, ".-", color=colors[fast_name])
+axes[0].axhline(0.7, color="black", ls="--", label="guard")
+axes[0].set(ylabel=r"Pareto $k$")
+axes[1].plot(origins, weight_ess, ".-", color=colors[fast_name])
+axes[1].axhline(0.5 * NUM_DRAWS, color="black", ls="--")
+axes[1].set(ylabel="ESS of the weights", xlabel="forecast origin (week)")
+
+for ax in axes:
+    for i, week in enumerate(origins[refit]):
+        ax.axvline(week, color="black", lw=0.8, label="new fit" if i == 0 else None)
+
+handles, labels = axes[0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="outside lower center", ncols=2)
+fig.suptitle(
+    f"{fast_name} at {num_origins} weekly origins: {refit.sum()} fits in "
+    f"{weekly_seconds:.0f} s with reuse ({plain_seconds / weekly_seconds:.1f} times faster), "
+    f"{len(plain_results)} fits in {plain_seconds:.0f} s without\n"
+    f"{weekly_seconds / num_origins:.1f} s per origin with reuse, "
+    f"{plain_seconds / num_origins:.1f} s without\n"
+    f"a new fit every {gaps.min()} to {gaps.max()} weeks, largest Pareto $k$ "
+    f"{np.nanmax(k_hat):.2f}, largest $\\hat{{R}}$ of the {len(reuse_r_hats)} fits "
+    f"{max(reuse_r_hats):.2f}",
+    fontweight="bold",
+);
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-24-output-1.png)
+
+With reuse of fits, the backtest makes its `119` forecasts with `7` fits in `71` s. The plain backtest fits the model at all `119` origins and takes `142` s, so reuse makes this backtest `2.0` times faster. The gain in time is much smaller than the gain in fits, which is `17` times fewer. The cost per origin shows why: `1.2` s with a fit at every origin and `0.6` s with reuse. An origin that keeps a fit still pays for its forecast and for the importance weights, which is about half of the cost of an origin with a fit. The option gains more for a model whose fit costs much more than a forecast.
+
+The lower panel shows when a new fit comes. The effective sample size of the weights tends to fall as weeks are added, and the model is fitted again when it is below the guard of `400`, which happens every `7` to `35` weeks. The largest Pareto $`k`$ is `0.37`, below its guard of `0.7`, so here the effective sample size alone decides. The `7` new fits are sound: their largest $`\hat{R}`$ is `1.02`.
+
+Fewer fits help only if the forecasts stay the same, so we check them against the backtest of *The backtest*, which has a fit at every window. Every `13`th weekly origin is the origin of one of its held-out windows. [stacking_cells](../../reference/stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells) selects these windows with `thin`: without it the function raises an error, because the test blocks of weekly origins overlap. The figure compares the CRPS of the two backtests in these windows.
+
+``` python
+weekly_cells = stacking_cells({fast_name: weekly_results}, thin=HORIZON)
+a_weekly, b_weekly = mixture_crps_terms(weekly_cells.draws, weekly_cells.truth)
+reuse_crps = np.asarray(mixture_crps(a_weekly, b_weekly, jnp.ones(1)).mean(axis=window_axes))
+refit_crps = single_crps[fast_name][held_out]
+assert np.array_equal(weekly_cells.truth, cells.truth[held_out])
+
+fig, ax = plt.subplots(figsize=(12, 5))
+ax.plot(split_weeks[held_out], refit_crps, "o-", color="black", label="a fit at every window")
+ax.plot(split_weeks[held_out], reuse_crps, "x--", color=colors[fast_name], label="reuse of fits")
+ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
+ax.set(
+    title=(
+        f"{fast_name}: CRPS in the held-out windows from the two backtests\n"
+        f"mean {refit_crps.mean():.4f} with a fit at every window, {reuse_crps.mean():.4f} with "
+        f"reuse of fits, largest difference {np.abs(refit_crps - reuse_crps).max():.4f}"
+    ),
+    xlabel="first week of the test window",
+    ylabel="CRPS",
+);
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-25-output-1.png)
+
+The two backtests agree. The mean CRPS over the `10` windows is `0.0376` with a fit at every window and `0.0377` with reuse of fits, and the largest difference in one window is `0.0006`, less than $`2\%`$ of the mean score. A window that kept an old fit forecasts as well as a window with a new fit.
+
+The weekly backtest scores `119` forecasts of this candidate with `7` fits. Their test blocks overlap, so they are not `119` independent windows, and they add no cells for the weights of a `13`-week forecast: [stacking_cells](../../reference/stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells) took every `13`th of them. The option is for a backtest with many origins that are close together, such as this one or a backtest of one-step forecasts at every week. We now go back to the weights and forecast with them.
 
 ## The stacked forecast
 
@@ -1011,7 +1125,7 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-24-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-26-output-1.png)
 
 The stacked forecast follows the series through the held-out period, with the yearly drops, which all three candidates forecast. The values outside the wide band are mostly sharp one-week drops, such as the one near week `411`.
 
@@ -1057,7 +1171,7 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-25-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-27-output-1.png)
 
 With all `20` windows the weights are `0.82` for the local level, `0.18` for the seasonal difference and `0.00` for the seasonal trend. The seasonal difference gets more weight than from the first `10` windows alone, where it had `0.05`. The medians show how the candidates differ. The seasonal trend extends the old growth and forecasts the highest values. The local level starts from the last level and forecasts the lowest values after the first week. The stacked forecast is mostly the local level, and the seasonal difference widens its upper side.
 
@@ -1079,6 +1193,7 @@ The open weaknesses:
 - **Few windows.** The bootstrap shows that `10` windows leave a range about `0.2` wide for the weight of the local level. The weights are not regularized, so with few windows and similar candidates they can be worse than equal weights. This is why every score above stands next to the score of equal weights.
 - **One weight vector for all time.** The best weights move as windows are added: the seasonal difference got `0.05` from the first `10` windows and `0.18` from all `20`. More recent windows can count more: the CRPS solver takes any weighted mean of the terms over the windows, and [stacking_weights](../../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) takes weights for the cells.
 - **The log densities are estimates.** They were reliable here, as the effective sample sizes show. For a model whose future paths spread far more than its observation noise, they are too low, and the weights then lean against that model.
+- **The faster backtest works for few models.** It needs a posterior with the same parameters in every window and small steps between the windows. A model with one latent value per week, such as the local level, is fitted again at every window. For the seasonal difference it halved the time of the weekly backtest, with `17` times fewer fits.
 - **The scores carry the noise of the sampler.** The window bootstrap describes the variation between windows. It does not include the variation between two runs of MCMC with different random keys.
 
 The comparison is fair to the three candidates in what they know about the horizon. Each candidate reads only values that are known at the forecast origin:
@@ -1091,5 +1206,6 @@ During a backtest the series column of the covariates also holds the realized va
 
 ## References
 
+- Bürkner, P.-C., Gabry, J., & Vehtari, A. (2020). [*Approximate leave-future-out cross-validation for Bayesian time series models*](https://doi.org/10.1080/00949655.2020.1783262). Journal of Statistical Computation and Simulation.
 - Gneiting, T., & Raftery, A. E. (2007). [*Strictly proper scoring rules, prediction, and estimation*](https://doi.org/10.1198/016214506000001437). Journal of the American Statistical Association.
 - Yao, Y., Vehtari, A., Simpson, D., & Gelman, A. (2018). [*Using stacking to average Bayesian predictive distributions*](https://doi.org/10.1214/17-BA1091). Bayesian Analysis.

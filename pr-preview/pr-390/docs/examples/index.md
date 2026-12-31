@@ -18,7 +18,7 @@ Fit the same weekly BART ridership model with NUTS, SVI, Pathfinder, and MCLMC w
 
 Model stacking
 
-Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score.
+Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score, and run a backtest that reuses MCMC fits between windows.
 
 ![](thumbnails/hierarchical_forecasting_1.png)
 
