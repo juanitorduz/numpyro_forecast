@@ -5914,7 +5914,7 @@ Array(shape, dtype=None, buffer=None, offset=0, strides=None, order=None)
 
 A JAX array (alias of `jax.Array`).
 
-__abs__(x: ArrayLike, /) -> Array
+__abs__(x: _ArrayLike, /) -> _Array
 
 Alias of :func:`jax.numpy.absolute`.
 
@@ -5931,7 +5931,7 @@ __init__(self, shape, dtype=None, buffer=None, offset=0, strides=None, order=Non
 
 Initialize self.  See help(type(self)) for accurate signature.
 
-__invert__(x: ArrayLike, /) -> Array
+__invert__(x: _ArrayLike, /) -> _Array
 
 Compute the bitwise inversion of an input.
 
@@ -6037,7 +6037,7 @@ Examples:
   ```
 :::
 
-__pos__(x: ArrayLike, /) -> Array
+__pos__(x: _ArrayLike, /) -> _Array
 
 Return element-wise positive values of the input.
 

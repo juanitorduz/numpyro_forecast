@@ -13,7 +13,7 @@ We go through the workflow on the series of the univariate example:
 - three candidate models and a backtest that stores what stacking needs;
 - weights that minimize the CRPS of the mixture, from the forecast draws;
 - weights that maximize the log score of the mixture, from the log densities of the realized values;
-- a bootstrap that shows how uncertain the weights are;
+- a bootstrap over the backtest windows that shows how uncertain the scores and the weights are;
 - the stacked forecast.
 
 Two rules hold wherever we score the stacked forecast by the CRPS or by the log score. We learn the weights on one set of backtest windows and score them on later windows. And we show every score next to the score of equal weights and of the single models, because learned weights are not always better.
@@ -229,6 +229,10 @@ pz.Normal(-5.0, 5.0).plot_pdf(ax=axes[1], color="C1", legend=None)
 axes[1].set(title=r"$\log \sigma \sim \text{Normal}(-5, 5)$")
 pz.Gamma(10.0, 2.0).plot_pdf(ax=axes[2], color="C2", legend=None)
 axes[2].set(title=r"$\nu \sim \text{Gamma}(10, 2)$")
+
+for ax in axes:
+    ax.lines[0].remove()  # the zero line of preliz is gray, like the background
+
 fig.suptitle("Priors of the two scales and of the degrees of freedom", fontweight="bold");
 ```
 
@@ -321,21 +325,49 @@ def seasonal_difference(covariates: Array, data: Array | None = None) -> None:
             "obs_future", dist.StudentT(df=nu, loc=r.mu_future, scale=sigma), obs=r.y_future
         )
         numpyro.deterministic("forecast", r.y_future)
+```
 
+### Model graphs
 
+Before we draw from the models, we look at their structure. `numpyro.render_model` draws a model function as a graph: each sample site is a node, an arrow goes from a site to the site that depends on it, a shaded node is observed, and a box is a plate, which repeats the sites inside it. The list next to the graph gives the distribution family of each site. We render each candidate on the whole series, which is the call of a fit: it has no forecast horizon, so the graphs show no forecast sites.
+
+``` python
+numpyro.render_model(local_level, model_args=(covariates, data), render_distributions=True)
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-7-output-1.svg)
+
+The local level has six latent sites, and each of them points to the observed site `obs`. The site `step` is the only one in a plate: the `time` plate repeats it for every week, so this candidate has one latent value per week next to its five other sites. No arrow goes from `step_scale` to `step`, because the model samples standard normal steps and multiplies them by the step scale. The node `gamma` holds the `52` Fourier coefficients.
+
+``` python
+numpyro.render_model(seasonal_trend, model_args=(covariates, data), render_distributions=True)
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-8-output-1.svg)
+
+The seasonal trend has five latent sites and no plate: the site `slope` takes the place of `step_scale` and `step`. The number of its latent values therefore does not grow with the length of the series.
+
+``` python
+numpyro.render_model(seasonal_difference, model_args=(covariates, data), render_distributions=True)
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-9-output-1.svg)
+
+The seasonal difference is the smallest candidate, with four scalar sites. It has no `gamma`, because its yearly pattern comes from the observed value of the year before, which is an input and not a site. The recursion of [ssoe](../../reference/models.ssoe.md#numpyro_forecast.models.ssoe) adds no latent site in a fit: the errors of the training weeks follow from the data and the four parameters.
+
+The graphs show which sites each candidate has. The next step shows what the priors of these sites imply for the series.
+
+### Prior predictive check
+
+Before we fit, we draw the series from the priors of each candidate. For the local level and the seasonal trend this is a draw of the whole series. The seasonal difference reads the observed series, so its draw of a week is a one-week prediction from the observed weeks before it. The panels start at week `52`, the first week that has a value of the year before. Each panel uses the color of its candidate, and we use this color wherever a figure shows one line, band or panel per candidate. The bands are **highest density intervals** (HDI): the narrowest intervals that hold $`94\%`$ and $`50\%`$ of the draws.
+
+``` python
 candidates: dict[str, ForecastModel] = {
     "local level": local_level,
     "seasonal trend": seasonal_trend,
     "seasonal difference": seasonal_difference,
 }
-colors = dict(zip(candidates, ["C0", "C1", "C2"], strict=True))
-```
-
-### Prior predictive check
-
-Before we fit, we draw the series from the priors of each candidate. For the local level and the seasonal trend this is a draw of the whole series. The seasonal difference reads the observed series, so its draw of a week is a one-week prediction from the observed weeks before it. The panels start at week `52`, the first week that has a value of the year before.
-
-``` python
+colors = dict(zip(candidates, ["C0", "C1", "C2"], strict=True))  # one color per candidate
 HDI_PROBS = (0.94, 0.5)
 HDI_ALPHAS = (0.2, 0.4)
 
@@ -356,7 +388,7 @@ for ax, (name, model) in zip(axes, candidates.items(), strict=True):
     rng_key, rng_subkey = random.split(rng_key)
     prior_predictive = Predictive(model, num_samples=1_000, return_sites=["obs"])
     prior_obs = prior_predictive(rng_subkey, covariates)["obs"][:, YEAR:, 0]  # (1_000, weeks - 52)
-    plot_bands(ax, time[YEAR:], prior_obs, color="gray", label="prior")
+    plot_bands(ax, time[YEAR:], prior_obs, color=colors[name], label="prior")
     ax.plot(time[YEAR:], np.asarray(data[YEAR:, 0]), color="black", lw=1, label="observed")
     ax.set(title=name, xlabel="week")
 
@@ -366,13 +398,15 @@ axes[0].set(ylabel="log(# rides)")
 fig.suptitle("Prior predictive check", fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-7-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-10-output-1.png)
 
 The priors allow far more than the data show. The $`94\%`$ bands of the local level and the seasonal trend go from about `-25` to `25`, and the observed series is an almost flat line near `14.6` inside them. Two priors make these bands: the intercept $`\beta_0`$, with its standard deviation of `10`, and the long right tail of the noise scale $`\sigma`$. The seasonal difference has no intercept, and each of its predictions starts from the value of the year before. Its $`50\%`$ band is therefore too narrow to see behind the observed series, and its $`94\%`$ band, from about `0` to `30`, comes from the tail of $`\sigma`$ alone. So the priors rule out nothing that the series could do, and the data decide the fits.
 
 ## One fit of each candidate
 
 Before we fit each candidate many times in a backtest, we fit it once on the whole series and check the sampler. We use NUTS with `500` warmup steps. This check runs `4` chains of `400` draws, so that we can compare the chains. The function `run_nuts` returns the `MCMC` object, which holds the draws and the divergent transitions, and `largest_r_hat` reduces a fit to one number: the largest $`\hat{R}`$ over all the sites of the model. We keep these three fits: *The stacked forecast* uses them for the forecast of the next quarter.
+
+We check each fit with `az.plot_trace_dist`, which the function `plot_fit` calls on the four scalar sites of a candidate (the Fourier coefficients and the weekly steps are vectors and would need one row per entry). Each row is one site: the left panel shows the posterior density of each chain, the right panel shows the draws of each chain in order, and the line style tells the chains apart. The title gives the number of divergent transitions, the largest $`\hat{R}`$ over all the sites, the smallest effective sample size (ESS) of the four sites that are shown and the wall time of the fit. We start with the local level.
 
 ``` python
 def run_nuts(
@@ -412,26 +446,63 @@ for name, model in candidates.items():
     jax.block_until_ready(full_fits[name].get_samples())
     fit_seconds[name] = perf_counter() - start_seconds
 
-fig, axes = plt.subplots(ncols=3, figsize=(14, 4), layout="constrained")
+# the scalar sites of each candidate: its own two, then the two of the noise
+scalar_sites = {
+    "local level": ["bias", "step_scale", "nu", "sigma"],
+    "seasonal trend": ["bias", "slope", "nu", "sigma"],
+    "seasonal difference": ["growth", "phi", "nu", "sigma"],
+}
 
-for ax, (name, mcmc) in zip(axes, full_fits.items(), strict=True):
-    divergences = int(mcmc.get_extra_fields()["diverging"].sum())
-    ax.plot(np.asarray(mcmc.get_samples(group_by_chain=True)["sigma"]).T, lw=0.8)
-    ax.set(
-        title=(
-            f"{name}\n{divergences} divergences, largest $\\hat{{R}}$ "
-            f"{largest_r_hat(mcmc):.2f}, {fit_seconds[name]:.0f} s"
-        ),
-        xlabel="draw",
+
+def plot_fit(name: str) -> None:
+    """Plot the densities and the traces of the scalar sites of the full fit of ``name``."""
+    mcmc = full_fits[name]
+    tree = az.from_numpyro(mcmc)
+    divergences = int(tree["sample_stats"]["diverging"].sum())
+    ess = az.ess(tree, var_names=scalar_sites[name])  # bulk effective sample size per site
+    smallest_ess = min(float(value) for value in ess.data_vars.values())
+    pc = az.plot_trace_dist(
+        tree,
+        var_names=scalar_sites[name],
+        color=[colors[name]] * len(scalar_sites[name]),  # every row in the color of the candidate
+        figure_kwargs={"figsize": (12, 8)},
+    )
+    pc.viz["figure"].item().suptitle(
+        f"{name}: {divergences} divergences, largest $\\hat{{R}}$ {largest_r_hat(mcmc):.2f}, "
+        f"smallest ESS {smallest_ess:,.0f} of {mcmc.num_chains * mcmc.num_samples:,}, "
+        f"{fit_seconds[name]:.0f} s",
+        fontweight="bold",
     )
 
-axes[0].set(ylabel=r"$\sigma$")
-fig.suptitle(r"Trace of the noise scale $\sigma$, four chains per candidate", fontweight="bold");
+
+plot_fit("local level")
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-8-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-11-output-1.png)
 
-No fit has a divergent transition, the four chains of each candidate overlap, and the largest $`\hat{R}`$ over all sites is `1.01` for all three candidates. The local level is the slow candidate, with `13` s for the four chains against `1` s for each of the other two, because it has one latent value per week. All three fits are sound, so we can now fit each candidate on many shorter windows.
+The fit of the local level is sound. It has no divergent transition, the densities of the four chains lie on top of each other for every site, and no trace drifts or stays in one place. The largest $`\hat{R}`$ over all sites is `1.01`. The smallest effective sample size of the four sites is `542` of `1,600` draws, which is enough for the means and the intervals that we use. The four chains took `10` s.
+
+The posterior also says how this candidate reads the series. The step scale is near `0.004`, so the level moves by about $`0.4\%`$ per week. The degrees of freedom are near `1.4`, below most of the mass of their prior, so the noise has very heavy tails. The next figure shows the same check for the seasonal trend.
+
+``` python
+plot_fit("seasonal trend")
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-12-output-1.png)
+
+The seasonal trend also mixes well: no divergent transition, a largest $`\hat{R}`$ of `1.01` and a smallest effective sample size of `747`. The fit took `1` s, because this candidate has no latent value per week.
+
+The slope is near `0.09`, a growth of about $`9\%`$ over the whole series. The noise scale is near `0.053`, more than three times that of the local level (`0.016`): a straight line explains less of the series than a level that moves, and the noise takes the rest. The last figure shows the seasonal difference.
+
+``` python
+plot_fit("seasonal difference")
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-13-output-1.png)
+
+The seasonal difference is the third sound fit: no divergent transition, a largest $`\hat{R}`$ of `1.01`, a smallest effective sample size of `895` and a fit time of `1` s. The yearly growth $`g`$ is near `0.013`, about $`1.3\%`$ per year. The coefficient $`\phi`$ is near `0.5`: about half of last week's deviation from the growth carries over to this week.
+
+All three fits are sound, so we can now fit each candidate on many shorter windows.
 
 ## The backtest
 
@@ -544,7 +615,7 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-10-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-15-output-1.png)
 
 The fits of the backtest are sound: the largest $`\hat{R}`$ over the `20` fits is `1.03` for the local level, `1.02` for the seasonal trend and `1.01` for the seasonal difference.
 
@@ -605,94 +676,111 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-11-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-16-output-1.png)
 
 The local level gets almost all of the weight, `0.95`. The seasonal difference gets `0.05` and the seasonal trend `0.00`. The labels show the CRPS of each candidate in the fit windows: the local level has `0.0232`, far below the `0.0385` of the seasonal trend and the `0.0387` of the seasonal difference. The two weaker candidates have almost the same score, and only one of them gets weight. The weights do not rank the candidates one by one. A candidate gets weight when its forecasts differ from those of the best candidate in a way that lowers the CRPS of the mixture, which is what the second term measures.
 
 The fit windows are also the windows that produced these weights, so their scores say little about the future. We therefore score on the held-out half. We compare five forecasts there: the three candidates alone, the mixture with equal weights, and the stacked mixture.
 
-The function `plot_scores` draws two panels. The left panel shows the mean score of each forecast over the held-out windows. The right panel shows the **gain** of the stacked forecast over each of the others: the mean, over the windows, of the difference between the two scores in the same window, signed so that a positive value means that stacking is better. A difference in the same window removes what makes a window easy or hard for every forecast, so its standard error can be much smaller than the standard errors of the two means. The label of each bar gives the value and, in parentheses, its standard error (se). The standard errors come from `az.mcse` on the values of the windows, which allows for windows that follow each other and are not independent.
+A mean over `10` windows is uncertain, and we show this with a **window bootstrap**. It gives every window a random weight and computes the weighted mean of the window scores. We do this `1,000` times, and each result is one **replicate** of the mean. The window is the unit that we resample, and not the cell, because the `13` cells of one window come from one forecast and are not independent. We draw the window weights from a flat Dirichlet distribution (the Bayesian bootstrap).
+
+The replicates show somewhat less uncertainty than there is, for two reasons:
+
+- With $`n`$ windows, the standard deviation of the replicates is $`\sqrt{(n - 1) / (n + 1)}`$ times the usual standard error of the mean. For $`n = 10`$ this factor is `0.90`. A $`94\%`$ interval from `10` values also needs a wider quantile, `2.15` from a Student-T distribution with `9` degrees of freedom in place of `1.88` from a normal distribution. The $`94\%`$ interval of the replicates is therefore about `0.79` times as wide as the usual interval.
+- The bootstrap treats the windows as exchangeable (their order does not matter), and ours follow each other in time. If the scores of windows that are next to each other are positively correlated, the mean is less certain than the replicates show.
+
+The function `plot_window_bootstrap` shows the replicates as a forest plot. Each row is one forecast: the point is the mean of its replicates, the thick line is their $`50\%`$ HDI and the thin line is their $`94\%`$ HDI. The label of a row gives the mean of the window scores and, in brackets, the $`94\%`$ HDI of the replicates. The first figure shows the mean CRPS of the five forecasts.
 
 ``` python
-def standard_error(values: np.ndarray) -> float:
-    """Return the standard error of the mean of ``values``, one value per window."""
-    # mcse allows for the dependence between windows that follow each other
-    return float(az.mcse(values[None, :], method="mean"))
+NUM_BOOTSTRAP = 1_000
+rng_key, rng_subkey = random.split(rng_key)
+# (NUM_BOOTSTRAP, 10): each row gives ten windows weights that sum to one
+window_weights = random.dirichlet(rng_subkey, jnp.ones(num_fit), (NUM_BOOTSTRAP,))
+# the two halves have ten windows each, so the same weights serve both
+assert num_windows - num_fit == num_fit
+# the color of each forecast in the forest plots: the candidates keep theirs
+score_colors = colors | {"equal weights": "black", "CRPS stacking": "C3"}
 
 
-def plot_scores(
-    scores: dict[str, np.ndarray],
-    reference: str,
-    bar_colors: list[str],
-    *,
-    lower_is_better: bool,
-    fmt: str,
-    unit: str,
-    title: str,
-) -> None:
-    """Draw the mean of each score and the paired gain of ``reference`` over the others."""
-    fig, axes = plt.subplots(ncols=2, figsize=(14, 5.5), layout="constrained")
+def plot_window_bootstrap(
+    values: dict[str, np.ndarray], row_colors: list[str], *, fmt: str, title: str, xlabel: str
+) -> plt.Axes:
+    """Forest plot of the bootstrap replicates of the mean over windows of each entry."""
+    # (1, NUM_BOOTSTRAP, 10): ArviZ expects a chain axis before the draw axis
+    weights = np.asarray(window_weights)[None]
+    replicates = {}
 
-    # Left: the mean of each score over the windows.
-    means = [score.mean() for score in scores.values()]
-    errors = [standard_error(score) for score in scores.values()]
-    bars = axes[0].bar(list(scores), means, yerr=errors, color=bar_colors, capsize=4)
-    axes[0].bar_label(bars, labels=[f"{mean:{fmt}}" for mean in means], padding=6, fontsize=12)
-    axes[0].set(title="mean over the held-out windows", ylabel=unit)
+    for name, value in values.items():
+        means = weights @ value  # (1, NUM_BOOTSTRAP): one weighted mean per replicate
+        low, high = az.hdi(means[0], prob=0.94)
+        # the label has the plain mean over the windows, which has no bootstrap noise
+        replicates[f"{name}\n{value.mean():{fmt}} [{low:{fmt}}, {high:{fmt}}]"] = means
 
-    # Right: the difference to the reference in each window, positive where the reference wins.
-    sign = -1.0 if lower_is_better else 1.0
-    gains = {
-        name: sign * (scores[reference] - score)  # (window,)
-        for name, score in scores.items()
-        if name != reference
-    }
-    gain_means = [gain.mean() for gain in gains.values()]
-    gain_errors = [standard_error(gain) for gain in gains.values()]
-    bars = axes[1].bar(
-        list(gains), gain_means, yerr=gain_errors, color=bar_colors[: len(gains)], capsize=4
+    pc = az.plot_forest(
+        az.from_dict({"posterior": replicates}),
+        combined=True,
+        point_estimate="mean",
+        ci_kind="hdi",
+        ci_probs=(0.5, 0.94),
+        aes={"color": ["__variable__"]},
+        color=row_colors,
+        figure_kwargs={"figsize": (11, 1 + 0.9 * len(values))},
     )
-    labels = [
-        f"{mean:{fmt}}\n(se {error:{fmt}})"
-        for mean, error in zip(gain_means, gain_errors, strict=True)
-    ]
-    axes[1].bar_label(bars, labels=labels, padding=6, fontsize=12)
-    axes[1].axhline(0.0, color="black", lw=1)
-    axes[1].set(title=f"gain of {reference} over each forecast, paired by window", ylabel=unit)
-
-    for ax in axes:
-        ax.tick_params(axis="x", labelrotation=20)
-        ax.margins(y=0.25)
-
+    fig = pc.viz["figure"].item()
     fig.suptitle(title, fontweight="bold")
+    fig.axes[0].set_xticks([])  # the panel with the row labels needs no tick
+    ax = fig.axes[-1]  # the panel with the intervals
+    ax.set(xlabel=xlabel)
+    return ax
 
 
 held_out_crps = {name: crps[held_out] for name, crps in single_crps.items()} | {
     "equal weights": window_crps(equal_weights)[held_out],
     "CRPS stacking": window_crps(crps_weights)[held_out],
 }
-plot_scores(
+plot_window_bootstrap(
     held_out_crps,
-    "CRPS stacking",  # the last entry, so the colors of the other bars keep their order
-    [*colors.values(), "gray", "C3"],
-    lower_is_better=True,
+    [score_colors[name] for name in held_out_crps],
     fmt=".4f",
-    unit="CRPS",
-    title=f"CRPS in the last {num_windows - num_fit} windows (lower is better)",
-)
+    title=f"Mean CRPS in the last {num_windows - num_fit} windows (lower is better)",
+    xlabel="CRPS",
+);
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-12-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-17-output-1.png)
 
-In the held-out windows the stacked forecast has the best score of the five:
+The stacked forecast has the lowest mean CRPS of the five, `0.0294`, and the local level follows at `0.0299`. Equal weights (`0.0363`) and the seasonal difference (`0.0376`) come next, and the seasonal trend is the worst by far, at `0.0643`. Its $`94\%`$ HDI, from `0.0568` to `0.0720`, is the only one that does not overlap the $`94\%`$ HDI of the stacked forecast, which goes from `0.0239` to `0.0353`.
 
-- **Stacking:** `0.0294`.
-- **Local level:** `0.0299`. Stacking is better by `0.0005`, with a standard error of `0.0002`. The gain is small, and only the pairing shows it: the two means differ by much less than their own standard errors.
-- **Equal weights:** `0.0363`. Stacking is better by `0.0069` (`0.0019`), more than three standard errors.
-- **Seasonal difference:** `0.0376`. Stacking is better by `0.0083` (`0.0049`).
-- **Seasonal trend:** `0.0643`. Stacking is better by `0.0350` (`0.0022`).
+The other intervals overlap, so this figure alone cannot say that stacking is better than the local level or than equal weights. A large part of the width of each interval is common to all five forecasts: a window that is hard to forecast is hard for each of them, and it moves the five means together. We therefore compare two forecasts inside each window. The **gain** of the stacked forecast over another forecast is the difference of their CRPS values in the same window, positive where stacking is better. The next figure shows the same bootstrap for the mean gain over each of the four other forecasts, with a vertical line at zero.
 
-The weights did two things. They kept the seasonal trend out of the mixture: this candidate is the worst by far in the held-out windows, and equal weights give it a third. And the small weight of the seasonal difference gave a small gain over the best single candidate.
+``` python
+crps_gains = {
+    f"over {name}": crps - held_out_crps["CRPS stacking"]  # (window,): positive if stacking wins
+    for name, crps in held_out_crps.items()
+    if name != "CRPS stacking"
+}
+ax = plot_window_bootstrap(
+    crps_gains,
+    [score_colors[name] for name in held_out_crps if name != "CRPS stacking"],
+    fmt=".4f",
+    title="Gain of CRPS stacking over each forecast, paired by window",
+    xlabel="difference of CRPS (positive: stacking is better)",
+)
+ax.axvline(0.0, color="black", lw=1);
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-18-output-1.png)
+
+Paired by window, every mean gain is positive:
+
+- **Over the local level:** `0.0005`, with a $`94\%`$ HDI from `0.0002` to `0.0009`. The gain is small, and only the pairing shows it: the means of the two forecasts differ by much less than the width of their own intervals.
+- **Over the seasonal trend:** `0.0350` (`0.0315` to `0.0388`).
+- **Over the seasonal difference:** `0.0083` (`0.0002` to `0.0168`). This interval is the widest.
+- **Over equal weights:** `0.0069` (`0.0038` to `0.0098`).
+
+The gains over the seasonal trend and over equal weights are clear: their intervals are well above zero. The gains over the local level and over the seasonal difference are not settled. Their intervals start just above zero, and the intervals are somewhat too narrow, for the two reasons above.
+
+The weights did two things. They kept the seasonal trend out of the mixture: this candidate is the worst by far in the held-out windows, and equal weights give it a third. And the small weight of the seasonal difference gave a small gain over the best single candidate in these windows.
 
 ## Weights from log densities
 
@@ -721,7 +809,7 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-13-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-19-output-1.png)
 
 The estimates rest on many paths. The median effective sample size is about `450` or more of `800` at every forecast step for every candidate, and the share of the cells below `5` rounds to $`0.0\%`$ for all three. The local level has the lowest values at the late steps, where its simulated level has spread the most. The seasonal trend has no latent path over the horizon and stays between about `580` and `670` at all steps. When a candidate has many cells with a low effective sample size, the fix is more paths. Its `fit_fn` must then return the posterior with each draw repeated `r` times (`jnp.repeat(value, r, axis=0)` on the draws `value` of every site), and each copy gets its own path. Its `forecast_fn` must forecast from every `r`-th row (`value[::r]`), so that the forecast keeps its number of draws. No candidate needs this here. Cells with a low value must stay in the score, because they are the cells where the model does badly.
 
@@ -738,9 +826,9 @@ ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
 ax.set(title=f"Stacking weights from the first {num_fit} windows, by the two scores");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-14-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-20-output-1.png)
 
-The two scores agree. The log score gives the local level `0.96`, the seasonal difference `0.04` and the seasonal trend `0.00`, each within `0.01` of the CRPS weight. We score both weight vectors on the held-out windows with [`log_score`](../../reference/stacking.log_score.md), next to the single candidates and equal weights. The right panel now shows the gain of log-score stacking over each other forecast, the stacked forecast with the CRPS weights included.
+The two scores agree. The log score gives the local level `0.96`, the seasonal difference `0.04` and the seasonal trend `0.00`, each within `0.01` of the CRPS weight. We score both weight vectors on the held-out windows with [`log_score`](../../reference/stacking.log_score.md), next to the single candidates and equal weights. The first figure shows the bootstrap of the mean log score of the six forecasts.
 
 ``` python
 def window_log_score(weights: Array) -> np.ndarray:
@@ -753,46 +841,60 @@ held_out_log = {name: window_log_score(one_hot[k]) for k, name in enumerate(cand
     "CRPS stacking": window_log_score(crps_weights),
     "log-score stacking": window_log_score(log_weights),
 }
-plot_scores(
+score_colors["log-score stacking"] = "C4"
+plot_window_bootstrap(
     held_out_log,
-    "log-score stacking",
-    [*colors.values(), "gray", "C3", "C4"],
-    lower_is_better=False,
+    [score_colors[name] for name in held_out_log],
     fmt=".3f",
-    unit="nats per cell",
-    title=f"Log score in the last {num_windows - num_fit} windows (higher is better)",
-)
+    title=f"Mean log score in the last {num_windows - num_fit} windows (higher is better)",
+    xlabel="nats per cell",
+);
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-15-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-21-output-1.png)
 
-The log score orders the forecasts as the CRPS does:
+The log score orders the forecasts as the CRPS does. The two stacked forecasts are the best, with `1.675` nats per cell for the CRPS weights and `1.672` for the log-score weights. The local level follows at `1.638`, then equal weights at `1.403` and the seasonal difference at `1.294`. The seasonal trend is again the worst by far, at `0.504`. After the growth stops, the realized values fall in the tail of the forecasts of this candidate, and the log score punishes that harder than the CRPS does.
 
-- **The two stacked forecasts:** `1.675` nats per cell with the CRPS weights and `1.672` with the log-score weights. The CRPS weights are better by `0.004` (`0.002`): the two weight vectors are almost the same, and so are their scores.
-- **Local level:** `1.638`. Log-score stacking is better by `0.034` (`0.017`), two standard errors.
-- **Equal weights:** `1.403`. Log-score stacking is better by `0.269` (`0.048`), more than five standard errors.
-- **Seasonal difference:** `1.294`. Log-score stacking is better by `0.378` (`0.089`).
-- **Seasonal trend:** `0.504`. Log-score stacking is better by `1.167` (`0.080`). After the growth stops, the realized values fall in the tail of the forecasts of this candidate, and the log score punishes that harder than the CRPS does.
+The intervals of the best forecasts overlap here as well, so the next figure shows the gain of log-score stacking over each of the five other forecasts, paired by window.
 
-Both scores therefore give the same result: stacking is much better than equal weights and a little better than the best single candidate. The weights depend little on the score that we use to learn them. They may depend more on the windows, which is the next question.
+``` python
+log_gains = {
+    f"over {name}": held_out_log["log-score stacking"] - score  # (window,)
+    for name, score in held_out_log.items()
+    if name != "log-score stacking"
+}
+ax = plot_window_bootstrap(
+    log_gains,
+    [score_colors[name] for name in held_out_log if name != "log-score stacking"],
+    fmt=".3f",
+    title="Gain of log-score stacking over each forecast, paired by window",
+    xlabel="difference of log score in nats per cell (positive: stacking is better)",
+)
+ax.axvline(0.0, color="black", lw=1);
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-22-output-1.png)
+
+The gains agree with those of the CRPS:
+
+- **Over the local level:** `0.034` nats per cell, with a $`94\%`$ HDI from `0.009` to `0.062`.
+- **Over the seasonal trend:** `1.167` (`1.063` to `1.264`).
+- **Over the seasonal difference:** `0.378` (`0.241` to `0.512`).
+- **Over equal weights:** `0.269` (`0.193` to `0.344`).
+- **Over CRPS stacking:** `-0.004` (`-0.007` to just below zero). This is the only negative gain: the CRPS weights score a very small amount better than the log-score weights. The two weight vectors are almost the same, and so are their scores.
+
+Both scores therefore give the same result: stacking is much better than equal weights, and a little better than the best single candidate in these windows. The gain over the local level is again uncertain, because its interval starts close to zero. The gain over the seasonal difference, which the CRPS left open, is clear under the log score. The weights depend little on the score that we use to learn them. They may depend more on the windows, which is the next question.
 
 ## How uncertain the weights are
 
-The weights come from only `10` windows, so we ask how much they depend on which windows we had. A **window bootstrap** answers this. It gives every fit window a random weight and solves for the stacking weights again, many times. The window is the unit that we resample, and not the cell, because the `13` cells of one window come from one forecast and are not independent.
-
-We draw the window weights from a flat Dirichlet distribution (the Bayesian bootstrap). Both solvers work under `jax.vmap`, so all replicates run in one call:
+The weights come from only `10` windows, so we ask how much they depend on which windows we had. The window bootstrap answers this question as well. Each replicate now gives the `10` fit windows the random weights of one Dirichlet draw and solves for the stacking weights again. Both solvers work under `jax.vmap`, so all replicates run in one call:
 
 - For the CRPS, the objective is linear in the terms. We average them over the cells of each window once, and each replicate is a weighted mean of the `10` window means.
 - The log-score solver takes weights for the cells through `cell_weights`. One weight per window has shape `(window, 1, 1)`.
 
-The figure shows the spread of each weight over the replicates.
+The figure shows the replicates as a forest plot with one row per candidate and one line per score. The point is again the mean of the replicates. The label of a row gives the $`94\%`$ HDI of the weight under each score.
 
 ``` python
-NUM_BOOTSTRAP = 1_000
-rng_key, rng_subkey = random.split(rng_key)
-# (NUM_BOOTSTRAP, num_fit): each row gives the fit windows weights that sum to one
-window_weights = random.dirichlet(rng_subkey, jnp.ones(num_fit), (NUM_BOOTSTRAP,))
-
 a_window = a[fit_windows].mean(axis=window_axes)  # (num_fit, K)
 b_window = b[fit_windows].mean(axis=window_axes)  # (num_fit, K, K)
 crps_bootstrap = jax.vmap(
@@ -806,45 +908,61 @@ log_bootstrap = jax.vmap(
     lambda pi: stacking_weights(fit_log_density, cell_weights=pi[:, None, None])
 )(window_weights).weights  # (NUM_BOOTSTRAP, K)
 
-bootstraps = {"CRPS stacking": crps_bootstrap, "log-score stacking": log_bootstrap}
-fig, axes = plt.subplots(ncols=2, figsize=(13, 5), sharey=True, layout="constrained")
+# (1, NUM_BOOTSTRAP, K) per score: ArviZ expects a chain axis before the draw axis
+bootstraps = {
+    "CRPS stacking": np.asarray(crps_bootstrap)[None],
+    "log-score stacking": np.asarray(log_bootstrap)[None],
+}
 
-for ax, (label, replicates) in zip(axes, bootstraps.items(), strict=True):
-    parts = ax.violinplot(np.asarray(replicates), showextrema=False)
-    low, high = np.quantile(np.asarray(replicates), [0.05, 0.95], axis=0)  # (K,), (K,)
 
-    for k, (body, name) in enumerate(zip(parts["bodies"], candidates, strict=True)):
-        body.set_facecolor(colors[name])
-        body.set_alpha(0.6)
-        ax.vlines(k + 1, low[k], high[k], color="black", lw=2)
-        ax.text(k + 1.08, high[k], f"{low[k]:.2f} to {high[k]:.2f}", va="bottom", fontsize=12)
+def weight_label(k: int) -> str:
+    """Name candidate ``k`` and give the 94% HDI of its weight under each score."""
+    lines = [list(candidates)[k]]
 
-    ax.set(
-        title=label,
-        xticks=np.arange(1, len(candidates) + 1),
-        xticklabels=list(candidates),
-        xlim=(0.5, len(candidates) + 0.9),  # room for the label of the last range
-    )
+    for label, replicates in bootstraps.items():
+        low, high = az.hdi(replicates[0, :, k], prob=0.94)
+        lines.append(f"{label}: [{low:.2f}, {high:.2f}]")
 
-axes[0].set(ylabel="weight")
+    return "\n".join(lines)
+
+
+rows = [weight_label(k) for k in range(len(candidates))]
+pc = az.plot_forest(
+    {
+        label: az.from_dict({"posterior": {row: replicates[..., k] for k, row in enumerate(rows)}})
+        for label, replicates in bootstraps.items()
+    },
+    combined=True,
+    point_estimate="mean",
+    ci_kind="hdi",
+    ci_probs=(0.5, 0.94),
+    color=["C3", "C4"],  # the colors of the two stacked forecasts
+    figure_kwargs={"figsize": (11, 5)},
+)
+pc.add_legend("model", loc="outside lower center", ncols=2, title="")
+fig = pc.viz["figure"].item()
+fig.axes[0].set_xticks([])  # the panel with the row labels needs no tick
+fig.axes[-1].set(xlabel="weight")
 fig.suptitle(
     f"Window bootstrap of the weights: {NUM_BOOTSTRAP:,} replicates of the {num_fit} fit "
-    r"windows, with the central $90\%$ range",
+    r"windows, with the $50\%$ and $94\%$ HDI",
     fontweight="bold",
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-16-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-23-output-1.png)
 
-The weights are uncertain. Each range is the central $`90\%`$ of the replicates:
+The weights are uncertain. Each range is the $`94\%`$ HDI of the replicates:
 
-- **Local level:** `0.78` to `1.00` for the CRPS and `0.83` to `1.00` for the log score.
-- **Seasonal trend:** `0.00` to `0.07` and `0.00` to `0.12`.
-- **Seasonal difference:** `0.00` to `0.19` and `0.00` to `0.13`.
+- **Local level:** `0.79` to `1.00` for the CRPS and `0.83` to `1.00` for the log score.
+- **Seasonal trend:** `0.00` to `0.06` and `0.00` to `0.12`.
+- **Seasonal difference:** `0.00` to `0.19` and `0.00` to `0.12`.
 
-So `10` windows say that the local level gets most of the weight: `0.78` or more in $`95\%`$ of the replicates. They do not say whether the other two candidates should get any weight, because both of their ranges start at zero.
+So `10` windows say that the local level gets most of the weight: the $`94\%`$ HDI of its weight starts at `0.79` for the CRPS and at `0.83` for the log score. They do not say whether the other two candidates should get any weight, because both of their intervals start at zero.
 
-The bootstrap has two limits. It treats the fit windows as a sample of the windows to come, so it cannot show a change that comes after them. And it describes the variation between windows only, not the noise of the sampler, which gives other draws and other scores with another random key. With these limits in mind, we now forecast with the weights.
+The replicates pile up at the two ends of the scale, so the mean of a weight is outside of its $`50\%`$ HDI. The thick lines of the local level end at `1`, and those of the seasonal difference start at `0`. The $`50\%`$ HDI of the seasonal trend has no visible width: at least half of the replicates give this candidate a weight of zero.
+
+The bootstrap has two more limits. It treats the fit windows as a sample of the windows to come, so it cannot show a change that comes after them. And it describes the variation between windows only, not the noise of the sampler, which gives other draws and other scores with another random key. With these limits in mind, we now forecast with the weights.
 
 ## The stacked forecast
 
@@ -877,7 +995,7 @@ plot_bands(ax, held_out_weeks, stacked_path, color="C3", label="stacked forecast
 ax.plot(time[shown], np.asarray(data[shown, 0]), color="black", lw=1, label="observed")
 
 for i, week in enumerate(split_weeks[held_out]):
-    ax.axvline(week, color="gray", lw=0.6, ls=":", label="forecast origin" if i == 0 else None)
+    ax.axvline(week, color="black", lw=0.6, ls=":", label="forecast origin" if i == 0 else None)
 
 fig.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncols=4)
 ax.set(
@@ -893,7 +1011,7 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-17-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-24-output-1.png)
 
 The stacked forecast follows the series through the held-out period, with the yearly drops, which all three candidates forecast. The values outside the wide band are mostly sharp one-week drops, such as the one near week `411`.
 
@@ -939,7 +1057,7 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-18-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-25-output-1.png)
 
 With all `20` windows the weights are `0.82` for the local level, `0.18` for the seasonal difference and `0.00` for the seasonal trend. The seasonal difference gets more weight than from the first `10` windows alone, where it had `0.05`. The medians show how the candidates differ. The seasonal trend extends the old growth and forecasts the highest values. The local level starts from the last level and forecasts the lowest values after the first week. The stacked forecast is mostly the local level, and the seasonal difference widens its upper side.
 
@@ -949,19 +1067,19 @@ We combined three models of weekly ridership with weights learned from a backtes
 
 What the results say:
 
-- **Stacking was much better than equal weights.** The gain on the held-out windows was `0.0069` of CRPS and `0.269` nats per cell of log score, more than three and more than five standard errors.
-- **Stacking was a little better than the best candidate.** The local level was the best candidate in the fit windows and in the held-out windows. The stacked forecast gained `0.0005` of CRPS and `0.034` nats per cell over it, each two standard errors or a little more, from a weight of about `0.05` on the seasonal difference.
+- **Stacking was much better than equal weights.** The mean gain on the held-out windows was `0.0069` of CRPS, with a $`94\%`$ HDI from `0.0038` to `0.0098`, and `0.269` nats per cell of log score, with a $`94\%`$ HDI from `0.193` to `0.344`.
+- **Stacking was a little better than the best candidate in these windows.** The local level was the best candidate in the fit windows and in the held-out windows. The stacked forecast gained `0.0005` of CRPS and `0.034` nats per cell over it, from a weight of about `0.05` on the seasonal difference. The $`94\%`$ HDIs of these two gains, `0.0002` to `0.0009` and `0.009` to `0.062`, start just above zero and are somewhat too narrow, so `10` windows do not settle this gain.
 - **Stacking left out the candidate that failed.** The seasonal trend got a weight of zero from the fit windows. It was the worst candidate in the held-out windows, where equal weights gave it a third.
 - **The two scores agree.** The CRPS and the log score gave weights within `0.01` of each other and the same order of the forecasts.
 
-On this series the stacking weights are close to the choice of one model, and the gain over that model is small. A mixture gains over its best member only when the different errors of the other members make up for their worse scores, and here only the seasonal difference did that, by a little. The value of stacking is that the backtest gave this answer, with no choice by hand and with no loss in the held-out scores.
+On this series the stacking weights are close to the choice of one model, and the gain over that model is small. A mixture gains over its best member only when the different errors of the other members make up for their worse scores, and in the held-out windows only the seasonal difference did that, by a little. The value of stacking is that the backtest gave this answer, with no choice by hand and with no loss in the held-out scores.
 
 The open weaknesses:
 
 - **Few windows.** The bootstrap shows that `10` windows leave a range about `0.2` wide for the weight of the local level. The weights are not regularized, so with few windows and similar candidates they can be worse than equal weights. This is why every score above stands next to the score of equal weights.
 - **One weight vector for all time.** The best weights move as windows are added: the seasonal difference got `0.05` from the first `10` windows and `0.18` from all `20`. More recent windows can count more: the CRPS solver takes any weighted mean of the terms over the windows, and [stacking_weights](../../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) takes weights for the cells.
 - **The log densities are estimates.** They were reliable here, as the effective sample sizes show. For a model whose future paths spread far more than its observation noise, they are too low, and the weights then lean against that model.
-- **The scores carry the noise of the sampler.** The standard errors and the bootstrap describe the variation between windows. They do not include the variation between two runs of MCMC with different random keys.
+- **The scores carry the noise of the sampler.** The window bootstrap describes the variation between windows. It does not include the variation between two runs of MCMC with different random keys.
 
 The comparison is fair to the three candidates in what they know about the horizon. Each candidate reads only values that are known at the forecast origin:
 
