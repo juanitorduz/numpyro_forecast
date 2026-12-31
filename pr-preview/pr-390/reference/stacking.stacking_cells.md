@@ -1,13 +1,13 @@
-# evaluate.stacking_cells()
+# stacking.stacking_cells()
 
 Stack the results of several backtests along a new last model axis.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2720-L2876)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L802-L957)
 
 ``` python
-evaluate.stacking_cells(
+stacking.stacking_cells(
     results,
     *,
     thin=1,

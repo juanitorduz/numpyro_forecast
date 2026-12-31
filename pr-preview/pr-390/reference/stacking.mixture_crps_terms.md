@@ -4,7 +4,7 @@ Reduce forecast draws to the two terms of the CRPS of a mixture.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L165-L237)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L169-L241)
 
 ``` python
 stacking.mixture_crps_terms(

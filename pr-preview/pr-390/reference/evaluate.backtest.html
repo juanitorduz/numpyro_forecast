@@ -149,7 +149,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-26">v0.6.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -165,11 +165,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="43" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -248,7 +252,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1140-L1605" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1139-L1622" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">backtest</span>(</span>
@@ -370,7 +374,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">fit_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">FitFn | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-<p>Optional closure that fits <code>model</code> once per training window and returns any fitted state (see <a href="../reference/typing.FitFn.html#numpyro_forecast.typing.FitFn" class="gdls-link gdls-code">FitFn</a>). Its result is passed by identity to <code>forecast_fn</code> and, when <code>eval_train=True</code>, <code>in_sample_fn</code>.</p>
+<p>Optional closure that fits <code>model</code> once per training window and returns any fitted state (see <a href="../reference/typing.FitFn.html#numpyro_forecast.typing.FitFn" class="gdls-link gdls-code">FitFn</a>). Its result is passed by identity to <code>forecast_fn</code> and, when <code>eval_train=True</code>, <code>in_sample_fn</code>. With <code>log_density=True</code> it is required and must return the posterior draws (see <code>log_density</code>).</p>
 </dd>
 <dt><code><span class="doc-parameter-name">metrics</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Mapping[str, Metric] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
@@ -432,7 +436,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <dd>
 <p>If <code>True</code>, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on <code>BacktestResult.log_density</code> and <code>BacktestResult.log_density_ess</code>. The score of a cell is the density of the horizon marginal at the realized value: the density of the observation noise, averaged over the future paths of the posterior draws (see <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density()</a>).</p>
 <p>The model must meet the contract of <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density()</a>. The first window traces the model on its shapes before its fit, with no computation, so a model that cannot be scored raises before the first fit.</p>
-<p><code>forecast_fn</code> must return <a href="../reference/typing.ForecastOutput.html#numpyro_forecast.typing.ForecastOutput" class="gdls-link gdls-code">ForecastOutput</a> in place of the bare draws, so that <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> gets the posterior of the window. The posterior may hold more draws than the forecast, for example each draw repeated, because every posterior draw gets its own future path. A shared-fit pair of closures with NUTS:</p>
+<p><code>fit_fn</code> must be set, and it must return the posterior of the window as a mapping of site name to draws with the sample axis first (<code>mcmc.get_samples()</code>, or <a href="../reference/predictive.draw_posterior.html#numpyro_forecast.predictive.draw_posterior" class="gdls-link gdls-code">draw_posterior()</a> for an SVI fit, not the SVI <code>params</code>): <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> scores that mapping. A latent site of the model with no key in the mapping is drawn from its prior, so the densities are not those of the fit, and it is reported with a <a href="../reference/exceptions.MissingPosteriorSiteWarning.html#numpyro_forecast.exceptions.MissingPosteriorSiteWarning" class="gdls-link gdls-code">MissingPosteriorSiteWarning</a>, as in <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>. A shared-fit pair of closures with NUTS:</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nuts_fit(rng_key, model, train_data, train_covariates):</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    mcmc <span class="op">=</span> MCMC(NUTS(model), num_warmup<span class="op">=</span><span class="dv">500</span>, num_samples<span class="op">=</span><span class="dv">400</span>, progress_bar<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    mcmc.run(rng_key, train_covariates, train_data)</span>
@@ -450,26 +454,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    fit,</span>
 <span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    batch_size<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>):</span>
-<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    draws <span class="op">=</span> forecast(</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> forecast(</span>
 <span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>        rng_key, model, fit, train_data, full_covariates, batch_size<span class="op">=</span>batch_size</span>
 <span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ForecastOutput(draws, fit)</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> backtest(</span>
-<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
-<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    model_fn,</span>
-<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>    data,</span>
-<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>    covariates,</span>
-<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>    fit_fn<span class="op">=</span>nuts_fit,</span>
-<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>    forecast_fn<span class="op">=</span>forecast_fn,</span>
-<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>    min_train_window<span class="op">=</span><span class="dv">140</span>,</span>
-<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>    test_window<span class="op">=</span><span class="dv">14</span>,</span>
-<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>    stride<span class="op">=</span><span class="dv">14</span>,</span>
-<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>    num_samples<span class="op">=</span><span class="dv">400</span>,</span>
-<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>    log_density<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
-The density pass runs with <code>batch_size</code> and after the wall time of the window is taken, so <code>walltime</code> does not include it. <code>transform</code> applies to the sample metrics only: the density is on the scale of <code>data</code>, while <code>BacktestResult.truth</code> and <code>BacktestResult.prediction</code> are stored after <code>transform</code>. With <code>log_density=False</code> a closure may still return <a href="../reference/typing.ForecastOutput.html#numpyro_forecast.typing.ForecastOutput" class="gdls-link gdls-code">ForecastOutput</a>; its posterior is ignored.
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> backtest(</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>    model_fn,</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    data,</span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>    covariates,</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>    fit_fn<span class="op">=</span>nuts_fit,</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>    forecast_fn<span class="op">=</span>forecast_fn,</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>    min_train_window<span class="op">=</span><span class="dv">140</span>,</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>    test_window<span class="op">=</span><span class="dv">14</span>,</span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>    stride<span class="op">=</span><span class="dv">14</span>,</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>    num_samples<span class="op">=</span><span class="dv">400</span>,</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>    log_density<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<p>Every posterior draw gets its own future path, so more rows lower the error of the estimate. To add paths, repeat each draw in <code>fit_fn</code> and forecast from every <code>r</code>-th row in <code>forecast_fn</code>, so that the forecast keeps its number of draws:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> {name: jnp.repeat(value, r, axis<span class="op">=</span><span class="dv">0</span>) <span class="cf">for</span> name, value <span class="kw">in</span> posterior.items()}</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>once <span class="op">=</span> {name: value[::r] <span class="cf">for</span> name, value <span class="kw">in</span> fit.items()}</span></code></pre></div>
+The density pass runs with <code>batch_size</code> and after the wall time of the window is taken, so <code>walltime</code> does not include it. <code>transform</code> applies to the sample metrics only: the density is on the scale of <code>data</code>, while <code>BacktestResult.truth</code> and <code>BacktestResult.prediction</code> are stored after <code>transform</code>.
 </dd>
 </dl>
 </div>
@@ -491,7 +497,7 @@ One result per backtest window.
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-<p>If <code>data</code> or <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>), if their durations differ, if <code>eval_train=True</code> but <code>in_sample_fn</code> is <code>None</code>, if <code>num_samples</code> is too small (see <code>num_samples</code>), or if <code>data</code> is bool-dtyped and <code>transform</code> is <code>None</code>: the metrics take real truth, so cast with <code>data.astype('int32')</code>. With a <code>transform</code>, a bool truth that it does not cast fails when the first window is scored, after its fit. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see <a href="../reference/evaluate.evaluate_forecast.html#numpyro_forecast.evaluate.evaluate_forecast" class="gdls-link gdls-code">evaluate_forecast()</a>): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit. A <code>functools.partial()</code> of one of the six metric functions (<a href="../reference/evaluate.eval_mae.html#numpyro_forecast.evaluate.eval_mae" class="gdls-link gdls-code">eval_mae()</a>, <a href="../reference/evaluate.eval_rmse.html#numpyro_forecast.evaluate.eval_rmse" class="gdls-link gdls-code">eval_rmse()</a>, <a href="../reference/evaluate.eval_crps.html#numpyro_forecast.evaluate.eval_crps" class="gdls-link gdls-code">eval_crps()</a>, <a href="../reference/evaluate.eval_coverage.html#numpyro_forecast.evaluate.eval_coverage" class="gdls-link gdls-code">eval_coverage()</a>, <a href="../reference/metrics.eval_pinball.html#numpyro_forecast.metrics.eval_pinball" class="gdls-link gdls-code">eval_pinball()</a>, <a href="../reference/metrics.eval_interval_score.html#numpyro_forecast.metrics.eval_interval_score" class="gdls-link gdls-code">eval_interval_score()</a>) that binds <code>by</code> to a value other than <code>None</code> raises before the first fit, with the name of the metric; a <code>by</code> inside a <code>lambda</code>, in a <a href="../reference/metrics.make_mase.html#numpyro_forecast.metrics.make_mase" class="gdls-link gdls-code">make_mase()</a> metric or from <code>per_window_metrics</code> raises only when the first window is scored, after its fit. With <code>log_density=True</code>: before the first fit, if the model of the first window cannot be scored (see <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density()</a>); after the first fit, if <code>forecast_fn</code> returns bare draws and not <a href="../reference/typing.ForecastOutput.html#numpyro_forecast.typing.ForecastOutput" class="gdls-link gdls-code">ForecastOutput</a>, or if the posterior fails a check of that function.</p>
+<p>If <code>data</code> or <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>), if their durations differ, if <code>eval_train=True</code> but <code>in_sample_fn</code> is <code>None</code>, if <code>num_samples</code> is too small (see <code>num_samples</code>), or if <code>data</code> is bool-dtyped and <code>transform</code> is <code>None</code>: the metrics take real truth, so cast with <code>data.astype('int32')</code>. With a <code>transform</code>, a bool truth that it does not cast fails when the first window is scored, after its fit. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see <a href="../reference/evaluate.evaluate_forecast.html#numpyro_forecast.evaluate.evaluate_forecast" class="gdls-link gdls-code">evaluate_forecast()</a>): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit. A <code>functools.partial()</code> of one of the six metric functions (<a href="../reference/evaluate.eval_mae.html#numpyro_forecast.evaluate.eval_mae" class="gdls-link gdls-code">eval_mae()</a>, <a href="../reference/evaluate.eval_rmse.html#numpyro_forecast.evaluate.eval_rmse" class="gdls-link gdls-code">eval_rmse()</a>, <a href="../reference/evaluate.eval_crps.html#numpyro_forecast.evaluate.eval_crps" class="gdls-link gdls-code">eval_crps()</a>, <a href="../reference/evaluate.eval_coverage.html#numpyro_forecast.evaluate.eval_coverage" class="gdls-link gdls-code">eval_coverage()</a>, <a href="../reference/metrics.eval_pinball.html#numpyro_forecast.metrics.eval_pinball" class="gdls-link gdls-code">eval_pinball()</a>, <a href="../reference/metrics.eval_interval_score.html#numpyro_forecast.metrics.eval_interval_score" class="gdls-link gdls-code">eval_interval_score()</a>) that binds <code>by</code> to a value other than <code>None</code> raises before the first fit, with the name of the metric; a <code>by</code> inside a <code>lambda</code>, in a <a href="../reference/metrics.make_mase.html#numpyro_forecast.metrics.make_mase" class="gdls-link gdls-code">make_mase()</a> metric or from <code>per_window_metrics</code> raises only when the first window is scored, after its fit. With <code>log_density=True</code>: before the first fit, if <code>fit_fn</code> is <code>None</code> or the model of the first window cannot be scored (see <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density()</a>); after the first fit, if the posterior fails a check of that function.</p>
 </dd>
 <dt><code> <span class="doc-parameter-annotation">BacktestWindowError</span></code></dt>
 <dd>
@@ -499,7 +505,7 @@ One result per backtest window.
 </dd>
 <dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
 <dd>
-Before the first fit, if <code>forecast_fn</code>, or <code>in_sample_fn</code> when <code>eval_train=True</code>, cannot take the arguments that <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> passes: with <code>fit_fn</code> set, both must accept the keyword-only <code>fit</code>; without it, neither may require <code>fit</code>. A callable without a readable signature is not checked.
+Before the first fit, if <code>forecast_fn</code>, or <code>in_sample_fn</code> when <code>eval_train=True</code>, cannot take the arguments that <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest</a> passes: with <code>fit_fn</code> set, both must accept the keyword-only <code>fit</code>; without it, neither may require <code>fit</code>. A callable without a readable signature is not checked. With <code>log_density=True</code>, after the first fit and before the first forecast, if <code>fit_fn</code> does not return a mapping.
 </dd>
 </dl>
 </div>

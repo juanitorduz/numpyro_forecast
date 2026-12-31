@@ -1,16 +1,16 @@
-# evaluate.StackingCells
+# stacking.StackingCells
 
 Cells of several backtests, stacked along a last model axis.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2587-L2615)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L678-L706)
 
 ``` python
-evaluate.StackingCells()
+stacking.StackingCells()
 ```
 
-The result of [stacking_cells()](../reference/evaluate.stacking_cells.md#numpyro_forecast.evaluate.stacking_cells). A cell is one value of the truth: one test window, one forecast step and one observation column (and one index of every batch axis). The model axis follows the key order of the `results` mapping.
+The result of [stacking_cells()](../reference/stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells). A cell is one value of the truth: one test window, one forecast step and one observation column (and one index of every batch axis). The model axis follows the key order of the `results` mapping.
 
 ## Attributes
 

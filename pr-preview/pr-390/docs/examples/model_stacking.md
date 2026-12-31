@@ -14,7 +14,6 @@ We go through the workflow on the series of the univariate example:
 - weights that minimize the CRPS of the mixture, from the forecast draws;
 - weights that maximize the log score of the mixture, from the log densities of the realized values;
 - a bootstrap that shows how uncertain the weights are;
-- a backtest that reuses MCMC fits between windows, to make a backtest with many windows cheaper;
 - the stacked forecast.
 
 Two rules hold wherever we score the stacked forecast by the CRPS or by the log score. We learn the weights on one set of backtest windows and score them on later windows. And we show every score next to the score of equal weights and of the single models, because learned weights are not always better.
@@ -26,6 +25,8 @@ import warnings
 
 # preliz warns at import time that PyMC is not installed.
 warnings.filterwarnings("ignore", message="PyMC not installed", category=UserWarning)
+# tqdm warns at import that ipywidgets is not installed; this notebook shows no progress bars.
+warnings.filterwarnings("ignore", message="IProgress not found")
 
 from time import perf_counter
 
@@ -45,24 +46,25 @@ from numpyro_forecast import (
     BacktestResult,
     Horizon,
     backtest,
-    crps_stacking_weights,
     eval_coverage,
     forecast,
     innovations,
-    log_score,
-    make_psis_fit,
-    mixture_crps,
-    mixture_crps_terms,
     predict,
     ssoe,
-    stack_forecasts,
-    stacking_cells,
-    stacking_weights,
 )
 from numpyro_forecast.arrays import pad_future
 from numpyro_forecast.datasets import load_bart_weekly
 from numpyro_forecast.features import fourier_features
-from numpyro_forecast.typing import Array, FitFn, ForecastModel, ForecastOutput
+from numpyro_forecast.stacking import (
+    crps_stacking_weights,
+    log_score,
+    mixture_crps,
+    mixture_crps_terms,
+    stack_forecasts,
+    stacking_cells,
+    stacking_weights,
+)
+from numpyro_forecast.typing import Array, FitFn, ForecastModel
 
 az.style.use("arviz-darkgrid")
 plt.rcParams["figure.figsize"] = [10, 6]
@@ -240,7 +242,7 @@ Each candidate is one model function. Three points about the code:
 
 - The local level and the seasonal trend end with [`predict`](../../reference/models.predict.md), which registers the likelihood of the training weeks at the site `obs` and the forecast at the sites `obs_future` and [forecast](../../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast).
 - The seasonal difference is a recursion on the observed series, which is the job of [`ssoe`](../../reference/models.ssoe.md). The recursion keeps the yearly change of the last week. The first year has no value of the year before: these rows keep the growth $`g`$ as their change, and a mask takes them out of the likelihood. A model with [ssoe](../../reference/models.ssoe.md#numpyro_forecast.models.ssoe) writes its own sites. The line with `obs_future` gives the forecast distribution of each step, observed at the sampled path. It adds no randomness, and it is what lets the package compute the log score of this model in *The backtest*.
-- The local level differs from the univariate example in two points, because we fit with NUTS and the example fits with a variational guide. First, the example gives the step scale the prior $`\text{LogNormal}(-20, 5)`$, which also allows a level that does not move at all. Our prior keeps the step scale away from zero. Second, the example wraps the steps in a `LocScaleReparam` with a centering that the variational fit learns. With NUTS the centering is one more quantity to sample, so our model fixes it: it samples the standard normal $`z_t`$ and multiplies it by $`\sigma_\delta`$. In a check that this notebook does not repeat, NUTS with the prior of the example and with steps drawn from $`\text{Normal}(0, \sigma_\delta)`$ gave an effective sample size below `20` of `400` draws for $`\sigma_\delta`$ on four training windows.
+- The local level differs from the univariate example in two points, because we fit with NUTS and the example fits with a variational guide. First, the example gives the step scale the prior $`\text{LogNormal}(-20, 5)`$, which also allows a level that does not move at all. Our prior keeps the step scale away from zero. Second, the example wraps the steps in a `LocScaleReparam` with a centering that the variational fit learns. With NUTS the centering is one more quantity to sample, so our model fixes it: it samples the standard normal $`z_t`$ and multiplies it by $`\sigma_\delta`$.
 
 ``` python
 def local_level(covariates: Array, data: Array | None = None) -> None:
@@ -429,18 +431,18 @@ fig.suptitle(r"Trace of the noise scale $\sigma$, four chains per candidate", fo
 
 ![](model_stacking_files/figure-html/_src-model_stacking-cell-8-output-1.png)
 
-No fit has a divergent transition, the four chains of each candidate overlap, and the largest $`\hat{R}`$ over all sites is `1.01` for all three candidates. The local level is the slow candidate, with `10` s for the four chains against `1` s for each of the other two, because it has one latent value per week.
+No fit has a divergent transition, the four chains of each candidate overlap, and the largest $`\hat{R}`$ over all sites is `1.01` for all three candidates. The local level is the slow candidate, with `13` s for the four chains against `1` s for each of the other two, because it has one latent value per week. All three fits are sound, so we can now fit each candidate on many shorter windows.
 
 ## The backtest
 
 Now we run the backtest that gives stacking its cells. [`backtest`](../../reference/evaluate.backtest.md) moves a forecast origin over the series. At each origin it fits the model on the weeks before the origin and forecasts the `13` weeks after it. We set it up as follows:
 
-- **Windows.** The training window expands: it starts with the first `208` weeks (four years) and grows by `13` weeks at each step. The test blocks are `13` weeks long and do not overlap, so every realized value is one cell and counts once. We do not start earlier, because the seasonal trend has `54` regression coefficients and needs the data: in a check that this notebook does not repeat, the largest $`\hat{R}`$ of its Fourier coefficients on the first `104` weeks was between `1.01` and `1.17` with four random keys. A later start makes a poor fit less likely and does not exclude it, so we check every fit.
-- **Fit.** `make_nuts_fit` returns the `fit_fn` of the backtest. It runs two chains of `400` draws on the training window and returns the `800` posterior draws, and it appends the largest $`\hat{R}`$ of the fit to a list, so that we can check all the fits afterwards. We use two chains and not one, because the CRPS terms of the next section compare the first half of the draws with the second half, and the two halves are independent when each of them is one chain.
-- **Forecast.** `forecast_fn` draws the forecast of the test block from that posterior with [`forecast`](../../reference/predictive.forecast.md). It returns a [ForecastOutput](../../reference/typing.ForecastOutput.md#numpyro_forecast.typing.ForecastOutput), the forecast draws together with the posterior, because the backtest needs the posterior to compute log densities.
-- **What the backtest stores.** `keep_predictions=True` keeps the forecast draws and the realized values of each window, which the CRPS needs. `log_density=True` adds the log density of each realized value under the forecast distribution, which the log score needs. The forecast density of a model has no closed form, so the backtest estimates it: for each posterior draw it simulates one path over the horizon, and it averages the density of the realized value over the paths (see [`forecast_log_density`](../../reference/predictive.forecast_log_density.md)). It also stores the effective sample size of each average, which we check in *Weights from log densities*.
+- **Windows.** The training window expands: it starts with the first `208` weeks (four years) and grows by `13` weeks at each step. The test blocks are `13` weeks long and do not overlap, so every realized value is one cell and counts once. We do not start earlier, because the seasonal trend has `54` regression coefficients and needs the data. A later start makes a poor fit less likely and does not exclude it, so we check every fit.
+- **Fit.** `make_nuts_fit` returns the `fit_fn` of the backtest. It runs two chains of `400` draws on the training window and returns the `800` posterior draws, which the backtest hands to `forecast_fn` and also uses for the log densities. It appends the largest $`\hat{R}`$ of the fit to a list, so that we can check all the fits afterwards. We use two chains and not one, because the CRPS terms of the next section compare the first half of the draws with the second half, and the two halves are independent when each of them is one chain.
+- **Forecast.** `forecast_fn` draws the forecast of the test block from that posterior with [`forecast`](../../reference/predictive.forecast.md).
+- **What the backtest stores.** `keep_predictions=True` keeps the forecast draws and the realized values of each window, which the CRPS needs. `log_density=True` adds the log density of each realized value under the forecast distribution, which the log score needs. The forecast density of a model has no closed form, so the backtest estimates it: for each posterior draw of the fit it simulates one path over the horizon, and it averages the density of the realized value over the paths (see [`forecast_log_density`](../../reference/predictive.forecast_log_density.md)). It also stores the effective sample size of each average, which we check in *Weights from log densities*.
 
-All three candidates get the same key and the same windows. [`stacking_cells`](../../reference/evaluate.stacking_cells.md) then stacks the three results along a last axis, one entry per candidate. It raises an error if the candidates did not score the same test blocks.
+All three candidates get the same key and the same windows. [`stacking_cells`](../../reference/stacking.stacking_cells.md) then stacks the three results along a last axis, one entry per candidate. It raises an error if the candidates did not score the same test blocks.
 
 ``` python
 NUM_DRAWS = 800  # posterior draws of one backtest fit: two chains of 400
@@ -472,10 +474,9 @@ def forecast_fn(
     *,
     fit: dict[str, Array],
     batch_size: int | None = None,
-) -> ForecastOutput:
-    """Forecast the test block from the draws of the fit and hand the draws back."""
-    draws = forecast(rng_key, model, fit, train_data, full_covariates, batch_size=batch_size)
-    return ForecastOutput(draws, fit)
+) -> Array | np.ndarray:
+    """Forecast the test block from the posterior draws of the fit."""
+    return forecast(rng_key, model, fit, train_data, full_covariates, batch_size=batch_size)
 
 
 def run_backtest(rng_key: Array, model: ForecastModel, fit_fn: FitFn) -> list[BacktestResult]:
@@ -722,7 +723,7 @@ ax.set(
 
 ![](model_stacking_files/figure-html/_src-model_stacking-cell-13-output-1.png)
 
-The estimates rest on many paths. The median effective sample size is about `450` or more of `800` at every forecast step for every candidate, and the share of the cells below `5` rounds to $`0.0\%`$ for all three. The local level has the lowest values at the late steps, where its simulated level has spread the most. The seasonal trend has no latent path over the horizon and stays between about `580` and `670` at all steps. When a candidate has many weak cells, the fix is more paths: `forecast_fn` can return the posterior with each draw repeated, and each copy then gets its own path. The weak cells must stay in the score, because they are the cells where the model does badly.
+The estimates rest on many paths. The median effective sample size is about `450` or more of `800` at every forecast step for every candidate, and the share of the cells below `5` rounds to $`0.0\%`$ for all three. The local level has the lowest values at the late steps, where its simulated level has spread the most. The seasonal trend has no latent path over the horizon and stays between about `580` and `670` at all steps. When a candidate has many cells with a low effective sample size, the fix is more paths. Its `fit_fn` must then return the posterior with each draw repeated `r` times (`jnp.repeat(value, r, axis=0)` on the draws `value` of every site), and each copy gets its own path. Its `forecast_fn` must forecast from every `r`-th row (`value[::r]`), so that the forecast keeps its number of draws. No candidate needs this here. Cells with a low value must stay in the score, because they are the cells where the model does badly.
 
 The estimates are good enough to learn from. We now solve for the log-score weights on the fit windows and plot them next to the CRPS weights.
 
@@ -843,99 +844,7 @@ The weights are uncertain. Each range is the central $`90\%`$ of the replicates:
 
 So `10` windows say that the local level gets most of the weight: `0.78` or more in $`95\%`$ of the replicates. They do not say whether the other two candidates should get any weight, because both of their ranges start at zero.
 
-The bootstrap has two limits. It treats the fit windows as a sample of the windows to come, so it cannot show a change that comes after them. And it describes the variation between windows only, not the noise of the sampler, which gives other draws and other scores with another random key.
-
-## A faster backtest
-
-Every window of a backtest costs one MCMC fit, and this cost limits the number of forecast origins that we can score. The package has an option that removes most of these fits for some models. Its idea is that the posterior of a window with a few more weeks of data is close to the posterior of the window before. **Pareto smoothed importance sampling** (PSIS) uses this: it gives each draw of the last fit a weight, the ratio of the joint density of the model on the new training window to its joint density on the window of the fit, and the weighted draws stand in for a new fit (Bürkner et al. 2020).
-
-[`make_psis_fit`](../../reference/evaluate.make_psis_fit.md) wraps a `fit_fn` with this logic. At each window it keeps the last fit only if two guards pass, and it calls the wrapped `fit_fn` again if one of them fails:
-
-- the Pareto $`k`$ of the weights, a diagnostic of their tail, is at most `0.7`;
-- the effective sample size of the weights is at least half of the number of draws.
-
-The option needs a posterior with the same parameters in every window, and it works best when there are few of them. Of our candidates, this is the seasonal difference, which has four parameters. The local level has one latent value per week, so its posterior changes its shape with every window, and the wrapper would fit it again at every window.
-
-The weights can only bridge a small change of the data. So we do not repeat the backtest above, where each window adds `13` weeks. We run a backtest with a forecast origin at every week of the held-out period, which has many more windows and adds one week at a time. The list `history` receives the two diagnostics and the decision of each window.
-
-``` python
-fast_name = "seasonal difference"
-history: list[tuple[float, float, bool]] = []
-start_seconds = perf_counter()
-weekly_results = backtest(
-    backtest_key,
-    lambda: candidates[fast_name],
-    data,
-    covariates,
-    # a new fit only where a guard fails; the R-hat list of these fits is not used
-    fit_fn=make_psis_fit(make_nuts_fit([]), history=history),
-    forecast_fn=forecast_fn,
-    min_train_window=int(split_weeks[num_fit]),  # the first held-out window
-    test_window=HORIZON,
-    stride=1,  # a forecast origin every week
-    num_samples=NUM_DRAWS,
-    keep_predictions=True,
-)
-weekly_seconds = perf_counter() - start_seconds
-
-k_hat, weight_ess, refit = (np.array(values) for values in zip(*history, strict=True))
-origins = np.array([r.t1 for r in weekly_results])
-gaps = np.diff(origins[refit])  # weeks between two fits
-fig, axes = plt.subplots(nrows=2, figsize=(12, 7), sharex=True, layout="constrained")
-axes[0].plot(origins, k_hat, ".-", color=colors[fast_name])
-axes[0].axhline(0.7, color="gray", ls="--", label="guard")
-axes[0].set(ylabel=r"Pareto $k$")
-axes[1].plot(origins, weight_ess, ".-", color=colors[fast_name])
-axes[1].axhline(0.5 * NUM_DRAWS, color="gray", ls="--")
-axes[1].set(ylabel="ESS of the weights", xlabel="forecast origin (week)")
-
-for ax in axes:
-    for i, week in enumerate(origins[refit]):
-        ax.axvline(week, color="black", lw=0.8, alpha=0.4, label="new fit" if i == 0 else None)
-
-handles, labels = axes[0].get_legend_handles_labels()
-fig.legend(handles, labels, loc="outside lower center", ncols=2)
-fig.suptitle(
-    f"{fast_name} at {len(weekly_results)} weekly origins: {refit.sum()} fits in "
-    f"{weekly_seconds:.0f} s\na new fit every {gaps.min()} to {gaps.max()} weeks, "
-    f"largest Pareto $k$ {np.nanmax(k_hat):.2f}",
-    fontweight="bold",
-);
-```
-
-![](model_stacking_files/figure-html/_src-model_stacking-cell-17-output-1.png)
-
-The backtest makes `119` forecasts in `71` s and fits the model `7` times, where a fit at every origin needs `119` fits. The effective sample size of the weights tends to fall as weeks are added. A new fit comes when it is below the guard of `400`, which happens every `7` to `35` weeks. The largest Pareto $`k`$ is `0.37`, below its guard of `0.7`, so here the effective sample size alone decides.
-
-Fewer fits help only if the forecasts stay the same, so we check them against the first backtest. Every `13`th weekly origin is the origin of one of its held-out windows, where the model was fitted again each time. [stacking_cells](../../reference/evaluate.stacking_cells.md#numpyro_forecast.evaluate.stacking_cells) selects these windows with `thin`: without it the function raises an error, because the test blocks of weekly origins overlap. The figure compares the CRPS of the two backtests in these windows.
-
-``` python
-weekly_cells = stacking_cells({fast_name: weekly_results}, thin=HORIZON)
-a_weekly, b_weekly = mixture_crps_terms(weekly_cells.draws, weekly_cells.truth)
-reuse_crps = np.asarray(mixture_crps(a_weekly, b_weekly, jnp.ones(1)).mean(axis=window_axes))
-refit_crps = single_crps[fast_name][held_out]
-assert np.array_equal(weekly_cells.truth, cells.truth[held_out])
-
-fig, ax = plt.subplots(figsize=(12, 5))
-ax.plot(split_weeks[held_out], refit_crps, "o-", color="gray", label="a fit at every window")
-ax.plot(split_weeks[held_out], reuse_crps, "x--", color=colors[fast_name], label="reuse of fits")
-ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
-ax.set(
-    title=(
-        f"{fast_name}: CRPS in the held-out windows from the two backtests\n"
-        f"mean {refit_crps.mean():.4f} with a fit at every window, {reuse_crps.mean():.4f} with "
-        f"reuse of fits, largest difference {np.abs(refit_crps - reuse_crps).max():.4f}"
-    ),
-    xlabel="first week of the test window",
-    ylabel="CRPS",
-);
-```
-
-![](model_stacking_files/figure-html/_src-model_stacking-cell-18-output-1.png)
-
-The two backtests agree. The mean CRPS over the `10` windows is `0.0376` with a fit at every window and `0.0377` with reuse of fits, and the largest difference in one window is `0.0006`, less than $`2\%`$ of the mean score. A window that kept an old fit forecasts as well as a window with a new fit.
-
-The weekly backtest scores `119` forecasts of this candidate with `7` fits. Their test blocks overlap, so they are not `119` independent windows, and they add no cells for the weights of a `13`-week forecast: [stacking_cells](../../reference/evaluate.stacking_cells.md#numpyro_forecast.evaluate.stacking_cells) took every `13`th of them. The option is for a backtest with many origins that are close together, such as this one or a backtest of one-step forecasts at every week.
+The bootstrap has two limits. It treats the fit windows as a sample of the windows to come, so it cannot show a change that comes after them. And it describes the variation between windows only, not the noise of the sampler, which gives other draws and other scores with another random key. With these limits in mind, we now forecast with the weights.
 
 ## The stacked forecast
 
@@ -984,7 +893,7 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-19-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-17-output-1.png)
 
 The stacked forecast follows the series through the held-out period, with the yearly drops, which all three candidates forecast. The values outside the wide band are mostly sharp one-week drops, such as the one near week `411`.
 
@@ -992,7 +901,7 @@ The coverage is close to nominal for all three forecasts. For the stacked foreca
 
 ### The next quarter
 
-The last step is the forecast that we would use: the `13` weeks after the end of the data. Nothing is held out now, so we learn the weights from all the windows. Each candidate forecasts from its fit on the whole series (the fits of *One fit of each candidate*) with the covariates that extend `13` weeks past the data, and [stack_forecasts](../../reference/stacking.stack_forecasts.md#numpyro_forecast.stacking.stack_forecasts) mixes the three sets of draws.
+We end with the forecast that we would use: the `13` weeks after the end of the data. Nothing is held out now, so we learn the weights from all the windows. Each candidate forecasts from its fit on the whole series (the fits of *One fit of each candidate*) with the covariates that extend `13` weeks past the data, and [stack_forecasts](../../reference/stacking.stack_forecasts.md#numpyro_forecast.stacking.stack_forecasts) mixes the three sets of draws.
 
 ``` python
 final_weights = crps_stacking_weights(a.mean(axis=cell_axes), b.mean(axis=cell_axes)).weights
@@ -1030,7 +939,7 @@ ax.set(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-20-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-18-output-1.png)
 
 With all `20` windows the weights are `0.82` for the local level, `0.18` for the seasonal difference and `0.00` for the seasonal trend. The seasonal difference gets more weight than from the first `10` windows alone, where it had `0.05`. The medians show how the candidates differ. The seasonal trend extends the old growth and forecasts the highest values. The local level starts from the last level and forecasts the lowest values after the first week. The stacked forecast is mostly the local level, and the seasonal difference widens its upper side.
 
@@ -1052,7 +961,6 @@ The open weaknesses:
 - **Few windows.** The bootstrap shows that `10` windows leave a range about `0.2` wide for the weight of the local level. The weights are not regularized, so with few windows and similar candidates they can be worse than equal weights. This is why every score above stands next to the score of equal weights.
 - **One weight vector for all time.** The best weights move as windows are added: the seasonal difference got `0.05` from the first `10` windows and `0.18` from all `20`. More recent windows can count more: the CRPS solver takes any weighted mean of the terms over the windows, and [stacking_weights](../../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) takes weights for the cells.
 - **The log densities are estimates.** They were reliable here, as the effective sample sizes show. For a model whose future paths spread far more than its observation noise, they are too low, and the weights then lean against that model.
-- **The faster backtest fits few models.** It needs a posterior with the same parameters in every window and small steps between the windows. A model with one latent value per week, such as the local level, is fitted again at every window.
 - **The scores carry the noise of the sampler.** The standard errors and the bootstrap describe the variation between windows. They do not include the variation between two runs of MCMC with different random keys.
 
 The comparison is fair to the three candidates in what they know about the horizon. Each candidate reads only values that are known at the forecast origin:
@@ -1065,6 +973,5 @@ During a backtest the series column of the covariates also holds the realized va
 
 ## References
 
-- Bürkner, P.-C., Gabry, J., & Vehtari, A. (2020). [*Approximate leave-future-out cross-validation for Bayesian time series models*](https://doi.org/10.1080/00949655.2020.1783262). Journal of Statistical Computation and Simulation.
 - Gneiting, T., & Raftery, A. E. (2007). [*Strictly proper scoring rules, prediction, and estimation*](https://doi.org/10.1198/016214506000001437). Journal of the American Statistical Association.
 - Yao, Y., Vehtari, A., Simpson, D., & Gelman, A. (2018). [*Using stacking to average Bayesian predictive distributions*](https://doi.org/10.1214/17-BA1091). Bayesian Analysis.

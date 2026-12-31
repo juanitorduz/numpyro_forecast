@@ -149,7 +149,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-26">v0.6.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -165,11 +165,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="43" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -248,7 +252,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2162-L2511" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1868-L2220" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">backtest_vectorized</span>(</span>
@@ -338,7 +342,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">log_density</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">bool</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="va">False</span></span></code></dt>
 <dd>
-If <code>True</code>, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on <code>VectorizedBacktestResult.log_density</code> and <code>VectorizedBacktestResult.log_density_ess</code>, and the truth on <code>VectorizedBacktestResult.truth</code>. After the forecasts, one more vmapped pass calls <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density()</a> on the <code>num_samples</code> posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. The forecasts, the losses and the metrics are the same as with <code>log_density=False</code>.
+If <code>True</code>, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on <code>VectorizedBacktestResult.log_density</code> and <code>VectorizedBacktestResult.log_density_ess</code>, and the truth on <code>VectorizedBacktestResult.truth</code>. After the forecasts, one more vmapped pass calls <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density()</a> on the <code>num_samples</code> posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. A latent site of the model that the guide does not sample is reported with a <a href="../reference/exceptions.MissingPosteriorSiteWarning.html#numpyro_forecast.exceptions.MissingPosteriorSiteWarning" class="gdls-link gdls-code">MissingPosteriorSiteWarning</a>. The forecasts, the losses and the metrics are the same as with <code>log_density=False</code>.
 </dd>
 </dl>
 </div>

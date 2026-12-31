@@ -4,7 +4,7 @@ Return the log density of `truth` under the forecast distribution of each draw.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L821-L1035)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L887-L1118)
 
 ``` python
 predictive.forecast_log_density(
@@ -17,6 +17,7 @@ predictive.forecast_log_density(
     *,
     batch_size=None,
     device=None,
+    strict=False,
 )
 ```
 
@@ -51,7 +52,7 @@ if h.future > 0:
     numpyro.deterministic("forecast", r.y_future)
 ```
 
-The site is observed at the simulated path, so it uses no randomness and [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) returns the same draws with and without the line. The function checks rule 2, the shape of the site and the keys of `posterior`. It cannot check rule 1: a hand-written line with a wrong distribution (for example a wrong scale) gives wrong densities and no error. Test such a line with known parameters against the closed-form density at each step.
+The site is observed at the simulated path, so it uses no randomness and [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) returns the same draws with and without the line. The function checks rule 2 and the shape of the site. It cannot check rule 1: a hand-written line with a wrong distribution (for example a wrong scale) gives wrong densities and no error. Test such a line with known parameters against the closed-form density at each step.
 
 **Which models can be scored.**
 
@@ -88,6 +89,9 @@ Optional chunk size over the draws (caps peak memory), as in [forecast()](../ref
 `device: jax.Device | str | None = None`  
 Where each chunk is placed as soon as it is computed and where the stitched result lives; the same placement contract as the `device` argument of [draw_posterior()](../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior).
 
+`strict: bool = False`  
+Whether a latent site of the model that `posterior` holds no key for raises `ValueError` instead of warning; the rule of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast). Such a site is drawn from its prior, so the density would be the density of another model than the fit.
+
 ## Returns
 
 `Float[Array, " sample *batch future obs"]`  
@@ -96,7 +100,12 @@ The log density of each cell of `truth` for each posterior draw. Higher is bette
 ## Raises
 
 `ValueError`  
-If `data` or `covariates` has fewer than two axes, if `covariates` does not extend beyond `data` along the time axis, if `truth` does not have the shape `(*batch, duration - t, obs)` or the dtype of `data`, if `posterior` fails a check of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) (it is empty, a leaf has no sample axis, the leaves disagree on it, or a forecast-horizon key has values), if the model has no `"obs_future"` sample site, if its `"forecast"` site is not registered with the value of that site, if that value does not have the shape of `truth` (a predictor shared by the `n` series of `data` needs a size-`n` plate at `dim=-1` or shape `(duration, n)`), if no key of `posterior` names a latent sample site of the model (the SVI `params` in place of the posterior draws), or if the observation family has an event and is not a normal family (`MultivariateNormal` or `LowRankMultivariateNormal`).
+If `data` or `covariates` has fewer than two axes, if `covariates` does not extend beyond `data` along the time axis, if `truth` does not have the shape `(*batch, duration - t, obs)` or the dtype of `data`, if `posterior` fails a check of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) (it is empty, a leaf has no sample axis, the leaves disagree on it, or a forecast-horizon key has values), if the model has no `"obs_future"` sample site, if its `"forecast"` site is not registered with the value of that site, if that value does not have the shape of `truth` (a predictor shared by the `n` series of `data` needs a size-`n` plate at `dim=-1` or shape `(duration, n)`), with `strict=True` if a latent `sample` site of the model has no `posterior` key (the text of the warning below), or if the observation family has an event and is not a normal family (`MultivariateNormal` or `LowRankMultivariateNormal`).
+
+## Warns
+
+`MissingPosteriorSiteWarning`  
+If a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), for example when `posterior` holds the SVI `params` and not the posterior draws. The check is the one of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast), with its rules for horizon sites and for sites that a handler sets.
 
 ## Notes
 

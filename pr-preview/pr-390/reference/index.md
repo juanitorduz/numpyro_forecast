@@ -196,12 +196,12 @@ Build a Mean Absolute Scaled Error metric scaled by `train_data`.
 
 ## Model stacking
 
-Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, a sampler of the mixture, and a backtest that reuses MCMC fits between windows.
+Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
 
-[evaluate.stacking_cells()](evaluate.stacking_cells.md#numpyro_forecast.evaluate.stacking_cells)  
+[stacking.stacking_cells()](stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells)  
 Stack the results of several backtests along a new last model axis.
 
-[evaluate.StackingCells](evaluate.StackingCells.md#numpyro_forecast.evaluate.StackingCells)  
+[stacking.StackingCells](stacking.StackingCells.md#numpyro_forecast.stacking.StackingCells)  
 Cells of several backtests, stacked along a last model axis.
 
 [stacking.mixture_crps_terms()](stacking.mixture_crps_terms.md#numpyro_forecast.stacking.mixture_crps_terms)  
@@ -224,9 +224,6 @@ Weights of a stacking solver and the number that says how far it is from done.
 
 [stacking.stack_forecasts()](stacking.stack_forecasts.md#numpyro_forecast.stacking.stack_forecasts)  
 Draw sample paths from a mixture of forecasts.
-
-[evaluate.make_psis_fit()](evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit)  
-Wrap the `fit_fn` of a [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) so that it fits only the windows that need a fit.
 
 ## ArviZ export
 
@@ -275,9 +272,6 @@ A closure that forecasts a test horizon from a shared fitted state.
 
 [typing.FitInSampleFn](typing.FitInSampleFn.md#numpyro_forecast.typing.FitInSampleFn)  
 A closure that draws in-sample predictions from a shared fitted state.
-
-[typing.ForecastOutput](typing.ForecastOutput.md#numpyro_forecast.typing.ForecastOutput)  
-The forecast draws of a backtest window together with the posterior behind them.
 
 [typing.Guide](typing.Guide.md#numpyro_forecast.typing.Guide)  
 A NumPyro guide for a [ForecastModel](../reference/typing.ForecastModel.md#numpyro_forecast.typing.ForecastModel): a callable with the model's signature.
@@ -376,7 +370,7 @@ Import an optional dependency, or raise a targeted `ImportError`.
 
 ## Exceptions
 
-Package exception hierarchy raised at validation boundaries.
+Package exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.
 
 [exceptions.NumpyroForecastError](exceptions.NumpyroForecastError.md#numpyro_forecast.exceptions.NumpyroForecastError)  
 Base class for all deliberate `numpyro_forecast` errors.
@@ -401,3 +395,6 @@ A device exposes no host memory kind for `device="pinned_host"`.
 
 [exceptions.DevicePlatformError](exceptions.DevicePlatformError.md#numpyro_forecast.exceptions.DevicePlatformError)  
 A `device` platform name has no initialized JAX backend.
+
+[exceptions.MissingPosteriorSiteWarning](exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning)  
+A latent site of the model has no posterior key.

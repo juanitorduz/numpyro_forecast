@@ -8,10 +8,10 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Wrap the fit_fn of a backtest() so that it fits only the windows that need a fit.">
+<meta name="description" content="Cells of several backtests, stacked along a last model axis.">
 
-<title>evaluate.make_psis_fit() | numpyro_forecast</title>
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "evaluate.make_psis_fit - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.make_psis_fit.html"}]</script>
+<title>stacking.StackingCells | numpyro_forecast</title>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "stacking.StackingCells - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/stacking.StackingCells.html"}]</script>
 <meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
@@ -128,59 +128,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.make_psis_fit.html">
-<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.make_psis_fit.html">
-<link rel="alternate" type="text/markdown" href="evaluate.make_psis_fit.md">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/stacking.StackingCells.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/stacking.StackingCells.html">
+<link rel="alternate" type="text/markdown" href="stacking.StackingCells.md">
 
-  <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
-  <script>document.addEventListener("DOMContentLoaded", function () {
- var mathElements = document.getElementsByClassName("math");
- var macros = [];
- for (var i = 0; i < mathElements.length; i++) {
-  var texText = mathElements[i].firstChild;
-  if (mathElements[i].tagName == "SPAN") {
-   katex.render(texText.data, mathElements[i], {
-    displayMode: mathElements[i].classList.contains('display'),
-    throwOnError: false,
-    macros: macros,
-    fleqn: false
-   });
-}}});
-  </script>
-  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.css">
 
-<script type="text/javascript">
-const typesetMath = (el) => {
-  if (window.MathJax) {
-    // MathJax Typeset
-    window.MathJax.typeset([el]);
-  } else if (window.katex) {
-    // KaTeX Render
-    var mathElements = el.getElementsByClassName("math");
-    var macros = [];
-    for (var i = 0; i < mathElements.length; i++) {
-      var texText = mathElements[i].firstChild;
-      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
-        window.katex.render(texText.data, mathElements[i], {
-          displayMode: mathElements[i].classList.contains('display'),
-          throwOnError: false,
-          macros: macros,
-          fleqn: false
-        });
-      }
-    }
-  }
-}
-window.Quarto = {
-  typesetMath
-};
-</script>
-
-<meta property="og:title" content="evaluate.make_psis_fit() | numpyro_forecast">
-<meta property="og:description" content="Wrap the fit_fn of a backtest() so that it fits only the windows that need a fit.">
+<meta property="og:title" content="stacking.StackingCells | numpyro_forecast">
+<meta property="og:description" content="Cells of several backtests, stacked along a last model axis.">
 <meta property="og:site_name" content="numpyro_forecast">
-<meta name="twitter:title" content="evaluate.make_psis_fit() | numpyro_forecast">
-<meta name="twitter:description" content="Wrap the fit_fn of a backtest() so that it fits only the windows that need a fit.">
+<meta name="twitter:title" content="stacking.StackingCells | numpyro_forecast">
+<meta name="twitter:description" content="Cells of several backtests, stacked along a last model axis.">
 <meta name="twitter:card" content="summary">
 </head>
 
@@ -192,7 +149,7 @@ window.Quarto = {
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-26">v0.6.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -208,11 +165,15 @@ window.Quarto = {
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="43" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -226,7 +187,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <h1 class="quarto-secondary-nav-title no-breadcrumbs"><span class="doc-object-name doc-function doc-label doc-label-function">evaluate.make_psis_fit()</span></h1>
+        <h1 class="quarto-secondary-nav-title no-breadcrumbs"><span class="doc-object-name doc-class doc-label doc-label-namedtuple">stacking.StackingCells</span></h1>
         <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -246,7 +207,7 @@ window.Quarto = {
 </li>
     </ul>
     </div>
-<script src="gd-sidebar-reference.js" data-page="reference/evaluate.make_psis_fit.html"></script>
+<script src="gd-sidebar-reference.js" data-page="reference/stacking.StackingCells.html"></script>
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
@@ -255,9 +216,7 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#parameters" id="toc-parameters" class="nav-link active" data-scroll-target="#parameters">Parameters</a></li>
-  <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
-  <li><a href="#raises" id="toc-raises" class="nav-link" data-scroll-target="#raises">Raises</a></li>
+  <li><a href="#attributes" id="toc-attributes" class="nav-link active" data-scroll-target="#attributes">Attributes</a></li>
   </ul>
 </nav>
     </div>
@@ -266,7 +225,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title d-none d-lg-block"><span class="doc-object-name doc-function doc-label doc-label-function">evaluate.make_psis_fit()</span></h1>
+<h1 class="title d-none d-lg-block"><span class="doc-object-name doc-class doc-label doc-label-namedtuple">stacking.StackingCells</span></h1>
 </div>
 
 
@@ -283,130 +242,41 @@ window.Quarto = {
 </header>
 
 
-<div id="numpyro_forecast.evaluate.make_psis_fit">
+<div id="numpyro_forecast.stacking.StackingCells">
 
 </div>
 <div class="doc-subject">
-<p>Wrap the <code>fit_fn</code> of a <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> so that it fits only the windows that need a fit.</p>
+<p>Cells of several backtests, stacked along a last model axis.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1679-L1916" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L678-L706" target="_blank" rel="noopener">Source</a></p>
 </div>
-<div class="doc-signature doc-function">
-<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">make_psis_fit</span>(</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">fit_fn</span>,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">k_threshold</span><span class="op">=</span><span class="fl">0.7</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="va">min_ess_fraction</span><span class="op">=</span><span class="fl">0.5</span>,</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="va">history</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<div class="doc-signature doc-class">
+<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">StackingCells</span>()</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>A backtest fits the model once per window. The closure that this function returns calls <code>fit_fn</code> at the first window. At a later window it gives the draws of the last fit importance weights for the new training data and resamples them, and it calls <code>fit_fn</code> again only when the weights are not reliable. This is leave-future-out cross-validation with Pareto smoothed importance sampling (PSIS), the method of <a href="https://arxiv.org/abs/1902.06281">Bürkner, Gabry and Vehtari (2020)</a>, applied to the windows of <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a>.</p>
-<p>Let <span class="math inline">D</span> be the training data of a window. The posterior of window <span class="math inline">w</span> and the posterior of an earlier fitted window <span class="math inline">\star</span> differ by the ratio of the two joint densities:</p>
-<p><span class="math display">
-p(\theta \mid D_w) \propto p(\theta \mid D_\star) \,
-\frac{p(\theta, D_w)}{p(\theta, D_\star)} .
-</span></p>
-<p>The draws of the fit at <span class="math inline">\star</span>, with weights from this ratio, therefore stand in for a fit at <span class="math inline">w</span>. Each joint density is one pass over the draws with the model on the training window. It sums the log density of every sample site, latent and observed, times its <code>scale</code>, as <code>numpyro.infer.util.log_density</code> does. A prior that depends on the training data and a site under <code>numpyro.handlers.scale</code> are thus counted. The same ratio is valid for expanding windows and for rolling windows, where old observations also leave.</p>
-<p>The weights come from <code>arviz_stats.base.array_stats.psislw</code>, which smooths their tail and returns the Pareto shape estimate <span class="math inline">k</span>. The closure keeps the last fit only when both guards pass:</p>
-<ul>
-<li><span class="math inline">k</span> is at most <code>k_threshold</code>. A <span class="math inline">k</span> that is not a number (very wide log ratios, a window that adds no term such as a block of masked observations, fewer than 25 draws) fails this test, so the window is fitted again.</li>
-<li>The effective sample size of the weights, <span class="math inline">1 / \sum_s w_s^2</span>, is at least <code>min_ess_fraction</code> times the number of draws. <span class="math inline">k</span> measures the tail of the weights and not how few draws carry them, so <span class="math inline">k</span> alone keeps a fit for too many windows.</li>
-</ul>
-<p>A window whose latent sample sites have other names or shapes than those of the last fit is fitted again without a look at the weights.</p>
-<p>The closure returns a mapping of the latent sample sites at every window: those of a new fit, or the draws of the last fit resampled with the weights (systematic resampling: one uniform number for all strata, which keeps the order of the draws). It drops the deterministic sites of the fit, because they hold the values of the window of that fit; <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a> and <a href="../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample()</a> compute them again from the returned draws.</p>
-<p>The option can pay when a fit costs much more than a pass over the training window. Check <code>history</code> on a short run first: it shows how many windows keep the last fit.</p>
-<ul>
-<li>An MCMC posterior whose sites do not depend on the training length can gain: an additive <a href="../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe()</a> model or a regression through <a href="../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict()</a>. A window that keeps the last fit costs one pass and one trace of the model, and the first window after a fit costs one pass more.</li>
-<li>When every window needs a new fit, the closure costs more than the plain fit: each such window adds up to two passes. A model with one latent per time step (<a href="../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations()</a>, <a href="../reference/models.markov_series.html#numpyro_forecast.models.markov_series" class="gdls-link gdls-code">markov_series()</a>) is fitted again at every window. On expanding windows its shapes change, and a window then adds only the trace of the model.</li>
-<li>It is not for an SVI posterior. The weights correct for the new data and not for the error of the guide, and an SVI fit costs about as much as a pass. Use <a href="../reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="gdls-link gdls-code">backtest_vectorized()</a>.</li>
-</ul>
-<p>The model must be a function of its two arguments, <code>covariates</code> and <code>data</code>, alone. The closure holds the last fit, so build a new closure for each <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> call and each model:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.infer <span class="im">import</span> MCMC, NUTS</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> nuts_fit(rng_key, model, train_data, train_covariates):</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    mcmc <span class="op">=</span> MCMC(NUTS(model), num_warmup<span class="op">=</span><span class="dv">500</span>, num_samples<span class="op">=</span><span class="dv">400</span>, progress_bar<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    mcmc.run(rng_key, train_covariates, train_data)</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> mcmc.get_samples()</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forecast_fn(</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    model,</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    train_data,</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    train_covariates,</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    full_covariates,</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    num_samples,</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    fit,</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    batch_size<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>):</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> forecast(rng_key, model, fit, train_data, full_covariates, batch_size<span class="op">=</span>batch_size)</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> []</span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> backtest(</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>    model_fn,</span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>    data,</span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    covariates,</span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>    fit_fn<span class="op">=</span>make_psis_fit(nuts_fit, history<span class="op">=</span>history),</span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>    forecast_fn<span class="op">=</span>forecast_fn,</span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>    min_train_window<span class="op">=</span><span class="dv">140</span>,</span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>    test_window<span class="op">=</span><span class="dv">14</span>,</span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>    stride<span class="op">=</span><span class="dv">14</span>,</span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>    num_samples<span class="op">=</span><span class="dv">400</span>,</span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>num_fits <span class="op">=</span> <span class="bu">sum</span>(refit <span class="cf">for</span> _, _, refit <span class="kw">in</span> history)</span></code></pre></div>
+<p>The result of <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>. A cell is one value of the truth: one test window, one forecast step and one observation column (and one index of every batch axis). The model axis follows the key order of the <code>results</code> mapping.</p>
 </div>
-<section id="parameters" class="level2 doc-parameters">
-<h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
+<section id="attributes" class="level2 doc-attributes">
+<h2 class="doc-attributes anchored" data-anchor-id="attributes">Attributes</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code><span class="doc-parameter-name">fit_fn</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">FitFn</span></code></dt>
+<dt><code><span class="doc-parameter-name">truth</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Num[np.ndarray, <span class="st">" window *batch future obs"</span>]</span></code></dt>
 <dd>
-<p>The fit to wrap (see <a href="../reference/typing.FitFn.html#numpyro_forecast.typing.FitFn" class="gdls-link gdls-code">FitFn</a>). It must return the posterior mapping of an MCMC run, site name to array with the sample axis first, for example <code>mcmc.get_samples()</code>. The draws must be a sample of the posterior: a fit that did not converge is kept for the next windows, and the guards do not see it.</p>
+<p>Truth of every cell, with shape <code>(window, *batch, future, obs)</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">k_threshold</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">float</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="fl">0.7</span></span></code></dt>
+<dt><code><span class="doc-parameter-name">draws</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Num[np.ndarray, <span class="st">" sample window *batch future obs models"</span>] | None</span></code></dt>
 <dd>
-<p>Largest Pareto <span class="math inline">k</span> at which the last fit is kept. <code>-inf</code> fits every window again.</p>
+<p>Forecast draws of every model, with shape <code>(sample, window, *batch, future, obs, models)</code>, or <code>None</code> when no result kept its predictions.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">min_ess_fraction</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">float</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="fl">0.5</span></span></code></dt>
+<dt><code><span class="doc-parameter-name">log_density</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[np.ndarray, <span class="st">" window *batch future obs models"</span>] | None</span></code></dt>
 <dd>
-<p>Smallest effective sample size of the weights, as a fraction of the number of draws, at which the last fit is kept. The default is the safe end; a lower value keeps a fit for more windows at a larger error.</p>
+<p>Forecast log density of every model at the truth, with shape <code>(window, *batch, future, obs, models)</code>, or <code>None</code> when no result holds it.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">history</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">list[tuple[float, float, bool]] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">log_density_ess</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[np.ndarray, <span class="st">" window *batch future obs models"</span>] | None</span></code></dt>
 <dd>
-Optional list that receives one <code>(k, weight_ess, refit)</code> tuple per window, in window order. A window with no weights (the first fit, and a new fit after a change of the latent sites) gets <code>(nan, nan, True)</code>.
-</dd>
-</dl>
-</div>
-</section>
-<section id="returns" class="level2 doc-returns">
-<h2 class="doc-returns anchored" data-anchor-id="returns">Returns</h2>
-<div class="doc-definition-items">
-<dl>
-<dt><code> <span class="doc-parameter-annotation">FitFn</span></code></dt>
-<dd>
-A closure for the <code>fit_fn</code> argument of <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a>. The pass over the draws compiles once per model object and window shape: once for the rolling windows of <code>reuse_model=True</code>, and once per window for expanding windows.
-</dd>
-</dl>
-</div>
-</section>
-<section id="raises" class="level2 doc-raises">
-<h2 class="doc-raises anchored" data-anchor-id="raises">Raises</h2>
-<div class="doc-definition-items">
-<dl>
-<dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
-<dd>
-<p>From the closure, at the window of the fit, if <code>fit_fn</code> does not return a mapping. Return <code>mcmc.get_samples()</code>.</p>
-</dd>
-<dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
-<dd>
-From the closure, at the window of the fit, if the mapping lacks a latent sample site of the model or holds one whose shape is not the sample axis followed by the shape of the site. Return <code>mcmc.get_samples()</code>.
+Effective sample size of every <code>log_density</code> cell, with the same shape, or <code>None</code> when no result holds it.
 </dd>
 </dl>
 </div>

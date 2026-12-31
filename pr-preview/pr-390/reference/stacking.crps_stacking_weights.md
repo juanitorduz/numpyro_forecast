@@ -4,7 +4,7 @@ Find the weights that minimize the CRPS of a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L293-L396)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L297-L400)
 
 ``` python
 stacking.crps_stacking_weights(

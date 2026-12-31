@@ -4,7 +4,7 @@ Evaluate the log density of a mixture of forecasts per cell.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L474-L516)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L478-L520)
 
 ``` python
 stacking.log_score(

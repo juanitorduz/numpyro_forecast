@@ -114,7 +114,7 @@ ul.task-list li input[type="checkbox"] {
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-26">v0.6.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -130,11 +130,15 @@ ul.task-list li input[type="checkbox"] {
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="43" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -503,14 +507,14 @@ ul.task-list li input[type="checkbox"] {
 <section id="model-stacking" class="level2 doc-group">
 <h2 class="doc-group anchored" data-anchor-id="model-stacking">Model stacking</h2>
 <div class="doc-description">
-<p>Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, a sampler of the mixture, and a backtest that reuses MCMC fits between windows.</p>
+<p>Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.</p>
 </div>
 <dl>
-<dt><a href="../reference/evaluate.stacking_cells.html#numpyro_forecast.evaluate.stacking_cells" class="doc-function doc-label doc-label-function">evaluate.stacking_cells()</a></dt>
+<dt><a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="doc-function doc-label doc-label-function">stacking.stacking_cells()</a></dt>
 <dd>
 <p>Stack the results of several backtests along a new last model axis.</p>
 </dd>
-<dt><a href="../reference/evaluate.StackingCells.html#numpyro_forecast.evaluate.StackingCells" class="doc-class doc-label doc-label-namedtuple">evaluate.StackingCells</a></dt>
+<dt><a href="../reference/stacking.StackingCells.html#numpyro_forecast.stacking.StackingCells" class="doc-class doc-label doc-label-namedtuple">stacking.StackingCells</a></dt>
 <dd>
 <p>Cells of several backtests, stacked along a last model axis.</p>
 </dd>
@@ -541,10 +545,6 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/stacking.stack_forecasts.html#numpyro_forecast.stacking.stack_forecasts" class="doc-function doc-label doc-label-function">stacking.stack_forecasts()</a></dt>
 <dd>
 <p>Draw sample paths from a mixture of forecasts.</p>
-</dd>
-<dt><a href="../reference/evaluate.make_psis_fit.html#numpyro_forecast.evaluate.make_psis_fit" class="doc-function doc-label doc-label-function">evaluate.make_psis_fit()</a></dt>
-<dd>
-<p>Wrap the <code>fit_fn</code> of a <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> so that it fits only the windows that need a fit.</p>
 </dd>
 </dl>
 </section>
@@ -617,10 +617,6 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/typing.FitInSampleFn.html#numpyro_forecast.typing.FitInSampleFn" class="doc-class doc-label doc-label-protocol">typing.FitInSampleFn</a></dt>
 <dd>
 <p>A closure that draws in-sample predictions from a shared fitted state.</p>
-</dd>
-<dt><a href="../reference/typing.ForecastOutput.html#numpyro_forecast.typing.ForecastOutput" class="doc-class doc-label doc-label-namedtuple">typing.ForecastOutput</a></dt>
-<dd>
-<p>The forecast draws of a backtest window together with the posterior behind them.</p>
 </dd>
 <dt><a href="../reference/typing.Guide.html#numpyro_forecast.typing.Guide" class="doc-class doc-label doc-label-protocol">typing.Guide</a></dt>
 <dd>
@@ -767,7 +763,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="exceptions" class="level2 doc-group">
 <h2 class="doc-group anchored" data-anchor-id="exceptions">Exceptions</h2>
 <div class="doc-description">
-<p>Package exception hierarchy raised at validation boundaries.</p>
+<p>Package exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.</p>
 </div>
 <dl>
 <dt><a href="../reference/exceptions.NumpyroForecastError.html#numpyro_forecast.exceptions.NumpyroForecastError" class="doc-class doc-label doc-label-exception">exceptions.NumpyroForecastError</a></dt>
@@ -801,6 +797,10 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/exceptions.DevicePlatformError.html#numpyro_forecast.exceptions.DevicePlatformError" class="doc-class doc-label doc-label-exception">exceptions.DevicePlatformError</a></dt>
 <dd>
 <p>A <code>device</code> platform name has no initialized JAX backend.</p>
+</dd>
+<dt><a href="../reference/exceptions.MissingPosteriorSiteWarning.html#numpyro_forecast.exceptions.MissingPosteriorSiteWarning" class="doc-class doc-label doc-label-exception">exceptions.MissingPosteriorSiteWarning</a></dt>
+<dd>
+<p>A latent site of the model has no posterior key.</p>
 </dd>
 </dl>
 

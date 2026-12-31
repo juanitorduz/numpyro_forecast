@@ -93,10 +93,10 @@
 - [metrics.make_mase](https://juanitorduz.github.io/numpyro_forecast/reference/metrics.make_mase.html): Build a Mean Absolute Scaled Error metric scaled by ``train_data``
 
 #### Model stacking
-> Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, a sampler of the mixture, and a backtest that reuses MCMC fits between windows.
+> Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
 
-- [evaluate.stacking_cells](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.stacking_cells.html): Stack the results of several backtests along a new last model axis
-- [evaluate.StackingCells](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.StackingCells.html): Cells of several backtests, stacked along a last model axis
+- [stacking.stacking_cells](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stacking_cells.html): Stack the results of several backtests along a new last model axis
+- [stacking.StackingCells](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.StackingCells.html): Cells of several backtests, stacked along a last model axis
 - [stacking.mixture_crps_terms](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.mixture_crps_terms.html): Reduce forecast draws to the two terms of the CRPS of a mixture
 - [stacking.mixture_crps](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.mixture_crps.html): Evaluate the CRPS of a mixture of forecasts per cell
 - [stacking.crps_stacking_weights](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.crps_stacking_weights.html): Find the weights that minimize the CRPS of a mixture of forecasts
@@ -104,7 +104,6 @@
 - [stacking.log_score](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.log_score.html): Evaluate the log density of a mixture of forecasts per cell
 - [stacking.StackingSolution](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.StackingSolution.html): Weights of a stacking solver and the number that says how far it is from done
 - [stacking.stack_forecasts](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stack_forecasts.html): Draw sample paths from a mixture of forecasts
-- [evaluate.make_psis_fit](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.make_psis_fit.html): Wrap the ``fit_fn`` of a `backtest()` so that it fits only the windows that need a fit
 
 #### ArviZ export
 > Convert posteriors into ArviZ-schema xarray DataTrees for diagnostics and plotting.
@@ -129,7 +128,6 @@
 - [typing.FitFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.FitFn.html): A closure that fits a model on one backtest training window
 - [typing.FitForecastFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.FitForecastFn.html): A closure that forecasts a test horizon from a shared fitted state
 - [typing.FitInSampleFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.FitInSampleFn.html): A closure that draws in-sample predictions from a shared fitted state
-- [typing.ForecastOutput](https://juanitorduz.github.io/numpyro_forecast/reference/typing.ForecastOutput.html): The forecast draws of a backtest window together with the posterior behind them
 - [typing.Guide](https://juanitorduz.github.io/numpyro_forecast/reference/typing.Guide.html): A NumPyro guide for a `ForecastModel`: a callable with the model's signature
 - [typing.InSampleFn](https://juanitorduz.github.io/numpyro_forecast/reference/typing.InSampleFn.html): A closure that draws in-sample predictions and may fit the model first
 - [typing.Metric](https://juanitorduz.github.io/numpyro_forecast/reference/typing.Metric.html): A metric maps ``(pred, truth)`` forecast samples and ground truth to a scalar array
@@ -177,7 +175,7 @@
 - [optional.require](https://juanitorduz.github.io/numpyro_forecast/reference/optional.require.html): Import an optional dependency, or raise a targeted ``ImportError``
 
 #### Exceptions
-> Package exception hierarchy raised at validation boundaries.
+> Package exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.
 
 - [exceptions.NumpyroForecastError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.NumpyroForecastError.html): Base class for all deliberate ``numpyro_forecast`` errors
 - [exceptions.BacktestWindowError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.BacktestWindowError.html): A backtest window configuration is invalid
@@ -187,3 +185,4 @@
 - [exceptions.DeviceMemoryError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.DeviceMemoryError.html): A memory pool ran out during posterior or predictive sampling
 - [exceptions.HostMemoryKindError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.HostMemoryKindError.html): A device exposes no host memory kind for ``device="pinned_host"``
 - [exceptions.DevicePlatformError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.DevicePlatformError.html): A ``device`` platform name has no initialized JAX backend
+- [exceptions.MissingPosteriorSiteWarning](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.MissingPosteriorSiteWarning.html): A latent site of the model has no posterior key

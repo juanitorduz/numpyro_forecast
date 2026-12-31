@@ -8,7 +8,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score, and run a backtest that reuses MCMC fits between windows.">
+<meta name="description" content="Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score.">
 
 <title>Model stacking | numpyro_forecast</title>
 <meta property="og:type" content="website">
@@ -178,13 +178,13 @@ window.Quarto = {
 </script>
 
 <meta property="og:title" content="Model stacking | numpyro_forecast">
-<meta property="og:description" content="Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score, and run a backtest that reuses MCMC fits between windows.">
+<meta property="og:description" content="Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score.">
 <meta property="og:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/model_stacking.png">
 <meta property="og:site_name" content="numpyro_forecast">
 <meta property="og:image:height" content="1212">
 <meta property="og:image:width" content="2423">
 <meta name="twitter:title" content="Model stacking | numpyro_forecast">
-<meta name="twitter:description" content="Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score, and run a backtest that reuses MCMC fits between windows.">
+<meta name="twitter:description" content="Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score.">
 <meta name="twitter:image" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/thumbnails/model_stacking.png">
 <meta name="twitter:card" content="summary_large_image">
 </head>
@@ -197,7 +197,7 @@ window.Quarto = {
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../../index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-26">v0.6.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -213,11 +213,15 @@ window.Quarto = {
     <a class="nav-link" href="../../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="43" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -445,7 +449,7 @@ window.Quarto = {
 
 <div>
   <div class="description">
-    Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score, and run a backtest that reuses MCMC fits between windows.
+    Combine three models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score.
   </div>
 </div>
 
@@ -462,7 +466,7 @@ window.Quarto = {
 </header>
 
 
-<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs/docs/examples/_src/model_stacking.ipynb" data-notebook-title="Model stacking with `numpyro_forecast`" data-notebook-cellid="937fd6ef">
+<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs/docs/examples/_src/model_stacking.ipynb" data-notebook-title="Model stacking with `numpyro_forecast`" data-notebook-cellid="faf46cb9">
 <p>Model stacking with <code>numpyro_forecast</code></p>
 <p>This notebook shows how to combine the forecasts of several models into one forecast distribution. The <a href="forecasting_univariate.html">univariate forecasting example</a> fits one model to the weekly BART ridership series. In practice there are often several reasonable models, and we do not know in advance which one forecasts best. <strong>Stacking</strong> does not pick one model. It forecasts with the mixture</p>
 <p><span class="math display">
@@ -475,75 +479,77 @@ p(y) = \sum_{k=1}^{K} w_k \, p_k(y), \qquad w_k \ge 0, \quad \sum_k w_k = 1,
 <li>weights that minimize the CRPS of the mixture, from the forecast draws;</li>
 <li>weights that maximize the log score of the mixture, from the log densities of the realized values;</li>
 <li>a bootstrap that shows how uncertain the weights are;</li>
-<li>a backtest that reuses MCMC fits between windows, to make a backtest with many windows cheaper;</li>
 <li>the stacked forecast.</li>
 </ul>
 <p>Two rules hold wherever we score the stacked forecast by the CRPS or by the log score. We learn the weights on one set of backtest windows and score them on later windows. And we show every score next to the score of equal weights and of the single models, because learned weights are not always better.</p>
 <section id="prepare-notebook" class="level1">
 <h1>Prepare notebook</h1>
-<div id="220b0a7a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:48:24.253590Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:48:24.253244Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:48:25.689799Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:48:25.689343Z&quot;}}" data-execution_count="1">
+<div id="7a839959" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T15:55:28.799579Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T15:55:28.799338Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T15:55:31.024574Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T15:55:31.021304Z&quot;}}" data-execution_count="1">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> warnings</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># preliz warns at import time that PyMC is not installed.</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>warnings.filterwarnings(<span class="st">"ignore"</span>, message<span class="op">=</span><span class="st">"PyMC not installed"</span>, category<span class="op">=</span><span class="pp">UserWarning</span>)</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> time <span class="im">import</span> perf_counter</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co"># tqdm warns at import that ipywidgets is not installed; this notebook shows no progress bars.</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>warnings.filterwarnings(<span class="st">"ignore"</span>, message<span class="op">=</span><span class="st">"IProgress not found"</span>)</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> jax</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> jax.numpy <span class="im">as</span> jnp</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpyro</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpyro.distributions <span class="im">as</span> dist</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> preliz <span class="im">as</span> pz</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> jax <span class="im">import</span> random</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.diagnostics <span class="im">import</span> split_gelman_rubin</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.infer <span class="im">import</span> MCMC, NUTS, Predictive</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast <span class="im">import</span> (</span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    BacktestResult,</span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    Horizon,</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    backtest,</span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    crps_stacking_weights,</span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    eval_coverage,</span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    forecast,</span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    innovations,</span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    log_score,</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    make_psis_fit,</span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    mixture_crps,</span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    mixture_crps_terms,</span>
-<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>    predict,</span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    ssoe,</span>
-<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    stack_forecasts,</span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>    stacking_cells,</span>
-<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>    stacking_weights,</span>
-<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.arrays <span class="im">import</span> pad_future</span>
-<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.datasets <span class="im">import</span> load_bart_weekly</span>
-<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.features <span class="im">import</span> fourier_features</span>
-<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.typing <span class="im">import</span> Array, FitFn, ForecastModel, ForecastOutput</span>
-<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>az.style.use(<span class="st">"arviz-darkgrid"</span>)</span>
-<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>plt.rcParams[<span class="st">"figure.figsize"</span>] <span class="op">=</span> [<span class="dv">10</span>, <span class="dv">6</span>]</span>
-<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>plt.rcParams[<span class="st">"figure.dpi"</span>] <span class="op">=</span> <span class="dv">100</span></span>
-<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>plt.rcParams[<span class="st">"figure.facecolor"</span>] <span class="op">=</span> <span class="st">"white"</span></span>
-<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>numpyro.set_host_device_count(n<span class="op">=</span><span class="dv">4</span>)</span>
-<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a>rng_key <span class="op">=</span> random.PRNGKey(seed<span class="op">=</span><span class="dv">42</span>)</span>
-<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>load_ext autoreload</span>
-<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>autoreload <span class="dv">2</span></span>
-<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>load_ext jaxtyping</span>
-<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>jaxtyping.typechecker beartype.beartype</span>
-<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>config InlineBackend.figure_format <span class="op">=</span> <span class="st">"retina"</span></span></code></pre></div>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> time <span class="im">import</span> perf_counter</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> jax</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> jax.numpy <span class="im">as</span> jnp</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpyro</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpyro.distributions <span class="im">as</span> dist</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> preliz <span class="im">as</span> pz</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> jax <span class="im">import</span> random</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.diagnostics <span class="im">import</span> split_gelman_rubin</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro.infer <span class="im">import</span> MCMC, NUTS, Predictive</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast <span class="im">import</span> (</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    BacktestResult,</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    Horizon,</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    backtest,</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    eval_coverage,</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    forecast,</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    innovations,</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    predict,</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    ssoe,</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.arrays <span class="im">import</span> pad_future</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.datasets <span class="im">import</span> load_bart_weekly</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.features <span class="im">import</span> fourier_features</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.stacking <span class="im">import</span> (</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>    crps_stacking_weights,</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>    log_score,</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>    mixture_crps,</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>    mixture_crps_terms,</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>    stack_forecasts,</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>    stacking_cells,</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>    stacking_weights,</span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> numpyro_forecast.typing <span class="im">import</span> Array, FitFn, ForecastModel</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>az.style.use(<span class="st">"arviz-darkgrid"</span>)</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>plt.rcParams[<span class="st">"figure.figsize"</span>] <span class="op">=</span> [<span class="dv">10</span>, <span class="dv">6</span>]</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>plt.rcParams[<span class="st">"figure.dpi"</span>] <span class="op">=</span> <span class="dv">100</span></span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>plt.rcParams[<span class="st">"figure.facecolor"</span>] <span class="op">=</span> <span class="st">"white"</span></span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a>numpyro.set_host_device_count(n<span class="op">=</span><span class="dv">4</span>)</span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a>rng_key <span class="op">=</span> random.PRNGKey(seed<span class="op">=</span><span class="dv">42</span>)</span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>load_ext autoreload</span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>autoreload <span class="dv">2</span></span>
+<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>load_ext jaxtyping</span>
+<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>jaxtyping.typechecker beartype.beartype</span>
+<span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a><span class="op">%</span>config InlineBackend.figure_format <span class="op">=</span> <span class="st">"retina"</span></span></code></pre></div>
 </div>
 </section>
 <section id="read-data" class="level1">
 <h1>Read data</h1>
 <p>We use the series of the univariate example: the total weekly BART ridership on the log scale. The package puts time at axis <code>-2</code> and the observation dimension at axis <code>-1</code>, so one series has shape <code>(weeks, 1)</code>.</p>
-<div id="9db4ac07" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:48:25.691192Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:48:25.691050Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:48:26.229802Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:48:26.229431Z&quot;}}" data-execution_count="2">
+<div id="8d6b9f03" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T15:55:31.035117Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T15:55:31.034889Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T15:55:31.778894Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T15:55:31.778481Z&quot;}}" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> load_bart_weekly()  <span class="co"># (weeks, 1), log scale</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>duration <span class="op">=</span> data.shape[<span class="dv">0</span>]  <span class="co"># 469</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>time <span class="op">=</span> np.arange(duration)</span>
@@ -594,7 +600,7 @@ p(y) = \sum_{k=1}^{K} w_k \, p_k(y), \qquad w_k \ge 0, \quad \sum_k w_k = 1,
 <li>the <code>52</code> Fourier features of the yearly cycle from the univariate example.</li>
 </ul>
 <p>A forecast is <code>13</code> weeks long (one quarter) in the whole notebook. We build the covariates twice: over the weeks of the data, for the backtests, and with <code>13</code> more weeks, for the forecast of the next quarter in <em>The stacked forecast</em>.</p>
-<div id="930aa58f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:48:26.231102Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:48:26.231016Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:48:26.349688Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:48:26.349262Z&quot;}}" data-execution_count="3">
+<div id="3731eb1e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T15:55:31.780274Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T15:55:31.780188Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T15:55:32.001168Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T15:55:32.000612Z&quot;}}" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>NUM_TERMS <span class="op">=</span> <span class="dv">26</span>  <span class="co"># harmonics of the yearly cycle, as in the univariate example</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>HORIZON <span class="op">=</span> <span class="dv">13</span>  <span class="co"># weeks in one forecast: a quarter</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>YEAR <span class="op">=</span> <span class="dv">52</span>  <span class="co"># weeks between a week and the same week of the year before</span></span>
@@ -663,7 +669,7 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 \end{align*}
 </span></p>
 <p>The data are on the log scale, so a difference of <code>0.1</code> is a change of about <span class="math inline">10\%</span>. The prior on <span class="math inline">\gamma_j</span> therefore lets each Fourier term move the series by about <span class="math inline">10\%</span>, and the prior on <span class="math inline">g</span> puts the yearly growth within about <span class="math inline">\pm 20\%</span>. The prior on <span class="math inline">\beta_1</span> allows the level to change by a factor of <span class="math inline">e^{\pm 2}</span> over the whole series, which is far more than the data show. The prior of the noise scale <span class="math inline">\sigma</span> is normal on the log scale with a standard deviation of <code>5</code>, so it covers many orders of magnitude and leaves the scale to the data. The prior of the step scale <span class="math inline">\sigma_\delta</span> is tighter: it puts a weekly step of the level between about <span class="math inline">0.1\%</span> and <span class="math inline">5\%</span>. The figure shows the three priors that are not a normal or a uniform distribution, the two scales on the log scale.</p>
-<div id="ff72d68c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:48:26.351011Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:48:26.350934Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:48:26.618598Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:48:26.618169Z&quot;}}" data-execution_count="4">
+<div id="82b22906" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T15:55:32.002667Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T15:55:32.002580Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T15:55:32.391198Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T15:55:32.390403Z&quot;}}" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(ncols<span class="op">=</span><span class="dv">3</span>, figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="fl">3.5</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>pz.Normal(<span class="op">-</span><span class="fl">5.0</span>, <span class="fl">1.0</span>).plot_pdf(ax<span class="op">=</span>axes[<span class="dv">0</span>], color<span class="op">=</span><span class="st">"C0"</span>, legend<span class="op">=</span><span class="va">None</span>)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].<span class="bu">set</span>(title<span class="op">=</span><span class="vs">r"</span><span class="dv">$</span><span class="er">\</span><span class="vs">log </span><span class="dv">\s</span><span class="vs">igma_</span><span class="dv">\d</span><span class="vs">elta </span><span class="dv">\s</span><span class="vs">im </span><span class="ch">\t</span><span class="vs">ext{Normal}</span><span class="kw">(</span><span class="vs">-5, 1</span><span class="kw">)</span><span class="dv">$</span><span class="vs">"</span>)</span>
@@ -688,9 +694,9 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <ul>
 <li>The local level and the seasonal trend end with <a href="../../reference/models.predict.html"><code>predict</code></a>, which registers the likelihood of the training weeks at the site <code>obs</code> and the forecast at the sites <code>obs_future</code> and <a href="../../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast</a>.</li>
 <li>The seasonal difference is a recursion on the observed series, which is the job of <a href="../../reference/models.ssoe.html"><code>ssoe</code></a>. The recursion keeps the yearly change of the last week. The first year has no value of the year before: these rows keep the growth <span class="math inline">g</span> as their change, and a mask takes them out of the likelihood. A model with <a href="../../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe</a> writes its own sites. The line with <code>obs_future</code> gives the forecast distribution of each step, observed at the sampled path. It adds no randomness, and it is what lets the package compute the log score of this model in <em>The backtest</em>.</li>
-<li>The local level differs from the univariate example in two points, because we fit with NUTS and the example fits with a variational guide. First, the example gives the step scale the prior <span class="math inline">\text{LogNormal}(-20, 5)</span>, which also allows a level that does not move at all. Our prior keeps the step scale away from zero. Second, the example wraps the steps in a <code>LocScaleReparam</code> with a centering that the variational fit learns. With NUTS the centering is one more quantity to sample, so our model fixes it: it samples the standard normal <span class="math inline">z_t</span> and multiplies it by <span class="math inline">\sigma_\delta</span>. In a check that this notebook does not repeat, NUTS with the prior of the example and with steps drawn from <span class="math inline">\text{Normal}(0, \sigma_\delta)</span> gave an effective sample size below <code>20</code> of <code>400</code> draws for <span class="math inline">\sigma_\delta</span> on four training windows.</li>
+<li>The local level differs from the univariate example in two points, because we fit with NUTS and the example fits with a variational guide. First, the example gives the step scale the prior <span class="math inline">\text{LogNormal}(-20, 5)</span>, which also allows a level that does not move at all. Our prior keeps the step scale away from zero. Second, the example wraps the steps in a <code>LocScaleReparam</code> with a centering that the variational fit learns. With NUTS the centering is one more quantity to sample, so our model fixes it: it samples the standard normal <span class="math inline">z_t</span> and multiplies it by <span class="math inline">\sigma_\delta</span>.</li>
 </ul>
-<div id="fcf9175a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:48:26.619725Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:48:26.619660Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:48:26.639026Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:48:26.638595Z&quot;}}" data-execution_count="5">
+<div id="6750e923" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T15:55:32.392540Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T15:55:32.392433Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T15:55:32.422916Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T15:55:32.422287Z&quot;}}" data-execution_count="5">
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> local_level(covariates: Array, data: Array <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Random-walk level and Fourier regression with Student-T observations."""</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    h <span class="op">=</span> Horizon.from_data(covariates, data)</span>
@@ -780,7 +786,7 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <section id="prior-predictive-check" class="level2">
 <h2 class="anchored" data-anchor-id="prior-predictive-check">Prior predictive check</h2>
 <p>Before we fit, we draw the series from the priors of each candidate. For the local level and the seasonal trend this is a draw of the whole series. The seasonal difference reads the observed series, so its draw of a week is a one-week prediction from the observed weeks before it. The panels start at week <code>52</code>, the first week that has a value of the year before.</p>
-<div id="1e9f5709" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:48:26.640122Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:48:26.640058Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:48:29.499758Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:48:29.499344Z&quot;}}" data-execution_count="6">
+<div id="929ab655" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T15:55:32.424847Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T15:55:32.424614Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T15:55:36.369137Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T15:55:36.368557Z&quot;}}" data-execution_count="6">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>HDI_PROBS <span class="op">=</span> (<span class="fl">0.94</span>, <span class="fl">0.5</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>HDI_ALPHAS <span class="op">=</span> (<span class="fl">0.2</span>, <span class="fl">0.4</span>)</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -823,7 +829,7 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <section id="one-fit-of-each-candidate" class="level1">
 <h1>One fit of each candidate</h1>
 <p>Before we fit each candidate many times in a backtest, we fit it once on the whole series and check the sampler. We use NUTS with <code>500</code> warmup steps. This check runs <code>4</code> chains of <code>400</code> draws, so that we can compare the chains. The function <code>run_nuts</code> returns the <code>MCMC</code> object, which holds the draws and the divergent transitions, and <code>largest_r_hat</code> reduces a fit to one number: the largest <span class="math inline">\hat{R}</span> over all the sites of the model. We keep these three fits: <em>The stacked forecast</em> uses them for the forecast of the next quarter.</p>
-<div id="d8dd304e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:48:29.500945Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:48:29.500867Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:48:41.029840Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:48:41.029189Z&quot;}}" data-execution_count="7">
+<div id="30ab394b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T15:55:36.370608Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T15:55:36.370502Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T15:55:52.176581Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T15:55:52.175682Z&quot;}}" data-execution_count="7">
 <div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run_nuts(</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    rng_key: Array,</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    model: ForecastModel,</span>
@@ -884,19 +890,19 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 </div>
 </div>
 </div>
-<p>No fit has a divergent transition, the four chains of each candidate overlap, and the largest <span class="math inline">\hat{R}</span> over all sites is <code>1.01</code> for all three candidates. The local level is the slow candidate, with <code>10</code> s for the four chains against <code>1</code> s for each of the other two, because it has one latent value per week.</p>
+<p>No fit has a divergent transition, the four chains of each candidate overlap, and the largest <span class="math inline">\hat{R}</span> over all sites is <code>1.01</code> for all three candidates. The local level is the slow candidate, with <code>13</code> s for the four chains against <code>1</code> s for each of the other two, because it has one latent value per week. All three fits are sound, so we can now fit each candidate on many shorter windows.</p>
 </section>
 <section id="the-backtest" class="level1">
 <h1>The backtest</h1>
 <p>Now we run the backtest that gives stacking its cells. <a href="../../reference/evaluate.backtest.html"><code>backtest</code></a> moves a forecast origin over the series. At each origin it fits the model on the weeks before the origin and forecasts the <code>13</code> weeks after it. We set it up as follows:</p>
 <ul>
-<li><strong>Windows.</strong> The training window expands: it starts with the first <code>208</code> weeks (four years) and grows by <code>13</code> weeks at each step. The test blocks are <code>13</code> weeks long and do not overlap, so every realized value is one cell and counts once. We do not start earlier, because the seasonal trend has <code>54</code> regression coefficients and needs the data: in a check that this notebook does not repeat, the largest <span class="math inline">\hat{R}</span> of its Fourier coefficients on the first <code>104</code> weeks was between <code>1.01</code> and <code>1.17</code> with four random keys. A later start makes a poor fit less likely and does not exclude it, so we check every fit.</li>
-<li><strong>Fit.</strong> <code>make_nuts_fit</code> returns the <code>fit_fn</code> of the backtest. It runs two chains of <code>400</code> draws on the training window and returns the <code>800</code> posterior draws, and it appends the largest <span class="math inline">\hat{R}</span> of the fit to a list, so that we can check all the fits afterwards. We use two chains and not one, because the CRPS terms of the next section compare the first half of the draws with the second half, and the two halves are independent when each of them is one chain.</li>
-<li><strong>Forecast.</strong> <code>forecast_fn</code> draws the forecast of the test block from that posterior with <a href="../../reference/predictive.forecast.html"><code>forecast</code></a>. It returns a <a href="../../reference/typing.ForecastOutput.html#numpyro_forecast.typing.ForecastOutput" class="gdls-link gdls-code">ForecastOutput</a>, the forecast draws together with the posterior, because the backtest needs the posterior to compute log densities.</li>
-<li><strong>What the backtest stores.</strong> <code>keep_predictions=True</code> keeps the forecast draws and the realized values of each window, which the CRPS needs. <code>log_density=True</code> adds the log density of each realized value under the forecast distribution, which the log score needs. The forecast density of a model has no closed form, so the backtest estimates it: for each posterior draw it simulates one path over the horizon, and it averages the density of the realized value over the paths (see <a href="../../reference/predictive.forecast_log_density.html"><code>forecast_log_density</code></a>). It also stores the effective sample size of each average, which we check in <em>Weights from log densities</em>.</li>
+<li><strong>Windows.</strong> The training window expands: it starts with the first <code>208</code> weeks (four years) and grows by <code>13</code> weeks at each step. The test blocks are <code>13</code> weeks long and do not overlap, so every realized value is one cell and counts once. We do not start earlier, because the seasonal trend has <code>54</code> regression coefficients and needs the data. A later start makes a poor fit less likely and does not exclude it, so we check every fit.</li>
+<li><strong>Fit.</strong> <code>make_nuts_fit</code> returns the <code>fit_fn</code> of the backtest. It runs two chains of <code>400</code> draws on the training window and returns the <code>800</code> posterior draws, which the backtest hands to <code>forecast_fn</code> and also uses for the log densities. It appends the largest <span class="math inline">\hat{R}</span> of the fit to a list, so that we can check all the fits afterwards. We use two chains and not one, because the CRPS terms of the next section compare the first half of the draws with the second half, and the two halves are independent when each of them is one chain.</li>
+<li><strong>Forecast.</strong> <code>forecast_fn</code> draws the forecast of the test block from that posterior with <a href="../../reference/predictive.forecast.html"><code>forecast</code></a>.</li>
+<li><strong>What the backtest stores.</strong> <code>keep_predictions=True</code> keeps the forecast draws and the realized values of each window, which the CRPS needs. <code>log_density=True</code> adds the log density of each realized value under the forecast distribution, which the log score needs. The forecast density of a model has no closed form, so the backtest estimates it: for each posterior draw of the fit it simulates one path over the horizon, and it averages the density of the realized value over the paths (see <a href="../../reference/predictive.forecast_log_density.html"><code>forecast_log_density</code></a>). It also stores the effective sample size of each average, which we check in <em>Weights from log densities</em>.</li>
 </ul>
-<p>All three candidates get the same key and the same windows. <a href="../../reference/evaluate.stacking_cells.html"><code>stacking_cells</code></a> then stacks the three results along a last axis, one entry per candidate. It raises an error if the candidates did not score the same test blocks.</p>
-<div id="73024d2c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:48:41.031973Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:48:41.031904Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:52:01.480802Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:52:01.480293Z&quot;}}" data-execution_count="8">
+<p>All three candidates get the same key and the same windows. <a href="../../reference/stacking.stacking_cells.html"><code>stacking_cells</code></a> then stacks the three results along a last axis, one entry per candidate. It raises an error if the candidates did not score the same test blocks.</p>
+<div id="5284fd74" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T15:55:52.179220Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T15:55:52.179102Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:31.565676Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:31.565116Z&quot;}}" data-execution_count="8">
 <div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>NUM_DRAWS <span class="op">=</span> <span class="dv">800</span>  <span class="co"># posterior draws of one backtest fit: two chains of 400</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -926,45 +932,44 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>    fit: <span class="bu">dict</span>[<span class="bu">str</span>, Array],</span>
 <span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>    batch_size: <span class="bu">int</span> <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>,</span>
-<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> ForecastOutput:</span>
-<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Forecast the test block from the draws of the fit and hand the draws back."""</span></span>
-<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>    draws <span class="op">=</span> forecast(rng_key, model, fit, train_data, full_covariates, batch_size<span class="op">=</span>batch_size)</span>
-<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ForecastOutput(draws, fit)</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> Array <span class="op">|</span> np.ndarray:</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Forecast the test block from the posterior draws of the fit."""</span></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> forecast(rng_key, model, fit, train_data, full_covariates, batch_size<span class="op">=</span>batch_size)</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run_backtest(rng_key: Array, model: ForecastModel, fit_fn: FitFn) <span class="op">-&gt;</span> <span class="bu">list</span>[BacktestResult]:</span>
-<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Backtest ``model`` on expanding windows with test blocks that do not overlap."""</span></span>
-<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> backtest(</span>
-<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>        rng_key,</span>
-<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a>        <span class="kw">lambda</span>: model,</span>
-<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>        data,</span>
-<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a>        covariates,</span>
-<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>        fit_fn<span class="op">=</span>fit_fn,</span>
-<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a>        forecast_fn<span class="op">=</span>forecast_fn,</span>
-<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>        min_train_window<span class="op">=</span><span class="dv">4</span> <span class="op">*</span> YEAR,</span>
-<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>        test_window<span class="op">=</span>HORIZON,</span>
-<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>        stride<span class="op">=</span>HORIZON,  <span class="co"># the test blocks do not overlap</span></span>
-<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>        num_samples<span class="op">=</span>NUM_DRAWS,</span>
-<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>        keep_predictions<span class="op">=</span><span class="va">True</span>,  <span class="co"># the forecast draws, for the CRPS</span></span>
-<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>        log_density<span class="op">=</span><span class="va">True</span>,  <span class="co"># the log density of each realized value, for the log score</span></span>
-<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run_backtest(rng_key: Array, model: ForecastModel, fit_fn: FitFn) <span class="op">-&gt;</span> <span class="bu">list</span>[BacktestResult]:</span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Backtest ``model`` on expanding windows with test blocks that do not overlap."""</span></span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> backtest(</span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>        rng_key,</span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>        <span class="kw">lambda</span>: model,</span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a>        data,</span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>        covariates,</span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a>        fit_fn<span class="op">=</span>fit_fn,</span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>        forecast_fn<span class="op">=</span>forecast_fn,</span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a>        min_train_window<span class="op">=</span><span class="dv">4</span> <span class="op">*</span> YEAR,</span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>        test_window<span class="op">=</span>HORIZON,</span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>        stride<span class="op">=</span>HORIZON,  <span class="co"># the test blocks do not overlap</span></span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>        num_samples<span class="op">=</span>NUM_DRAWS,</span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>        keep_predictions<span class="op">=</span><span class="va">True</span>,  <span class="co"># the forecast draws, for the CRPS</span></span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>        log_density<span class="op">=</span><span class="va">True</span>,  <span class="co"># the log density of each realized value, for the log score</span></span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a>rng_key, backtest_key <span class="op">=</span> random.split(rng_key)</span>
-<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a>fit_r_hats: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">list</span>[<span class="bu">float</span>]] <span class="op">=</span> {name: [] <span class="cf">for</span> name <span class="kw">in</span> candidates}</span>
-<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> {</span>
-<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a>    name: run_backtest(backtest_key, model, make_nuts_fit(fit_r_hats[name]))</span>
-<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, model <span class="kw">in</span> candidates.items()</span>
-<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb8-60"><a href="#cb8-60" aria-hidden="true" tabindex="-1"></a>cells <span class="op">=</span> stacking_cells(results)</span>
-<span id="cb8-61"><a href="#cb8-61" aria-hidden="true" tabindex="-1"></a>num_windows <span class="op">=</span> cells.truth.shape[<span class="dv">0</span>]</span>
-<span id="cb8-62"><a href="#cb8-62" aria-hidden="true" tabindex="-1"></a><span class="co"># the backtests kept both, so the cells hold the draws and the log densities</span></span>
-<span id="cb8-63"><a href="#cb8-63" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> cells.draws <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> cells.log_density <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb8-64"><a href="#cb8-64" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> cells.draws.shape <span class="op">==</span> (NUM_DRAWS, num_windows, HORIZON, <span class="dv">1</span>, <span class="bu">len</span>(candidates))</span>
-<span id="cb8-65"><a href="#cb8-65" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> cells.log_density.shape <span class="op">==</span> (num_windows, HORIZON, <span class="dv">1</span>, <span class="bu">len</span>(candidates))</span></code></pre></div>
+<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a>rng_key, backtest_key <span class="op">=</span> random.split(rng_key)</span>
+<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a>fit_r_hats: <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">list</span>[<span class="bu">float</span>]] <span class="op">=</span> {name: [] <span class="cf">for</span> name <span class="kw">in</span> candidates}</span>
+<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> {</span>
+<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a>    name: run_backtest(backtest_key, model, make_nuts_fit(fit_r_hats[name]))</span>
+<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, model <span class="kw">in</span> candidates.items()</span>
+<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a>cells <span class="op">=</span> stacking_cells(results)</span>
+<span id="cb8-60"><a href="#cb8-60" aria-hidden="true" tabindex="-1"></a>num_windows <span class="op">=</span> cells.truth.shape[<span class="dv">0</span>]</span>
+<span id="cb8-61"><a href="#cb8-61" aria-hidden="true" tabindex="-1"></a><span class="co"># the backtests kept both, so the cells hold the draws and the log densities</span></span>
+<span id="cb8-62"><a href="#cb8-62" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> cells.draws <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> cells.log_density <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
+<span id="cb8-63"><a href="#cb8-63" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> cells.draws.shape <span class="op">==</span> (NUM_DRAWS, num_windows, HORIZON, <span class="dv">1</span>, <span class="bu">len</span>(candidates))</span>
+<span id="cb8-64"><a href="#cb8-64" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> cells.log_density.shape <span class="op">==</span> (num_windows, HORIZON, <span class="dv">1</span>, <span class="bu">len</span>(candidates))</span></code></pre></div>
 </div>
 <p>The cells have one axis per thing that varies: the draws have shape <code>(sample, window, step, 1, model)</code>, and the log densities have the same shape without the sample axis. The first use of the cells is a look at the candidates one by one. For the CRPS we use the two functions that the next section explains: <a href="../../reference/stacking.mixture_crps_terms.html"><code>mixture_crps_terms</code></a> reduces the draws to two arrays, and <a href="../../reference/stacking.mixture_crps.html"><code>mixture_crps</code></a> gives the CRPS of any weights from them. A weight vector with a one for a single candidate gives the CRPS of that candidate. The figure shows the mean CRPS of each candidate in each test window. Its legend also gives the largest <span class="math inline">\hat{R}</span> of each candidate over all the fits of the backtest.</p>
-<div id="04a658a4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:52:01.482091Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:52:01.482009Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:52:01.873003Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:52:01.872612Z&quot;}}" data-execution_count="9">
+<div id="dbc0c8e0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:31.568499Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:31.568391Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:32.080705Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:32.080128Z&quot;}}" data-execution_count="9">
 <div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># a: (window, step, 1, K), b: (window, step, 1, K, K)</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>a, b <span class="op">=</span> mixture_crps_terms(cells.draws, cells.truth)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>one_hot <span class="op">=</span> jnp.eye(<span class="bu">len</span>(candidates))  <span class="co"># row k puts all the weight on candidate k</span></span>
@@ -1020,7 +1025,7 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <p>The term <span class="math inline">a_k</span> is the mean absolute error of candidate <span class="math inline">k</span>, and <span class="math inline">B_{kl}</span> is the mean distance between a draw of candidate <span class="math inline">k</span> and a draw of candidate <span class="math inline">l</span>. <a href="../../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms</a> estimates <span class="math inline">B_{kl}</span> from pairs with one draw from each half of the sample axis, which is why the backtest fits two chains. The second sum rewards a mixture of candidates that disagree: for such a mixture the CRPS is lower than the weighted mean of the single scores. This is where a gain of stacking comes from.</p>
 <p>The arrays <code>a</code> and <code>b</code> that <a href="../../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms</a> returned hold <span class="math inline">a_k</span> and <span class="math inline">B_{kl}</span> for every cell. The CRPS is linear in them, so the mean CRPS over a set of cells needs only their mean over these cells. <a href="../../reference/stacking.crps_stacking_weights.html"><code>crps_stacking_weights</code></a> takes the two means and returns the weights with the lowest mean CRPS, together with a <code>gap</code> that is below its tolerance when the solver is done.</p>
 <p>We learn the weights on the first half of the windows and keep the second half to score them.</p>
-<div id="5c15dc0b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:52:01.874282Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:52:01.874189Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:52:02.141119Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:52:02.140685Z&quot;}}" data-execution_count="10">
+<div id="7cdb9e69" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:32.083315Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:32.083199Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:32.461939Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:32.461534Z&quot;}}" data-execution_count="10">
 <div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>num_fit <span class="op">=</span> num_windows <span class="op">//</span> <span class="dv">2</span></span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>fit_windows, held_out <span class="op">=</span> <span class="bu">slice</span>(<span class="dv">0</span>, num_fit), <span class="bu">slice</span>(num_fit, <span class="va">None</span>)</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>cell_axes <span class="op">=</span> (<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>)  <span class="co"># window, step, obs</span></span>
@@ -1063,7 +1068,7 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <p>The local level gets almost all of the weight, <code>0.95</code>. The seasonal difference gets <code>0.05</code> and the seasonal trend <code>0.00</code>. The labels show the CRPS of each candidate in the fit windows: the local level has <code>0.0232</code>, far below the <code>0.0385</code> of the seasonal trend and the <code>0.0387</code> of the seasonal difference. The two weaker candidates have almost the same score, and only one of them gets weight. The weights do not rank the candidates one by one. A candidate gets weight when its forecasts differ from those of the best candidate in a way that lowers the CRPS of the mixture, which is what the second term measures.</p>
 <p>The fit windows are also the windows that produced these weights, so their scores say little about the future. We therefore score on the held-out half. We compare five forecasts there: the three candidates alone, the mixture with equal weights, and the stacked mixture.</p>
 <p>The function <code>plot_scores</code> draws two panels. The left panel shows the mean score of each forecast over the held-out windows. The right panel shows the <strong>gain</strong> of the stacked forecast over each of the others: the mean, over the windows, of the difference between the two scores in the same window, signed so that a positive value means that stacking is better. A difference in the same window removes what makes a window easy or hard for every forecast, so its standard error can be much smaller than the standard errors of the two means. The label of each bar gives the value and, in parentheses, its standard error (se). The standard errors come from <code>az.mcse</code> on the values of the windows, which allows for windows that follow each other and are not independent.</p>
-<div id="2843838b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:52:02.142296Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:52:02.142198Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:52:02.306481Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:52:02.306118Z&quot;}}" data-execution_count="11">
+<div id="a15abc99" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:32.463338Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:32.463234Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:32.668952Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:32.668532Z&quot;}}" data-execution_count="11">
 <div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> standard_error(values: np.ndarray) <span class="op">-&gt;</span> <span class="bu">float</span>:</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Return the standard error of the mean of ``values``, one value per window."""</span></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># mcse allows for the dependence between windows that follow each other</span></span>
@@ -1153,7 +1158,7 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <p>The second way to learn the weights uses the log densities. With <span class="math inline">L_{ck}</span> the log density of the realized value of cell <span class="math inline">c</span> under candidate <span class="math inline">k</span>, the log score of the mixture at that cell is <span class="math inline">\log \sum_k w_k \exp L_{ck}</span>, and <a href="../../reference/stacking.stacking_weights.html"><code>stacking_weights</code></a> returns the weights with the highest mean over the cells. This is the stacking of Yao et al.&nbsp;(2018), with the cells of a backtest in the place of leave-one-out predictions.</p>
 <p>The log score looks at other things than the CRPS. It rewards a forecast that puts a high density at the realized value, and it punishes hard a forecast that calls a realized value almost impossible. The CRPS only measures distances.</p>
 <p>The log densities are estimates, as <em>The backtest</em> explains, so we first check them. The estimate of a cell averages over the <code>800</code> simulated paths, and its effective sample size says how many of these paths carry the average. A value near <code>800</code> means that all paths count. A value of a few paths means that the estimate is noisy and too low, which happens when the future paths of a model spread far more than its observation noise.</p>
-<div id="152e996b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:52:02.307708Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:52:02.307614Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:52:02.419057Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:52:02.418700Z&quot;}}" data-execution_count="12">
+<div id="a8dfde5b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:32.670617Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:32.670498Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:32.814732Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:32.814236Z&quot;}}" data-execution_count="12">
 <div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>ess <span class="op">=</span> cells.log_density_ess  <span class="co"># (window, step, 1, K)</span></span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>steps <span class="op">=</span> np.arange(<span class="dv">1</span>, HORIZON <span class="op">+</span> <span class="dv">1</span>)</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">5</span>))</span>
@@ -1178,9 +1183,9 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 </div>
 </div>
 </div>
-<p>The estimates rest on many paths. The median effective sample size is about <code>450</code> or more of <code>800</code> at every forecast step for every candidate, and the share of the cells below <code>5</code> rounds to <span class="math inline">0.0\%</span> for all three. The local level has the lowest values at the late steps, where its simulated level has spread the most. The seasonal trend has no latent path over the horizon and stays between about <code>580</code> and <code>670</code> at all steps. When a candidate has many weak cells, the fix is more paths: <code>forecast_fn</code> can return the posterior with each draw repeated, and each copy then gets its own path. The weak cells must stay in the score, because they are the cells where the model does badly.</p>
+<p>The estimates rest on many paths. The median effective sample size is about <code>450</code> or more of <code>800</code> at every forecast step for every candidate, and the share of the cells below <code>5</code> rounds to <span class="math inline">0.0\%</span> for all three. The local level has the lowest values at the late steps, where its simulated level has spread the most. The seasonal trend has no latent path over the horizon and stays between about <code>580</code> and <code>670</code> at all steps. When a candidate has many cells with a low effective sample size, the fix is more paths. Its <code>fit_fn</code> must then return the posterior with each draw repeated <code>r</code> times (<code>jnp.repeat(value, r, axis=0)</code> on the draws <code>value</code> of every site), and each copy gets its own path. Its <code>forecast_fn</code> must forecast from every <code>r</code>-th row (<code>value[::r]</code>), so that the forecast keeps its number of draws. No candidate needs this here. Cells with a low value must stay in the score, because they are the cells where the model does badly.</p>
 <p>The estimates are good enough to learn from. We now solve for the log-score weights on the fit windows and plot them next to the CRPS weights.</p>
-<div id="eee81c9a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:52:02.420290Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:52:02.420208Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:52:02.879677Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:52:02.879300Z&quot;}}" data-execution_count="13">
+<div id="ee2cb35f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:32.815929Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:32.815833Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:33.474797Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:33.474383Z&quot;}}" data-execution_count="13">
 <div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>log_solution <span class="op">=</span> stacking_weights(cells.log_density[fit_windows])</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>log_weights <span class="op">=</span> log_solution.weights  <span class="co"># (K,)</span></span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">float</span>(log_solution.gap) <span class="op">&lt;=</span> <span class="fl">2e-6</span></span>
@@ -1198,7 +1203,7 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 </div>
 </div>
 <p>The two scores agree. The log score gives the local level <code>0.96</code>, the seasonal difference <code>0.04</code> and the seasonal trend <code>0.00</code>, each within <code>0.01</code> of the CRPS weight. We score both weight vectors on the held-out windows with <a href="../../reference/stacking.log_score.html"><code>log_score</code></a>, next to the single candidates and equal weights. The right panel now shows the gain of log-score stacking over each other forecast, the stacked forecast with the CRPS weights included.</p>
-<div id="956b9bf9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:52:02.880930Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:52:02.880834Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:52:03.152696Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:52:03.152279Z&quot;}}" data-execution_count="14">
+<div id="d1069180" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:33.476130Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:33.476037Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:33.839454Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:33.839008Z&quot;}}" data-execution_count="14">
 <div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> window_log_score(weights: Array) <span class="op">-&gt;</span> np.ndarray:</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Mean log score of the mixture with ``weights`` in each held-out window."""</span></span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.asarray(log_score(cells.log_density[held_out], weights).mean(axis<span class="op">=</span>window_axes))</span>
@@ -1245,7 +1250,7 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <li>The log-score solver takes weights for the cells through <code>cell_weights</code>. One weight per window has shape <code>(window, 1, 1)</code>.</li>
 </ul>
 <p>The figure shows the spread of each weight over the replicates.</p>
-<div id="1eb3fd0b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:52:03.153948Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:52:03.153835Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:52:04.441254Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:52:04.440872Z&quot;}}" data-execution_count="15">
+<div id="dacd2450" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:33.840785Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:33.840694Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:35.487131Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:35.486670Z&quot;}}" data-execution_count="15">
 <div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>NUM_BOOTSTRAP <span class="op">=</span> <span class="dv">1_000</span></span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>rng_key, rng_subkey <span class="op">=</span> random.split(rng_key)</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co"># (NUM_BOOTSTRAP, num_fit): each row gives the fit windows weights that sum to one</span></span>
@@ -1305,148 +1310,54 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <li><strong>Seasonal difference:</strong> <code>0.00</code> to <code>0.19</code> and <code>0.00</code> to <code>0.13</code>.</li>
 </ul>
 <p>So <code>10</code> windows say that the local level gets most of the weight: <code>0.78</code> or more in <span class="math inline">95\%</span> of the replicates. They do not say whether the other two candidates should get any weight, because both of their ranges start at zero.</p>
-<p>The bootstrap has two limits. It treats the fit windows as a sample of the windows to come, so it cannot show a change that comes after them. And it describes the variation between windows only, not the noise of the sampler, which gives other draws and other scores with another random key.</p>
-</section>
-<section id="a-faster-backtest" class="level1">
-<h1>A faster backtest</h1>
-<p>Every window of a backtest costs one MCMC fit, and this cost limits the number of forecast origins that we can score. The package has an option that removes most of these fits for some models. Its idea is that the posterior of a window with a few more weeks of data is close to the posterior of the window before. <strong>Pareto smoothed importance sampling</strong> (PSIS) uses this: it gives each draw of the last fit a weight, the ratio of the joint density of the model on the new training window to its joint density on the window of the fit, and the weighted draws stand in for a new fit (Bürkner et al.&nbsp;2020).</p>
-<p><a href="../../reference/evaluate.make_psis_fit.html"><code>make_psis_fit</code></a> wraps a <code>fit_fn</code> with this logic. At each window it keeps the last fit only if two guards pass, and it calls the wrapped <code>fit_fn</code> again if one of them fails:</p>
-<ul>
-<li>the Pareto <span class="math inline">k</span> of the weights, a diagnostic of their tail, is at most <code>0.7</code>;</li>
-<li>the effective sample size of the weights is at least half of the number of draws.</li>
-</ul>
-<p>The option needs a posterior with the same parameters in every window, and it works best when there are few of them. Of our candidates, this is the seasonal difference, which has four parameters. The local level has one latent value per week, so its posterior changes its shape with every window, and the wrapper would fit it again at every window.</p>
-<p>The weights can only bridge a small change of the data. So we do not repeat the backtest above, where each window adds <code>13</code> weeks. We run a backtest with a forecast origin at every week of the held-out period, which has many more windows and adds one week at a time. The list <code>history</code> receives the two diagnostics and the decision of each window.</p>
-<div id="3377b84c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:52:04.442572Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:52:04.442491Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:53:15.596257Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:53:15.595795Z&quot;}}" data-execution_count="16">
-<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>fast_name <span class="op">=</span> <span class="st">"seasonal difference"</span></span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>history: <span class="bu">list</span>[<span class="bu">tuple</span>[<span class="bu">float</span>, <span class="bu">float</span>, <span class="bu">bool</span>]] <span class="op">=</span> []</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>start_seconds <span class="op">=</span> perf_counter()</span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>weekly_results <span class="op">=</span> backtest(</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    backtest_key,</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">lambda</span>: candidates[fast_name],</span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    data,</span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    covariates,</span>
-<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># a new fit only where a guard fails; the R-hat list of these fits is not used</span></span>
-<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    fit_fn<span class="op">=</span>make_psis_fit(make_nuts_fit([]), history<span class="op">=</span>history),</span>
-<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    forecast_fn<span class="op">=</span>forecast_fn,</span>
-<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    min_train_window<span class="op">=</span><span class="bu">int</span>(split_weeks[num_fit]),  <span class="co"># the first held-out window</span></span>
-<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>    test_window<span class="op">=</span>HORIZON,</span>
-<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    stride<span class="op">=</span><span class="dv">1</span>,  <span class="co"># a forecast origin every week</span></span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>    num_samples<span class="op">=</span>NUM_DRAWS,</span>
-<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    keep_predictions<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>weekly_seconds <span class="op">=</span> perf_counter() <span class="op">-</span> start_seconds</span>
-<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>k_hat, weight_ess, refit <span class="op">=</span> (np.array(values) <span class="cf">for</span> values <span class="kw">in</span> <span class="bu">zip</span>(<span class="op">*</span>history, strict<span class="op">=</span><span class="va">True</span>))</span>
-<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>origins <span class="op">=</span> np.array([r.t1 <span class="cf">for</span> r <span class="kw">in</span> weekly_results])</span>
-<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>gaps <span class="op">=</span> np.diff(origins[refit])  <span class="co"># weeks between two fits</span></span>
-<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(nrows<span class="op">=</span><span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">7</span>), sharex<span class="op">=</span><span class="va">True</span>, layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
-<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].plot(origins, k_hat, <span class="st">".-"</span>, color<span class="op">=</span>colors[fast_name])</span>
-<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].axhline(<span class="fl">0.7</span>, color<span class="op">=</span><span class="st">"gray"</span>, ls<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span><span class="st">"guard"</span>)</span>
-<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].<span class="bu">set</span>(ylabel<span class="op">=</span><span class="vs">r"Pareto </span><span class="dv">$</span><span class="vs">k</span><span class="dv">$</span><span class="vs">"</span>)</span>
-<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].plot(origins, weight_ess, <span class="st">".-"</span>, color<span class="op">=</span>colors[fast_name])</span>
-<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].axhline(<span class="fl">0.5</span> <span class="op">*</span> NUM_DRAWS, color<span class="op">=</span><span class="st">"gray"</span>, ls<span class="op">=</span><span class="st">"--"</span>)</span>
-<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].<span class="bu">set</span>(ylabel<span class="op">=</span><span class="st">"ESS of the weights"</span>, xlabel<span class="op">=</span><span class="st">"forecast origin (week)"</span>)</span>
-<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax <span class="kw">in</span> axes:</span>
-<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, week <span class="kw">in</span> <span class="bu">enumerate</span>(origins[refit]):</span>
-<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a>        ax.axvline(week, color<span class="op">=</span><span class="st">"black"</span>, lw<span class="op">=</span><span class="fl">0.8</span>, alpha<span class="op">=</span><span class="fl">0.4</span>, label<span class="op">=</span><span class="st">"new fit"</span> <span class="cf">if</span> i <span class="op">==</span> <span class="dv">0</span> <span class="cf">else</span> <span class="va">None</span>)</span>
-<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a>handles, labels <span class="op">=</span> axes[<span class="dv">0</span>].get_legend_handles_labels()</span>
-<span id="cb16-36"><a href="#cb16-36" aria-hidden="true" tabindex="-1"></a>fig.legend(handles, labels, loc<span class="op">=</span><span class="st">"outside lower center"</span>, ncols<span class="op">=</span><span class="dv">2</span>)</span>
-<span id="cb16-37"><a href="#cb16-37" aria-hidden="true" tabindex="-1"></a>fig.suptitle(</span>
-<span id="cb16-38"><a href="#cb16-38" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"</span><span class="sc">{</span>fast_name<span class="sc">}</span><span class="ss"> at </span><span class="sc">{</span><span class="bu">len</span>(weekly_results)<span class="sc">}</span><span class="ss"> weekly origins: </span><span class="sc">{</span>refit<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss"> fits in "</span></span>
-<span id="cb16-39"><a href="#cb16-39" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"</span><span class="sc">{</span>weekly_seconds<span class="sc">:.0f}</span><span class="ss"> s</span><span class="ch">\n</span><span class="ss">a new fit every </span><span class="sc">{</span>gaps<span class="sc">.</span><span class="bu">min</span>()<span class="sc">}</span><span class="ss"> to </span><span class="sc">{</span>gaps<span class="sc">.</span><span class="bu">max</span>()<span class="sc">}</span><span class="ss"> weeks, "</span></span>
-<span id="cb16-40"><a href="#cb16-40" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"largest Pareto $k$ </span><span class="sc">{</span>np<span class="sc">.</span>nanmax(k_hat)<span class="sc">:.2f}</span><span class="ss">"</span>,</span>
-<span id="cb16-41"><a href="#cb16-41" aria-hidden="true" tabindex="-1"></a>    fontweight<span class="op">=</span><span class="st">"bold"</span>,</span>
-<span id="cb16-42"><a href="#cb16-42" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div>
-<div class="cell-output cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="model_stacking_files/figure-html/_src-model_stacking-cell-17-output-1.png" width="1211" height="706" class="figure-img"></p>
-</figure>
-</div>
-</div>
-</div>
-<p>The backtest makes <code>119</code> forecasts in <code>71</code> s and fits the model <code>7</code> times, where a fit at every origin needs <code>119</code> fits. The effective sample size of the weights tends to fall as weeks are added. A new fit comes when it is below the guard of <code>400</code>, which happens every <code>7</code> to <code>35</code> weeks. The largest Pareto <span class="math inline">k</span> is <code>0.37</code>, below its guard of <code>0.7</code>, so here the effective sample size alone decides.</p>
-<p>Fewer fits help only if the forecasts stay the same, so we check them against the first backtest. Every <code>13</code>th weekly origin is the origin of one of its held-out windows, where the model was fitted again each time. <a href="../../reference/evaluate.stacking_cells.html#numpyro_forecast.evaluate.stacking_cells" class="gdls-link gdls-code">stacking_cells</a> selects these windows with <code>thin</code>: without it the function raises an error, because the test blocks of weekly origins overlap. The figure compares the CRPS of the two backtests in these windows.</p>
-<div id="50677c71" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:53:15.597453Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:53:15.597364Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:53:15.832280Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:53:15.831899Z&quot;}}" data-execution_count="17">
-<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>weekly_cells <span class="op">=</span> stacking_cells({fast_name: weekly_results}, thin<span class="op">=</span>HORIZON)</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>a_weekly, b_weekly <span class="op">=</span> mixture_crps_terms(weekly_cells.draws, weekly_cells.truth)</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>reuse_crps <span class="op">=</span> np.asarray(mixture_crps(a_weekly, b_weekly, jnp.ones(<span class="dv">1</span>)).mean(axis<span class="op">=</span>window_axes))</span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>refit_crps <span class="op">=</span> single_crps[fast_name][held_out]</span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> np.array_equal(weekly_cells.truth, cells.truth[held_out])</span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">5</span>))</span>
-<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>ax.plot(split_weeks[held_out], refit_crps, <span class="st">"o-"</span>, color<span class="op">=</span><span class="st">"gray"</span>, label<span class="op">=</span><span class="st">"a fit at every window"</span>)</span>
-<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>ax.plot(split_weeks[held_out], reuse_crps, <span class="st">"x--"</span>, color<span class="op">=</span>colors[fast_name], label<span class="op">=</span><span class="st">"reuse of fits"</span>)</span>
-<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>ax.legend(loc<span class="op">=</span><span class="st">"upper left"</span>, bbox_to_anchor<span class="op">=</span>(<span class="fl">1.01</span>, <span class="fl">1.0</span>))</span>
-<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(</span>
-<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span>(</span>
-<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>fast_name<span class="sc">}</span><span class="ss">: CRPS in the held-out windows from the two backtests</span><span class="ch">\n</span><span class="ss">"</span></span>
-<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"mean </span><span class="sc">{</span>refit_crps<span class="sc">.</span>mean()<span class="sc">:.4f}</span><span class="ss"> with a fit at every window, </span><span class="sc">{</span>reuse_crps<span class="sc">.</span>mean()<span class="sc">:.4f}</span><span class="ss"> with "</span></span>
-<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"reuse of fits, largest difference </span><span class="sc">{</span>np<span class="sc">.</span><span class="bu">abs</span>(refit_crps <span class="op">-</span> reuse_crps)<span class="sc">.</span><span class="bu">max</span>()<span class="sc">:.4f}</span><span class="ss">"</span></span>
-<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>    xlabel<span class="op">=</span><span class="st">"first week of the test window"</span>,</span>
-<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>    ylabel<span class="op">=</span><span class="st">"CRPS"</span>,</span>
-<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div>
-<div class="cell-output cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="model_stacking_files/figure-html/_src-model_stacking-cell-18-output-1.png" width="1236" height="511" class="figure-img"></p>
-</figure>
-</div>
-</div>
-</div>
-<p>The two backtests agree. The mean CRPS over the <code>10</code> windows is <code>0.0376</code> with a fit at every window and <code>0.0377</code> with reuse of fits, and the largest difference in one window is <code>0.0006</code>, less than <span class="math inline">2\%</span> of the mean score. A window that kept an old fit forecasts as well as a window with a new fit.</p>
-<p>The weekly backtest scores <code>119</code> forecasts of this candidate with <code>7</code> fits. Their test blocks overlap, so they are not <code>119</code> independent windows, and they add no cells for the weights of a <code>13</code>-week forecast: <a href="../../reference/evaluate.stacking_cells.html#numpyro_forecast.evaluate.stacking_cells" class="gdls-link gdls-code">stacking_cells</a> took every <code>13</code>th of them. The option is for a backtest with many origins that are close together, such as this one or a backtest of one-step forecasts at every week.</p>
+<p>The bootstrap has two limits. It treats the fit windows as a sample of the windows to come, so it cannot show a change that comes after them. And it describes the variation between windows only, not the noise of the sampler, which gives other draws and other scores with another random key. With these limits in mind, we now forecast with the weights.</p>
 </section>
 <section id="the-stacked-forecast" class="level1">
 <h1>The stacked forecast</h1>
 <p>The last step uses the weights to draw a stacked forecast. <a href="../../reference/stacking.stack_forecasts.html"><code>stack_forecasts</code></a> draws sample paths from the mixture: it takes the forecast draws of the candidates, stacked along a last axis, and gives each sample path to one candidate, with the shares of the weights. A sample path of the stacked forecast is therefore a whole path of one candidate, and the paths stay plausible over the <code>13</code> weeks.</p>
 <p>We first look at the forecasts that we have already scored: the held-out windows, with the CRPS weights from the fit windows. The backtest kept their draws, so we need no new fit. The test blocks follow each other without a gap, and the figure joins them along the time axis.</p>
 <p>The draws also give a third score, the <strong>coverage</strong>: the share of the realized values inside an interval of the forecast. The function <code>central_coverage</code> computes it with <a href="../../reference/evaluate.eval_coverage.html"><code>eval_coverage</code></a> for the central <span class="math inline">50\%</span> and <span class="math inline">94\%</span> intervals. These intervals are close to the HDI bands of the figure, but they are not the same intervals. Here we compare the stacked forecast only with equal weights and with the local level.</p>
-<div id="f7abd17e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:53:15.833558Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:53:15.833471Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:53:16.337548Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:53:16.337109Z&quot;}}" data-tags="[&quot;thumbnail&quot;]" data-execution_count="18">
-<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> central_coverage(draws: Array <span class="op">|</span> np.ndarray) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Coverage of the central 50% and 94% intervals of ``draws`` in the held-out windows."""</span></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    truth <span class="op">=</span> cells.truth[held_out]</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    half, wide <span class="op">=</span> (<span class="bu">float</span>(eval_coverage(draws, truth, alpha<span class="op">=</span>prob)) <span class="cf">for</span> prob <span class="kw">in</span> (<span class="fl">0.5</span>, <span class="fl">0.94</span>))</span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"</span><span class="sc">{</span>half<span class="sc">:.2f}</span><span class="ss"> and </span><span class="sc">{</span>wide<span class="sc">:.2f}</span><span class="ss">"</span></span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>rng_key, stacked_key, equal_key <span class="op">=</span> random.split(rng_key, <span class="dv">3</span>)</span>
-<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>held_out_draws <span class="op">=</span> cells.draws[:, held_out]  <span class="co"># (800, held-out windows, step, 1, K)</span></span>
-<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="co"># (800, held-out windows, step, 1): each sample path of a window comes from one candidate</span></span>
-<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>stacked <span class="op">=</span> stack_forecasts(stacked_key, held_out_draws, crps_weights)</span>
-<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>equal_stacked <span class="op">=</span> stack_forecasts(equal_key, held_out_draws, equal_weights)</span>
-<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>first_week <span class="op">=</span> <span class="bu">int</span>(split_weeks[num_fit])</span>
-<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>held_out_weeks <span class="op">=</span> np.arange(first_week, first_week <span class="op">+</span> stacked.shape[<span class="dv">1</span>] <span class="op">*</span> HORIZON)</span>
-<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>stacked_path <span class="op">=</span> np.asarray(stacked).reshape(stacked.shape[<span class="dv">0</span>], <span class="op">-</span><span class="dv">1</span>)  <span class="co"># (800, held-out weeks)</span></span>
-<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>shown <span class="op">=</span> <span class="bu">slice</span>(first_week <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> HORIZON, <span class="va">None</span>)</span>
-<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">6</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
-<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>plot_bands(ax, held_out_weeks, stacked_path, color<span class="op">=</span><span class="st">"C3"</span>, label<span class="op">=</span><span class="st">"stacked forecast"</span>)</span>
-<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>ax.plot(time[shown], np.asarray(data[shown, <span class="dv">0</span>]), color<span class="op">=</span><span class="st">"black"</span>, lw<span class="op">=</span><span class="dv">1</span>, label<span class="op">=</span><span class="st">"observed"</span>)</span>
-<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, week <span class="kw">in</span> <span class="bu">enumerate</span>(split_weeks[held_out]):</span>
-<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>    ax.axvline(week, color<span class="op">=</span><span class="st">"gray"</span>, lw<span class="op">=</span><span class="fl">0.6</span>, ls<span class="op">=</span><span class="st">":"</span>, label<span class="op">=</span><span class="st">"forecast origin"</span> <span class="cf">if</span> i <span class="op">==</span> <span class="dv">0</span> <span class="cf">else</span> <span class="va">None</span>)</span>
-<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>fig.legend(<span class="op">*</span>ax.get_legend_handles_labels(), loc<span class="op">=</span><span class="st">"outside lower center"</span>, ncols<span class="op">=</span><span class="dv">4</span>)</span>
-<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(</span>
-<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span>(</span>
-<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"Stacked </span><span class="sc">{</span>HORIZON<span class="sc">}</span><span class="ss">-week forecasts of the held-out windows</span><span class="ch">\n</span><span class="ss">"</span></span>
-<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>        <span class="vs">r"coverage of the central </span><span class="dv">$</span><span class="vs">50</span><span class="ch">\%</span><span class="dv">$</span><span class="vs"> and </span><span class="dv">$</span><span class="vs">94</span><span class="ch">\%</span><span class="dv">$</span><span class="vs"> intervals: "</span></span>
-<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>central_coverage(stacked)<span class="sc">}</span><span class="ch">\n</span><span class="ss">"</span></span>
-<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"(equal weights </span><span class="sc">{</span>central_coverage(equal_stacked)<span class="sc">}</span><span class="ss">, "</span></span>
-<span id="cb18-32"><a href="#cb18-32" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"local level </span><span class="sc">{</span>central_coverage(held_out_draws[..., <span class="dv">0</span>])<span class="sc">}</span><span class="ss">)"</span></span>
-<span id="cb18-33"><a href="#cb18-33" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a>    xlabel<span class="op">=</span><span class="st">"week"</span>,</span>
-<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a>    ylabel<span class="op">=</span><span class="st">"log(# rides)"</span>,</span>
-<span id="cb18-36"><a href="#cb18-36" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div>
+<div id="34d3ef48" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:35.488674Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:35.488555Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:36.117752Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:36.117082Z&quot;}}" data-tags="[&quot;thumbnail&quot;]" data-execution_count="16">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> central_coverage(draws: Array <span class="op">|</span> np.ndarray) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Coverage of the central 50% and 94% intervals of ``draws`` in the held-out windows."""</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    truth <span class="op">=</span> cells.truth[held_out]</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    half, wide <span class="op">=</span> (<span class="bu">float</span>(eval_coverage(draws, truth, alpha<span class="op">=</span>prob)) <span class="cf">for</span> prob <span class="kw">in</span> (<span class="fl">0.5</span>, <span class="fl">0.94</span>))</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"</span><span class="sc">{</span>half<span class="sc">:.2f}</span><span class="ss"> and </span><span class="sc">{</span>wide<span class="sc">:.2f}</span><span class="ss">"</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>rng_key, stacked_key, equal_key <span class="op">=</span> random.split(rng_key, <span class="dv">3</span>)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>held_out_draws <span class="op">=</span> cells.draws[:, held_out]  <span class="co"># (800, held-out windows, step, 1, K)</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a><span class="co"># (800, held-out windows, step, 1): each sample path of a window comes from one candidate</span></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>stacked <span class="op">=</span> stack_forecasts(stacked_key, held_out_draws, crps_weights)</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>equal_stacked <span class="op">=</span> stack_forecasts(equal_key, held_out_draws, equal_weights)</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>first_week <span class="op">=</span> <span class="bu">int</span>(split_weeks[num_fit])</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>held_out_weeks <span class="op">=</span> np.arange(first_week, first_week <span class="op">+</span> stacked.shape[<span class="dv">1</span>] <span class="op">*</span> HORIZON)</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>stacked_path <span class="op">=</span> np.asarray(stacked).reshape(stacked.shape[<span class="dv">0</span>], <span class="op">-</span><span class="dv">1</span>)  <span class="co"># (800, held-out weeks)</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>shown <span class="op">=</span> <span class="bu">slice</span>(first_week <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> HORIZON, <span class="va">None</span>)</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">6</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>plot_bands(ax, held_out_weeks, stacked_path, color<span class="op">=</span><span class="st">"C3"</span>, label<span class="op">=</span><span class="st">"stacked forecast"</span>)</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>ax.plot(time[shown], np.asarray(data[shown, <span class="dv">0</span>]), color<span class="op">=</span><span class="st">"black"</span>, lw<span class="op">=</span><span class="dv">1</span>, label<span class="op">=</span><span class="st">"observed"</span>)</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, week <span class="kw">in</span> <span class="bu">enumerate</span>(split_weeks[held_out]):</span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>    ax.axvline(week, color<span class="op">=</span><span class="st">"gray"</span>, lw<span class="op">=</span><span class="fl">0.6</span>, ls<span class="op">=</span><span class="st">":"</span>, label<span class="op">=</span><span class="st">"forecast origin"</span> <span class="cf">if</span> i <span class="op">==</span> <span class="dv">0</span> <span class="cf">else</span> <span class="va">None</span>)</span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>fig.legend(<span class="op">*</span>ax.get_legend_handles_labels(), loc<span class="op">=</span><span class="st">"outside lower center"</span>, ncols<span class="op">=</span><span class="dv">4</span>)</span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(</span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span>(</span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"Stacked </span><span class="sc">{</span>HORIZON<span class="sc">}</span><span class="ss">-week forecasts of the held-out windows</span><span class="ch">\n</span><span class="ss">"</span></span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>        <span class="vs">r"coverage of the central </span><span class="dv">$</span><span class="vs">50</span><span class="ch">\%</span><span class="dv">$</span><span class="vs"> and </span><span class="dv">$</span><span class="vs">94</span><span class="ch">\%</span><span class="dv">$</span><span class="vs"> intervals: "</span></span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>central_coverage(stacked)<span class="sc">}</span><span class="ch">\n</span><span class="ss">"</span></span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"(equal weights </span><span class="sc">{</span>central_coverage(equal_stacked)<span class="sc">}</span><span class="ss">, "</span></span>
+<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"local level </span><span class="sc">{</span>central_coverage(held_out_draws[..., <span class="dv">0</span>])<span class="sc">}</span><span class="ss">)"</span></span>
+<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a>    xlabel<span class="op">=</span><span class="st">"week"</span>,</span>
+<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a>    ylabel<span class="op">=</span><span class="st">"log(# rides)"</span>,</span>
+<span id="cb16-36"><a href="#cb16-36" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="model_stacking_files/figure-html/_src-model_stacking-cell-19-output-1.png" width="1211" height="606" class="figure-img"></p>
+<p><img src="model_stacking_files/figure-html/_src-model_stacking-cell-17-output-1.png" width="1211" height="606" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1455,45 +1366,45 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <p>The coverage is close to nominal for all three forecasts. For the stacked forecast, <code>0.52</code> of the realized values are in the central <span class="math inline">50\%</span> interval and <code>0.93</code> are in the <span class="math inline">94\%</span> interval. The <span class="math inline">94\%</span> interval of the local level covers <code>0.90</code>, which is a little low, and the interval of equal weights covers <code>0.95</code>.</p>
 <section id="the-next-quarter" class="level2">
 <h2 class="anchored" data-anchor-id="the-next-quarter">The next quarter</h2>
-<p>The last step is the forecast that we would use: the <code>13</code> weeks after the end of the data. Nothing is held out now, so we learn the weights from all the windows. Each candidate forecasts from its fit on the whole series (the fits of <em>One fit of each candidate</em>) with the covariates that extend <code>13</code> weeks past the data, and <a href="../../reference/stacking.stack_forecasts.html#numpyro_forecast.stacking.stack_forecasts" class="gdls-link gdls-code">stack_forecasts</a> mixes the three sets of draws.</p>
-<div id="e66b05eb" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T01:53:16.339296Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T01:53:16.339222Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T01:53:18.178774Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T01:53:18.178290Z&quot;}}" data-execution_count="19">
-<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>final_weights <span class="op">=</span> crps_stacking_weights(a.mean(axis<span class="op">=</span>cell_axes), b.mean(axis<span class="op">=</span>cell_axes)).weights</span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>future_weeks <span class="op">=</span> np.arange(duration, duration <span class="op">+</span> HORIZON)</span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>future_draws <span class="op">=</span> {}</span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, model <span class="kw">in</span> candidates.items():</span>
-<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    rng_key, rng_subkey <span class="op">=</span> random.split(rng_key)</span>
-<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    posterior <span class="op">=</span> full_fits[name].get_samples()</span>
-<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    future_draws[name] <span class="op">=</span> forecast(rng_subkey, model, posterior, data, covariates_future)</span>
-<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>rng_key, rng_subkey <span class="op">=</span> random.split(rng_key)</span>
-<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a><span class="co"># (1_600, step, 1, K) -&gt; (1_600, step, 1)</span></span>
-<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>stacked_future <span class="op">=</span> stack_forecasts(</span>
-<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>    rng_subkey, jnp.stack(<span class="bu">list</span>(future_draws.values()), axis<span class="op">=-</span><span class="dv">1</span>), final_weights</span>
-<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">6</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
-<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>plot_bands(ax, future_weeks, stacked_future[..., <span class="dv">0</span>], color<span class="op">=</span><span class="st">"C3"</span>, label<span class="op">=</span><span class="st">"stacked forecast"</span>)</span>
-<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, (name, draws) <span class="kw">in</span> <span class="bu">enumerate</span>(future_draws.items()):</span>
-<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>    median <span class="op">=</span> np.median(np.asarray(draws[..., <span class="dv">0</span>]), axis<span class="op">=</span><span class="dv">0</span>)  <span class="co"># (step,)</span></span>
-<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>    label <span class="op">=</span> <span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss"> median (weight </span><span class="sc">{</span><span class="bu">float</span>(final_weights[k])<span class="sc">:.2f}</span><span class="ss">)"</span></span>
-<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>    ax.plot(future_weeks, median, color<span class="op">=</span>colors[name], ls<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span>label)</span>
-<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>ax.plot(time[<span class="op">-</span>YEAR:], np.asarray(data[<span class="op">-</span>YEAR:, <span class="dv">0</span>]), color<span class="op">=</span><span class="st">"black"</span>, lw<span class="op">=</span><span class="dv">1</span>, label<span class="op">=</span><span class="st">"observed"</span>)</span>
-<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a>fig.legend(<span class="op">*</span>ax.get_legend_handles_labels(), loc<span class="op">=</span><span class="st">"outside lower center"</span>, ncols<span class="op">=</span><span class="dv">3</span>)</span>
-<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(</span>
-<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span>(</span>
-<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"Stacked forecast of the next </span><span class="sc">{</span>HORIZON<span class="sc">}</span><span class="ss"> weeks, "</span></span>
-<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"with CRPS weights from all </span><span class="sc">{</span>num_windows<span class="sc">}</span><span class="ss"> windows"</span></span>
-<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>    xlabel<span class="op">=</span><span class="st">"week"</span>,</span>
-<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a>    ylabel<span class="op">=</span><span class="st">"log(# rides)"</span>,</span>
-<span id="cb19-33"><a href="#cb19-33" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div>
+<p>We end with the forecast that we would use: the <code>13</code> weeks after the end of the data. Nothing is held out now, so we learn the weights from all the windows. Each candidate forecasts from its fit on the whole series (the fits of <em>One fit of each candidate</em>) with the covariates that extend <code>13</code> weeks past the data, and <a href="../../reference/stacking.stack_forecasts.html#numpyro_forecast.stacking.stack_forecasts" class="gdls-link gdls-code">stack_forecasts</a> mixes the three sets of draws.</p>
+<div id="547ed18a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-31T16:00:36.119649Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-31T16:00:36.119551Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-31T16:00:38.383071Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-31T16:00:38.382611Z&quot;}}" data-execution_count="17">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>final_weights <span class="op">=</span> crps_stacking_weights(a.mean(axis<span class="op">=</span>cell_axes), b.mean(axis<span class="op">=</span>cell_axes)).weights</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>future_weeks <span class="op">=</span> np.arange(duration, duration <span class="op">+</span> HORIZON)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>future_draws <span class="op">=</span> {}</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, model <span class="kw">in</span> candidates.items():</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    rng_key, rng_subkey <span class="op">=</span> random.split(rng_key)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    posterior <span class="op">=</span> full_fits[name].get_samples()</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    future_draws[name] <span class="op">=</span> forecast(rng_subkey, model, posterior, data, covariates_future)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>rng_key, rng_subkey <span class="op">=</span> random.split(rng_key)</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a><span class="co"># (1_600, step, 1, K) -&gt; (1_600, step, 1)</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>stacked_future <span class="op">=</span> stack_forecasts(</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    rng_subkey, jnp.stack(<span class="bu">list</span>(future_draws.values()), axis<span class="op">=-</span><span class="dv">1</span>), final_weights</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="dv">6</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>plot_bands(ax, future_weeks, stacked_future[..., <span class="dv">0</span>], color<span class="op">=</span><span class="st">"C3"</span>, label<span class="op">=</span><span class="st">"stacked forecast"</span>)</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, (name, draws) <span class="kw">in</span> <span class="bu">enumerate</span>(future_draws.items()):</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>    median <span class="op">=</span> np.median(np.asarray(draws[..., <span class="dv">0</span>]), axis<span class="op">=</span><span class="dv">0</span>)  <span class="co"># (step,)</span></span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>    label <span class="op">=</span> <span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss"> median (weight </span><span class="sc">{</span><span class="bu">float</span>(final_weights[k])<span class="sc">:.2f}</span><span class="ss">)"</span></span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>    ax.plot(future_weeks, median, color<span class="op">=</span>colors[name], ls<span class="op">=</span><span class="st">"--"</span>, label<span class="op">=</span>label)</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>ax.plot(time[<span class="op">-</span>YEAR:], np.asarray(data[<span class="op">-</span>YEAR:, <span class="dv">0</span>]), color<span class="op">=</span><span class="st">"black"</span>, lw<span class="op">=</span><span class="dv">1</span>, label<span class="op">=</span><span class="st">"observed"</span>)</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>fig.legend(<span class="op">*</span>ax.get_legend_handles_labels(), loc<span class="op">=</span><span class="st">"outside lower center"</span>, ncols<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(</span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span>(</span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"Stacked forecast of the next </span><span class="sc">{</span>HORIZON<span class="sc">}</span><span class="ss"> weeks, "</span></span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"with CRPS weights from all </span><span class="sc">{</span>num_windows<span class="sc">}</span><span class="ss"> windows"</span></span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>    xlabel<span class="op">=</span><span class="st">"week"</span>,</span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>    ylabel<span class="op">=</span><span class="st">"log(# rides)"</span>,</span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="model_stacking_files/figure-html/_src-model_stacking-cell-20-output-1.png" width="1291" height="606" class="figure-img"></p>
+<p><img src="model_stacking_files/figure-html/_src-model_stacking-cell-18-output-1.png" width="1291" height="606" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1517,7 +1428,6 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <li><strong>Few windows.</strong> The bootstrap shows that <code>10</code> windows leave a range about <code>0.2</code> wide for the weight of the local level. The weights are not regularized, so with few windows and similar candidates they can be worse than equal weights. This is why every score above stands next to the score of equal weights.</li>
 <li><strong>One weight vector for all time.</strong> The best weights move as windows are added: the seasonal difference got <code>0.05</code> from the first <code>10</code> windows and <code>0.18</code> from all <code>20</code>. More recent windows can count more: the CRPS solver takes any weighted mean of the terms over the windows, and <a href="../../reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights</a> takes weights for the cells.</li>
 <li><strong>The log densities are estimates.</strong> They were reliable here, as the effective sample sizes show. For a model whose future paths spread far more than its observation noise, they are too low, and the weights then lean against that model.</li>
-<li><strong>The faster backtest fits few models.</strong> It needs a posterior with the same parameters in every window and small steps between the windows. A model with one latent value per week, such as the local level, is fitted again at every window.</li>
 <li><strong>The scores carry the noise of the sampler.</strong> The standard errors and the bootstrap describe the variation between windows. They do not include the variation between two runs of MCMC with different random keys.</li>
 </ul>
 <p>The comparison is fair to the three candidates in what they know about the horizon. Each candidate reads only values that are known at the forecast origin:</p>
@@ -1531,7 +1441,6 @@ g &amp;\sim \text{Normal}(0, 0.1) &amp;&amp; \text{(seasonal difference)}, \\
 <section id="references" class="level1">
 <h1>References</h1>
 <ul>
-<li>Bürkner, P.-C., Gabry, J., &amp; Vehtari, A. (2020). <a href="https://doi.org/10.1080/00949655.2020.1783262"><em>Approximate leave-future-out cross-validation for Bayesian time series models</em></a>. Journal of Statistical Computation and Simulation.</li>
 <li>Gneiting, T., &amp; Raftery, A. E. (2007). <a href="https://doi.org/10.1198/016214506000001437"><em>Strictly proper scoring rules, prediction, and estimation</em></a>. Journal of the American Statistical Association.</li>
 <li>Yao, Y., Vehtari, A., Simpson, D., &amp; Gelman, A. (2018). <a href="https://doi.org/10.1214/17-BA1091"><em>Using stacking to average Bayesian predictive distributions</em></a>. Bayesian Analysis.</li>
 </ul>

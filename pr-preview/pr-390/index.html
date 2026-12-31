@@ -192,7 +192,7 @@ window.Quarto = {
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="./index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-26">v0.6.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -208,11 +208,15 @@ window.Quarto = {
     <a class="nav-link" href="./reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="43" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -429,7 +433,7 @@ NumPyro Forecast
 </figure>
 </div>
 <p>Rolling-origin backtest from the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html">univariate example</a>: every window refits the model and forecasts the next block, shown with its <span class="math inline">50\%</span> and <span class="math inline">94\%</span> HDI bands.</p>
-<p>When several models are candidates, stacking combines their forecasts with weights learned from backtests. <a href="./reference/evaluate.stacking_cells.html#numpyro_forecast.evaluate.stacking_cells" class="gdls-link gdls-code">stacking_cells</a> collects the backtests of the models, and <a href="./reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights</a> (from the forecast draws) or <a href="./reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights</a> (from the log densities that <code>backtest(..., log_density=True)</code> stores) return the weights of the mixture with the best mean score. <a href="./reference/stacking.stack_forecasts.html#numpyro_forecast.stacking.stack_forecasts" class="gdls-link gdls-code">stack_forecasts</a> draws from the stacked forecast, and <a href="./reference/evaluate.make_psis_fit.html#numpyro_forecast.evaluate.make_psis_fit" class="gdls-link gdls-code">make_psis_fit</a> wraps a <code>fit_fn</code> so that a backtest reuses an MCMC fit between windows while the importance weights are reliable. The <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html">model stacking example</a> goes through the workflow.</p>
+<p>When several models are candidates, stacking combines their forecasts with weights learned from backtests. The functions are in <code>numpyro_forecast.stacking</code>: <a href="./reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells</a> collects the backtests of the models, and <a href="./reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights</a> (from the forecast draws) or <a href="./reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights</a> (from the log densities that <code>backtest(..., log_density=True)</code> stores) return the weights of the mixture with the best mean score. <a href="./reference/stacking.stack_forecasts.html#numpyro_forecast.stacking.stack_forecasts" class="gdls-link gdls-code">stack_forecasts</a> draws from the stacked forecast. The <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html">model stacking example</a> goes through the workflow.</p>
 </section>
 <section id="scaling-to-gpu" class="level2">
 <h2 class="anchored" data-anchor-id="scaling-to-gpu">Scaling to GPU</h2>

@@ -4,7 +4,7 @@ Find the weights that maximize the log score of a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L519-L671)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L523-L675)
 
 ``` python
 stacking.stacking_weights(

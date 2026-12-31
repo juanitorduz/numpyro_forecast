@@ -4,7 +4,7 @@ Draw sample paths from a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L399-L471)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L403-L475)
 
 ``` python
 stacking.stack_forecasts(

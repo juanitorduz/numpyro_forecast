@@ -4,7 +4,7 @@ Rolling-window backtest with all windows fitted in one vmapped SVI run.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2162-L2511)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1868-L2220)
 
 ``` python
 evaluate.backtest_vectorized(
@@ -88,7 +88,7 @@ eval_crps(jnp.moveaxis(result.predictions, 1, 0), result.truth, by=(0, -2))
 The result has shape `(num_windows, test_window)`. This form takes `batch_size`, while `jax.vmap` over a metric with `batch_size` set fails, because the chunked path stages its values on the host.
 
 `log_density: bool = False`  
-If `True`, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on `VectorizedBacktestResult.log_density` and `VectorizedBacktestResult.log_density_ess`, and the truth on `VectorizedBacktestResult.truth`. After the forecasts, one more vmapped pass calls [forecast_log_density()](../reference/predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density) on the `num_samples` posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. The forecasts, the losses and the metrics are the same as with `log_density=False`.
+If `True`, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on `VectorizedBacktestResult.log_density` and `VectorizedBacktestResult.log_density_ess`, and the truth on `VectorizedBacktestResult.truth`. After the forecasts, one more vmapped pass calls [forecast_log_density()](../reference/predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density) on the `num_samples` posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. A latent site of the model that the guide does not sample is reported with a [MissingPosteriorSiteWarning](../reference/exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning). The forecasts, the losses and the metrics are the same as with `log_density=False`.
 
 ## Returns
 

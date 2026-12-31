@@ -8,10 +8,10 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Cells of several backtests, stacked along a last model axis.">
+<meta name="description" content="A latent site of the model has no posterior key.">
 
-<title>evaluate.StackingCells | numpyro_forecast</title>
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "evaluate.StackingCells - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.StackingCells.html"}]</script>
+<title>exceptions.MissingPosteriorSiteWarning | numpyro_forecast</title>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "exceptions.MissingPosteriorSiteWarning - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.MissingPosteriorSiteWarning.html"}]</script>
 <meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
@@ -128,16 +128,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.StackingCells.html">
-<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.StackingCells.html">
-<link rel="alternate" type="text/markdown" href="evaluate.StackingCells.md">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.MissingPosteriorSiteWarning.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.MissingPosteriorSiteWarning.html">
+<link rel="alternate" type="text/markdown" href="exceptions.MissingPosteriorSiteWarning.md">
 
 
-<meta property="og:title" content="evaluate.StackingCells | numpyro_forecast">
-<meta property="og:description" content="Cells of several backtests, stacked along a last model axis.">
+<meta property="og:title" content="exceptions.MissingPosteriorSiteWarning | numpyro_forecast">
+<meta property="og:description" content="A latent site of the model has no posterior key.">
 <meta property="og:site_name" content="numpyro_forecast">
-<meta name="twitter:title" content="evaluate.StackingCells | numpyro_forecast">
-<meta name="twitter:description" content="Cells of several backtests, stacked along a last model axis.">
+<meta name="twitter:title" content="exceptions.MissingPosteriorSiteWarning | numpyro_forecast">
+<meta name="twitter:description" content="A latent site of the model has no posterior key.">
 <meta name="twitter:card" content="summary">
 </head>
 
@@ -149,7 +149,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">numpyro_forecast</span>
+    <span class="navbar-title">numpyro_forecast <span class="version-badge" title="Released 2026-12-26">v0.6.0</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -165,11 +165,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
     <a class="nav-link" href="https://github.com/juanitorduz/numpyro_forecast"> 
-<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast"></span></span></a>
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/juanitorduz/numpyro_forecast" data-issues-url="https://github.com/juanitorduz/numpyro_forecast/issues" data-requests-url="https://github.com/juanitorduz/numpyro_forecast/pulls" data-releases-url="https://github.com/juanitorduz/numpyro_forecast/releases" data-fork-url="https://github.com/juanitorduz/numpyro_forecast/fork" data-public-api="https://api.github.com/repos/juanitorduz/numpyro_forecast" data-stars="43" data-forks="4"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -183,7 +187,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <h1 class="quarto-secondary-nav-title no-breadcrumbs"><span class="doc-object-name doc-class doc-label doc-label-namedtuple">evaluate.StackingCells</span></h1>
+        <h1 class="quarto-secondary-nav-title no-breadcrumbs"><span class="doc-object-name doc-class doc-label doc-label-exception">exceptions.MissingPosteriorSiteWarning</span></h1>
         <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -203,25 +207,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
     </ul>
     </div>
-<script src="gd-sidebar-reference.js" data-page="reference/evaluate.StackingCells.html"></script>
+<script src="gd-sidebar-reference.js" data-page="reference/exceptions.MissingPosteriorSiteWarning.html"></script>
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
-        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
-    <h2 id="toc-title">On this page</h2>
-   
-  <ul>
-  <li><a href="#attributes" id="toc-attributes" class="nav-link active" data-scroll-target="#attributes">Attributes</a></li>
-  </ul>
-</nav>
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+        
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content" tabindex="-1">
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title d-none d-lg-block"><span class="doc-object-name doc-class doc-label doc-label-namedtuple">evaluate.StackingCells</span></h1>
+<h1 class="title d-none d-lg-block"><span class="doc-object-name doc-class doc-label doc-label-exception">exceptions.MissingPosteriorSiteWarning</span></h1>
 </div>
 
 
@@ -238,47 +236,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div id="numpyro_forecast.evaluate.StackingCells">
+<div id="numpyro_forecast.exceptions.MissingPosteriorSiteWarning">
 
 </div>
 <div class="doc-subject">
-<p>Cells of several backtests, stacked along a last model axis.</p>
+<p>A latent site of the model has no posterior key.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2587-L2615" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L142-L159" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-class">
-<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">StackingCells</span>()</span></code></pre></div>
+<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">exceptions</span><span class="op">.</span><span class="fu">MissingPosteriorSiteWarning</span>()</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>The result of <a href="../reference/evaluate.stacking_cells.html#numpyro_forecast.evaluate.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>. A cell is one value of the truth: one test window, one forecast step and one observation column (and one index of every batch axis). The model axis follows the key order of the <code>results</code> mapping.</p>
-</div>
-<section id="attributes" class="level2 doc-attributes">
-<h2 class="doc-attributes anchored" data-anchor-id="attributes">Attributes</h2>
-<div class="doc-definition-items">
-<dl>
-<dt><code><span class="doc-parameter-name">truth</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Num[np.ndarray, <span class="st">" window *batch future obs"</span>]</span></code></dt>
-<dd>
-<p>Truth of every cell, with shape <code>(window, *batch, future, obs)</code>.</p>
-</dd>
-<dt><code><span class="doc-parameter-name">draws</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Num[np.ndarray, <span class="st">" sample window *batch future obs models"</span>] | None</span></code></dt>
-<dd>
-<p>Forecast draws of every model, with shape <code>(sample, window, *batch, future, obs, models)</code>, or <code>None</code> when no result kept its predictions.</p>
-</dd>
-<dt><code><span class="doc-parameter-name">log_density</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[np.ndarray, <span class="st">" window *batch future obs models"</span>] | None</span></code></dt>
-<dd>
-<p>Forecast log density of every model at the truth, with shape <code>(window, *batch, future, obs, models)</code>, or <code>None</code> when no result holds it.</p>
-</dd>
-<dt><code><span class="doc-parameter-name">log_density_ess</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[np.ndarray, <span class="st">" window *batch future obs models"</span>] | None</span></code></dt>
-<dd>
-Effective sample size of every <code>log_density</code> cell, with the same shape, or <code>None</code> when no result holds it.
-</dd>
-</dl>
+<p>Issued by <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>, <a href="../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample()</a>, <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density()</a> and <a href="../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree()</a> with the default <code>strict=False</code>: the drivers substitute posterior sites by name, so the site is drawn from its prior instead of from the fit. Filter this warning by its category, because its text can change. A partial posterior that is passed on purpose silences only this warning:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> warnings.catch_warnings():</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    warnings.simplefilter(<span class="st">"ignore"</span>, MissingPosteriorSiteWarning)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    draws <span class="op">=</span> predict_in_sample(rng_key, model, posterior, covariates)</span></code></pre></div>
 </div>
 
 
-</section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">

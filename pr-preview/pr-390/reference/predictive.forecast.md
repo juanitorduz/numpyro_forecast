@@ -4,7 +4,7 @@ Sample forecasts for the steps in `[t, duration)` from a posterior.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L519-L677)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L522-L717)
 
 ``` python
 predictive.forecast(
@@ -17,6 +17,7 @@ predictive.forecast(
     batch_size=None,
     parallel=True,
     device=None,
+    strict=False,
 )
 ```
 
@@ -48,6 +49,9 @@ Whether `Predictive` vectorizes over the sample axis with `vmap` (`True`, faster
 `device: jax.Device | str | None = None`  
 Where each chunk of draws is placed as soon as it is drawn and where the stitched result lives; the same placement contract as the `device` argument of [draw_posterior()](../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) (`"host"` for pageable host memory as a CPU-committed `jax.Array`, or a NumPy array when no CPU backend is initialized; `"numpy"`; `"pinned_host"`; a `jax.Device` or platform name; `None` for the default device), including its mixing rules for host-committed results. With `batch_size` set on an accelerator, any host target bounds accelerator memory by a single chunk instead of the full `(sample, future, obs)` array; the draw values are unchanged, only where the result lives. The bound requires `batch_size` strictly below the sample count: at or above it, the single-shot path runs and the full array is materialized on the default device before the one transfer. The result feeds straight into [to_datatree()](../reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) and the `batch_size`-chunked evaluation metrics in `evaluate`, which accept host-resident draws.
 
+`strict: bool = False`  
+Whether a latent site of the model that `posterior` holds no key for raises `ValueError` instead of warning. The driver substitutes posterior sites by name, so such a site is drawn from its prior instead of from the fit, and its draws still look plausible: the default `False` reports it as a [MissingPosteriorSiteWarning](../reference/exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning) before any draw. A partial posterior warns on purpose (see the `Warns` section). A site that `numpyro.handlers.substitute` or `numpyro.handlers.condition` sets inside `model` needs no key. It must not have one either: a posterior key replaces the value that a handler inside `model` sets, with no warning. A handler around the driver call is applied after the posterior, so it also sets a site that has a key. For a site with no key use `condition` there: the check cannot see a `substitute` around the call or a `numpyro.handlers.do`, and reports the site.
+
 ## Returns
 
 `Num[Array, " sample *batch future obs"]`  
@@ -56,7 +60,7 @@ Forecast samples over the `future = duration - t` horizon (floating point for co
 ## Raises
 
 `ValueError`  
-If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if `data` has no time steps, if `covariates` does not extend beyond `data` along the time axis, if `posterior` is empty, a `posterior` leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of `posterior` (one that ends in `"_future"` or contains `"_future_"`, or `"forecast"`) has a non-empty leaf, if a `posterior` value of an [innovations()](../reference/models.innovations.md#numpyro_forecast.models.innovations) site does not have `t` steps (a posterior drawn for a different training length), if the `"forecast"` draws do not have time at axis `-2` with `duration - t` steps, or if they do not have the other axes of `data` (a predictor shared by the `n` series of `data` needs a size-`n` plate at `dim=-1` or shape `(duration, n)`; without either, the model draws one forecast for all series).
+If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if `data` has no time steps, if `covariates` does not extend beyond `data` along the time axis, if `posterior` is empty, a `posterior` leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of `posterior` (one that ends in `"_future"` or contains `"_future_"`, or `"forecast"`) has a non-empty leaf, if a `posterior` value of an [innovations()](../reference/models.innovations.md#numpyro_forecast.models.innovations) site does not have `t` steps (a posterior drawn for a different training length), if the `"forecast"` draws do not have time at axis `-2` with `duration - t` steps, or if they do not have the other axes of `data` (a predictor shared by the `n` series of `data` needs a size-`n` plate at `dim=-1` or shape `(duration, n)`; without either, the model draws one forecast for all series), or, with `strict=True`, if a latent `sample` site of the model has no `posterior` key (the text of the `UserWarning` below).
 
 `HostMemoryKindError`  
 If `device="pinned_host"` is requested on a device that exposes no host memory kind (see `_host_memory_kind()`).
@@ -68,6 +72,9 @@ If `device` names a platform whose backend is not initialized (see `resolve_devi
 
 `UserWarning`  
 If `device="cpu"` is requested and the JAX CPU backend is not initialized, so the draws take the NumPy path of `"host"` instead.
+
+`MissingPosteriorSiteWarning`  
+If a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: silence the warning around such a call with `warnings.simplefilter("ignore", MissingPosteriorSiteWarning)` inside `warnings.catch_warnings()`. A hand-written horizon sample site stays out of the check only when its name carries the `"_future"` suffix, and a second likelihood site other than `"obs"` that takes its observations from `data` is reported when the model gets no data (see [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample)). The check reads site names under `jax.eval_shape`, so it draws nothing, compiles nothing and leaves every draw unchanged; it runs once per call, before the `batch_size` chunks, and under a caller's `jax.jit` at trace time, so a repeated call of the compiled function reports on the first call only.
 
 ## Notes
 
