@@ -255,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L153-L287" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L196-L331" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">draw_posterior</span>(</span>
@@ -269,7 +269,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>The returned dict has the sample axis leading and is ready to pass to <a href="../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a> or NumPyro’s <code>Predictive</code>. An <code>AutoDelta</code> guide is a MAP point estimate: its latent MAP point is read and tiled to <code>num_samples</code> (<code>_ensure_sample_axis_for_delta()</code>), since it carries no posterior spread of its own. Every other <code>AutoGuide</code> is sampled through a jitted <code>sample_posterior</code> (<code>_jitted_sample_posterior()</code>) that the call compiles once and shares across its chunks; nothing is cached across calls, so the draws (deterministic sites included) reflect the model as it is at call time.</p>
+<p>The returned dict has the sample axis leading and is ready to pass to <a href="../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a> or NumPyro’s <code>Predictive</code>. An <code>AutoDelta</code> guide is a MAP point estimate: its latent MAP point is read and tiled to <code>num_samples</code> (<code>_ensure_sample_axis_for_delta()</code>), since it carries no posterior spread of its own. Every other <code>AutoGuide</code> is sampled through a jitted <code>sample_posterior</code> (<code>_jitted_sample_posterior()</code>) that the call compiles once and shares across its chunks; nothing is cached across calls, so the draws (deterministic sites included) reflect the model as it is at call time. A deterministic site that reads a <code>numpyro.param</code> site of the model is computed with the value of that parameter in <code>params</code>.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>

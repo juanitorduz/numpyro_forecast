@@ -1921,7 +1921,8 @@ no posterior spread of its own. Every other ``AutoGuide`` is sampled through a
 jitted ``sample_posterior`` (`_jitted_sample_posterior()`) that the call
 compiles once and shares across its chunks; nothing is cached across calls,
 so the draws (deterministic sites included) reflect the model as it is at
-call time.
+call time. A deterministic site that reads a ``numpyro.param`` site of the
+model is computed with the value of that parameter in ``params``.
 :::
 
 ## Parameters {.doc-parameters}

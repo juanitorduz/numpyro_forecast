@@ -4,7 +4,7 @@ Draw `num_samples` posterior samples of the latent sites from a fitted guide.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L153-L287)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L196-L331)
 
 ``` python
 predictive.draw_posterior(
@@ -18,7 +18,7 @@ predictive.draw_posterior(
 )
 ```
 
-The returned dict has the sample axis leading and is ready to pass to [forecast()](../reference/predictive.forecast.md) or NumPyro's `Predictive`. An `AutoDelta` guide is a MAP point estimate: its latent MAP point is read and tiled to `num_samples` (`_ensure_sample_axis_for_delta()`), since it carries no posterior spread of its own. Every other `AutoGuide` is sampled through a jitted `sample_posterior` (`_jitted_sample_posterior()`) that the call compiles once and shares across its chunks; nothing is cached across calls, so the draws (deterministic sites included) reflect the model as it is at call time.
+The returned dict has the sample axis leading and is ready to pass to [forecast()](../reference/predictive.forecast.md) or NumPyro's `Predictive`. An `AutoDelta` guide is a MAP point estimate: its latent MAP point is read and tiled to `num_samples` (`_ensure_sample_axis_for_delta()`), since it carries no posterior spread of its own. Every other `AutoGuide` is sampled through a jitted `sample_posterior` (`_jitted_sample_posterior()`) that the call compiles once and shares across its chunks; nothing is cached across calls, so the draws (deterministic sites included) reflect the model as it is at call time. A deterministic site that reads a `numpyro.param` site of the model is computed with the value of that parameter in `params`.
 
 ## Parameters
 

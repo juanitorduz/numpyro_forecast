@@ -4,7 +4,7 @@ Reduce the per-draw log densities of [forecast_log_density()](../reference/predi
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L1191-L1247)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L1235-L1291)
 
 ``` python
 predictive.log_predictive_density(log_density)
