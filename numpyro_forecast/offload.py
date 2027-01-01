@@ -74,7 +74,7 @@ from jax import random
 from jax.core import Tracer
 from jax.extend import backend as jex_backend
 from jax.sharding import SingleDeviceSharding
-from jax.typing import ArrayLike
+from jax.typing import ArrayLike, DTypeLike
 from jaxtyping import Float, Real
 
 from numpyro_forecast.exceptions import DeviceMemoryError, DevicePlatformError, HostMemoryKindError
@@ -498,6 +498,15 @@ def float_view(leaf: Real[ArrayLike, " *shape"]) -> Float[Array, " *shape"]:
                 return jnp.asarray(host)
         return device_view(leaf).astype(float_dtype)
     return jnp.asarray(leaf, dtype=float_dtype)
+
+
+def working_dtype(dtype: DTypeLike) -> DTypeLike:
+    """Return ``dtype``, or ``float32`` for a narrower float (``float16``, ``bfloat16``).
+
+    The metric and ACF kernels compute in it and cast the result back.
+    """
+    # finfo, not promote_types: JAX gives the 8- and 4-bit floats no implicit promotion path.
+    return dtype if jnp.finfo(dtype).bits >= 32 else jnp.float32
 
 
 def float_view_resident(leaf: Real[ArrayLike, " *shape"]) -> Float[Array, " *shape"]:

@@ -37,6 +37,7 @@ from numpyro_forecast.offload import (
     host_resident,
     leaf_view,
     oom_advice,
+    working_dtype,
 )
 from numpyro_forecast.optional import require
 from numpyro_forecast.predictive import forecast, forecast_log_density, log_predictive_density
@@ -81,7 +82,11 @@ def _eval_mae(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted MAE core; `eval_mae()` places and casts the operands and normalizes ``by``."""
-    return mean_by(jnp.abs(jnp.median(pred, axis=0) - truth), rest, order)
+    dtype = jnp.result_type(pred, truth)
+    # Cast before the median: it adds the two middle draws, which overflows float16 above 32_752.
+    estimate = jnp.median(pred.astype(working_dtype(pred.dtype)), axis=0)
+    error = jnp.abs(estimate - truth.astype(working_dtype(dtype)))
+    return mean_by(error, rest, order).astype(dtype)
 
 
 def eval_mae(
@@ -141,8 +146,7 @@ def _eval_rmse(
     """Jitted RMSE core; `eval_rmse()` places and casts the operands and normalizes ``by``."""
     dtype = jnp.result_type(pred, truth)
     # Form the square in at least float32: 300**2 overflows float16 although an RMSE of 300 fits.
-    # finfo, not promote_types: JAX gives the 8- and 4-bit floats no implicit promotion path.
-    work_dtype = dtype if jnp.finfo(dtype).bits >= 32 else jnp.float32
+    work_dtype = working_dtype(dtype)
     error = pred.astype(work_dtype).mean(axis=0) - truth.astype(work_dtype)
     return jnp.sqrt(mean_by(jnp.square(error), rest, order)).astype(dtype)
 
@@ -194,8 +198,14 @@ def eval_rmse(
     return _eval_rmse(float_view(pred), float_view(truth), rest=rest, order=order)
 
 
-_crps_cells = jax.jit(crps_empirical)
-"""Jitted per-cell CRPS kernel for the chunked evaluation path."""
+@jax.jit
+def _crps_cells(
+    pred: Float[Array, " sample *batch"],
+    truth: Float[Array, " *batch"],
+) -> Float[Array, " *batch"]:
+    """Jitted per-cell CRPS, left in the working dtype for the mean over the cells."""
+    work_dtype = working_dtype(jnp.result_type(pred, truth))
+    return crps_empirical(pred.astype(working_dtype(pred.dtype)), truth.astype(work_dtype))
 
 
 @partial(jax.jit, static_argnames=("rest", "order"))
@@ -207,7 +217,8 @@ def _eval_crps_single_pass(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Whole-panel CRPS mean as one fused kernel (the pre-chunking eval_crps graph)."""
-    return mean_by(crps_empirical(pred, truth), rest, order)
+    dtype = jnp.result_type(pred, truth)
+    return mean_by(_crps_cells(pred, truth), rest, order).astype(dtype)
 
 
 def _chunked_cell_metric(
@@ -339,14 +350,11 @@ def eval_crps(
     rest, order = normalize_by(by, np.ndim(truth))
     if batch_size is None or batch_size >= np.size(truth):
         return _eval_crps_single_pass(float_view(pred), float_view(truth), rest=rest, order=order)
-    return _chunked_cell_metric(
-        _crps_cells,
-        cast("Array | np.ndarray", pred),
-        cast("Array | np.ndarray", truth),
-        batch_size,
-        rest=rest,
-        order=order,
-    )
+    pred, truth = cast("Array | np.ndarray", pred), cast("Array | np.ndarray", truth)
+    # The dtype of the single pass: float_view casts integers, so read it off two empty slices.
+    dtype = jnp.result_type(*(float_view(leaf_view(leaf)[:0]) for leaf in (pred, truth)))
+    mean = _chunked_cell_metric(_crps_cells, pred, truth, batch_size, rest=rest, order=order)
+    return mean.astype(dtype)
 
 
 @partial(jax.jit, static_argnames=("alpha",))
