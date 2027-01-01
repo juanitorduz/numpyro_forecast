@@ -286,7 +286,6 @@ sections:
           - exponential_smoothing_state_space.qmd
           - arma.qmd
           - var.qmd
-          - unobserved_components.qmd
       - section: Retail and intermittent demand
         contents:
           - croston.qmd
@@ -305,8 +304,11 @@ sections:
           - electricity_forecast.qmd
           - electricity_forecast_calibration.qmd
           - kernel_time_varying_regression.qmd
+      - section: Dynestyx integration
+        contents:
           - dynestyx_getting_started.qmd
           - dynestyx_integration.qmd
+          - dynestyx_unobserved_components.qmd
 
 # Versioned Documentation
 # ------------------------
@@ -341,7 +343,7 @@ skill:
     - need: "Derive the train/forecast split inside a model"
       use: "Horizon.from_data(covariates, data)"
     - need: "Per-step iid latent innovations (random-walk level, local trend)"
-      use: "innovations(h, name, prior); build the series with jnp.cumsum(drift, axis=-2)"
+      use: "innovations(h, name, prior); build the series with jnp.cumsum(drift, axis=-2) for a scalar prior, or jnp.cumsum(drift, axis=-3)[..., 0, :] for a vector prior such as MultivariateNormal"
     - need: "Latent whose per-step distribution depends on the previous state"
       use: "markov_series(h, name, init_carry, transition, advance=...)"
     - need: "Single-source-of-error recursion (ARMA, exponential smoothing, Croston, TSB)"

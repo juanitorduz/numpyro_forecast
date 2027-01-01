@@ -228,8 +228,11 @@ def innovations(
     site ``name``; when forecasting, the horizon portion is sampled under a
     separate site ``f"{name}_future"`` and concatenated. The separate site keeps
     the guide shape fixed and lets ``Predictive`` draw the forecast suffix from
-    the prior. Build the series arithmetically from the result (a random walk
-    is ``jnp.cumsum(drift, axis=-2)``); a latent whose per-step distribution
+    the prior. Build the series arithmetically from the result: a random walk is
+    ``jnp.cumsum(drift, axis=-2)`` for a scalar prior. For a vector prior (a
+    ``MultivariateNormal``) axis ``-2`` is not time, so the random walk is
+    ``jnp.cumsum(drift, axis=-3)[..., 0, :]``, where ``[..., 0, :]`` drops the
+    size-1 batch axis for `predict()`. A latent whose per-step distribution
     depends on the previous state is `markov_series()`, and a deterministic
     error-feedback recursion driven by the observed series is `ssoe()`.
 
@@ -243,8 +246,8 @@ def innovations(
         The per-step prior distribution, shared by the in-sample and forecast
         sites (each time plate expands a copy; the instance is never mutated).
         Its batch shape is the per-step shape, for example ``()`` for a scalar
-        latent or ``(n_series,)`` under an enclosing series plate; the time axis
-        comes from the plate.
+        latent or ``(n_series,)`` under an enclosing series plate. The time plate
+        is at axis ``-2`` counted left of the event axes.
     reparam
         Optional reparameterization (e.g. ``LocScaleReparam``) applied to both
         the in-sample and forecast sites.
@@ -252,7 +255,9 @@ def innovations(
     Returns
     -------
     Array
-        The latent over the full horizon with time at axis ``-2``.
+        The latent over the full horizon with time at axis ``-2`` counted left
+        of the event axes (``-2 - len(prior.event_shape)``). With no other batch
+        dimensions, a ``(2,)`` event gives shape ``(duration, 1, 2)``.
 
     Raises
     ------
@@ -266,7 +271,7 @@ def innovations(
     if h.future <= 0:
         return prefix
     suffix = _sample_time_block(future_site(name), h.future, Plate.TIME_FUTURE, prior, reparam)
-    return concat_future(prefix, suffix, axis=-2)
+    return concat_future(prefix, suffix, axis=-2 - len(prior.event_shape))
 
 
 type Transition[Carry] = Callable[[Carry, PyTree[Array] | None], dist.Distribution]

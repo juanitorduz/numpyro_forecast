@@ -11,11 +11,13 @@ import pytest
 from conftest import as_model, empty_covariates, rw_body, rw_model
 from jax import random
 from numpyro.handlers import seed, substitute, trace
-from numpyro.infer import MCMC, NUTS
+from numpyro.infer import MCMC, NUTS, SVI, Trace_ELBO
+from numpyro.infer.autoguide import AutoNormal
 from numpyro.infer.reparam import LocScaleReparam
+from numpyro.optim import Adam
 
 from numpyro_forecast.models import Horizon, innovations, predict
-from numpyro_forecast.predictive import forecast
+from numpyro_forecast.predictive import draw_posterior, forecast
 from numpyro_forecast.surgery import shift_loc
 from numpyro_forecast.typing import Array, ForecastModel
 
@@ -163,6 +165,48 @@ def test_innovations_shares_one_distribution_across_both_time_plates() -> None:
     assert tr["drift"]["value"].shape == (20, 1)
     assert tr["drift_future"]["value"].shape == (5, 1)
     assert prior.batch_shape == ()
+
+
+@pytest.mark.parametrize(
+    ("prior", "future"),
+    [
+        pytest.param(dist.MultivariateNormal(jnp.zeros(2), jnp.eye(2)), 3, id="vector-unequal"),
+        pytest.param(dist.MultivariateNormal(jnp.zeros(2), jnp.eye(2)), 2, id="vector-equal"),
+        pytest.param(dist.Normal(jnp.zeros((2, 3)), 1.0).to_event(2), 3, id="matrix"),
+    ],
+)
+def test_innovations_joins_event_shaped_blocks_in_time(
+    prior: dist.Distribution, future: int
+) -> None:
+    t_obs = 2
+    h = Horizon.from_data(empty_covariates(t_obs + future), jnp.zeros((t_obs, 1)))
+    shape = (h.duration, 1, *prior.event_shape)
+    expected = jnp.arange(np.prod(shape), dtype=float).reshape(shape)
+    blocks = {"drift": expected[:t_obs], "drift_future": expected[t_obs:]}
+    with seed(rng_seed=random.PRNGKey(0)), substitute(data=blocks):
+        actual = innovations(h, "drift", prior)
+    np.testing.assert_array_equal(actual, expected)
+
+
+def test_innovations_multivariate_normal_forecast_after_fit() -> None:
+    def model(covariates: Array, data: Array | None = None) -> None:
+        h = Horizon.from_data(covariates, data)
+        prior = dist.MultivariateNormal(jnp.zeros(2), jnp.array([[1.0, 0.8], [0.8, 1.0]]))
+        drift = innovations(h, "drift", prior)
+        level = jnp.cumsum(drift, axis=-3)[..., 0, :]
+        predict(h, dist.Normal(0.0, 0.1), level)
+
+    data = jnp.zeros((4, 2))
+    covariates = empty_covariates(6)
+    key_fit, key_post, key_forecast = random.split(random.PRNGKey(0), 3)
+    guide = AutoNormal(model)
+    svi = SVI(model, guide, Adam(0.01), Trace_ELBO())
+    result = svi.run(key_fit, 1, covariates[:4], data, progress_bar=False)
+    posterior = draw_posterior(key_post, guide, result.params, num_samples=1)
+    assert posterior["drift"].shape == (1, 4, 1, 2)
+    draws = forecast(key_forecast, model, posterior, data, covariates)
+    assert draws.shape == (1, 2, 2)
+    assert bool(jnp.all(jnp.isfinite(draws)))
 
 
 def test_predict_forecast_requires_data() -> None:
