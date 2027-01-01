@@ -2965,6 +2965,12 @@ class TestPsisFit:
         with pytest.raises(error, match=r"mcmc\.get_samples\(\)"):
             fit(random.PRNGKey(0), mean_model, _psis_noise(40), jnp.zeros((40, 0)))
 
+    def test_log_ratio_before_the_first_fit_raises(self) -> None:
+        fit = make_psis_fit(_psis_mean_fit(100))
+        assert isinstance(fit, PsisFit)
+        with pytest.raises(RuntimeError, match="no fit is kept yet"):
+            fit.log_ratio(mean_model, _psis_noise(40), jnp.zeros((40, 0)))
+
     def test_returns_the_latent_sites_only(self) -> None:
         series = _psis_noise(44)
         exact = _psis_mean_fit(100)

@@ -1577,6 +1577,20 @@ class TestLabeledMode:
             for variable in variables:
                 assert variable.data.flags.writeable
 
+    def test_models_without_labels_are_matched_by_position(
+        self, cells: xr.Dataset, terms: xr.Dataset
+    ) -> None:
+        bare = cells.drop_vars("model")
+        bare_terms = mixture_crps_terms(bare["draws"], bare["truth"])
+        assert "model" not in bare_terms.coords
+        assert "model_other" not in bare_terms.coords
+        xr.testing.assert_identical(bare_terms, terms.drop_vars(["model", "model_other"]))
+        weights = xr.DataArray(np.array([0.3, 0.7], np.float32), dims="model")
+        np.testing.assert_array_equal(
+            mixture_crps(bare_terms["a"], bare_terms["b"], weights),
+            mixture_crps(terms["a"], terms["b"], _model_weights([0.3, 0.7])),
+        )
+
     def test_draws_without_a_window_dimension(self, cells: xr.Dataset, terms: xr.Dataset) -> None:
         one = cells.isel(window=1)
         weights = _model_weights([0.3, 0.7])

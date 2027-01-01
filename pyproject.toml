@@ -184,6 +184,7 @@ show_missing = true
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",
+    "@overload",
 ]
 
 [tool.ty.environment]
