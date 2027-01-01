@@ -15,7 +15,7 @@ import numpy as np
 from jax.typing import ArrayLike
 from jaxtyping import Float, Real
 
-from numpyro_forecast.offload import float_view
+from numpyro_forecast.offload import float_view, working_dtype
 from numpyro_forecast.typing import Array, IntScalar, Metric
 from numpyro_forecast.validation import mean_by, normalize_by, require_pred_truth_shapes
 
@@ -26,22 +26,24 @@ def _crps_empirical(
     truth: Float[Array, " *batch"],
 ) -> Float[Array, " *batch"]:
     """Jitted CRPS core; the ``>= 2`` samples guard lives in `crps_empirical()`."""
+    dtype = jnp.result_type(pred, truth)
+    # The spread of the draws can pass the largest float16 although the CRPS fits.
+    pred = pred.astype(working_dtype(pred.dtype))
+    truth = truth.astype(working_dtype(dtype))
     num_samples = pred.shape[0]
     pred_sorted = jnp.sort(pred, axis=0)
     diff = pred_sorted[1:] - pred_sorted[:-1]
-    # Normalized rank weights (i / n) * ((n - i) / n) <= 1/4: neither the weights
-    # nor the weighted sum (at most a quarter of the sample range) overflow a
-    # low-precision dtype; float16 cannot hold i * (n - i) or n ** 2 from 256
-    # draws (#184). The integer ranks divided by n give the default float dtype,
-    # where the ranks are exact even past the float16 range, and no int32 product
-    # i * (n - i) forms (it overflows to negative values once n exceeds ~46k).
+    # Normalized rank weights (i / n) * ((n - i) / n) <= 1/4, so the weighted sum
+    # is at most a quarter of the sample range. The integer ranks divided by n
+    # give the default float dtype, and no int32 product i * (n - i) forms (it
+    # overflows to negative values once n exceeds ~46k).
     lower = jnp.arange(1, num_samples) / num_samples
     upper = jnp.arange(num_samples - 1, 0, -1) / num_samples
     weight = (
         (lower * upper).astype(pred.dtype).reshape((num_samples - 1,) + (1,) * (diff.ndim - 1))
     )
     absolute_error = jnp.abs(pred - truth).mean(axis=0)
-    return absolute_error - (diff * weight).sum(axis=0)
+    return (absolute_error - (diff * weight).sum(axis=0)).astype(dtype)
 
 
 def crps_empirical(
@@ -110,9 +112,12 @@ def _eval_pinball(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted pinball-loss core; `eval_pinball()` places and casts the operands."""
-    estimate = jnp.quantile(pred, quantile, axis=0)
-    diff = truth - estimate
-    return mean_by(jnp.maximum(quantile * diff, (quantile - 1.0) * diff), rest, order)
+    dtype = jnp.result_type(pred, truth)
+    work_dtype = working_dtype(dtype)
+    estimate = jnp.quantile(pred, quantile, axis=0).astype(work_dtype)
+    diff = truth.astype(work_dtype) - estimate
+    loss = jnp.maximum(quantile * diff, (quantile - 1.0) * diff)
+    return mean_by(loss, rest, order).astype(dtype)
 
 
 def eval_pinball(
@@ -186,7 +191,7 @@ def _eval_interval_score(
     """Jitted interval-score core; `eval_interval_score()` places and casts the operands."""
     dtype = jnp.result_type(pred, truth)
     # Form the penalty in at least float32: 20 * 4_000 overflows float16 although the mean fits.
-    work_dtype = dtype if jnp.finfo(dtype).bits >= 32 else jnp.float32
+    work_dtype = working_dtype(dtype)
     tail = (1.0 - alpha) / 2.0
     lo = jnp.quantile(pred, tail, axis=0).astype(work_dtype)
     hi = jnp.quantile(pred, 1.0 - tail, axis=0).astype(work_dtype)
@@ -271,9 +276,12 @@ def _mase(
     order: tuple[int, ...] | None = None,
 ) -> Array:
     """Jitted MASE core; the `make_mase()` closure places and casts the operands."""
-    mae = mean_by(jnp.abs(jnp.median(pred, axis=0) - truth), rest, order)
+    dtype = jnp.result_type(pred, truth)
+    # Cast before the median: it adds the two middle draws, which overflows float16 above 32_752.
+    estimate = jnp.median(pred.astype(working_dtype(pred.dtype)), axis=0)
+    mae = mean_by(jnp.abs(estimate - truth.astype(working_dtype(dtype))), rest, order)
     # The slice scales are not weak-typed like the pooled one: keep the dtype of pred.
-    return mae / scale.astype(mae.dtype)
+    return (mae / scale.astype(mae.dtype)).astype(dtype)
 
 
 def make_mase(
