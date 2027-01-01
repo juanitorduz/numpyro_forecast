@@ -28,8 +28,17 @@ from conftest import (
 )
 from jax import random
 from jaxtyping import TypeCheckError
+from numpyro.distributions import constraints
 from numpyro.infer import SVI, Trace_ELBO
-from numpyro.infer.autoguide import AutoBNAFNormal, AutoDelta, AutoGuide, AutoIAFNormal, AutoNormal
+from numpyro.infer.autoguide import (
+    AutoBNAFNormal,
+    AutoDelta,
+    AutoGuide,
+    AutoIAFNormal,
+    AutoLaplaceApproximation,
+    AutoMultivariateNormal,
+    AutoNormal,
+)
 
 from numpyro_forecast.convert import to_datatree
 from numpyro_forecast.exceptions import DeviceMemoryError
@@ -252,6 +261,36 @@ def test_draw_posterior_reads_mutable_model_state_at_call_time(batch_size: int |
     assert np.allclose(shift(), 0.0, atol=1e-4)
     settings["offset"] = 100.0
     assert np.allclose(shift(), 100.0, atol=1e-3)
+
+
+class TestModelParams:
+    @pytest.mark.parametrize(
+        "guide_cls", [AutoNormal, AutoMultivariateNormal, AutoLaplaceApproximation]
+    )
+    def test_deterministic_site_reads_fitted_value(self, guide_cls: type[AutoGuide]) -> None:
+        """Issue #405: the model runs with the ``numpyro.param`` values of ``params``.
+
+        The parameters of the guide stay its own: ``AutoLaplaceApproximation``
+        differentiates through them, so its draws keep their spread.
+        """
+
+        def model(covariates: Array, data: Array | None = None) -> None:
+            scale = jnp.asarray(
+                numpyro.param("scale", jnp.array(1.0), constraint=constraints.positive)
+            )
+            numpyro.deterministic("scale_copy", scale)
+            level = numpyro.sample("level", dist.Normal(0.0, 1.0))
+            numpyro.sample("obs", dist.Normal(level, scale), obs=data)
+
+        guide = guide_cls(model)
+        svi = SVI(model, guide, numpyro.optim.Adam(0.05), Trace_ELBO())
+        result = svi.run(
+            random.PRNGKey(0), 1, empty_covariates(5), jnp.zeros((5, 1)), progress_bar=False
+        )
+        params = {**result.params, "scale": jnp.array(3.0)}
+        post = draw_posterior(random.PRNGKey(1), guide, params, 16)
+        assert np.allclose(post["scale_copy"], 3.0)
+        assert np.std(post["level"]) > 0.0
 
 
 def test_draw_posterior_rejects_non_positive_batch_size() -> None:
