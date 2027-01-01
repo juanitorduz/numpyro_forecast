@@ -4,6 +4,11 @@ ci:
 exclude: ^(factory/|\.claude/|\.omp/)
 
 repos:
+  - repo: https://github.com/lucianopaz/head_of_apache
+    rev: "0.1.1"
+    hooks:
+      - id: head_of_apache
+        args: ["--author", "Juan Camilo Orduz (juanitorduz)", "--start-year", "2026"]
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.9
     hooks:
