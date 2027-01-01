@@ -99,7 +99,7 @@ A model is a plain NumPyro function `(covariates, data=None)` whose first line d
 | Building block | What it does |
 | --- | --- |
 | `Horizon.from_data(covariates, data)` | Derives the train/forecast split (`t_obs`, `future`, `duration`) from the shapes |
-| `innovations(h, name, prior)` | Samples iid per-step innovations outside any loop; you build the series from them (a random walk is `jnp.cumsum(drift, axis=-2)`) |
+| `innovations(h, name, prior)` | Samples iid per-step innovations outside any loop; you build the series from them (a random walk is `jnp.cumsum(drift, axis=-2)` for a scalar prior and `jnp.cumsum(drift, axis=-3)[..., 0, :]` for a vector prior such as `MultivariateNormal`) |
 | `markov_series(h, name, init_carry, transition)` | Samples one step at a time inside `scan`, for per-step distributions that depend on the previous state |
 | `ssoe(h, name, y, init_carry, mean, update, noise_dist)` | Single-source-of-error recursion (ARMA, exponential smoothing, Croston, TSB): an iid error plate driving a deterministic filter |
 | `predict(h, obs_dist, prediction)` | Conditions the observation distribution on the training window (`obs`) and samples the horizon (`forecast`) |

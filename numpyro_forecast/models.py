@@ -228,8 +228,11 @@ def innovations(
     site ``name``; when forecasting, the horizon portion is sampled under a
     separate site ``f"{name}_future"`` and concatenated. The separate site keeps
     the guide shape fixed and lets ``Predictive`` draw the forecast suffix from
-    the prior. Build the series arithmetically from the result (for scalar priors,
-    a random walk is ``jnp.cumsum(drift, axis=-2)``); a latent whose per-step distribution
+    the prior. Build the series arithmetically from the result: a random walk is
+    ``jnp.cumsum(drift, axis=-2)`` for a scalar prior. For a vector prior (a
+    ``MultivariateNormal``) axis ``-2`` is not time, so the random walk is
+    ``jnp.cumsum(drift, axis=-3)[..., 0, :]``, where ``[..., 0, :]`` drops the
+    size-1 batch axis for `predict()`. A latent whose per-step distribution
     depends on the previous state is `markov_series()`, and a deterministic
     error-feedback recursion driven by the observed series is `ssoe()`.
 

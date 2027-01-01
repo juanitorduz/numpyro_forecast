@@ -1,7 +1,6 @@
 """Tests for the model building blocks (``numpyro_forecast.models``)."""
 
 from collections.abc import Callable
-from typing import no_type_check
 
 import jax
 import jax.numpy as jnp
@@ -190,7 +189,6 @@ def test_innovations_joins_event_shaped_blocks_in_time(
 
 
 def test_innovations_multivariate_normal_forecast_after_fit() -> None:
-    @no_type_check
     def model(covariates: Array, data: Array | None = None) -> None:
         h = Horizon.from_data(covariates, data)
         prior = dist.MultivariateNormal(jnp.zeros(2), jnp.array([[1.0, 0.8], [0.8, 1.0]]))
