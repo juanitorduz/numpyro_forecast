@@ -4,6 +4,8 @@ Compute the bitwise inversion of an input.
 
 Usage
 
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/.venv/lib/python3.14/site-packages/jax/_src/numpy/ufuncs.py#L154-L199)
+
 ``` python
 typing.Array.__invert__(
     x,
