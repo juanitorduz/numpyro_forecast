@@ -586,8 +586,9 @@ def _coordinate_values(name: str, values: Collection[Any]) -> "np.ndarray":
 def _time_label_type(name: str, times: "np.ndarray") -> str:
     """Classify time labels as ``numeric``, ``datetime64``, ``aware (<zone>)`` or ``other``.
 
-    Object labels are aware when every label carries the same ``tzinfo``;
-    labels without a ``tzinfo`` (strings, Python dates) are ``other``. Raises
+    Object labels are aware when every label carries the same ``tzinfo``.
+    Naive datetimes are ``datetime64``, as xarray stores them; other labels
+    without a ``tzinfo`` (strings, Python dates) are ``other``. Raises
     ``ValueError``, naming ``name``, when object labels mix time zones, or
     aware and naive times: xarray would store one object coordinate whose
     labels do not share a clock.
@@ -610,7 +611,9 @@ def _time_label_type(name: str, times: "np.ndarray") -> str:
         )
         raise ValueError(msg)
     zone = zones.pop() if zones else "naive"
-    return "other" if zone == "naive" else f"aware ({zone})"
+    if zone != "naive":
+        return f"aware ({zone})"
+    return "datetime64" if xarray.Variable((Dim.TIME,), times).dtype.kind == "M" else "other"
 
 
 def _continue_time(name: str, times: "np.ndarray", steps: int, remedy: str) -> "np.ndarray":
@@ -1403,10 +1406,6 @@ def add_forecast_groups(
             raise ValueError(msg)
         future_type = _time_label_type("time_coord", future_time)
         in_type = _time_label_type("the in-sample time coordinate", in_time)
-        if in_type == "datetime64" and future_type == "other":
-            # xarray stores naive datetime objects as datetime64, dates and strings unchanged.
-            if xarray.Variable((Dim.TIME,), future_time).dtype.kind == "M":
-                future_type = in_type
         if future_type != in_type:
             msg = (
                 f"time_coord holds {future_type} times (dtype {future_time.dtype}) but the "
