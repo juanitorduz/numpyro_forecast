@@ -30,15 +30,19 @@ from numpyro.infer.autoguide import AutoNormal
 from numpyro_forecast.evaluate import (
     DEFAULT_METRICS,
     BacktestResult,
-    PsisFit,
+    _compile_log_joint_terms,
     _expanding_windows,
     _iter_windows,
+    _psis_weights,
+    _PsisFit,
     _resolve_window_type,
     _rolling_windows,
+    _run_window,
     _slice_window,
+    _systematic_resample,
+    _window_log_joint,
     backtest,
     backtest_vectorized,
-    compile_log_joint_terms,
     eval_coverage,
     eval_crps,
     eval_mae,
@@ -46,10 +50,6 @@ from numpyro_forecast.evaluate import (
     evaluate_forecast,
     make_psis_fit,
     posterior_forecast,
-    psis_weights,
-    run_window,
-    systematic_resample,
-    window_log_joint,
 )
 from numpyro_forecast.exceptions import BacktestWindowError, DeviceMemoryError
 from numpyro_forecast.metrics import crps_empirical, eval_pinball, make_mase
@@ -1775,7 +1775,7 @@ def _fake_forecast_fn(
     *,
     batch_size: int | None = None,
 ) -> Array:
-    """Deterministic stand-in forecast for ``run_window`` unit tests."""
+    """Deterministic stand-in forecast for ``_run_window`` unit tests."""
     horizon = test_covariates.shape[-2] - data.shape[-2]
     return jnp.ones((num_samples, horizon, data.shape[-1]))
 
@@ -1789,7 +1789,7 @@ def test_run_window_builds_result_and_applies_transform() -> None:
         transform_calls["count"] += 1
         return 2.0 * pred, 2.0 * truth
 
-    result = run_window(
+    result = _run_window(
         random.PRNGKey(0),
         2,
         6,
@@ -2720,17 +2720,17 @@ class TestBacktestVectorizedLogDensity:
 
 
 class TestWindowLogJoint:
-    """`window_log_joint()`: the log joint density of a training window per draw."""
+    """`_window_log_joint()`: the log joint density of a training window per draw."""
 
     def test_difference_is_the_chain_rule_sum_of_an_ar1(self) -> None:
         series = _psis_series(60)
         phi = np.linspace(-0.5, 0.95, 30)
         sigma = np.linspace(0.6, 1.6, 30)
         draws = {"phi": jnp.asarray(phi, jnp.float32), "sigma": jnp.asarray(sigma, jnp.float32)}
-        log_joint_terms = compile_log_joint_terms(ar1_model)
+        log_joint_terms = _compile_log_joint_terms(ar1_model)
 
-        before = window_log_joint(log_joint_terms, draws, series[:40], series[:40])
-        after = window_log_joint(log_joint_terms, draws, series[:60], series[:60])
+        before = _window_log_joint(log_joint_terms, draws, series[:40], series[:40])
+        after = _window_log_joint(log_joint_terms, draws, series[:60], series[:60])
 
         assert before.dtype == np.float64
         assert before.shape == (30,)
@@ -2742,10 +2742,10 @@ class TestWindowLogJoint:
         series = _psis_noise(100_001)
         mu = np.linspace(-0.01, 0.01, 50)
         draws = {"mu": jnp.asarray(mu, jnp.float32)}
-        log_joint_terms = compile_log_joint_terms(mean_model)
+        log_joint_terms = _compile_log_joint_terms(mean_model)
 
-        before = window_log_joint(log_joint_terms, draws, jnp.zeros((100_000, 0)), series[:-1])
-        after = window_log_joint(log_joint_terms, draws, jnp.zeros((100_001, 0)), series)
+        before = _window_log_joint(log_joint_terms, draws, jnp.zeros((100_000, 0)), series[:-1])
+        after = _window_log_joint(log_joint_terms, draws, jnp.zeros((100_001, 0)), series)
 
         new_row = np.asarray(series[-1], np.float64)
         expected = _normal_log_prob(new_row, mu.astype(np.float32), np.ones(50))
@@ -2753,11 +2753,11 @@ class TestWindowLogJoint:
 
 
 class TestPsisWeights:
-    """`psis_weights()`: Pareto smoothed importance weights."""
+    """`_psis_weights()`: Pareto smoothed importance weights."""
 
     def test_short_tail_gives_normalized_weights_and_a_small_k(self) -> None:
         log_ratio = np.random.default_rng(0).normal(0.0, 0.1, 400)
-        weights, pareto_k, ess = psis_weights(log_ratio)
+        weights, pareto_k, ess = _psis_weights(log_ratio)
         assert weights.shape == (400,)
         np.testing.assert_allclose(weights.sum(), 1.0, rtol=1e-12)
         np.testing.assert_allclose(ess, 1.0 / np.sum(weights**2), rtol=1e-12)
@@ -2767,7 +2767,7 @@ class TestPsisWeights:
 
     def test_weights_grow_with_the_log_ratio(self) -> None:
         log_ratio = np.random.default_rng(1).normal(0.0, 1.0, 400)
-        weights = psis_weights(log_ratio).weights
+        weights = _psis_weights(log_ratio).weights
         assert np.all(np.diff(weights[np.argsort(log_ratio)]) >= 0)
         assert weights[np.argmax(log_ratio)] > 10 * weights[np.argmin(log_ratio)]
 
@@ -2779,17 +2779,17 @@ class TestPsisWeights:
     )
     def test_k_is_nan_where_the_tail_has_no_fit(self, log_ratio: np.ndarray) -> None:
         """The floating-point warnings of ``psislw`` do not reach the caller."""
-        assert math.isnan(psis_weights(log_ratio).pareto_k)
+        assert math.isnan(_psis_weights(log_ratio).pareto_k)
 
 
 class TestSystematicResample:
-    """`systematic_resample()`: sorted indices with the share of each draw."""
+    """`_systematic_resample()`: sorted indices with the share of each draw."""
 
     @pytest.mark.parametrize("seed", [0, 1, 2])
     def test_takes_each_draw_floor_or_ceil_times(self, seed: int) -> None:
         num_draws = 50
         weights = np.random.default_rng(seed).dirichlet(np.full(num_draws, 0.5))
-        index = systematic_resample(random.PRNGKey(seed), weights)
+        index = _systematic_resample(random.PRNGKey(seed), weights)
         assert index.shape == (num_draws,)
         assert np.all(np.diff(index) >= 0)
         counts = np.bincount(index, minlength=num_draws)
@@ -2799,17 +2799,17 @@ class TestSystematicResample:
 
     @pytest.mark.parametrize("num_draws", [7, 400])
     def test_equal_weights_keep_every_draw_once(self, num_draws: int) -> None:
-        index = systematic_resample(random.PRNGKey(0), np.full(num_draws, 1.0 / num_draws))
+        index = _systematic_resample(random.PRNGKey(0), np.full(num_draws, 1.0 / num_draws))
         np.testing.assert_array_equal(index, np.arange(num_draws))
 
     def test_two_keys_give_different_indices(self) -> None:
         weights = np.random.default_rng(0).dirichlet(np.full(50, 0.5))
-        first, second = (systematic_resample(random.PRNGKey(seed), weights) for seed in (0, 1))
+        first, second = (_systematic_resample(random.PRNGKey(seed), weights) for seed in (0, 1))
         assert np.any(first != second)
 
 
 class TestPsisFit:
-    """`make_psis_fit()` and the `PsisFit` that it returns."""
+    """`make_psis_fit()` and the `_PsisFit` that it returns."""
 
     def test_resampled_draws_follow_the_new_likelihood(self) -> None:
         """The weights grow with the log ratio: this pins the sign passed to ``psislw``.
@@ -2820,7 +2820,7 @@ class TestPsisFit:
         series = _psis_series(60)
         phi = np.linspace(0.0, 0.95, 200).astype(np.float32)
         sigma = np.ones(200, np.float32)
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
 
         def fixed_fit(*args: object) -> dict[str, Array]:
             return {"phi": jnp.asarray(phi), "sigma": jnp.asarray(sigma)}
@@ -2851,7 +2851,7 @@ class TestPsisFit:
         data = _psis_noise(52) + 2.0
         covariates = jnp.zeros((52, 0))
         calls: list[int] = []
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
         common: dict[str, Any] = {
             "forecast_fn": _density_forecast_fn,
             "min_train_window": 40,
@@ -2891,7 +2891,7 @@ class TestPsisFit:
 
     def test_improper_prior_gives_a_finite_k(self) -> None:
         data = _psis_noise(48) + 2.0
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
         results = backtest(
             random.PRNGKey(1),
             lambda: improper_prior_model,
@@ -2913,7 +2913,7 @@ class TestPsisFit:
         """A posterior with a deterministic site runs through ``backtest`` and ``forecast``."""
         data = _psis_noise(52) + 2.0
         calls: list[int] = []
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
         exact = _psis_mean_fit(400, calls)
 
         def fit_with_deterministic(
@@ -2967,26 +2967,39 @@ class TestPsisFit:
 
     def test_log_ratio_before_the_first_fit_raises(self) -> None:
         fit = make_psis_fit(_psis_mean_fit(100))
-        assert isinstance(fit, PsisFit)
+        assert isinstance(fit, _PsisFit)
         with pytest.raises(RuntimeError, match="no fit is kept yet"):
             fit.log_ratio(mean_model, _psis_noise(40), jnp.zeros((40, 0)))
 
-    def test_returns_the_latent_sites_only(self) -> None:
+    @pytest.mark.parametrize(
+        ("to_leaf", "kind"),
+        [(jnp.asarray, Array), (np.asarray, np.ndarray)],
+        ids=["jax", "numpy"],
+    )
+    def test_returns_the_latent_sites_only(
+        self, to_leaf: Callable[[Array], Array | np.ndarray], kind: type
+    ) -> None:
+        """A kept window returns leaves of the kind that ``fit_fn`` returned."""
         series = _psis_noise(44)
         exact = _psis_mean_fit(100)
 
         def fit_with_deterministic(
             rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
-        ) -> dict[str, Array]:
-            posterior = exact(rng_key, model, train_data, train_covariates)
-            return {**posterior, "level": jnp.zeros((100, train_data.shape[-2], 1))}
+        ) -> dict[str, Array | np.ndarray]:
+            mu = exact(rng_key, model, train_data, train_covariates)["mu"]
+            level = jnp.zeros((100, train_data.shape[-2], 1))
+            return {"mu": to_leaf(mu), "level": to_leaf(level)}
 
-        fit = make_psis_fit(fit_with_deterministic, **_PSIS_ALWAYS_KEEP)
+        history: list[PsisRecord] = []
+        fit = make_psis_fit(fit_with_deterministic, history=history, **_PSIS_ALWAYS_KEEP)
         key = random.PRNGKey(0)
         fitted = fit(key, mean_model, series[:40], jnp.zeros((40, 0)))
         kept = fit(key, mean_model, series[:44], jnp.zeros((44, 0)))
 
+        assert [record.refit for record in history] == [True, False]
         assert set(fitted) == set(kept) == {"mu"}
+        assert isinstance(fitted["mu"], kind)
+        assert isinstance(kept["mu"], kind)
         assert kept["mu"].shape == (100,)
 
     @pytest.mark.filterwarnings("error::RuntimeWarning")
@@ -3005,7 +3018,7 @@ class TestPsisFit:
         monkeypatch.setattr(array_stats, "psislw", psislw)
         series = _psis_noise(44)
         calls: list[int] = []
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
         fit = make_psis_fit(_psis_mean_fit(100, calls), history=history, **_PSIS_ALWAYS_KEEP)
         key = random.PRNGKey(0)
         fit(key, mean_model, series[:40], jnp.zeros((40, 0)))
@@ -3024,11 +3037,11 @@ class TestPsisFit:
         outcomes = {}
         for floor in (0.0, 0.999):
             calls: list[int] = []
-            history: list[tuple[float, float, bool]] = []
+            history: list[PsisRecord] = []
             fit = make_psis_fit(
                 _psis_mean_fit(400, calls), min_ess_fraction=floor, history=history
             )
-            assert isinstance(fit, PsisFit)
+            assert isinstance(fit, _PsisFit)
             for train_data, train_covariates in windows:
                 fit(key, mean_model, train_data, train_covariates)
             outcomes[floor] = (calls, history[1])
@@ -3049,7 +3062,7 @@ class TestPsisFit:
         """One latent per time step: the shapes change, or the weights collapse."""
         data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), (28, 1)), axis=-2)
         calls: list[int] = []
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
 
         def increments_fit(
             rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
@@ -3079,7 +3092,7 @@ class TestPsisFit:
     def test_refits_where_a_latent_changes_shape(self) -> None:
         series = _psis_series(18)
         calls: list[int] = []
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
 
         def exact_fit(
             rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
@@ -3110,7 +3123,7 @@ class TestPsisFit:
         series = _psis_noise(30)
         keep = jnp.concatenate([jnp.ones((20, 1)), jnp.zeros((10, 1))])
         calls: list[int] = []
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
         fit = make_psis_fit(_psis_mean_fit(100, calls), history=history, **_PSIS_ALWAYS_KEEP)
         key = random.PRNGKey(0)
         for t in (20, 25, 30):
@@ -3122,7 +3135,7 @@ class TestPsisFit:
     def test_weights_start_from_the_window_of_the_last_fit(self) -> None:
         """After the fit at 48 rows, the window of 49 rows is one step away, not nine."""
         series = _psis_noise(52)
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
         fit = make_psis_fit(_psis_mean_fit(400), min_ess_fraction=0.8, history=history)
         for t in (40, 41, 48, 49):
             fit(random.PRNGKey(t), mean_model, series[:t], jnp.zeros((t, 0)))
@@ -3133,7 +3146,7 @@ class TestPsisFit:
     def test_refits_a_posterior_of_20_draws_at_every_window(self) -> None:
         series = _psis_noise(48)
         calls: list[int] = []
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
         fit = make_psis_fit(_psis_mean_fit(20, calls), history=history, **_PSIS_ALWAYS_KEEP)
         key = random.PRNGKey(0)
         for t in (40, 44, 48):
@@ -3146,7 +3159,7 @@ class TestPsisFit:
         """The exact posterior mean is the window mean; the kept draws must move to it."""
         series = _psis_noise(44, seed=2)
         num_draws = 2_000
-        history: list[tuple[float, float, bool]] = []
+        history: list[PsisRecord] = []
 
         def exact_fit(
             rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array

@@ -18,24 +18,24 @@ from scipy.special import logsumexp as scipy_logsumexp
 from numpyro_forecast.evaluate import BacktestResult, VectorizedBacktestResult, backtest
 from numpyro_forecast.stacking import (
     StackingSolution,
-    cells_dataset,
-    cross_mean_distance,
-    crps_pair_step,
+    _cells_dataset,
+    _cross_mean_distance,
+    _crps_pair_step,
+    _half_mean_difference,
+    _log_score_and_gradient,
+    _pair_step_state,
+    _squarem_jump,
+    _squarem_step,
+    _SquaremState,
+    _stack_windows,
     crps_stacking_weights,
-    half_mean_difference,
     log_score,
-    log_score_and_gradient,
     mixture_crps,
     mixture_crps_terms,
-    pair_step_state,
-    squarem_jump,
-    squarem_step,
     stack_forecasts,
-    stack_windows,
     stacking_cells,
     stacking_weights,
 )
-from numpyro_forecast.typing import SquaremState
 
 CELLS = (5, 2, 4, 1)
 LEGAL_WEIGHT_SHAPES = [(3,), (4, 1, 3), (1, 2, 1, 1, 3), (5, 2, 4, 1, 3)]
@@ -241,8 +241,8 @@ def _model_weights(values: Any, *dims: str) -> xr.DataArray:
     )
 
 
-def _three_model_terms() -> xr.Dataset:
-    """Labeled CRPS terms of the models ``A``, ``B`` and ``C``, which all get weight."""
+def _three_model_cells() -> xr.Dataset:
+    """Cells with the draws of the models ``A``, ``B`` and ``C``, which all get weight."""
     truth, _ = _arrays(1)
     rng = np.random.default_rng(0)
     shape = (WINDOWS, 40, FUTURE, OBS)
@@ -250,7 +250,12 @@ def _three_model_terms() -> xr.Dataset:
         name: _loop(truth, (shift + scale * rng.normal(size=shape)).astype(np.float32))
         for name, (shift, scale) in {"A": (1.0, 0.6), "B": (-1.0, 0.6), "C": (0.0, 0.4)}.items()
     }
-    cells = stacking_cells(results)
+    return stacking_cells(results)
+
+
+def _three_model_terms() -> xr.Dataset:
+    """Labeled CRPS terms of the models of `_three_model_cells()`."""
+    cells = _three_model_cells()
     return mixture_crps_terms(cells["draws"], cells["truth"])
 
 
@@ -259,13 +264,15 @@ def _per_cell(weights: np.ndarray) -> np.ndarray:
     return np.broadcast_to(weights, (WINDOWS, FUTURE, OBS, 2))
 
 
-def _squarem_start(log_density: Array) -> tuple[SquaremState, Array]:
+def _squarem_start(log_density: Array) -> tuple[_SquaremState, Array]:
     """The state of the log-score solver at equal weights, and equal cell weights."""
     num_models = log_density.shape[-1]
     cell_weights = jnp.full(log_density.shape[:-1], 1.0 / log_density[..., 0].size)
     equal = jnp.full(num_models, 1.0 / num_models)
-    score, gradient = log_score_and_gradient(log_density, cell_weights, equal)
-    return SquaremState(equal, score, gradient, gradient.max() - 1.0, jnp.asarray(0)), cell_weights
+    score, gradient = _log_score_and_gradient(log_density, cell_weights, equal)
+    return _SquaremState(
+        equal, score, gradient, gradient.max() - 1.0, jnp.asarray(0)
+    ), cell_weights
 
 
 def _shifted_forecast_fn(shift: float) -> Callable[..., Array]:
@@ -295,7 +302,7 @@ class TestHalfMeanDifference:
     def test_matches_brute_force_over_all_pairs(self) -> None:
         z = random.normal(random.PRNGKey(0), (9, 4)) * jnp.array([1.0, 0.1, 5.0, 2.0])
         expected = 0.5 * jnp.abs(z[:, None] - z[None, :]).mean(axis=(0, 1))
-        np.testing.assert_allclose(half_mean_difference(z), expected, rtol=1e-5)
+        np.testing.assert_allclose(_half_mean_difference(z), expected, rtol=1e-5)
 
 
 class TestCrossMeanDistance:
@@ -309,7 +316,7 @@ class TestCrossMeanDistance:
                 for k in range(2)
             ]
         )
-        cross = cross_mean_distance(first, second)
+        cross = _cross_mean_distance(first, second)
         assert cross.shape == (2, 2, 3)
         np.testing.assert_allclose(cross, expected, rtol=1e-5)
 
@@ -480,7 +487,7 @@ class TestMixtureWeights:
 
 
 class TestCrpsSolverSteps:
-    """`pair_step_state` and `crps_pair_step`, the two steps of the CRPS solver."""
+    """`_pair_step_state` and `_crps_pair_step`, the two steps of the CRPS solver."""
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -496,7 +503,7 @@ class TestCrpsSolverSteps:
         a, b = terms
         weights = random.dirichlet(random.PRNGKey(2), jnp.ones(3))
         expected = jax.grad(lambda w: w @ a - 0.5 * w @ b @ w)(weights)
-        state = pair_step_state(a, b, weights, 0)
+        state = _pair_step_state(a, b, weights, 0)
         np.testing.assert_allclose(state.gradient, expected, rtol=1e-5)
         np.testing.assert_array_equal(state.weights, weights)
 
@@ -505,8 +512,8 @@ class TestCrpsSolverSteps:
         solution = crps_stacking_weights(a, b).weights
         equal = jnp.full(3, 1 / 3)
         assert not np.allclose(solution, equal, atol=0.05)
-        assert abs(pair_step_state(a, b, solution, 0).gap) <= 1e-6
-        assert pair_step_state(a, b, equal, 0).gap > 1e-2
+        assert abs(_pair_step_state(a, b, solution, 0).gap) <= 1e-6
+        assert _pair_step_state(a, b, equal, 0).gap > 1e-2
 
     @pytest.mark.parametrize(
         ("worse", "emptied"), [(1.1, False), (2.0, True)], ids=["interior", "clipped"]
@@ -516,13 +523,13 @@ class TestCrpsSolverSteps:
         a = jnp.array([1.0, worse, 1.05])
         b = jnp.array([[1.0, 1.2, 1.1], [1.2, 1.0, 1.1], [1.1, 1.1, 1.0]])
         start = jnp.array([0.4, 0.4, 0.2])
-        gradient = pair_step_state(a, b, start, 0).gradient
+        gradient = _pair_step_state(a, b, start, 0).gradient
         assert (int(gradient.argmin()), int(gradient.argmax())) == (0, 1)
-        weights = crps_pair_step(b, start, gradient)
+        weights = _crps_pair_step(b, start, gradient)
         np.testing.assert_allclose(weights.sum(), 1.0, rtol=1e-6)
         assert (weights >= 0).all()
         np.testing.assert_array_equal(weights[2], start[2])
-        after = pair_step_state(a, b, weights, 1).gradient
+        after = _pair_step_state(a, b, weights, 1).gradient
         if emptied:
             assert weights[1] == 0.0
             assert after[1] > after[0]
@@ -534,19 +541,19 @@ class TestCrpsSolverSteps:
         a = jnp.array([1.0, 1.1])
         b = jnp.array([[1.2, 1.0], [1.0, 1.2]])
         start = jnp.array([0.5, 0.5])
-        gradient = pair_step_state(a, b, start, 0).gradient
-        np.testing.assert_array_equal(crps_pair_step(b, start, gradient), [1.0, 0.0])
+        gradient = _pair_step_state(a, b, start, 0).gradient
+        np.testing.assert_array_equal(_crps_pair_step(b, start, gradient), [1.0, 0.0])
 
     def test_steps_from_equal_weights_stay_on_the_simplex(
         self, terms: tuple[Array, Array]
     ) -> None:
         a, b = terms
-        state = pair_step_state(a, b, jnp.full(3, 1 / 3), 0)
+        state = _pair_step_state(a, b, jnp.full(3, 1 / 3), 0)
         for iteration in range(1, 4):
-            weights = crps_pair_step(b, state.weights, state.gradient)
+            weights = _crps_pair_step(b, state.weights, state.gradient)
             np.testing.assert_allclose(weights.sum(), 1.0, rtol=1e-6)
             assert (weights >= 0).all()
-            state = pair_step_state(a, b, weights, iteration)
+            state = _pair_step_state(a, b, weights, iteration)
 
 
 class TestCrpsStackingWeights:
@@ -732,7 +739,7 @@ class TestLogScoreAndGradient:
         def mean_score(w: Array) -> Array:
             return (cell_weights * log_score(log_density, w)).sum()
 
-        score, gradient = log_score_and_gradient(log_density, cell_weights, weights)
+        score, gradient = _log_score_and_gradient(log_density, cell_weights, weights)
         np.testing.assert_allclose(score, mean_score(weights), rtol=1e-5)
         np.testing.assert_allclose(gradient, jax.grad(mean_score)(weights), rtol=1e-5)
 
@@ -744,7 +751,7 @@ class TestSquaremJump:
         start = jnp.array([0.2, 0.2, 0.6])
         once = fixed + rate * (start - fixed)
         twice = fixed + rate * (once - fixed)
-        np.testing.assert_allclose(squarem_jump(start, once, twice), fixed, atol=1e-5)
+        np.testing.assert_allclose(_squarem_jump(start, once, twice), fixed, atol=1e-5)
 
 
 class TestSquaremStep:
@@ -753,12 +760,12 @@ class TestSquaremStep:
         """Also in the steps whose jump leaves the simplex, which both cases have."""
         log_density = jnp.asarray(_log_density_case(name), dtype=jnp.float32)
         state, cell_weights = _squarem_start(log_density)
-        step = jax.jit(squarem_step)
+        step = jax.jit(_squarem_step)
         left = []
         for _ in range(6):
             once = state.weights * state.gradient
-            twice = once * log_score_and_gradient(log_density, cell_weights, once).gradient
-            left.append(bool((squarem_jump(state.weights, once, twice) < 0).any()))
+            twice = once * _log_score_and_gradient(log_density, cell_weights, once).gradient
+            left.append(bool((_squarem_jump(state.weights, once, twice) < 0).any()))
             new = step(state, log_density, cell_weights)
             assert new.score >= state.score
             assert (new.weights >= 0).all()
@@ -774,11 +781,11 @@ class TestSquaremStep:
         lowers = []
         for _ in range(8):
             once = state.weights * state.gradient
-            twice = once * log_score_and_gradient(log_density, cell_weights, once).gradient
-            jump = squarem_jump(state.weights, once, twice)
-            jump_score = log_score_and_gradient(log_density, cell_weights, jump).score
+            twice = once * _log_score_and_gradient(log_density, cell_weights, once).gradient
+            jump = _squarem_jump(state.weights, once, twice)
+            jump_score = _log_score_and_gradient(log_density, cell_weights, jump).score
             lowers.append(bool((jump > 0).all() & (jump_score < state.score - 1e-4)))
-            new = squarem_step(state, log_density, cell_weights)
+            new = _squarem_step(state, log_density, cell_weights)
             assert new.score >= state.score - 1e-6
             state = new
         assert any(lowers)
@@ -923,7 +930,7 @@ class TestStackWindows:
         rng = np.random.default_rng(0)
         counts = [jnp.asarray(rng.poisson(3.0, size=(5, 2)), jnp.int32) for _ in range(3)]
         floats = [rng.normal(size=(5, 2)).astype(np.float32) for _ in range(3)]
-        stacked = stack_windows([counts, floats], window_axis=window_axis)
+        stacked = _stack_windows([counts, floats], window_axis=window_axis)
         assert type(stacked) is np.ndarray
         assert stacked.dtype == np.float32
         assert stacked.shape == ((3, 5, 2, 2), (5, 3, 2, 2))[window_axis]
@@ -936,7 +943,8 @@ class TestStackWindows:
     def test_dtype_follows_every_window(self) -> None:
         """An integer first window does not truncate a float window after it."""
         windows = [np.array([1, 2], np.int32), np.array([2.7, 0.5], np.float32)]
-        stacked = stack_windows([windows], window_axis=0)
+        stacked = _stack_windows([windows], window_axis=0)
+        assert stacked is not None
         assert stacked.dtype == np.float32
         np.testing.assert_array_equal(stacked[1, :, 0], windows[1])
 
@@ -947,7 +955,7 @@ class TestCellsDataset:
     )
     def test_names_the_dimensions(self, batch: tuple[int, ...], names: tuple[str, ...]) -> None:
         truth = np.zeros((WINDOWS, *batch, FUTURE, OBS), np.float32)
-        cells = cells_dataset(
+        cells = _cells_dataset(
             ["a", "b"],
             range(WINDOWS),
             range(FUTURE, FUTURE + WINDOWS),
@@ -965,7 +973,7 @@ class TestCellsDataset:
             np.testing.assert_array_equal(cells.indexes[dim], np.arange(size))
 
     def test_truth_with_two_axes_keeps_step(self) -> None:
-        cells = cells_dataset(["a"], [1, 2], [2, 3], np.zeros((2, 3), np.float32))
+        cells = _cells_dataset(["a"], [1, 2], [2, 3], np.zeros((2, 3), np.float32))
         assert cells["truth"].dims == ("window", "step")
 
 
@@ -1322,6 +1330,31 @@ class TestLabeledMode:
         np.testing.assert_array_equal(paths, stack_forecasts(key, draws.values, weights.values))
         assert len(np.unique(paths.values == draws.values[..., 0])) == 2
 
+    def test_chunks_below_one_window_give_the_result_of_the_default_chunks(
+        self, cells: xr.Dataset, terms: xr.Dataset, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        weights = _model_weights([0.3, 0.7])
+        key = random.PRNGKey(0)
+        paths = stack_forecasts(key, cells["draws"], weights)
+        monkeypatch.setattr("numpyro_forecast.labeled._CHUNK_SIZE", 1)
+        chunked = mixture_crps_terms(cells["draws"], cells["truth"])
+        np.testing.assert_allclose(chunked["a"], terms["a"], rtol=1e-5, atol=1e-6)
+        np.testing.assert_allclose(chunked["b"], terms["b"], rtol=1e-5, atol=1e-6)
+        np.testing.assert_array_equal(stack_forecasts(key, cells["draws"], weights), paths)
+
+    def test_no_window_gives_an_empty_result(self, cells: xr.Dataset) -> None:
+        empty = cells.isel(window=slice(0, 0))
+        terms = mixture_crps_terms(empty["draws"], empty["truth"])
+        assert dict(terms["a"].sizes) == {"window": 0, "step": FUTURE, "obs_dim": OBS, "model": 2}
+        assert dict(terms["b"].sizes) == {**terms["a"].sizes, "model_other": 2}
+        paths = stack_forecasts(random.PRNGKey(0), empty["draws"], _model_weights([0.3, 0.7]))
+        assert dict(paths.sizes) == {"sample": DRAWS, "window": 0, "step": FUTURE, "obs_dim": OBS}
+
+    def test_weights_with_a_dimension_that_the_draws_lack_raise(self, cells: xr.Dataset) -> None:
+        weights = _model_weights([[0.3, 0.7], [0.5, 0.5]], "chain")
+        with pytest.raises(ValueError, match=r"weights have the dimensions \['chain'\]"):
+            stack_forecasts(random.PRNGKey(0), cells["draws"], weights)
+
     def test_log_score(self, cells: xr.Dataset) -> None:
         weights = _model_weights([0.3, 0.7])
         score = log_score(cells["log_density"], weights)
@@ -1582,13 +1615,37 @@ class TestLabeledMode:
     ) -> None:
         bare = cells.drop_vars("model")
         bare_terms = mixture_crps_terms(bare["draws"], bare["truth"])
-        assert "model" not in bare_terms.coords
-        assert "model_other" not in bare_terms.coords
-        xr.testing.assert_identical(bare_terms, terms.drop_vars(["model", "model_other"]))
+        xr.testing.assert_identical(
+            bare_terms, terms.assign_coords(model=[0, 1], model_other=[0, 1])
+        )
         weights = xr.DataArray(np.array([0.3, 0.7], np.float32), dims="model")
-        np.testing.assert_array_equal(
-            mixture_crps(bare_terms["a"], bare_terms["b"], weights),
-            mixture_crps(terms["a"], terms["b"], _model_weights([0.3, 0.7])),
+        expected = mixture_crps(terms["a"], terms["b"], _model_weights([0.3, 0.7]))
+        hand_built = bare_terms.drop_vars(["model", "model_other"])
+        for unlabeled in (bare_terms, hand_built):
+            np.testing.assert_array_equal(
+                mixture_crps(unlabeled["a"], unlabeled["b"], weights), expected
+            )
+
+    @pytest.mark.parametrize("keep", [[2, 0, 1], [0, 2]], ids=["reorder", "subset"])
+    def test_selection_of_models_without_labels_gives_the_array_result(
+        self, keep: list[int]
+    ) -> None:
+        bare = _three_model_cells().drop_vars("model")
+        terms = mixture_crps_terms(bare["draws"], bare["truth"])
+        kept = terms.isel(model=keep)
+        a, b = terms["a"].values[..., keep], terms["b"].values[..., keep, :][..., keep]
+        weights = np.array([0.5, 0.3, 0.2], np.float32)[: len(keep)]
+        weights = weights / weights.sum()
+        np.testing.assert_allclose(
+            mixture_crps(kept["a"], kept["b"], xr.DataArray(weights, dims="model")),
+            mixture_crps(a, b, weights),
+            rtol=1e-5,
+            atol=1e-6,
+        )
+        mean = kept.mean(CELL_DIMS)
+        expected = crps_stacking_weights(a.mean(axis=(0, 1, 2)), b.mean(axis=(0, 1, 2)))
+        np.testing.assert_allclose(
+            crps_stacking_weights(mean["a"], mean["b"])["weights"], expected.weights, atol=1e-4
         )
 
     def test_draws_without_a_window_dimension(self, cells: xr.Dataset, terms: xr.Dataset) -> None:

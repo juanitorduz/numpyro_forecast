@@ -4,12 +4,12 @@ Keeping these in a dependency-free module avoids import cycles between
 ``evaluate`` and the rest of the package.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from typing import Any, NamedTuple, Protocol, runtime_checkable
 
 import jax
 import numpy as np
-from jaxtyping import Float, Int
+from jaxtyping import Float
 
 Array = jax.Array
 """A JAX array (alias of `jax.Array`)."""
@@ -329,30 +329,6 @@ class FitInSampleFn(Protocol):
         """Return in-sample predictive draws from ``fit``."""
 
 
-PosteriorDraws = Mapping[str, Array | np.ndarray]
-"""Posterior draws by site name, with the sample axis first.
-
-The mapping that ``mcmc.get_samples()`` and
-`~~numpyro_forecast.predictive.draw_posterior()` return. A leaf is a jax array
-or, after ``device="host"``, a host-resident jax array or a NumPy array.
-"""
-
-ModelTrace = Mapping[str, Mapping[str, Any]]
-"""A NumPyro model trace: site name to the message of the site.
-
-The return value of ``numpyro.handlers.trace(model).get_trace(...)``. A message
-holds, among others, ``"type"``, ``"fn"``, ``"value"`` and ``"is_observed"``.
-"""
-
-LogJointTerms = Callable[[PosteriorDraws, Array, Array], dict[str, Array]]
-"""A compiled pass of a model over posterior draws: ``(draws, covariates, data)`` to site terms.
-
-The result maps each sample site, latent and observed, to its log density
-times its ``scale``, with the sample axis first. See
-`~~numpyro_forecast.evaluate.compile_log_joint_terms()`.
-"""
-
-
 class MixtureCrpsTerms(NamedTuple):
     r"""The two terms of the CRPS of a mixture of forecasts, per cell.
 
@@ -389,90 +365,6 @@ class LogPredictiveDensity(NamedTuple):
 
     log_density: Float[Array, " *cells"]
     ess: Float[Array, " *cells"]
-
-
-class ScoreGradient(NamedTuple):
-    """The mean log score of a mixture and its gradient in the weights.
-
-    The result of `~~numpyro_forecast.stacking.log_score_and_gradient()`.
-
-    Attributes
-    ----------
-    score
-        Weighted mean log score over the cells, a 0-d array.
-    gradient
-        Gradient of the score in the weights, with shape ``(models,)``.
-    """
-
-    score: Float[Array, ""]
-    gradient: Float[Array, " models"]
-
-
-class PairStepState(NamedTuple):
-    """State of the solver of `~~numpyro_forecast.stacking.crps_stacking_weights()`.
-
-    Attributes
-    ----------
-    weights
-        Current weights on the simplex, with shape ``(models,)``.
-    gradient
-        Gradient of the mixture CRPS at ``weights``.
-    gap
-        Stopping quantity at ``weights``, a 0-d array.
-    iteration
-        Number of steps taken, a 0-d integer array.
-    """
-
-    weights: Float[Array, " models"]
-    gradient: Float[Array, " models"]
-    gap: Float[Array, ""]
-    iteration: Int[Array, ""]
-
-
-class SquaremState(NamedTuple):
-    """State of the solver of `~~numpyro_forecast.stacking.stacking_weights()`.
-
-    Attributes
-    ----------
-    weights
-        Current weights on the simplex, with shape ``(models,)``.
-    score
-        Mean log score of the mixture at ``weights``, a 0-d array.
-    gradient
-        Gradient of the score at ``weights``.
-    gap
-        Stopping quantity at ``weights``, a 0-d array.
-    iteration
-        Number of iterations taken, a 0-d integer array.
-    """
-
-    weights: Float[Array, " models"]
-    score: Float[Array, ""]
-    gradient: Float[Array, " models"]
-    gap: Float[Array, ""]
-    iteration: Int[Array, ""]
-
-
-class PsisWeights(NamedTuple):
-    """Pareto smoothed importance weights of posterior draws and their two diagnostics.
-
-    The result of `~~numpyro_forecast.evaluate.psis_weights()`.
-
-    Attributes
-    ----------
-    weights
-        Normalized weights of the draws, a float64 NumPy array with shape
-        ``(sample,)``. NaN when the smoothing has no answer.
-    pareto_k
-        Estimate of the Pareto shape of the tail of the weights. NaN when the
-        smoothing has no answer.
-    ess
-        Effective sample size of the weights, ``1 / sum(weights ** 2)``.
-    """
-
-    weights: Float[np.ndarray, " sample"]
-    pareto_k: float
-    ess: float
 
 
 class PsisRecord(NamedTuple):

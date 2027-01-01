@@ -19,7 +19,7 @@ from numpyro_forecast.exceptions import MissingPosteriorSiteWarning
 from numpyro_forecast.names import FUTURE_SUFFIX, Site, future_site
 from numpyro_forecast.offload import WARNING_SKIP_PREFIXES
 from numpyro_forecast.surgery import cell_log_prob
-from numpyro_forecast.typing import Array, ForecastModel, IntScalar, ModelTrace, PosteriorDraws
+from numpyro_forecast.typing import Array, ForecastModel, IntScalar
 
 
 def require_positive_num_samples(num_samples: int) -> None:
@@ -443,25 +443,13 @@ def require_density_site(
         raise ValueError(msg)
 
 
-def trace_model_at_init(model: ForecastModel, covariates: Array, data: Array) -> ModelTrace:
+def _trace_model_at_init(
+    model: ForecastModel, covariates: Array, data: Array
+) -> Mapping[str, Mapping[str, Any]]:
     """Trace ``model`` on one window with ``init_to_uniform`` values at its sample sites.
 
     For a function that runs under ``jax.eval_shape``: the model then does no
     computation, and a model with improper priors works.
-
-    Parameters
-    ----------
-    model
-        The forecasting model.
-    covariates
-        Covariates of the call, with time at axis ``-2``.
-    data
-        Data of the call, with time at axis ``-2``.
-
-    Returns
-    -------
-    ModelTrace
-        The trace of one model call: site name to message.
     """
     # This handler order: under seed(substitute(...)) init_to_uniform gets no key.
     seeded = numpyro.handlers.seed(model, rng_seed=0)
@@ -469,32 +457,13 @@ def trace_model_at_init(model: ForecastModel, covariates: Array, data: Array) ->
     return numpyro.handlers.trace(initialized).get_trace(covariates, data)
 
 
-def density_at_init(model: ForecastModel, covariates: Array, data: Array, truth: Array) -> Array:
+def _density_at_init(model: ForecastModel, covariates: Array, data: Array, truth: Array) -> Array:
     """Score ``truth`` under the forecast distribution of ``model`` at its initial values.
 
-    The body of `require_scorable_density()`. It traces the model with
-    `trace_model_at_init()`, runs `require_density_site()` on the trace and
-    reads the log density of each cell with
-    `~~numpyro_forecast.surgery.cell_log_prob()`, so every check that needs no
+    The body of `require_scorable_density()`: every check that needs no
     posterior fails here.
-
-    Parameters
-    ----------
-    model
-        The forecasting model.
-    covariates
-        Covariates over the training window and the horizon.
-    data
-        Data of the training window.
-    truth
-        Realized values over the horizon, with shape ``(*batch, future, obs)``.
-
-    Returns
-    -------
-    Array
-        The log density of each cell of ``truth``, with the shape of ``truth``.
     """
-    model_trace = trace_model_at_init(model, covariates, data)
+    model_trace = _trace_model_at_init(model, covariates, data)
     require_density_site(model_trace, truth.shape)
     return cell_log_prob(model_trace[future_site(Site.OBS)]["fn"], truth)
 
@@ -505,10 +474,10 @@ def require_scorable_density(
     """Trace ``model`` on the shapes of one window and check that it can be scored.
 
     The checks of `~~numpyro_forecast.predictive.forecast_log_density()` that
-    need no posterior run on abstract values (``jax.eval_shape`` of
-    `density_at_init()`), so a model without a usable ``"obs_future"`` site
-    raises the same ``ValueError`` here, before any fit, and nothing is
-    computed. An error of the model itself propagates.
+    need no posterior run on abstract values (``jax.eval_shape``), so a model
+    without a usable ``"obs_future"`` site raises the same ``ValueError``
+    here, before any fit, and nothing is computed. An error of the model
+    itself propagates.
 
     Parameters
     ----------
@@ -527,32 +496,18 @@ def require_scorable_density(
         If the model fails a check of `require_density_site()` or of
         `~~numpyro_forecast.surgery.cell_log_prob()`.
     """
-    jax.eval_shape(partial(density_at_init, model), covariates, data, truth)
+    jax.eval_shape(partial(_density_at_init, model), covariates, data, truth)
 
 
-def latent_site_values(model: ForecastModel, covariates: Array, data: Array) -> dict[str, Array]:
+def _latent_site_values(model: ForecastModel, covariates: Array, data: Array) -> dict[str, Array]:
     """Return the value of each latent sample site of ``model`` at its initial values.
 
     The body of `latent_site_shapes()`: a latent site is a sample site that is
     not observed.
-
-    Parameters
-    ----------
-    model
-        The forecasting model.
-    covariates
-        Covariates of one training window.
-    data
-        Data of that window.
-
-    Returns
-    -------
-    dict[str, Array]
-        Site name to value, without a sample axis.
     """
     return {
         name: site["value"]
-        for name, site in trace_model_at_init(model, covariates, data).items()
+        for name, site in _trace_model_at_init(model, covariates, data).items()
         if site["type"] == "sample" and not site["is_observed"]
     }
 
@@ -562,8 +517,8 @@ def latent_site_shapes(
 ) -> dict[str, tuple[int, ...]]:
     """Map each latent sample site of ``model`` on one training window to its shape.
 
-    The model is traced on abstract values (``jax.eval_shape`` of
-    `latent_site_values()`), so nothing is computed.
+    The model is traced on abstract values (``jax.eval_shape``), so nothing
+    is computed. A latent site is a sample site that is not observed.
 
     Parameters
     ----------
@@ -579,7 +534,7 @@ def latent_site_shapes(
     dict[str, tuple[int, ...]]
         Site name to the shape of one draw of the site.
     """
-    values = jax.eval_shape(partial(latent_site_values, model), covariates, data)
+    values = jax.eval_shape(partial(_latent_site_values, model), covariates, data)
     return {name: value.shape for name, value in values.items()}
 
 
@@ -639,7 +594,7 @@ def require_latent_draws(
     return {name: posterior[name] for name in shapes}
 
 
-def require_posterior_draws(fit: object, num_samples: int) -> PosteriorDraws:
+def require_posterior_draws(fit: object, num_samples: int) -> Mapping[str, Array | np.ndarray]:
     """Return ``fit`` as posterior draws, or raise unless it holds ``num_samples`` of them.
 
     The check of `~~numpyro_forecast.evaluate.posterior_forecast()`, the
@@ -656,7 +611,7 @@ def require_posterior_draws(fit: object, num_samples: int) -> PosteriorDraws:
 
     Returns
     -------
-    PosteriorDraws
+    Mapping[str, Array | np.ndarray]
         ``fit`` itself.
 
     Raises
@@ -687,25 +642,13 @@ def require_posterior_draws(fit: object, num_samples: int) -> PosteriorDraws:
     return fit
 
 
-def require_weights_broadcast(
+def _require_weights_broadcast(
     weights_shape: tuple[int, ...], cells_shape: tuple[int, ...]
 ) -> None:
     """Raise ``ValueError`` when weights of ``weights_shape`` would enlarge the cells.
 
     The check reads shapes only, so it also runs under ``jax.jit`` and
     ``jax.vmap``.
-
-    Parameters
-    ----------
-    weights_shape
-        Shape of the weights, with the model axis last.
-    cells_shape
-        Shape ``(*cells, models)`` of the array that the weights apply to.
-
-    Raises
-    ------
-    ValueError
-        If the two shapes do not broadcast to ``cells_shape``.
     """
     try:
         fits = jnp.broadcast_shapes(weights_shape, cells_shape) == cells_shape
@@ -768,8 +711,9 @@ def require_simplex_weights(weights: ArrayLike) -> None:
 def require_mixture_weights(weights: ArrayLike, cells_shape: tuple[int, ...]) -> None:
     """Raise ``ValueError`` unless ``weights`` are mixture weights for ``cells_shape``.
 
-    Runs `require_weights_broadcast()` on the shapes and
-    `require_simplex_weights()` on the values.
+    The shapes must broadcast to ``cells_shape`` (this check also runs under
+    ``jax.jit`` and ``jax.vmap``), and the values must pass
+    `require_simplex_weights()`.
 
     Parameters
     ----------
@@ -784,26 +728,12 @@ def require_mixture_weights(weights: ArrayLike, cells_shape: tuple[int, ...]) ->
         If the weights would enlarge the cells, or if concrete weights are not
         on the simplex.
     """
-    require_weights_broadcast(jnp.shape(weights), cells_shape)
+    _require_weights_broadcast(jnp.shape(weights), cells_shape)
     require_simplex_weights(weights)
 
 
-def require_same_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) -> None:
-    """Raise ``ValueError`` unless every model scored the test blocks of the first model.
-
-    Parameters
-    ----------
-    blocks
-        Model name to the ``(t1, t2)`` test blocks of its windows, in window
-        order.
-
-    Raises
-    ------
-    ValueError
-        If ``blocks`` is empty, if a model has no window, or if a model has
-        another number of windows or another block than the first model. The
-        message names the model and the window.
-    """
+def _require_same_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) -> None:
+    """Raise ``ValueError`` unless every model scored the test blocks of the first model."""
     if not blocks:
         msg = "results is empty: pass the backtest results of at least one model"
         raise ValueError(msg)
@@ -828,21 +758,8 @@ def require_same_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) -> None
                 raise ValueError(msg)
 
 
-def require_equal_block_lengths(name: str, blocks: Sequence[tuple[int, int]]) -> None:
-    """Raise ``ValueError`` unless the test blocks of one model have one length.
-
-    Parameters
-    ----------
-    name
-        Name of the model, for the message.
-    blocks
-        The ``(t1, t2)`` test blocks of the model, in window order.
-
-    Raises
-    ------
-    ValueError
-        If a block has another number of steps than the block of window 0.
-    """
+def _require_equal_block_lengths(name: str, blocks: Sequence[tuple[int, int]]) -> None:
+    """Raise ``ValueError`` unless the test blocks of one model have one length."""
     length = blocks[0][1] - blocks[0][0]
     for window, (t1, t2) in enumerate(blocks):
         if t2 - t1 != length:
@@ -854,21 +771,8 @@ def require_equal_block_lengths(name: str, blocks: Sequence[tuple[int, int]]) ->
             raise ValueError(msg)
 
 
-def require_disjoint_blocks(name: str, blocks: Sequence[tuple[int, int]]) -> None:
-    """Raise ``ValueError`` when two test blocks of one model overlap.
-
-    Parameters
-    ----------
-    name
-        Name of the model, for the message.
-    blocks
-        The ``(t1, t2)`` test blocks of the model, in any order.
-
-    Raises
-    ------
-    ValueError
-        If two blocks share a time step. The message names the two windows.
-    """
+def _require_disjoint_blocks(name: str, blocks: Sequence[tuple[int, int]]) -> None:
+    """Raise ``ValueError`` when two test blocks of one model overlap, in any order."""
     order = sorted(range(len(blocks)), key=blocks.__getitem__)
     for before, after in pairwise(order):
         if blocks[after][0] < blocks[before][1]:
@@ -883,11 +787,10 @@ def require_disjoint_blocks(name: str, blocks: Sequence[tuple[int, int]]) -> Non
 def require_stackable_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) -> None:
     """Raise ``ValueError`` unless the test blocks of several backtests can be stacked.
 
-    Every model must have the blocks of the first one (`require_same_blocks()`),
-    and those blocks must have one length (`require_equal_block_lengths()`) and
-    must not overlap (`require_disjoint_blocks()`), so that each cell counts
-    once. The training start ``t0`` is not part of a block, so a rolling and
-    an expanding backtest pass.
+    Every model must have the blocks of the first one, and those blocks must
+    have one length and must not overlap, so that each cell counts once. The
+    training start ``t0`` is not part of a block, so a rolling and an
+    expanding backtest pass.
 
     Parameters
     ----------
@@ -900,10 +803,10 @@ def require_stackable_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) ->
     ValueError
         If one of the three checks fails.
     """
-    require_same_blocks(blocks)
+    _require_same_blocks(blocks)
     first_name, first = next(iter(blocks.items()))
-    require_equal_block_lengths(first_name, first)
-    require_disjoint_blocks(first_name, first)
+    _require_equal_block_lengths(first_name, first)
+    _require_disjoint_blocks(first_name, first)
 
 
 def require_all_or_none(without: Sequence[str], num_models: int, what: str, flag: str) -> None:

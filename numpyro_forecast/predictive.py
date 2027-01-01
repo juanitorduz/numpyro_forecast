@@ -1079,7 +1079,7 @@ def forecast_log_density(
     report_missing_posterior_sites(missing_posterior_sites(sites, posterior), strict=strict)
     # Built per call with the model closed over, for the reasons of `_compiled_predictive()`.
     jitted = jax.jit(
-        lambda key, post, covariates, data, truth: draws_log_density(
+        lambda key, post, covariates, data, truth: _draws_log_density(
             key, model, post, covariates, data, truth
         )
     )
@@ -1092,31 +1092,16 @@ def forecast_log_density(
     )
 
 
-def posterior_site_value(draw: Mapping[str, Array], msg: Mapping[str, Any]) -> Array | None:
+def _posterior_site_value(draw: Mapping[str, Array], msg: Mapping[str, Any]) -> Array | None:
     """Return the posterior value of the site of a NumPyro message, or ``None``.
 
     The substitute rule of ``numpyro.infer.Predictive``: every site that the
     draw holds gets its value, but a deterministic site is computed again.
-    Bind the draw with ``functools.partial`` to get the ``substitute_fn`` of
-    ``numpyro.handlers.substitute``.
-
-    Parameters
-    ----------
-    draw
-        One posterior draw: site name to value, without a sample axis.
-    msg
-        The message of a site.
-
-    Returns
-    -------
-    Array or None
-        The value of the site in ``draw``, or ``None`` when the site is
-        deterministic or the draw does not hold it.
     """
     return draw.get(msg["name"]) if msg["type"] != "deterministic" else None
 
 
-def draw_log_density(
+def _draw_log_density(
     rng_key: Array,
     model: ForecastModel,
     draw: Mapping[str, Array],
@@ -1126,49 +1111,18 @@ def draw_log_density(
 ) -> Float[Array, " *batch future obs"]:
     """Return the log density of ``truth`` under the forecast distribution of one draw.
 
-    One pass of `forecast_log_density()`: the model runs once with the sample
-    sites of ``draw`` substituted (`posterior_site_value()`), the future
-    latents are drawn with ``rng_key``, and the distribution of the
-    ``"obs_future"`` site scores each cell of ``truth``
-    (`~~numpyro_forecast.surgery.cell_log_prob()`).
-
-    Parameters
-    ----------
-    rng_key
-        PRNG key of the future path.
-    model
-        The forecasting model.
-    draw
-        One posterior draw: site name to value, without a sample axis.
-    covariates
-        Covariates over the training window and the horizon.
-    data
-        Data of the training window.
-    truth
-        Realized values over the horizon.
-
-    Returns
-    -------
-    Float[Array, "*batch future obs"]
-        The log density of each cell. A cell with a missing (NaN) realized
-        value is NaN: NumPyro scores a NaN as outside the support, but a
-        missing value has no density.
-
-    Raises
-    ------
-    ValueError
-        If the model fails a check of
-        `~~numpyro_forecast.validation.require_density_site()` or of
-        `~~numpyro_forecast.surgery.cell_log_prob()`.
+    One pass of `forecast_log_density()`. A cell with a missing (NaN) realized
+    value is NaN: NumPyro scores a NaN as outside the support, but a missing
+    value has no density.
     """
-    substituted = substitute(model, substitute_fn=partial(posterior_site_value, draw))
+    substituted = substitute(model, substitute_fn=partial(_posterior_site_value, draw))
     model_trace = trace(seed(substituted, rng_key)).get_trace(covariates, data)
     require_density_site(model_trace, truth.shape)
     log_prob = cell_log_prob(model_trace[future_site(Site.OBS)]["fn"], truth)
     return jnp.where(jnp.isnan(truth), jnp.nan, log_prob)
 
 
-def draws_log_density(
+def _draws_log_density(
     rng_key: Array,
     model: ForecastModel,
     posterior: Mapping[str, Array | np.ndarray],
@@ -1179,32 +1133,12 @@ def draws_log_density(
     """Return the log density of ``truth`` under the forecast distribution of each draw.
 
     The pass of `forecast_log_density()` over one chunk of posterior draws:
-    one key per draw, then `draw_log_density()` under ``jax.vmap``.
-
-    Parameters
-    ----------
-    rng_key
-        PRNG key of the chunk.
-    model
-        The forecasting model.
-    posterior
-        Posterior draws of the chunk, with the sample axis first.
-    covariates
-        Covariates over the training window and the horizon.
-    data
-        Data of the training window.
-    truth
-        Realized values over the horizon.
-
-    Returns
-    -------
-    Float[Array, "sample *batch future obs"]
-        The log density of each cell for each draw.
+    one key per draw, then one pass per draw under ``jax.vmap``.
     """
     keys = random.split(rng_key, next(iter(posterior.values())).shape[0])
-    return jax.vmap(lambda key, draw: draw_log_density(key, model, draw, covariates, data, truth))(
-        keys, posterior
-    )
+    return jax.vmap(
+        lambda key, draw: _draw_log_density(key, model, draw, covariates, data, truth)
+    )(keys, posterior)
 
 
 def log_predictive_density(
@@ -1224,6 +1158,15 @@ def log_predictive_density(
     draws that carry the mean: near $S$ when every draw counts, near one when
     one draw dominates.
 
+    For $S$ independent draws, the first-order (delta method) estimate of the
+    squared Monte Carlo standard error of the log density of a cell is
+    $1 / \text{ESS} - 1 / S$, with $\text{ESS}$ the effective sample size that
+    this function returns. The estimate of the bias of the log density is
+    minus half of that value, so the log density is low on average (equations
+    3 and 5 of Vehtari and Bockting 2026). The estimate of the squared
+    standard error understates the error when few draws carry a cell (it is
+    always below 1), and the paper uses a tail model there.
+
     Parameters
     ----------
     log_density
@@ -1239,6 +1182,12 @@ def log_predictive_density(
         NaN there). A cell with a missing (NaN) realized value has NaN
         densities, and both results are NaN for it. The function works under
         ``jax.jit`` and ``jax.vmap``.
+
+    References
+    ----------
+    Aki Vehtari, Florence Bockting (2026). "When can we trust Bayesian
+    cross-validation computation? Diagnostics and new methods".
+    arXiv:2611.41286.
     """
     log_p = float_view(log_density)
     total = logsumexp(log_p, axis=0)

@@ -42,6 +42,13 @@ class TestApplyLabeled:
         with pytest.raises(TypeError, match="labeled and array arguments do not mix"):
             apply_labeled(_weighted_sum, (values, weights.values), (("model",), ("model",)))
 
+    def test_missing_core_dimension_raises(self) -> None:
+        values, weights = _values_and_weights()
+        with pytest.raises(ValueError, match=r"argument 0 needs the dimensions \['model'\]"):
+            apply_labeled(
+                _weighted_sum, (values.isel(model=0, drop=True), weights), (("model",), ("model",))
+            )
+
     def test_differing_coordinates_raise(self) -> None:
         values, weights = _values_and_weights()
         with pytest.raises(ValueError, match="model"):
@@ -141,15 +148,18 @@ class TestApplyLabeledMapLast:
 
 
 class TestMapDim:
-    def test_one_call_per_slice_in_order(self) -> None:
+    def test_chunks_keep_the_dimension_and_join_to_one_call(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """An array without the dimension is passed whole to every call."""
-        draws = xr.DataArray(np.arange(6.0).reshape(2, 3), dims=("step", "window"))
+        monkeypatch.setattr("numpyro_forecast.labeled._CHUNK_SIZE", 4)
+        draws = xr.DataArray(np.arange(10.0).reshape(2, 5), dims=("step", "window"))
         weights = xr.DataArray(np.array([0.5, 1.5]), dims="step")
-        results = map_dim(lambda d, w: d * w, "window", draws, weights)
-        assert len(results) == 3
-        for window, result in enumerate(results):
-            assert type(result) is np.ndarray
-            np.testing.assert_array_equal(result, draws.values[:, window] * weights.values)
+        results = map_dim(lambda d, w: d * w[:, None], "window", draws, weights)
+        assert [result.shape for result in results] == [(2, 2), (2, 2), (2, 1)]
+        np.testing.assert_array_equal(
+            np.concatenate(results, axis=1), draws.values * weights.values[:, None]
+        )
 
     def test_one_call_without_the_dimension(self) -> None:
         draws = xr.DataArray(np.arange(6.0).reshape(2, 3), dims=("step", "obs_dim"))

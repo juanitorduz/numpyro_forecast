@@ -22,10 +22,11 @@ from numpyro_forecast.validation import require_time_axis
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "numpyro_forecast"
 ALLOWED_LITERALS: dict[str, frozenset[str]] = {
-    "numpyro_forecast/validation.py": frozenset({"covariates"}),
+    "numpyro_forecast/validation.py": frozenset({"covariates", "sample"}),
     "numpyro_forecast/models.py": frozenset({"covariates"}),
-    "numpyro_forecast/evaluate.py": frozenset({"covariates"}),
+    "numpyro_forecast/evaluate.py": frozenset({"covariates", "t1", "t2"}),
     "numpyro_forecast/predictive.py": frozenset({"covariates"}),
+    "numpyro_forecast/reparam.py": frozenset({"sample"}),
 }
 """Literals that equal a names value but are not that name, per file relative to the root.
 
@@ -35,7 +36,12 @@ option of the ``Literal["data", "covariates"]`` hint of ``require_time_axis``
 (the name of the array it checks, which selects the error hint), passed by its
 callers and compared in ``validation.py``; ``ty`` rejects a misspelled call.
 The value is not the DataTree variable ``Var.COVARIATES``, which only
-``convert.py`` writes and reads. Prefer a rewrite that leaves no bare constant
+``convert.py`` writes and reads. ``"sample"`` in ``reparam.py`` and
+``validation.py`` is the NumPyro message type of a sample site, a name that
+NumPyro owns, and not the dimension ``Stacking.SAMPLE``. ``"t1"`` and ``"t2"``
+in ``evaluate.py`` are the columns of ``results_to_dataframe``, named after the
+fields of ``BacktestResult``, and not the coordinates ``Stacking.T1`` and
+``Stacking.T2``. Prefer a rewrite that leaves no bare constant
 (a driver label is ``fn.__name__``, a prose placeholder sits inside a longer
 string); extend this docstring with the reason for every entry.
 """

@@ -58,9 +58,9 @@ such as the ``chain`` and ``draw`` of a posterior of the weights:
 compute one entry at a time.
 
 A labeled result is a NumPy array in host memory. The two functions that read
-the draws, `mixture_crps_terms()` and `stack_forecasts()`, move one window at
-a time to the default device, so an accelerator holds the draws of one window
-and not of the whole backtest.
+the draws, `mixture_crps_terms()` and `stack_forecasts()`, move the draws to
+the default device in chunks of windows of at most ``2**24`` values, so an
+accelerator holds the draws of one chunk and not of the whole backtest.
 
 **Array inputs.** The same six functions take plain arrays and then return
 jax arrays. They work under ``jax.jit`` and ``jax.vmap``, and a NumPyro model
@@ -100,69 +100,15 @@ from jaxtyping import Bool, Float, Int, Num, Real
 from numpyro_forecast.evaluate import BacktestResult, VectorizedBacktestResult
 from numpyro_forecast.labeled import apply_labeled, cell_dims, map_dim, to_host
 from numpyro_forecast.metrics import crps_empirical
-from numpyro_forecast.names import Dim
+from numpyro_forecast.names import Dim, Stacking
 from numpyro_forecast.offload import float_view, host_array
-from numpyro_forecast.typing import (
-    Array,
-    MixtureCrpsTerms,
-    PairStepState,
-    ScoreGradient,
-    SquaremState,
-)
+from numpyro_forecast.typing import Array, MixtureCrpsTerms
 from numpyro_forecast.validation import (
     require_all_or_none,
     require_mixture_weights,
     require_simplex_weights,
     require_stackable_blocks,
 )
-
-_SAMPLE = "sample"
-"""Dimension of the forecast draws of a labeled input or result."""
-
-_WINDOW = "window"
-"""Dimension of the test windows of a backtest."""
-
-_STEP = "step"
-"""Dimension of the forecast steps of a test window, from zero."""
-
-_MODEL = "model"
-"""Dimension of the models, with their names as coordinate."""
-
-_MODEL_OTHER = "model_other"
-"""Second model dimension of the term ``b`` of the CRPS of a mixture."""
-
-_BATCH = "batch_"
-"""Prefix of the batch dimensions of the cells: ``batch_0``, ``batch_1``, ..."""
-
-_TRUTH = "truth"
-"""Variable of `stacking_cells()` with the realized values."""
-
-_DRAWS = "draws"
-"""Variable of `stacking_cells()` with the forecast draws."""
-
-_LOG_DENSITY = "log_density"
-"""Variable of `stacking_cells()` with the forecast log densities."""
-
-_LOG_DENSITY_ESS = "log_density_ess"
-"""Variable of `stacking_cells()` with the effective sample size of the log densities."""
-
-_T1 = "t1"
-"""Coordinate of `stacking_cells()` with the first time index of each test window."""
-
-_T2 = "t2"
-"""Coordinate of `stacking_cells()` with the time index after the end of each test window."""
-
-_A = "a"
-"""Variable of the labeled `mixture_crps_terms()` with the first term."""
-
-_B = "b"
-"""Variable of the labeled `mixture_crps_terms()` with the second term."""
-
-_WEIGHTS = "weights"
-"""Variable of a labeled solver result with the weights."""
-
-_GAP = "gap"
-"""Variable of a labeled solver result with the stopping quantity."""
 
 
 class StackingSolution(NamedTuple):
@@ -187,135 +133,89 @@ class StackingSolution(NamedTuple):
     gap: Float[Array, ""]
 
 
-def half_mean_difference(z: Float[Array, " sample *batch"]) -> Float[Array, " *batch"]:
-    r"""Return half the mean of ``|z[i] - z[j]|`` over all pairs of draws, from one sort.
+class _PairStepState(NamedTuple):
+    """State of the solver of `crps_stacking_weights()`."""
 
-    For $n$ draws the result is
+    weights: Float[Array, " models"]
+    gradient: Float[Array, " models"]
+    gap: Float[Array, ""]
+    iteration: Int[Array, ""]
 
-    $$
-    \frac{1}{2 n^2} \sum_{i, j} |z_i - z_j| ,
-    $$
 
-    with the pairs $i = j$ in the count. It is the spread term of the CRPS
-    (`~~numpyro_forecast.metrics.crps_empirical()`), so it costs one sort and
-    not $n^2$ differences. The reference point of the CRPS is the sample mean,
-    so the two terms that cancel are small and float32 keeps the result.
+class _ScoreGradient(NamedTuple):
+    """The weighted mean log score of a mixture and its gradient in the weights."""
 
-    Parameters
-    ----------
-    z
-        Draws with the sample axis first.
+    score: Float[Array, ""]
+    gradient: Float[Array, " models"]
 
-    Returns
-    -------
-    Float[Array, "*batch"]
-        Half the mean absolute difference of the draws, per entry of the
-        other axes.
+
+class _SquaremState(NamedTuple):
+    """State of the solver of `stacking_weights()`."""
+
+    weights: Float[Array, " models"]
+    score: Float[Array, ""]
+    gradient: Float[Array, " models"]
+    gap: Float[Array, ""]
+    iteration: Int[Array, ""]
+
+
+def _half_mean_difference(z: Float[Array, " sample *batch"]) -> Float[Array, " *batch"]:
+    """Return half the mean of ``|z[i] - z[j]|`` over all pairs of draws, from one sort.
+
+    The reference point of the CRPS is the sample mean, so the two terms that
+    cancel are small and float32 keeps the result.
     """
     center = z.mean(axis=0)
     return jnp.abs(z - center).mean(axis=0) - crps_empirical(z, center)
 
 
-def cross_mean_distance(
+def _cross_mean_distance(
     first: Float[Array, " models half *cells"], second: Float[Array, " models half *cells"]
 ) -> Float[Array, " models models *cells"]:
     r"""Return the mean of ``|first[k, i] - second[l, j]|`` over all pairs of draws.
 
-    Entry ``[k, l]`` pairs every draw of model $k$ in ``first`` with every draw
-    of model $l$ in ``second``. With $m(z)$ the `half_mean_difference()` of a
-    set of draws and $u \cup v$ the two sets pooled, the mean over the $h^2$
-    pairs is
-
-    $$
-    \text{cross}(u, v) = 4 \, m(u \cup v) - m(u) - m(v) ,
-    $$
-
-    because the $(2h)^2$ pairs of the pooled set are the pairs inside $u$, the
-    pairs inside $v$ and twice the pairs between them. So a pair of models
-    costs one sort of $2h$ draws. The pairs of models run one at a time
-    (``jax.lax.map``), because the grid of all pairs is over 20 times the size
-    of the draws.
-
-    Parameters
-    ----------
-    first
-        Draws with the model axis first and the sample axis second.
-    second
-        Draws of the same shape, independent of ``first``.
-
-    Returns
-    -------
-    Float[Array, "models models *cells"]
-        The mean absolute difference between the draws of each pair of models.
-        It is not symmetric: entry ``[k, l]`` reads model $k$ from ``first``.
+    With $m$ the half mean difference of a set of draws and $u \cup v$ two
+    sets pooled, $\text{cross}(u, v) = 4 \, m(u \cup v) - m(u) - m(v)$. The
+    pairs run one at a time, because the grid of all pairs is over 20 times
+    the size of the draws.
     """
     num = first.shape[0]
     pairs = jnp.indices((num, num)).reshape(2, -1).T
     pooled = lax.map(
-        lambda pair: half_mean_difference(
+        lambda pair: _half_mean_difference(
             jnp.concatenate(
                 [jnp.take(first, pair[0], axis=0), jnp.take(second, pair[1], axis=0)], axis=0
             )
         ),
         pairs,
     ).reshape(num, num, *first.shape[2:])
-    spread_first = lax.map(half_mean_difference, first)
-    spread_second = lax.map(half_mean_difference, second)
+    spread_first = lax.map(_half_mean_difference, first)
+    spread_second = lax.map(_half_mean_difference, second)
     return 4.0 * pooled - spread_first[:, None] - spread_second[None, :]
 
 
 @jax.jit
-def absolute_error_term(
+def _absolute_error_term(
     draws: Float[Array, " sample *cells models"], truth: Float[Array, " *cells"]
 ) -> Float[Array, " *cells models"]:
-    r"""Return the first term of the CRPS of a mixture, $a_k = \mathbb{E}|X_k - y|$.
-
-    Parameters
-    ----------
-    draws
-        Forecast draws with shape ``(sample, *cells, models)``.
-    truth
-        Realized values with shape ``(*cells)``.
-
-    Returns
-    -------
-    Float[Array, "*cells models"]
-        The mean of $|x_k[i] - y|$ over all draws, per cell and model.
-    """
+    r"""Return the first term of the CRPS of a mixture, $a_k = \mathbb{E}|X_k - y|$."""
     return jnp.abs(draws - truth[..., None]).mean(axis=0)
 
 
 @jax.jit
-def model_distance_term(
+def _model_distance_term(
     draws: Float[Array, " sample *cells models"],
 ) -> Float[Array, " *cells models models"]:
     r"""Return the second term of the CRPS of a mixture, $B_{kl} = \mathbb{E}|X_k - X_l|$.
 
-    The draws are split in two halves along the sample axis, $u$ and $v$, and
-
-    $$
-    B_{kl} = \tfrac{1}{2} \left( \text{cross}(u_k, v_l) + \text{cross}(u_l, v_k) \right) ,
-    $$
-
-    with $\text{cross}$ from `cross_mean_distance()`. `mixture_crps_terms()`
-    explains why the two halves are paired.
-
-    Parameters
-    ----------
-    draws
-        Forecast draws with shape ``(sample, *cells, models)``, at least 4
-        along the sample axis. An odd number of draws drops the last draw.
-
-    Returns
-    -------
-    Float[Array, "*cells models models"]
-        The term per cell, exactly symmetric in its last two axes.
+    `mixture_crps_terms()` explains why the two halves of the sample axis are
+    paired.
     """
     half = draws.shape[0] // 2
     # model axis first, for the map over pairs of models
     first = jnp.moveaxis(draws[:half], -1, 0)
     second = jnp.moveaxis(draws[half : 2 * half], -1, 0)
-    cross = jnp.moveaxis(cross_mean_distance(first, second), (0, 1), (-2, -1))
+    cross = jnp.moveaxis(_cross_mean_distance(first, second), (0, 1), (-2, -1))
     return 0.5 * (cross + jnp.swapaxes(cross, -1, -2))
 
 
@@ -342,10 +242,9 @@ def mixture_crps_terms(
     with $X_k$ and $X_l$ independent, also for $k = l$. The diagonal $B_{kk}$ is
     the spread of model $k$ and is not zero.
 
-    $a_k$ is the mean of $|x_k[i] - y|$ over all draws
-    (`absolute_error_term()`). $B$ pairs draws from the two halves of the
-    sample axis (`model_distance_term()`). With $h = \lfloor S / 2 \rfloor$,
-    $u_k$ the first $h$ draws of model $k$ and $v_k$ the next $h$,
+    $a_k$ is the mean of $|x_k[i] - y|$ over all draws. $B$ pairs draws from
+    the two halves of the sample axis. With $h = \lfloor S / 2 \rfloor$, $u_k$
+    the first $h$ draws of model $k$ and $v_k$ the next $h$,
 
     $$
     B_{kl} = \tfrac{1}{2} \left( \text{cross}(u_k, v_l) + \text{cross}(u_l, v_k) \right) ,
@@ -362,9 +261,10 @@ def mixture_crps_terms(
     The cost is $K^2$ sorts of $2h$ draws per cell, one pair of models at a
     time. The working memory is about 3.5 times the size of ``draws`` (measured
     on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and
-    0.5 s). Labeled draws with a dimension ``window`` are reduced one window
-    at a time, so the working memory is that of one window. For a panel as a
-    plain array, map over the window axis with
+    0.5 s). Labeled draws with a dimension ``window`` go to the device in
+    chunks of windows of at most ``2**24`` values (one window when a window is
+    larger), so the working memory is about 3.5 times the size of one chunk.
+    For a panel as a plain array, map over the window axis with
     ``jax.lax.map(..., batch_size=n)``.
 
     The draws of one MCMC chain still bias the terms toward mixtures, because
@@ -396,7 +296,10 @@ def mixture_crps_terms(
         NaN in ``a`` and in ``b``, so ``jax.numpy.nanmean`` and the ``mean`` of
         xarray leave it out of both terms. For labeled inputs the result is a
         Dataset with the variables ``a`` and ``b`` in host memory; ``b`` has
-        the second model dimension ``model_other``.
+        the second model dimension ``model_other``. Draws without a
+        coordinate ``model`` get the positions ``0, 1, ...`` as the coordinate
+        of both model dimensions, so a selection along ``model`` keeps the
+        two in one order.
 
     Raises
     ------
@@ -414,42 +317,18 @@ def mixture_crps_terms(
     if draws_arr.shape[0] < 4:
         msg = f"mixture_crps_terms needs at least 4 draws, got {draws_arr.shape[0]}"
         raise ValueError(msg)
-    b = model_distance_term(draws_arr)
+    b = _model_distance_term(draws_arr)
     return MixtureCrpsTerms(
-        absolute_error_term(draws_arr, truth_arr),
+        _absolute_error_term(draws_arr, truth_arr),
         jnp.where(jnp.isnan(truth_arr)[..., None, None], jnp.nan, b),
     )
 
 
 def _labeled_crps_terms(draws: object, truth: object) -> xr.Dataset:
-    """Reduce labeled forecast draws to the terms of the CRPS, one window at a time.
+    """Reduce labeled forecast draws to the terms of the CRPS, one chunk of windows at a time.
 
-    The labeled mode of `mixture_crps_terms()`, which documents the terms.
-
-    Parameters
-    ----------
-    draws
-        Forecast draws, an ``xarray.DataArray`` with the dimensions ``sample``
-        and ``model``.
-    truth
-        Realized values, an ``xarray.DataArray`` with the cell dimensions of
-        ``draws``.
-
-    Returns
-    -------
-    xarray.Dataset
-        The variables ``a`` with the dimensions ``(*cells, model)`` and ``b``
-        with ``(*cells, model, model_other)``, as NumPy arrays in host memory.
-        The dimension ``window`` is first.
-
-    Raises
-    ------
-    TypeError
-        If ``draws`` or ``truth`` is not an ``xarray.DataArray``.
-    ValueError
-        If ``draws`` lacks the dimension ``sample`` or ``model``, or if
-        ``truth`` does not have the cell dimensions and coordinates of
-        ``draws``.
+    The labeled mode of `mixture_crps_terms()`. The result has the dimension
+    ``window`` first.
     """
     if not isinstance(draws, xr.DataArray) or not isinstance(truth, xr.DataArray):
         msg = (
@@ -457,23 +336,31 @@ def _labeled_crps_terms(draws: object, truth: object) -> xr.Dataset:
             f"got {type(draws).__name__} and {type(truth).__name__}"
         )
         raise TypeError(msg)
-    cells = cell_dims(draws, _SAMPLE, _MODEL, first=_WINDOW)
-    draws, truth = draws.transpose(_SAMPLE, *cells, _MODEL), truth.transpose(*cells)
-    xr.align(draws, truth, join="exact")
-    # np.stack copies the windows: without a window, the one part is copied to be writable
-    one = _WINDOW not in cells
-    parts = map_dim(
-        lambda d, t: to_host(mixture_crps_terms(d, t), copy=one), _WINDOW, draws, truth
+    cells = cell_dims(draws, Stacking.SAMPLE, Stacking.MODEL, first=Stacking.WINDOW)
+    draws, truth = (
+        draws.transpose(Stacking.SAMPLE, *cells, Stacking.MODEL),
+        truth.transpose(*cells),
     )
-    a, b = (parts[0][i] if one else np.stack([part[i] for part in parts]) for i in (0, 1))
-    template = draws.isel({_SAMPLE: 0}, drop=True)
+    xr.align(draws, truth, join="exact")
+    # np.concatenate copies the chunks: without a window, the one part is copied to be writable
+    one = Stacking.WINDOW not in cells
+    parts = map_dim(
+        lambda d, t: to_host(mixture_crps_terms(d, t), copy=one), Stacking.WINDOW, draws, truth
+    )
+    a, b = (parts[0][i] if one else np.concatenate([part[i] for part in parts]) for i in (0, 1))
+    template = draws.isel({Stacking.SAMPLE: 0}, drop=True)
+    if Stacking.MODEL not in template.coords:
+        # positions as labels: a later selection along model must reach model_other too
+        positions = np.arange(template.sizes[Stacking.MODEL])
+        template = template.assign_coords({Stacking.MODEL: positions})
     coords = dict(template.coords)
-    if _MODEL in template.coords:
-        coords[_MODEL_OTHER] = (_MODEL_OTHER, template[_MODEL].values)
+    coords[Stacking.MODEL_OTHER] = (Stacking.MODEL_OTHER, template[Stacking.MODEL].values)
     return xr.Dataset(
         {
-            _A: template.copy(data=a),
-            _B: xr.DataArray(b, dims=(*template.dims, _MODEL_OTHER), coords=coords),
+            Stacking.A: template.copy(data=a),
+            Stacking.B: xr.DataArray(
+                b, dims=(*template.dims, Stacking.MODEL_OTHER), coords=coords
+            ),
         }
     )
 
@@ -483,31 +370,35 @@ def _follow_model(b: object) -> object:
 
     ``terms.sel(model=names)`` selects along ``model`` only. The two
     dimensions name the same models, so the second one follows the first.
-    Without labels on both, the two are matched by position. Labels on one of
-    them only, or a model that ``model_other`` does not have (a rename of
-    ``model`` alone), raise ``ValueError``.
+    Terms built by hand without labels on both are matched by position. Labels
+    on one of them only, or a model that ``model_other`` does not have (a
+    rename of ``model`` alone), raise ``ValueError``.
     """
-    if not isinstance(b, xr.DataArray) or not {_MODEL, _MODEL_OTHER} <= set(b.dims):
+    if not isinstance(b, xr.DataArray) or not {Stacking.MODEL, Stacking.MODEL_OTHER} <= set(
+        b.dims
+    ):
         return b
     labels = [
-        b[dim].values.tolist() if dim in b.coords else None for dim in (_MODEL, _MODEL_OTHER)
+        b[dim].values.tolist() if dim in b.coords else None
+        for dim in (Stacking.MODEL, Stacking.MODEL_OTHER)
     ]
     if labels[0] is None and labels[1] is None:
         return b
     if labels[0] is None or labels[1] is None or not set(labels[0]) <= set(labels[1]):
         msg = (
-            f"the dimensions {_MODEL!r} and {_MODEL_OTHER!r} of b must name the same models, but "
-            f"{_MODEL!r} has the labels {labels[0]} and {_MODEL_OTHER!r} has {labels[1]}: select "
-            f"models along {_MODEL!r} only, and rename the two dimensions together"
+            f"the dimensions {Stacking.MODEL!r} and {Stacking.MODEL_OTHER!r} of b must name the "
+            f"same models, but {Stacking.MODEL!r} has the labels {labels[0]} and "
+            f"{Stacking.MODEL_OTHER!r} has {labels[1]}: select models along {Stacking.MODEL!r} "
+            "only, and rename the two dimensions together"
         )
         raise ValueError(msg)
-    return b.sel({_MODEL_OTHER: labels[0]})
+    return b.sel({Stacking.MODEL_OTHER: labels[0]})
 
 
 def _require_labeled_simplex(weights: object) -> None:
     """Check labeled weights on the host: the array function may get them traced."""
-    if isinstance(weights, xr.DataArray) and _MODEL in weights.dims:
-        require_simplex_weights(weights.transpose(..., _MODEL).values)
+    if isinstance(weights, xr.DataArray) and Stacking.MODEL in weights.dims:
+        require_simplex_weights(weights.transpose(..., Stacking.MODEL).values)
 
 
 @overload
@@ -573,8 +464,9 @@ def mixture_crps(
     ------
     ValueError
         If ``weights`` would enlarge the cells, or if concrete weights are not
-        on the simplex. With labeled inputs, if two arguments differ on the
-        coordinates of a shared dimension.
+        on the simplex. With labeled inputs, if ``a`` or ``weights`` lacks the
+        dimension ``model``, if ``b`` lacks ``model`` or ``model_other``, or
+        if two arguments differ on the coordinates of a shared dimension.
     TypeError
         If one argument is labeled and another is not.
     """
@@ -587,7 +479,7 @@ def mixture_crps(
         return apply_labeled(
             mixture_crps,
             (a, _follow_model(b), weights),
-            ((_MODEL,), (_MODEL, _MODEL_OTHER), (_MODEL,)),
+            ((Stacking.MODEL,), (Stacking.MODEL, Stacking.MODEL_OTHER), (Stacking.MODEL,)),
             map_last=True,
         )
     a_arr, b_arr, w = float_view(a), float_view(b), float_view(weights)
@@ -595,78 +487,28 @@ def mixture_crps(
     return (a_arr * w).sum(axis=-1) - 0.5 * jnp.einsum("...k,...kl,...l->...", w, b_arr, w)
 
 
-def pair_step_state(
+def _pair_step_state(
     a: Float[Array, " models"],
     b: Float[Array, " models models"],
     weights: Float[Array, " models"],
     iteration: Int[ArrayLike, ""],
-) -> PairStepState:
-    r"""Return the state of the CRPS solver at ``weights``.
-
-    The state holds the gradient of the mixture CRPS,
-    $\nabla f(w) = a - B w$, and the stopping quantity
-
-    $$
-    \text{gap}(w) = \nabla f(w)^\top w - \min_k \nabla f(w)_k ,
-    $$
-
-    which is zero when no model has a smaller gradient than the weighted mean
-    of the gradients.
-
-    Parameters
-    ----------
-    a
-        First term, averaged over the cells.
-    b
-        Second term, averaged over the cells.
-    weights
-        Weights on the simplex.
-    iteration
-        Number of steps taken so far.
-
-    Returns
-    -------
-    PairStepState
-        The weights, the gradient, the gap and the iteration.
-    """
+) -> _PairStepState:
+    """Return the state of the CRPS solver at ``weights``: the gradient and the stopping gap."""
     gradient = a - b @ weights
-    return PairStepState(
+    return _PairStepState(
         weights, gradient, gradient @ weights - gradient.min(), jnp.asarray(iteration)
     )
 
 
-def crps_pair_step(
+def _crps_pair_step(
     b: Float[Array, " models models"],
     weights: Float[Array, " models"],
     gradient: Float[Array, " models"],
 ) -> Float[Array, " models"]:
-    r"""Move weight between one pair of models by the exact minimizer along that direction.
+    """Move weight between one pair of models by the exact minimizer along that direction.
 
-    The step takes weight from the model $o$ with the largest gradient among
-    the models that have weight and gives it to the model $j$ with the smallest
-    gradient. The amount is the minimizer of the mixture CRPS along that
-    direction,
-
-    $$
-    \frac{\nabla f(w)_o - \nabla f(w)_j}{2 B_{oj} - B_{oo} - B_{jj}} ,
-    $$
-
-    and at most $w_o$ (all of $w_o$ when the denominator is not positive). The
-    step does not depend on the scale of a third model.
-
-    Parameters
-    ----------
-    b
-        Second term, averaged over the cells.
-    weights
-        Weights on the simplex.
-    gradient
-        Gradient of the mixture CRPS at ``weights``.
-
-    Returns
-    -------
-    Float[Array, "models"]
-        The new weights, on the simplex up to rounding.
+    The weight goes from the model ``o`` with the largest gradient among the
+    models that have weight to the model ``j`` with the smallest gradient.
     """
     j = gradient.argmin()
     o = jnp.where(weights > 0, gradient, -jnp.inf).argmax()
@@ -678,34 +520,15 @@ def crps_pair_step(
 
 
 @jax.jit
-def solve_crps_weights(
+def _solve_crps_weights(
     a: Float[Array, " models"],
     b: Float[Array, " models models"],
     tol: Float[ArrayLike, ""],
     max_iter: Int[ArrayLike, ""],
 ) -> StackingSolution:
-    """Run the solver of `crps_stacking_weights()` on device arrays.
+    """Run the loop of `crps_stacking_weights()`.
 
-    The compiled loop: it divides the terms by the CRPS of the best single
-    model, starts from equal weights, and takes a `crps_pair_step()` until the
-    gap of `pair_step_state()` is at most ``tol`` or ``max_iter`` steps are
-    done. It compiles once per number of models and dtype.
-
-    Parameters
-    ----------
-    a
-        First term, averaged over the cells.
-    b
-        Second term, averaged over the cells.
-    tol
-        Largest gap at which the loop stops.
-    max_iter
-        Largest number of steps.
-
-    Returns
-    -------
-    StackingSolution
-        The weights and the gap that the loop tested.
+    It compiles once per number of models and dtype.
     """
     scale = (a - 0.5 * jnp.diagonal(b)).min()
     # near-exact forecasts give a scale that rounds to zero or below it: keep the unit then
@@ -714,10 +537,10 @@ def solve_crps_weights(
     equal = jnp.full(a.shape, 1.0 / a.shape[0], a.dtype)
     state = lax.while_loop(
         lambda state: (state.gap > tol) & (state.iteration < max_iter),
-        lambda state: pair_step_state(
-            a, b, crps_pair_step(b, state.weights, state.gradient), state.iteration + 1
+        lambda state: _pair_step_state(
+            a, b, _crps_pair_step(b, state.weights, state.gradient), state.iteration + 1
         ),
-        pair_step_state(a, b, equal, 0),
+        _pair_step_state(a, b, equal, 0),
     )
     weights = state.weights / state.weights.sum()
     return StackingSolution(jnp.where(jnp.isfinite(state.gap), weights, jnp.nan), state.gap)
@@ -760,10 +583,10 @@ def crps_stacking_weights(
     The terms are divided by the CRPS of the best single model, so ``tol`` is a
     fraction of that CRPS and does not depend on the unit of the data. A step
     moves weight from the model $o$ with the largest gradient among the models
-    that have weight to the model $j$ with the smallest gradient
-    (`crps_pair_step()`). A step between two models does not depend on the
-    scale of a third model, so one candidate with a very large CRPS does not
-    slow the solver down. The loop (`solve_crps_weights()`) stops when
+    that have weight to the model $j$ with the smallest gradient. A step
+    between two models does not depend on the scale of a third model, so one
+    candidate with a very large CRPS does not slow the solver down. The loop
+    stops when
 
     $$
     \text{gap}(w) = \nabla f(w)^\top w - \min_k \nabla f(w)_k
@@ -815,61 +638,34 @@ def crps_stacking_weights(
     if isinstance(a, xr.DataArray) or isinstance(b, xr.DataArray):
         return _labeled_crps_weights(a, b, tol=tol, max_iter=max_iter)
     a_arr = float_view(a)
-    return solve_crps_weights(a_arr, float_view(b), jnp.asarray(tol, a_arr.dtype), max_iter)
+    return _solve_crps_weights(a_arr, float_view(b), jnp.asarray(tol, a_arr.dtype), max_iter)
 
 
 def _labeled_crps_weights(a: object, b: object, *, tol: float, max_iter: int) -> xr.Dataset:
     """Find the CRPS stacking weights of labeled terms.
 
-    The labeled mode of `crps_stacking_weights()`, which documents the solver.
-
-    Parameters
-    ----------
-    a
-        First term, averaged over the cells: an ``xarray.DataArray`` with the
-        one dimension ``model``.
-    b
-        Second term, averaged over the cells: an ``xarray.DataArray`` with the
-        dimensions ``model`` and ``model_other``.
-    tol
-        Largest gap at which the loop stops.
-    max_iter
-        Largest number of steps.
-
-    Returns
-    -------
-    xarray.Dataset
-        The variables ``weights`` (with the dimension ``model``) and ``gap``,
-        as NumPy arrays in host memory.
-
-    Raises
-    ------
-    TypeError
-        If ``a`` or ``b`` is not an ``xarray.DataArray``.
-    ValueError
-        If ``a`` or ``b`` has another dimension than the ones above, or if the
-        two differ on the coordinate ``model``.
+    The labeled mode of `crps_stacking_weights()`.
     """
     dims = [list(getattr(term, "dims", ())) for term in (a, b)]
     if (
         isinstance(a, xr.DataArray)
         and isinstance(b, xr.DataArray)
-        and (dims[0] != [_MODEL] or set(dims[1]) != {_MODEL, _MODEL_OTHER})
+        and (dims[0] != [Stacking.MODEL] or set(dims[1]) != {Stacking.MODEL, Stacking.MODEL_OTHER})
     ):
         msg = (
-            f"a must have the one dimension {_MODEL!r} and b the dimensions {_MODEL!r} and "
-            f"{_MODEL_OTHER!r}, but a has {dims[0]} and b has {dims[1]}: take the mean of the "
-            'terms over the cell dimensions first, for example terms.mean(["window", "step", '
-            '"obs_dim"])'
+            f"a must have the one dimension {Stacking.MODEL!r} and b the dimensions "
+            f"{Stacking.MODEL!r} and {Stacking.MODEL_OTHER!r}, but a has {dims[0]} and b has "
+            f"{dims[1]}: take the mean of the terms over the cell dimensions first, for example "
+            'terms.mean(["window", "step", "obs_dim"])'
         )
         raise ValueError(msg)
     weights, gap = apply_labeled(
         partial(crps_stacking_weights, tol=tol, max_iter=max_iter),
         (a, _follow_model(b)),
-        ((_MODEL,), (_MODEL, _MODEL_OTHER)),
-        ((_MODEL,), ()),
+        ((Stacking.MODEL,), (Stacking.MODEL, Stacking.MODEL_OTHER)),
+        ((Stacking.MODEL,), ()),
     )
-    return xr.Dataset({_WEIGHTS: weights, _GAP: gap})
+    return xr.Dataset({Stacking.WEIGHTS: weights, Stacking.GAP: gap})
 
 
 @overload
@@ -935,16 +731,18 @@ def stack_forecasts(
         One draw of the mixture per sample path and cell, with the dtype of
         ``draws``. For labeled inputs, a NumPy-backed array in host memory
         with the dimension ``window`` right after ``sample``; the draws go to
-        the default device one window at a time, and every window uses the
-        same numbers $u$, so the result is the one of the array mode.
+        the default device in chunks of windows of at most ``2**24`` values,
+        and every chunk uses the same numbers $u$, so the result is the one of
+        the array mode.
 
     Raises
     ------
     ValueError
         If ``weights`` would enlarge the cells, or if concrete weights are not
         on the simplex. With labeled inputs, if ``draws`` lacks the dimension
-        ``sample`` or ``model``, or if the two arguments differ on the
-        coordinates of a shared dimension.
+        ``sample`` or ``model``, if ``weights`` has a dimension that ``draws``
+        does not have, or if the two arguments differ on the coordinates of a
+        shared dimension.
     TypeError
         If one of ``draws`` and ``weights`` is labeled and the other is not.
 
@@ -972,37 +770,10 @@ def stack_forecasts(
 
 
 def _labeled_stack_forecasts(rng_key: Array, draws: object, weights: object) -> xr.DataArray:
-    """Draw sample paths from a mixture of labeled forecasts, one window at a time.
+    """Draw sample paths from a mixture of labeled forecasts, one chunk of windows at a time.
 
-    The labeled mode of `stack_forecasts()`, which documents the sampling.
-
-    Parameters
-    ----------
-    rng_key
-        PRNG key. Every window uses it unsplit, so a path has the same number
-        $u$ in every window, as in one call on all windows.
-    draws
-        Forecast draws, an ``xarray.DataArray`` with the dimensions ``sample``
-        and ``model``.
-    weights
-        Model weights, an ``xarray.DataArray`` with the dimension ``model``
-        and any of the cell dimensions of ``draws``.
-
-    Returns
-    -------
-    xarray.DataArray
-        One draw of the mixture per sample path and cell, with the dimensions
-        ``(sample, *cells)`` and ``window`` first among the cells, as a NumPy
-        array in host memory.
-
-    Raises
-    ------
-    TypeError
-        If ``draws`` or ``weights`` is not an ``xarray.DataArray``.
-    ValueError
-        If ``draws`` lacks the dimension ``sample`` or ``model``, if
-        ``weights`` has a dimension that ``draws`` does not have, or if the
-        two differ on the coordinates of a shared dimension.
+    The labeled mode of `stack_forecasts()`. Every chunk uses ``rng_key``
+    unsplit, so a path has the same number $u$ in every window.
     """
     if not isinstance(draws, xr.DataArray) or not isinstance(weights, xr.DataArray):
         msg = (
@@ -1010,19 +781,29 @@ def _labeled_stack_forecasts(rng_key: Array, draws: object, weights: object) -> 
             f"got {type(draws).__name__} and {type(weights).__name__}"
         )
         raise TypeError(msg)
-    cells = cell_dims(draws, _SAMPLE, _MODEL, first=_WINDOW)
-    draws = draws.transpose(_SAMPLE, *cells, _MODEL)
-    template = draws.isel({_SAMPLE: 0}, drop=True)
+    cells = cell_dims(draws, Stacking.SAMPLE, Stacking.MODEL, first=Stacking.WINDOW)
+    draws = draws.transpose(Stacking.SAMPLE, *cells, Stacking.MODEL)
+    template = draws.isel({Stacking.SAMPLE: 0}, drop=True)
+    extra = [str(dim) for dim in weights.dims if dim not in template.dims]
+    if extra:
+        msg = (
+            f"the weights have the dimensions {extra}, which the draws do not have: labeled "
+            f"weights take the dimensions {list(template.dims)} of the draws"
+        )
+        raise ValueError(msg)
     xr.align(template, weights, join="exact")
-    # full size on the cells, so the weights of one window are the slice of that window
-    weights = weights.broadcast_like(template).transpose(*cells, _MODEL)
-    # np.stack copies the windows: without a window, the one part is copied to be writable
-    one = _WINDOW not in cells
+    # full size on the cells, so the weights of some windows are the slice of those windows
+    weights = weights.broadcast_like(template).transpose(*cells, Stacking.MODEL)
+    # np.concatenate copies the chunks: without a window, the one part is copied to be writable
+    one = Stacking.WINDOW not in cells
     parts = map_dim(
-        lambda d, w: to_host(stack_forecasts(rng_key, d, w), copy=one), _WINDOW, draws, weights
+        lambda d, w: to_host(stack_forecasts(rng_key, d, w), copy=one),
+        Stacking.WINDOW,
+        draws,
+        weights,
     )
-    paths = parts[0] if one else np.stack(parts, axis=1)
-    return draws.isel({_MODEL: 0}, drop=True).copy(data=paths)
+    paths = parts[0] if one else np.concatenate(parts, axis=1)
+    return draws.isel({Stacking.MODEL: 0}, drop=True).copy(data=paths)
 
 
 @overload
@@ -1079,53 +860,33 @@ def log_score(
     ------
     ValueError
         If ``weights`` would enlarge the cells, or if concrete weights are not
-        on the simplex. With labeled inputs, if the two arguments differ on
-        the coordinates of a shared dimension.
+        on the simplex. With labeled inputs, if an argument lacks the
+        dimension ``model``, or if the two arguments differ on the coordinates
+        of a shared dimension.
     TypeError
         If one of ``log_density`` and ``weights`` is labeled and the other is not.
     """
     if isinstance(log_density, xr.DataArray) or isinstance(weights, xr.DataArray):
         _require_labeled_simplex(weights)
         return apply_labeled(
-            log_score, (log_density, weights), ((_MODEL,), (_MODEL,)), map_last=True
+            log_score,
+            (log_density, weights),
+            ((Stacking.MODEL,), (Stacking.MODEL,)),
+            map_last=True,
         )
     log_p, w = float_view(log_density), float_view(weights)
     require_mixture_weights(weights, log_p.shape)
     return logsumexp(log_p, b=w, axis=-1)
 
 
-def log_score_and_gradient(
+def _log_score_and_gradient(
     log_density: Float[Array, " *cells models"],
     cell_weights: Float[Array, " *cells"],
     weights: Float[Array, " models"],
-) -> ScoreGradient:
-    r"""Return the weighted mean log score of a mixture and its gradient in the weights.
+) -> _ScoreGradient:
+    """Return the mean log score of a mixture and its gradient in the weights.
 
-    With cell weights $\pi_c$ that sum to one and $p_{ck} = \exp L_{ck}$,
-
-    $$
-    f(w) = \sum_c \pi_c \log \sum_k w_k p_{ck}, \qquad
-    g_k(w) = \sum_c \pi_c \frac{p_{ck}}{\sum_l w_l p_{cl}} .
-    $$
-
-    $g$ is the gradient of $f$, and $w_k g_k(w)$ is the fixed-point update of
-    `stacking_weights()`. The function computes
-    $g_k = 1 + \sum_c \pi_c (p_{ck} / \sum_l w_l p_{cl} - 1)$, a sum of small
-    terms that keeps a float32 gradient near one.
-
-    Parameters
-    ----------
-    log_density
-        Log densities with shape ``(*cells, models)``.
-    cell_weights
-        Weights of the cells with shape ``(*cells)``. They must sum to one.
-    weights
-        Model weights on the simplex.
-
-    Returns
-    -------
-    ScoreGradient
-        The score $f(w)$ and the gradient $g(w)$.
+    The cell weights must sum to one.
     """
     pi = cell_weights[..., None]
     mixture = logsumexp(log_density, b=weights, axis=-1, keepdims=True)
@@ -1133,41 +894,16 @@ def log_score_and_gradient(
     gradient = 1.0 + (pi * jnp.expm1(log_density - mixture)).sum(
         axis=tuple(range(log_density.ndim - 1))
     )
-    return ScoreGradient((pi * mixture).sum(), gradient)
+    return _ScoreGradient((pi * mixture).sum(), gradient)
 
 
-def squarem_jump(
+def _squarem_jump(
     weights: Float[Array, " models"], once: Float[Array, " models"], twice: Float[Array, " models"]
 ) -> Float[Array, " models"]:
-    r"""Extrapolate from two fixed-point updates with the squared iterative method.
+    """Extrapolate from two fixed-point updates with SQUAREM (Varadhan and Roland 2008).
 
-    With $r = w_1 - w_0$ and $v = (w_2 - w_1) - r$ for the points $w_0$, $w_1$,
-    $w_2$ of two updates, SQUAREM (Varadhan and Roland 2008) jumps to
-
-    $$
-    w_0 - 2 \alpha r + \alpha^2 v, \qquad
-    \alpha = \min \left( - \frac{\lVert r \rVert}{\lVert v \rVert}, \, -1 \right) .
-    $$
-
-    $\alpha = -1$ gives $w_2$, and a more negative $\alpha$ goes further along
-    the same curve. For an update with one contraction rate the jump lands on
-    the fixed point.
-
-    Parameters
-    ----------
-    weights
-        The starting point $w_0$.
-    once
-        The point $w_1$ after one update.
-    twice
-        The point $w_2$ after two updates.
-
-    Returns
-    -------
-    Float[Array, "models"]
-        The extrapolated point, divided by its sum. It can have negative
-        entries, and it is NaN when the two updates do not move (``v`` is
-        zero): the caller tests it before use.
+    The result can have negative entries, and it is NaN when the two updates
+    do not move: the caller tests it before use.
     """
     r = once - weights
     v = (twice - once) - r
@@ -1177,48 +913,29 @@ def squarem_jump(
     return jump / jump.sum()
 
 
-def squarem_step(
-    state: SquaremState,
+def _squarem_step(
+    state: _SquaremState,
     log_density: Float[Array, " *cells models"],
     cell_weights: Float[Array, " *cells"],
-) -> SquaremState:
+) -> _SquaremState:
     """Take one iteration of the solver of `stacking_weights()`.
 
-    The iteration takes two fixed-point updates and extrapolates from them
-    with `squarem_jump()`. It keeps the extrapolated point only when that
-    point is on the simplex and its score is not below the score of the
-    current point. Otherwise it keeps the second update, and when that one has
-    a lower score too, the first update, which never lowers the score.
-
-    Parameters
-    ----------
-    state
-        The current state.
-    log_density
-        Log densities with shape ``(*cells, models)``.
-    cell_weights
-        Weights of the cells with shape ``(*cells)``. They must sum to one.
-
-    Returns
-    -------
-    SquaremState
-        The next state. Its weights are on the simplex and its score is not
-        below the score of ``state``.
+    The last resort is the first fixed-point update, which never lowers the score.
     """
     weights = state.weights
     once = weights * state.gradient
-    once_score, once_gradient = log_score_and_gradient(log_density, cell_weights, once)
+    once_score, once_gradient = _log_score_and_gradient(log_density, cell_weights, once)
     twice = once * once_gradient
-    jump = squarem_jump(weights, once, twice)
+    jump = _squarem_jump(weights, once, twice)
     # on the simplex: finite, no negative weight, and no weight of zero that comes back
     on_simplex = jnp.isfinite(jump).all() & ((jump > 0) | ((jump == 0) & (weights == 0))).all()
     candidate = jnp.where(on_simplex, jump, twice)
-    candidate_score, candidate_gradient = log_score_and_gradient(
+    candidate_score, candidate_gradient = _log_score_and_gradient(
         log_density, cell_weights, candidate
     )
     accept = candidate_score >= state.score
     gradient = jnp.where(accept, candidate_gradient, once_gradient)
-    return SquaremState(
+    return _SquaremState(
         jnp.where(accept, candidate, once),
         jnp.where(accept, candidate_score, once_score),
         gradient,
@@ -1228,46 +945,26 @@ def squarem_step(
 
 
 @jax.jit
-def solve_log_score_weights(
+def _solve_log_score_weights(
     log_density: Float[Array, " *cells models"],
     cell_weights: Float[Array, " *cells"],
     tol: Float[ArrayLike, ""],
     max_iter: Int[ArrayLike, ""],
 ) -> StackingSolution:
-    """Run the solver of `stacking_weights()` on device arrays.
+    """Run the loop of `stacking_weights()`.
 
-    The compiled loop: it shifts each cell by its largest log density, replaces
-    a cell of weight zero by zeros, divides the cell weights by their sum,
-    starts from equal weights, and takes a `squarem_step()` until the gap is
-    at most ``tol`` or ``max_iter`` iterations are done. It compiles once per
-    shape and dtype.
-
-    Parameters
-    ----------
-    log_density
-        Log densities with shape ``(*cells, models)``.
-    cell_weights
-        Weights of the cells with shape ``(*cells)``, not negative.
-    tol
-        Largest gap at which the loop stops, in nats per cell.
-    max_iter
-        Largest number of iterations.
-
-    Returns
-    -------
-    StackingSolution
-        The weights and the gap that the loop tested.
+    It compiles once per shape and dtype.
     """
     pi = jnp.where(cell_weights >= 0, cell_weights, jnp.nan)[..., None]
     log_p = jnp.where(pi > 0, log_density - log_density.max(axis=-1, keepdims=True), 0.0)
     pi = (pi / pi.sum())[..., 0]
     num = log_p.shape[-1]
     equal = jnp.full((num,), 1.0 / num, log_p.dtype)
-    score, gradient = log_score_and_gradient(log_p, pi, equal)
+    score, gradient = _log_score_and_gradient(log_p, pi, equal)
     state = lax.while_loop(
         lambda state: (state.gap > tol) & (state.iteration < max_iter),
-        lambda state: squarem_step(state, log_p, pi),
-        SquaremState(equal, score, gradient, gradient.max() - 1.0, jnp.asarray(0)),
+        lambda state: _squarem_step(state, log_p, pi),
+        _SquaremState(equal, score, gradient, gradient.max() - 1.0, jnp.asarray(0)),
     )
     weights = state.weights / state.weights.sum()
     return StackingSolution(jnp.where(jnp.isfinite(state.gap), weights, jnp.nan), state.gap)
@@ -1321,12 +1018,12 @@ def stacking_weights(
 
     This update keeps the weights on the simplex and never lowers the score,
     but it needs thousands of steps when one model takes almost all the weight.
-    So each iteration (`squarem_step()`) extrapolates from two updates with the
-    squared iterative method SQUAREM (Varadhan and Roland 2008). The loop keeps
-    the extrapolated point only when it is on the simplex and its score is not
-    below the score of the current point, and takes plain updates otherwise.
-    The weights stay on the simplex and the score never decreases. $g$ is the
-    gradient of $f$ (`log_score_and_gradient()`) and $f$ is concave, so
+    So each iteration extrapolates from two updates with the squared iterative
+    method SQUAREM (Varadhan and Roland 2008). The loop keeps the extrapolated
+    point only when it is on the simplex and its score is not below the score
+    of the current point, and takes plain updates otherwise. The weights stay
+    on the simplex and the score never decreases. $g$ is the gradient of $f$
+    and $f$ is concave, so
 
     $$
     \max_w f - f(w) \le \text{gap}(w) = \max_k g_k(w) - 1 ,
@@ -1415,7 +1112,7 @@ def stacking_weights(
     pi = jnp.broadcast_to(
         jnp.asarray(1.0 if cell_weights is None else cell_weights, log_p.dtype), log_p.shape[:-1]
     )
-    return solve_log_score_weights(log_p, pi, jnp.asarray(tol, log_p.dtype), max_iter)
+    return _solve_log_score_weights(log_p, pi, jnp.asarray(tol, log_p.dtype), max_iter)
 
 
 def _labeled_stacking_weights(
@@ -1423,35 +1120,7 @@ def _labeled_stacking_weights(
 ) -> xr.Dataset:
     """Find the log-score stacking weights of labeled log densities.
 
-    The labeled mode of `stacking_weights()`, which documents the solver.
-
-    Parameters
-    ----------
-    log_density
-        Log densities with the dimension ``model``. Every other dimension is
-        a cell dimension.
-    cell_weights
-        ``None``, or weights of the cells as an ``xarray.DataArray`` with any
-        of the cell dimensions of ``log_density``.
-    tol
-        Largest gap at which the loop stops, in nats per cell.
-    max_iter
-        Largest number of iterations.
-
-    Returns
-    -------
-    xarray.Dataset
-        The variables ``weights`` (with the dimension ``model``) and ``gap``,
-        as NumPy arrays in host memory.
-
-    Raises
-    ------
-    TypeError
-        If ``cell_weights`` is neither ``None`` nor an ``xarray.DataArray``.
-    ValueError
-        If ``log_density`` lacks the dimension ``model``, if ``cell_weights``
-        has a dimension that ``log_density`` does not have, or if the two
-        differ on the coordinates of a shared dimension.
+    The labeled mode of `stacking_weights()`.
     """
     if not isinstance(log_density, xr.DataArray) or not isinstance(
         cell_weights, xr.DataArray | None
@@ -1462,9 +1131,9 @@ def _labeled_stacking_weights(
             f"{type(cell_weights).__name__}"
         )
         raise TypeError(msg)
-    cells = cell_dims(log_density, _MODEL, first=_WINDOW)
-    log_density = log_density.transpose(*cells, _MODEL)
-    template = log_density.isel({_MODEL: 0}, drop=True)
+    cells = cell_dims(log_density, Stacking.MODEL, first=Stacking.WINDOW)
+    log_density = log_density.transpose(*cells, Stacking.MODEL)
+    template = log_density.isel({Stacking.MODEL: 0}, drop=True)
     pi = None
     if cell_weights is not None:
         xr.align(template, cell_weights, join="exact")
@@ -1473,34 +1142,24 @@ def _labeled_stacking_weights(
         stacking_weights(log_density.values, cell_weights=pi, tol=tol, max_iter=max_iter),
         copy=True,
     )
-    coords = {_MODEL: log_density[_MODEL].values} if _MODEL in log_density.coords else {}
+    coords = (
+        {Stacking.MODEL: log_density[Stacking.MODEL].values}
+        if Stacking.MODEL in log_density.coords
+        else {}
+    )
     return xr.Dataset(
-        {_WEIGHTS: xr.DataArray(weights, dims=_MODEL, coords=coords), _GAP: xr.DataArray(gap)}
+        {
+            Stacking.WEIGHTS: xr.DataArray(weights, dims=Stacking.MODEL, coords=coords),
+            Stacking.GAP: xr.DataArray(gap),
+        }
     )
 
 
-def unstack_windows(result: VectorizedBacktestResult, thin: int = 1) -> list[BacktestResult]:
+def _unstack_windows(result: VectorizedBacktestResult, thin: int = 1) -> list[BacktestResult]:
     """List every ``thin``-th window of a vectorized backtest as a `BacktestResult`.
 
-    The kept windows of each stacked field (the predictions, the truth and
-    the two density fields) are moved to host memory in one copy
-    (`~~numpyro_forecast.offload.host_array()`), and a window is a view of
-    that copy. So the host holds the kept predictions twice while
-    `stack_windows()` runs, and an accelerator holds nothing new with
-    ``thin=1``.
-
-    Parameters
-    ----------
-    result
-        The result of `~~numpyro_forecast.evaluate.backtest_vectorized()`.
-    thin
-        Keep every ``thin``-th window, from the first one.
-
-    Returns
-    -------
-    list[BacktestResult]
-        One entry per kept window, in window order, with NumPy arrays, a NaN
-        ``walltime`` and no metrics.
+    A window is a view of the one host copy of its field, so the host holds
+    the kept predictions twice while the cells are stacked.
     """
     times = [np.asarray(value)[::thin].tolist() for value in (result.t0, result.t1, result.t2)]
     # The window axis is first, so each item of a field is one window.
@@ -1530,69 +1189,34 @@ def unstack_windows(result: VectorizedBacktestResult, thin: int = 1) -> list[Bac
     ]
 
 
-def window_results(
+def _window_results(
     result: Sequence[BacktestResult] | VectorizedBacktestResult, thin: int
 ) -> list[BacktestResult]:
-    """List every ``thin``-th window of a backtest as a `BacktestResult`.
-
-    Parameters
-    ----------
-    result
-        The list that `~~numpyro_forecast.evaluate.backtest()` returns, or the
-        result of `~~numpyro_forecast.evaluate.backtest_vectorized()`
-        (`unstack_windows()`).
-    thin
-        Keep every ``thin``-th window, from the first one.
-
-    Returns
-    -------
-    list[BacktestResult]
-        The kept windows, in window order.
-    """
+    """List every ``thin``-th window of a backtest as a `BacktestResult`."""
     if isinstance(result, VectorizedBacktestResult):
-        return unstack_windows(result, thin)
+        return _unstack_windows(result, thin)
     return list(result[::thin])
 
 
 def _describe_window(name: str, window: int, result: BacktestResult) -> str:
-    """Name one window of one model in an error message.
-
-    Parameters
-    ----------
-    name
-        Name of the model.
-    window
-        Index of the window after thinning.
-    result
-        The result of the window.
-
-    Returns
-    -------
-    str
-        The model, the window index and the test block ``(t1, t2)``.
-    """
+    """Name one window of one model in an error message."""
     return f"model {name!r}, window {window} (t1={result.t1}, t2={result.t2})"
 
 
-def window_truths(windows: Mapping[str, Sequence[BacktestResult]]) -> dict[str, list[np.ndarray]]:
-    """Return the truth of every window of every model as NumPy arrays.
+def _require_complete_fields(windows: Mapping[str, Sequence[BacktestResult]]) -> None:
+    """Raise ``ValueError`` when some models hold the draws or the densities and others do not."""
+    no_draws = [name for name, rows in windows.items() if any(r.prediction is None for r in rows)]
+    no_density = [
+        name
+        for name, rows in windows.items()
+        if any(r.log_density is None or r.log_density_ess is None for r in rows)
+    ]
+    require_all_or_none(no_draws, len(windows), "forecast draws", "keep_predictions=True")
+    require_all_or_none(no_density, len(windows), "forecast log densities", "log_density=True")
 
-    Parameters
-    ----------
-    windows
-        Model name to the results of its windows.
 
-    Returns
-    -------
-    dict[str, list[np.ndarray]]
-        Model name to the truth of each window, in host memory.
-
-    Raises
-    ------
-    ValueError
-        If a result has no ``truth``. The message names the model, the window
-        and the `~~numpyro_forecast.evaluate.backtest()` flags that store it.
-    """
+def _window_truths(windows: Mapping[str, Sequence[BacktestResult]]) -> dict[str, list[np.ndarray]]:
+    """Return the truth of every window of every model as NumPy arrays, or raise without one."""
     truths: dict[str, list[np.ndarray]] = {}
     for name, rows in windows.items():
         truths[name] = []
@@ -1607,27 +1231,12 @@ def window_truths(windows: Mapping[str, Sequence[BacktestResult]]) -> dict[str, 
     return truths
 
 
-def require_cell_shapes(
+def _require_cell_shapes(
     windows: Mapping[str, Sequence[BacktestResult]], truths: Mapping[str, Sequence[np.ndarray]]
 ) -> None:
     """Raise ``ValueError`` unless the truth and the draws of every window have one shape.
 
-    The reference is window 0 of the first model: every truth must have its
-    shape, and every kept array of draws must have its sample count followed
-    by that shape.
-
-    Parameters
-    ----------
-    windows
-        Model name to the results of its windows.
-    truths
-        Model name to the truth of each window (`window_truths()`).
-
-    Raises
-    ------
-    ValueError
-        If a truth or an array of draws has another shape. The message names
-        the model and the window.
+    The reference is window 0 of the first model.
     """
     first_name, first = next(iter(windows.items()))
     shape = truths[first_name][0].shape
@@ -1651,26 +1260,12 @@ def require_cell_shapes(
                 raise ValueError(msg)
 
 
-def require_same_truth(
+def _require_same_truth(
     windows: Mapping[str, Sequence[BacktestResult]], truths: Mapping[str, Sequence[np.ndarray]]
 ) -> None:
     """Raise ``ValueError`` unless every model was scored on the truth of the first model.
 
     Missing values (NaN) at the same cells compare equal.
-
-    Parameters
-    ----------
-    windows
-        Model name to the results of its windows.
-    truths
-        Model name to the truth of each window (`window_truths()`).
-
-    Raises
-    ------
-    ValueError
-        If the truth of a window differs from the truth of the first model,
-        for example after different ``transform`` functions. The message names
-        the model and the window.
     """
     first_name = next(iter(windows))
     for name, rows in windows.items():
@@ -1686,40 +1281,49 @@ def require_same_truth(
                 raise ValueError(msg)
 
 
-def stack_windows(
-    values: Sequence[Sequence[Array | np.ndarray]], *, window_axis: int
-) -> np.ndarray:
+def _stack_windows(
+    values: Sequence[Sequence[Array | np.ndarray | None]], *, window_axis: int
+) -> np.ndarray | None:
     """Stack the arrays ``values[model][window]`` along a window axis and a last model axis.
 
-    The result is allocated once in host memory and filled one window at a
-    time (`~~numpyro_forecast.offload.host_array()`), so an array on an
-    accelerator is copied once and the transient is one window.
-
-    Parameters
-    ----------
-    values
-        For each model, the array of each window. All have one shape.
-    window_axis
-        Position of the new window axis: 0 for a field without a sample axis,
-        1 for the draws.
-
-    Returns
-    -------
-    np.ndarray
-        The stacked array, with the joint dtype of all windows of all models
-        under the promotion rules of JAX.
+    The result is filled one window at a time, so an array on an accelerator
+    is copied once and the transient is one window. ``window_axis`` is 0 for a
+    field without a sample axis and 1 for the draws.
     """
-    first = values[0][0]
-    shape = (*first.shape[:window_axis], len(values[0]), *first.shape[window_axis:], len(values))
-    dtype = jnp.result_type(*{value.dtype for model_values in values for value in model_values})
+    arrays = [[value for value in windows if value is not None] for windows in values]
+    if any(len(kept) < len(windows) for kept, windows in zip(arrays, values, strict=True)):
+        return None  # a window lacks the field: after the check of the fields, no model holds it
+    first = arrays[0][0]
+    shape = (*first.shape[:window_axis], len(arrays[0]), *first.shape[window_axis:], len(arrays))
+    dtype = jnp.result_type(*{value.dtype for windows in arrays for value in windows})
     stacked = np.empty(shape, dtype)
-    for model, model_values in enumerate(values):
-        for window, value in enumerate(model_values):
+    for model, windows in enumerate(arrays):
+        for window, value in enumerate(windows):
             stacked[(slice(None),) * window_axis + (window, ..., model)] = host_array(value)
     return stacked
 
 
-def cells_dataset(
+def _stack_densities(
+    models: Sequence[Sequence[BacktestResult]], cell_shape: tuple[int, ...]
+) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """Stack the log densities and their effective sample sizes, or return ``(None, None)``.
+
+    Both are kept only when every window of every model holds them with the
+    cell shape of the truth.
+    """
+    density = [[r.log_density for r in rows] for rows in models]
+    ess = [[r.log_density_ess for r in rows] for rows in models]
+    # a transform that changes the shape of the truth leaves the densities without a truth
+    if any(
+        value is None or value.shape != cell_shape
+        for windows in (*density, *ess)
+        for value in windows
+    ):
+        return None, None
+    return _stack_windows(density, window_axis=0), _stack_windows(ess, window_axis=0)
+
+
+def _cells_dataset(
     models: Sequence[str],
     t1: Sequence[int],
     t2: Sequence[int],
@@ -1731,55 +1335,25 @@ def cells_dataset(
 ) -> xr.Dataset:
     """Name the dimensions of the stacked cells of several backtests.
 
-    The last step of `stacking_cells()`. The truth has the axes
-    ``(window, *batch, step, obs_dim)``: the first axis is ``window``, the
-    last two are ``step`` and ``obs_dim``, and an axis between them is
-    ``batch_0``, ``batch_1``, ... (a truth with fewer than three axes drops
-    names from the right). Rename a batch dimension with
-    ``Dataset.rename``.
-
-    Parameters
-    ----------
-    models
-        Names of the models, in the order of the model axis.
-    t1
-        First time index of each test window.
-    t2
-        Time index after the end of each test window.
-    truth
-        Truth of every cell, with the window axis first.
-    draws
-        Forecast draws with shape ``(sample, *truth.shape, models)``, or
-        ``None``.
-    log_density
-        Forecast log densities with shape ``(*truth.shape, models)``, or
-        ``None``.
-    log_density_ess
-        Effective sample size of the log densities, with the same shape, or
-        ``None``.
-
-    Returns
-    -------
-    xarray.Dataset
-        The variable ``truth`` and one variable per array that is given, with
-        the coordinates ``model``, ``t1`` and ``t2``. Every cell dimension has
-        the positions ``0, 1, ...`` as its coordinate, so two arrays that were
-        sliced in different ways do not combine: the labeled functions raise.
+    The last step of `stacking_cells()`, which documents the names. The truth
+    has the window axis first, the draws have shape
+    ``(sample, *truth.shape, models)`` and the two density fields
+    ``(*truth.shape, models)``.
     """
-    inner = (_STEP, Dim.OBS_DIM)[: truth.ndim - 1]
-    batch = [f"{_BATCH}{i}" for i in range(truth.ndim - 1 - len(inner))]
-    cells = (_WINDOW, *batch, *inner)
-    data_vars: dict[str, tuple[tuple[str, ...], np.ndarray]] = {_TRUTH: (cells, truth)}
+    inner = (Stacking.STEP, Dim.OBS_DIM)[: truth.ndim - 1]
+    batch = [f"{Stacking.BATCH_PREFIX}{i}" for i in range(truth.ndim - 1 - len(inner))]
+    cells = (Stacking.WINDOW, *batch, *inner)
+    data_vars: dict[str, tuple[tuple[str, ...], np.ndarray]] = {Stacking.TRUTH: (cells, truth)}
     if draws is not None:
-        data_vars[_DRAWS] = ((_SAMPLE, *cells, _MODEL), draws)
+        data_vars[Stacking.DRAWS] = ((Stacking.SAMPLE, *cells, Stacking.MODEL), draws)
     if log_density is not None and log_density_ess is not None:
-        data_vars[_LOG_DENSITY] = ((*cells, _MODEL), log_density)
-        data_vars[_LOG_DENSITY_ESS] = ((*cells, _MODEL), log_density_ess)
+        data_vars[Stacking.LOG_DENSITY] = ((*cells, Stacking.MODEL), log_density)
+        data_vars[Stacking.LOG_DENSITY_ESS] = ((*cells, Stacking.MODEL), log_density_ess)
     coords = {
         **{dim: np.arange(size) for dim, size in zip(cells, truth.shape, strict=True)},
-        _MODEL: list(models),
-        _T1: (_WINDOW, np.asarray(t1)),
-        _T2: (_WINDOW, np.asarray(t2)),
+        Stacking.MODEL: list(models),
+        Stacking.T1: (Stacking.WINDOW, np.asarray(t1)),
+        Stacking.T2: (Stacking.WINDOW, np.asarray(t2)),
     }
     return xr.Dataset(data_vars, coords=coords)
 
@@ -1850,11 +1424,16 @@ def stacking_cells(
     Returns
     -------
     xarray.Dataset
-        The cells, named by `cells_dataset()`:
+        The cells:
 
         - ``truth`` with the dimensions ``(window, *batch, step, obs_dim)``.
+          An axis of the truth between ``window`` and ``step`` is named
+          ``batch_0``, ``batch_1``, ... (rename it with ``Dataset.rename``),
+          and a truth with fewer than three axes drops names from the right.
         - ``draws`` with ``(sample, window, *batch, step, obs_dim, model)``,
-          when every result kept its predictions.
+          when every result kept its predictions. The draws of all models
+          have their joint dtype under the promotion rules of JAX: integer
+          draws of a count model next to a float model become float.
         - ``log_density`` and ``log_density_ess`` with
           ``(window, *batch, step, obs_dim, model)``, when every result holds
           them with the shape of its truth (a ``transform`` that changes the
@@ -1864,7 +1443,10 @@ def stacking_cells(
         The coordinate ``model`` holds the keys of ``results``, and ``t1``
         and ``t2`` hold the test block of each window. ``step`` counts the
         forecast steps of a window from zero, so the time index of a cell is
-        ``t1 + step`` when no ``transform`` changed the time axis.
+        ``t1 + step`` when no ``transform`` changed the time axis. Every cell
+        dimension has the positions ``0, 1, ...`` as its coordinate, so two
+        arrays that were sliced in different ways do not combine: the labeled
+        functions raise.
 
     Raises
     ------
@@ -1886,37 +1468,23 @@ def stacking_cells(
     if thin < 1:
         msg = f"thin must be 1 or more, got {thin}"
         raise ValueError(msg)
-    windows = {name: window_results(result, thin) for name, result in results.items()}
+    windows = {name: _window_results(result, thin) for name, result in results.items()}
     require_stackable_blocks(
         {name: [(r.t1, r.t2) for r in rows] for name, rows in windows.items()}
     )
-    no_draws = [name for name, rows in windows.items() if any(r.prediction is None for r in rows)]
-    no_density = [
-        name
-        for name, rows in windows.items()
-        if any(r.log_density is None or r.log_density_ess is None for r in rows)
-    ]
-    require_all_or_none(no_draws, len(windows), "forecast draws", "keep_predictions=True")
-    require_all_or_none(no_density, len(windows), "forecast log densities", "log_density=True")
-    truths = window_truths(windows)
-    require_cell_shapes(windows, truths)
-    require_same_truth(windows, truths)
-    first = next(iter(windows.values()))
-    truth = np.stack(next(iter(truths.values())))
+    _require_complete_fields(windows)  # draws and densities: every model or no model
+    truths = _window_truths(windows)
+    _require_cell_shapes(windows, truths)
+    _require_same_truth(windows, truths)
+    truth = np.stack(next(iter(truths.values())))  # (window, *cells)
     models = list(windows.values())
-    draws = [[v for r in rows if (v := r.prediction) is not None] for rows in models]
-    density = [[v for r in rows if (v := r.log_density) is not None] for rows in models]
-    ess = [[v for r in rows if (v := r.log_density_ess) is not None] for rows in models]
-    # a transform that changes the shape of the truth leaves the densities without a truth
-    keep_density = not no_density and all(
-        value.shape == truth.shape[1:] for rows in (*density, *ess) for value in rows
-    )
-    return cells_dataset(
+    density, ess = _stack_densities(models, truth.shape[1:])
+    return _cells_dataset(
         list(windows),
-        [r.t1 for r in first],
-        [r.t2 for r in first],
+        [r.t1 for r in models[0]],
+        [r.t2 for r in models[0]],
         truth,
-        draws=None if no_draws else stack_windows(draws, window_axis=1),
-        log_density=stack_windows(density, window_axis=0) if keep_density else None,
-        log_density_ess=stack_windows(ess, window_axis=0) if keep_density else None,
+        draws=_stack_windows([[r.prediction for r in rows] for rows in models], window_axis=1),
+        log_density=density,
+        log_density_ess=ess,
     )

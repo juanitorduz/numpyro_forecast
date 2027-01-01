@@ -8,9 +8,9 @@ dimension name, call the array function, and label its result.
 **Memory.** An xarray object of this package always wraps a NumPy array in
 pageable host memory, never a jax array (xarray would copy an accelerator
 array to the host on every access). So every result goes through
-`to_host()`, and `map_dim()` sends the inputs to the default device one
-slice at a time, which bounds the accelerator memory of a function that reads
-forecast draws.
+`to_host()`, and `map_dim()` sends the inputs to the default device in chunks
+of windows of at most ``2**24`` values, which bounds the accelerator memory
+of a function that reads forecast draws.
 """
 
 from collections.abc import Callable, Sequence
@@ -24,6 +24,9 @@ from jax import lax
 
 from numpyro_forecast.offload import host_array
 from numpyro_forecast.typing import Array
+
+_CHUNK_SIZE = 2**24
+"""Largest number of values of the first array in one call of `map_dim()`: 64 MiB in float32."""
 
 
 def apply_labeled(
@@ -82,7 +85,8 @@ def apply_labeled(
     TypeError
         If an argument is not an ``xarray.DataArray``.
     ValueError
-        If two arguments differ on the coordinates of a shared dimension.
+        If an argument lacks one of its core dimensions, or if two arguments
+        differ on the coordinates of a shared dimension.
     """
     labeled = [array for array in arrays if isinstance(array, xr.DataArray)]
     if len(labeled) != len(arrays):
@@ -91,6 +95,14 @@ def apply_labeled(
             f"xarray.DataArray, got {[type(array).__name__ for array in arrays]}"
         )
         raise TypeError(msg)
+    for position, (array, dims) in enumerate(zip(labeled, input_core_dims, strict=True)):
+        missing = [dim for dim in dims if dim not in array.dims]
+        if missing:
+            msg = (
+                f"labeled argument {position} needs the dimensions {missing}, but has "
+                f"{list(array.dims)}"
+            )
+            raise ValueError(msg)
     core = {dim for dims in input_core_dims for dim in dims}
     *first, last = xr.align(*labeled, join="exact")
     shared = {dim for array in first for dim in array.dims}
@@ -139,7 +151,7 @@ def to_host(
     copy
         Whether to copy a result that is a read-only view of a jax array, so
         that the caller gets an array it can write to. Leave it off for a
-        result that is copied anyway, such as one window of a stack.
+        result that is copied anyway, such as one chunk of a concatenation.
 
     Returns
     -------
@@ -157,14 +169,16 @@ def _writable(value: np.ndarray, copy: bool) -> np.ndarray:
 
 
 def map_dim(function: Callable[..., Any], dim: str, *arrays: xr.DataArray) -> list[Any]:
-    """Call ``function`` on the NumPy values of ``arrays``, one slice of ``dim`` at a time.
+    """Call ``function`` on the NumPy values of ``arrays``, one chunk of ``dim`` at a time.
 
     The loop behind the labeled mode of the functions that read forecast
     draws (`~~numpyro_forecast.stacking.mixture_crps_terms()`,
     `~~numpyro_forecast.stacking.stack_forecasts()`), with ``dim`` the window
-    dimension. Each call moves the draws of one window to the default device,
-    and ``function`` must return host arrays (`to_host()`), so an accelerator
-    never holds more than one window.
+    dimension. Each call moves the draws of a chunk of windows to the default
+    device, and ``function`` must return host arrays (`to_host()`), so an
+    accelerator never holds more than one chunk. A chunk is as many entries
+    of ``dim`` as keep the first array at ``2**24`` values or fewer, and one
+    entry when a single entry is larger.
 
     Parameters
     ----------
@@ -174,24 +188,30 @@ def map_dim(function: Callable[..., Any], dim: str, *arrays: xr.DataArray) -> li
         The dimension to loop over.
     *arrays
         Labeled arrays. An array with the dimension ``dim`` is sliced along
-        it, and an array without it is passed whole to every call.
+        it and keeps the dimension, and an array without it is passed whole
+        to every call.
 
     Returns
     -------
     list
         The result of each call, in the order of ``dim``: one entry per
-        slice, or one entry when the first array has no dimension ``dim``.
+        chunk, or one entry when the first array has no dimension ``dim``.
     """
     if dim not in arrays[0].dims:
         return [function(*(array.values for array in arrays))]
+    size = arrays[0].sizes[dim]
+    step = max(1, _CHUNK_SIZE // max(1, arrays[0].size // max(1, size)))
     return [
         function(
             *(
-                array.isel({dim: index}).values if dim in array.dims else array.values
+                array.isel({dim: slice(start, start + step)}).values
+                if dim in array.dims
+                else array.values
                 for array in arrays
             )
         )
-        for index in range(arrays[0].sizes[dim])
+        # no entry along dim: one call on the empty arrays, so the result has its shape
+        for start in range(0, max(size, 1), step)
     ]
 
 

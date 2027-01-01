@@ -92,6 +92,7 @@ reference:
       - names.Dim
       - names.Var
       - names.Group
+      - names.Stacking
       - names.DataLocation
       - names.future_site
       - names.FUTURE_SUFFIX
@@ -137,20 +138,12 @@ reference:
       - predictive.forecast_log_density
       - predictive.log_predictive_density
 
-  - title: Steps of the forecast log density
-    desc: "The functions that `forecast_log_density` is made of: one draw, one chunk of draws, and the rule that substitutes the posterior."
-    contents:
-      - predictive.draws_log_density
-      - predictive.draw_log_density
-      - predictive.posterior_site_value
-
   - title: Backtesting & evaluation
     desc: Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
     contents:
       - evaluate.backtest
       - evaluate.backtest_vectorized
       - evaluate.posterior_forecast
-      - evaluate.run_window
       - evaluate.make_psis_fit
       - evaluate.BacktestResult
       - evaluate.VectorizedBacktestResult
@@ -167,16 +160,6 @@ reference:
       - metrics.eval_interval_score
       - metrics.make_mase
 
-  - title: Steps of the reuse of fits
-    desc: "The functions that `make_psis_fit` is made of: the log joint density of a training window, Pareto smoothed importance weights, and the resampling of the draws."
-    contents:
-      - evaluate.PsisFit
-      - evaluate.psis_weights
-      - evaluate.systematic_resample
-      - evaluate.window_log_joint
-      - evaluate.compile_log_joint_terms
-      - evaluate.site_log_probs
-
   - title: Model stacking
     desc: "Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture."
     contents:
@@ -188,28 +171,6 @@ reference:
       - stacking.log_score
       - stacking.StackingSolution
       - stacking.stack_forecasts
-
-  - title: Steps of model stacking
-    desc: "The functions that the stacking functions are made of: the two terms of the CRPS of a mixture, the steps of the two solvers, the labeled mode, and the checks and the assembly of the cells."
-    contents:
-      - stacking.absolute_error_term
-      - stacking.model_distance_term
-      - stacking.cross_mean_distance
-      - stacking.half_mean_difference
-      - stacking.solve_crps_weights
-      - stacking.pair_step_state
-      - stacking.crps_pair_step
-      - stacking.solve_log_score_weights
-      - stacking.log_score_and_gradient
-      - stacking.squarem_step
-      - stacking.squarem_jump
-      - stacking.window_results
-      - stacking.unstack_windows
-      - stacking.window_truths
-      - stacking.require_cell_shapes
-      - stacking.require_same_truth
-      - stacking.stack_windows
-      - stacking.cells_dataset
 
   - title: ArviZ export
     desc: Convert posteriors into ArviZ-schema xarray DataTrees for diagnostics and plotting.
@@ -241,15 +202,8 @@ reference:
       - typing.Array
       - typing.IntScalar
       - typing.RealScalar
-      - typing.PosteriorDraws
-      - typing.ModelTrace
-      - typing.LogJointTerms
       - typing.LogPredictiveDensity
       - typing.MixtureCrpsTerms
-      - typing.PairStepState
-      - typing.ScoreGradient
-      - typing.SquaremState
-      - typing.PsisWeights
       - typing.PsisRecord
 
   - title: Autocorrelation
