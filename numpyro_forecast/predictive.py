@@ -118,6 +118,48 @@ def _index_tree[Leaf: Array | np.ndarray](
     return tree_map(lambda leaf: leaf[index], tree)
 
 
+def _sample_posterior(
+    rng_key: Array,
+    params: dict[str, PyTree[Array]],
+    *,
+    guide: AutoGuide,
+    sample_shape: tuple[int, ...],
+) -> dict[str, Array]:
+    """Sample ``guide`` with the ``numpyro.param`` sites of the model set from ``params``.
+
+    Without the ``substitute`` handler, ``AutoNormal`` computes the
+    deterministic sites at the initial values of these parameters, and the
+    ``AutoContinuous`` guides apply the constraint of a parameter to its
+    constrained value (issue #405). The parameters of the guide are not set:
+    ``AutoLaplaceApproximation`` differentiates through them.
+
+    Parameters
+    ----------
+    rng_key
+        PRNG key.
+    params
+        The learned parameters of the model and the guide.
+    guide
+        The fitted autoguide.
+    sample_shape
+        The shape of the sample axes.
+
+    Returns
+    -------
+    dict[str, Array]
+        The draws of ``guide.sample_posterior``.
+    """
+    # The trace is None until the guide has run, and the guide reports that itself.
+    model_trace = guide.prototype_trace or {}
+    model_params = {
+        name: value
+        for name, value in params.items()
+        if model_trace.get(name, {}).get("type") == "param"
+    }
+    with substitute(data=model_params):
+        return guide.sample_posterior(rng_key, params, sample_shape=sample_shape)
+
+
 def _jitted_sample_posterior(guide: AutoGuide) -> Callable[..., dict[str, Array]]:
     """Return a freshly jitted ``sample_posterior`` of ``guide`` with static ``sample_shape``.
 
@@ -137,18 +179,11 @@ def _jitted_sample_posterior(guide: AutoGuide) -> Callable[..., dict[str, Array]
     deterministic draws after a global, closure value or attribute the model
     reads changes (issue #167). The guide also need not be hashable.
 
-    The guide is sampled under a ``substitute`` handler that sets the
-    ``numpyro.param`` sites of the model to their values in ``params``
-    (issue #405). Without it, ``AutoNormal`` computes the deterministic sites
-    at the initial values of these parameters, and the ``AutoContinuous``
-    guides apply the constraint of a parameter to its constrained value. The
-    parameters of the guide are not set: ``AutoLaplaceApproximation``
-    differentiates through them.
-
     Parameters
     ----------
     guide
-        The fitted autoguide whose bound ``sample_posterior`` is wrapped.
+        The fitted autoguide whose ``sample_posterior`` is wrapped
+        (`_sample_posterior()`).
 
     Returns
     -------
@@ -156,20 +191,7 @@ def _jitted_sample_posterior(guide: AutoGuide) -> Callable[..., dict[str, Array]
         The jitted ``sample_posterior``; call it exactly like the eager bound
         method (``sample_shape`` must be passed by keyword).
     """
-
-    @no_type_check
-    def sample(
-        rng_key: Array, params: dict[str, PyTree[Array]], *, sample_shape: tuple[int, ...]
-    ) -> dict[str, Array]:
-        model_params = {
-            name: value
-            for name, value in params.items()
-            if guide.prototype_trace.get(name, {}).get("type") == "param"
-        }
-        with substitute(data=model_params):
-            return guide.sample_posterior(rng_key, params, sample_shape=sample_shape)
-
-    return jax.jit(sample, static_argnames=("sample_shape",))
+    return jax.jit(partial(_sample_posterior, guide=guide), static_argnames=("sample_shape",))
 
 
 def draw_posterior(
