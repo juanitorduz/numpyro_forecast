@@ -264,7 +264,6 @@ sections:
           - exponential_smoothing_state_space.qmd
           - arma.qmd
           - var.qmd
-          - unobserved_components.qmd
       - section: Retail and intermittent demand
         contents:
           - croston.qmd
@@ -283,8 +282,11 @@ sections:
           - electricity_forecast.qmd
           - electricity_forecast_calibration.qmd
           - kernel_time_varying_regression.qmd
+      - section: Dynestyx integration
+        contents:
           - dynestyx_getting_started.qmd
           - dynestyx_integration.qmd
+          - dynestyx_unobserved_components.qmd
 
 # Versioned Documentation
 # ------------------------
