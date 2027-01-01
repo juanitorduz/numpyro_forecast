@@ -2,6 +2,33 @@
 
 This changelog is generated automatically from [GitHub Releases](https://github.com/juanitorduz/numpyro_forecast/releases).
 
+## 0.7.0
+
+*2027-01-01* · [GitHub](https://github.com/juanitorduz/numpyro_forecast/releases/tag/0.7.0)
+
+**New model-staking API** 🎉
+
+### What's Changed
+
+- Example: kernel-based time-varying regression (KTR), the Orbit model in NumPyro by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/380
+- Run the newest Opus and Fable in the factory, and price models by family by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/387
+- Example: unobserved components and the business cycle (Harvey and Jaeger) by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/381
+- Warn when a driver draws a latent site from the prior by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/388
+- Examples: add a Dynestyx integration section by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/394
+- Concatenate event-shaped innovations along the time axis by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/393
+- Accept float16 and bfloat16 series in acf() and pacf() by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/396
+- Model stacking: weights by CRPS and by log score, forecast log densities, reuse of MCMC fits, and an example notebook by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/390
+- Add the Apache 2.0 license header with the head_of_apache hook by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/401
+- README: restructure the backtesting and evaluation section by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/402
+- Accept naive datetime lists in two-step forecast export by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/400
+- Use fitted model parameters in vectorized backtest forecasts by [@leninworld](https://github.com/leninworld) in https://github.com/juanitorduz/numpyro_forecast/pull/398
+- Bump version from 0.6.0 to 0.7.0 by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/403
+- Report model parameters that the drivers keep at their initial value by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/406
+- Set the fitted model params when draw_posterior computes deterministic sites by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/407
+- README: say the project started as a Pyro port and has grown by [@juanitorduz](https://github.com/juanitorduz) in https://github.com/juanitorduz/numpyro_forecast/pull/408
+
+**Full Changelog**: [https://github.com/juanitorduz/numpyro_forecast/compare/0.6.0…0.7.0](https://github.com/juanitorduz/numpyro_forecast/compare/0.6.0...0.7.0)
+
 ## 0.6.0
 
 *2026-12-26* · [GitHub](https://github.com/juanitorduz/numpyro_forecast/releases/tag/0.6.0)
