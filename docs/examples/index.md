@@ -14,6 +14,12 @@ Comparing inference methods: NUTS, SVI, Pathfinder, and MCLMC
 
 Fit the same weekly BART ridership model with NUTS, SVI, Pathfinder, and MCLMC without touching the model code, and compare their forecasts with CRPS.
 
+![](thumbnails/model_stacking.png)
+
+Model Stacking
+
+Combine four models of weekly BART ridership into one forecast distribution with stacking weights learned from backtests, by CRPS and by log score, and run a backtest that reuses MCMC fits between windows.
+
 ![](thumbnails/hierarchical_forecasting_1.png)
 
 Hierarchical forecasting I

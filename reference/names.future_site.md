@@ -4,7 +4,7 @@ Return the name of the forecast-horizon site of the in-sample site `name`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L202-L228)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L283-L309)
 
 ``` python
 names.future_site(name)

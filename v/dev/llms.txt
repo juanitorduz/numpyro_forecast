@@ -28,6 +28,7 @@
 - [names.Dim](https://juanitorduz.github.io/numpyro_forecast/reference/names.Dim.html): xarray dimension names of the trees `~~numpyro_forecast.convert.to_datatree()` writes
 - [names.Var](https://juanitorduz.github.io/numpyro_forecast/reference/names.Var.html): Variables of the trees `~~numpyro_forecast.convert.to_datatree()` writes
 - [names.Group](https://juanitorduz.github.io/numpyro_forecast/reference/names.Group.html): DataTree groups that `~~numpyro_forecast.convert.to_datatree()` writes
+- [names.Stacking](https://juanitorduz.github.io/numpyro_forecast/reference/names.Stacking.html): Names of the labeled inputs and results of `numpyro_forecast.stacking`
 - [names.DataLocation](https://juanitorduz.github.io/numpyro_forecast/reference/names.DataLocation.html): Where the dataset files of `numpyro_forecast.datasets` live in the repository
 - [names.future_site](https://juanitorduz.github.io/numpyro_forecast/reference/names.future_site.html): Return the name of the forecast-horizon site of the in-sample site ``name``
 - [names.FUTURE_SUFFIX](https://juanitorduz.github.io/numpyro_forecast/reference/names.FUTURE_SUFFIX.html): Suffix of a forecast-horizon site, see `future_site()`
@@ -55,6 +56,7 @@
 - [surgery.shift_loc](https://juanitorduz.github.io/numpyro_forecast/reference/surgery.shift_loc.html): Shift the location parameter of a noise distribution by ``loc``
 - [surgery.slice_time](https://juanitorduz.github.io/numpyro_forecast/reference/surgery.slice_time.html): Slice an elementwise distribution along the time axis ``-2``
 - [surgery.prefix_condition](https://juanitorduz.github.io/numpyro_forecast/reference/surgery.prefix_condition.html): Condition a ``(t+f)``-length distribution on a ``t``-length data prefix
+- [surgery.cell_log_prob](https://juanitorduz.github.io/numpyro_forecast/reference/surgery.cell_log_prob.html): Return the log density of each cell of ``value`` under the family of ``fn``
 - [surgery.register_elementwise](https://juanitorduz.github.io/numpyro_forecast/reference/surgery.register_elementwise.html): Declare a distribution family elementwise (usable as a decorator)
 
 #### Reparameterization
@@ -69,12 +71,16 @@
 - [predictive.draw_posterior](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.draw_posterior.html): Draw ``num_samples`` posterior samples of the latent sites from a fitted guide
 - [predictive.forecast](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.forecast.html): Sample forecasts for the steps in ``[t, duration)`` from a posterior
 - [predictive.predict_in_sample](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.predict_in_sample.html): Sample the in-sample posterior predictive of the ``obs`` site
+- [predictive.forecast_log_density](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.forecast_log_density.html): Return the log density of ``truth`` under the forecast distribution of each draw
+- [predictive.log_predictive_density](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.log_predictive_density.html): Reduce the per-draw log densities of `forecast_log_density()` over the draws
 
 #### Backtesting & evaluation
-> Rolling-window backtesting and forecast metrics.
+> Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
 
 - [evaluate.backtest](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest.html): Backtest a forecasting model on a moving window of ``(train, test)`` data
 - [evaluate.backtest_vectorized](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest_vectorized.html): Rolling-window backtest with all windows fitted in one vmapped SVI run
+- [evaluate.posterior_forecast](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.posterior_forecast.html): Forecast a test window from the posterior draws that a ``fit_fn`` returned
+- [evaluate.make_psis_fit](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.make_psis_fit.html): Wrap the ``fit_fn`` of a `backtest()` so that it fits only the windows that need a fit
 - [evaluate.BacktestResult](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.BacktestResult.html): Per-window result of a `backtest()` run
 - [evaluate.VectorizedBacktestResult](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.VectorizedBacktestResult.html): Result of a `backtest_vectorized()` run (all windows at once)
 - [evaluate.WindowType](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.WindowType.html): Backtest windowing strategy: an expanding (``t0=0``) or fixed-size rolling window
@@ -89,6 +95,18 @@
 - [metrics.eval_pinball](https://juanitorduz.github.io/numpyro_forecast/reference/metrics.eval_pinball.html): Mean pinball (quantile) loss of the forecast ``quantile``
 - [metrics.eval_interval_score](https://juanitorduz.github.io/numpyro_forecast/reference/metrics.eval_interval_score.html): Mean Winkler interval score for the central ``alpha`` prediction interval
 - [metrics.make_mase](https://juanitorduz.github.io/numpyro_forecast/reference/metrics.make_mase.html): Build a Mean Absolute Scaled Error metric scaled by ``train_data``
+
+#### Model stacking
+> Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
+
+- [stacking.stacking_cells](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stacking_cells.html): Stack the results of several backtests into one labeled Dataset
+- [stacking.mixture_crps_terms](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.mixture_crps_terms.html): Reduce forecast draws to the two terms of the CRPS of a mixture
+- [stacking.mixture_crps](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.mixture_crps.html): Evaluate the CRPS of a mixture of forecasts per cell
+- [stacking.crps_stacking_weights](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.crps_stacking_weights.html): Find the weights that minimize the CRPS of a mixture of forecasts
+- [stacking.stacking_weights](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stacking_weights.html): Find the weights that maximize the log score of a mixture of forecasts
+- [stacking.log_score](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.log_score.html): Evaluate the log density of a mixture of forecasts per cell
+- [stacking.StackingSolution](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.StackingSolution.html): Weights of a stacking solver and the number that says how far it is from done
+- [stacking.stack_forecasts](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stack_forecasts.html): Draw sample paths from a mixture of forecasts
 
 #### ArviZ export
 > Convert posteriors into ArviZ-schema xarray DataTrees for diagnostics and plotting.
@@ -120,6 +138,9 @@
 - [typing.Array](https://juanitorduz.github.io/numpyro_forecast/reference/typing.Array.html): A JAX array (alias of `jax.Array`)
 - [typing.IntScalar](https://juanitorduz.github.io/numpyro_forecast/reference/typing.IntScalar.html): A concrete integer scalar: a Python ``int`` or a NumPy integer scalar (``np.int64``, ...)
 - [typing.RealScalar](https://juanitorduz.github.io/numpyro_forecast/reference/typing.RealScalar.html): A concrete real scalar: a Python ``float`` or ``int``, or a NumPy integer or floating scalar
+- [typing.LogPredictiveDensity](https://juanitorduz.github.io/numpyro_forecast/reference/typing.LogPredictiveDensity.html): Estimate of the log predictive density of each cell and how many draws carry it
+- [typing.MixtureCrpsTerms](https://juanitorduz.github.io/numpyro_forecast/reference/typing.MixtureCrpsTerms.html): The two terms of the CRPS of a mixture of forecasts, per cell
+- [typing.PsisRecord](https://juanitorduz.github.io/numpyro_forecast/reference/typing.PsisRecord.html): What `~~numpyro_forecast.evaluate.make_psis_fit()` records for one window
 
 #### Autocorrelation
 > Batched autocorrelation and partial autocorrelation diagnostics.

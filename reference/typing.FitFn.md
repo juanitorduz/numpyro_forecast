@@ -4,13 +4,13 @@ A closure that fits a model on one backtest training window.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L225-L250)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L226-L253)
 
 ``` python
 typing.FitFn()
 ```
 
-Called once per window by [backtest()](../reference/evaluate.backtest.md) when its `fit_fn` argument is set. The returned object is passed unchanged as the keyword-only `fit` argument of [FitForecastFn](../reference/typing.FitForecastFn.md) and, when `eval_train=True`, [FitInSampleFn](../reference/typing.FitInSampleFn.md). It may be any fitted state, such as a posterior sample dictionary, an SVI result, or an MCMC object. The parameters are positional-only so a closure keeps its own parameter names. At runtime the beartype hook only checks that the value is callable (Python protocols never inspect signatures); `ty` checks the signature structurally at the [backtest](../reference/evaluate.backtest.md) call site. Neither checks that the predictive closures accept `fit`: [backtest](../reference/evaluate.backtest.md) checks that before the first fit.
+Called once per window by [backtest()](../reference/evaluate.backtest.md) when its `fit_fn` argument is set. The returned object is passed unchanged as the keyword-only `fit` argument of [FitForecastFn](../reference/typing.FitForecastFn.md) and, when `eval_train=True`, [FitInSampleFn](../reference/typing.FitInSampleFn.md). It may be any fitted state, such as a posterior sample dictionary, an SVI result, or an MCMC object. With `backtest(..., log_density=True)` it must be the posterior sample dictionary, because [backtest](../reference/evaluate.backtest.md) scores it. The parameters are positional-only so a closure keeps its own parameter names. At runtime the beartype hook only checks that the value is callable (Python protocols never inspect signatures); `ty` checks the signature structurally at the [backtest](../reference/evaluate.backtest.md) call site. Neither checks that the predictive closures accept `fit`: [backtest](../reference/evaluate.backtest.md) checks that before the first fit.
 
 ## Methods
 
@@ -24,7 +24,7 @@ Fit on the training window and return the fitted state.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L242-L250)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L245-L253)
 
 ``` python
 __call__(

@@ -4,7 +4,7 @@ Where the dataset files of `numpyro_forecast.datasets` live in the repository.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L154-L181)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L235-L262)
 
 ``` python
 names.DataLocation()

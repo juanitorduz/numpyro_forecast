@@ -4,7 +4,7 @@ Rolling-window backtest with all windows fitted in one vmapped SVI run.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1660-L1966)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2227-L2576)
 
 ``` python
 evaluate.backtest_vectorized(
@@ -22,6 +22,7 @@ evaluate.backtest_vectorized(
     num_samples=100,
     metrics=None,
     keep_predictions=False,
+    log_density=False,
 )
 ```
 
@@ -29,7 +30,7 @@ Estimator-equivalent to [backtest()](../reference/evaluate.backtest.md) with rol
 
 Each window fits its own copy of `guide`. An autoguide sets itself up at its first init and keeps state that depends on the data of that init: the support transform of every latent site, the deterministic sites, and for `AutoLaplaceApproximation` the loss whose Hessian gives the covariance. The copy of each window sets up on that window's training data, so all of this state comes from the window, as with a fresh guide per window in [backtest()](../reference/evaluate.backtest.md).
 
-PRNG: `fold_in(rng_key, i)` is the window-`i` parent, split into SVI-init, posterior-draw, and forecast subkeys (the parent itself is never consumed; see `_window_key_streams()`). The SVI-init subkey keys the setup of the window's guide copy, so a random `init_loc_fn` (such as the default `init_to_uniform`) starts each window from its own point, and so does a callable initializer in a hand-written guide, such as `numpyro.param("loc", lambda key: random.normal(key))`. It also seeds the Monte Carlo ELBO estimate of every SVI step of the window (`svi.init` keeps a key split from it in the SVI state).
+PRNG: `fold_in(rng_key, i)` is the window-`i` parent, split into SVI-init, posterior-draw, and forecast subkeys (the parent itself is never consumed; see `_window_key_streams()`). With `log_density=True` the density pass of window `i` gets key `i` of a split of `fold_in(rng_key, num_windows)`, a parent that no window uses, so it changes none of the other keys. The SVI-init subkey keys the setup of the window's guide copy, so a random `init_loc_fn` (such as the default `init_to_uniform`) starts each window from its own point, and so does a callable initializer in a hand-written guide, such as `numpyro.param("loc", lambda key: random.normal(key))`. It also seeds the Monte Carlo ELBO estimate of every SVI step of the window (`svi.init` keeps a key split from it in the SVI state).
 
 ## Parameters
 
@@ -78,14 +79,16 @@ Number of forecast samples drawn per window. Must be positive, and at least 2 wh
 Mapping of metric name to function; defaults to [DEFAULT_METRICS](../reference/evaluate.DEFAULT_METRICS.md). Each metric is vmapped over the window axis, so any pure-JAX mapping, including partial-bound variants such as `{**DEFAULT_METRICS, "coverage": partial(eval_coverage, alpha=0.5)}`, is scored inside the single fused computation. Host-side metrics are unsupported here; use [backtest()](../reference/evaluate.backtest.md), or `keep_predictions=True` and score on the host. The integer draws of a count model need no cast: the forecasts and the truth windows are cast to the default float dtype once before scoring, so every metric (a custom one included) receives floating arrays, while `predictions` keeps the dtype of the draws. A custom metric that needs the integer draws must read them from `predictions` (`keep_predictions=True`) or cast back inside the metric. Before the fit, the scoring is traced with `jax.eval_shape` on the shapes of the windows (no computation), so a metric that breaks the [Metric](../reference/typing.Metric.md) contract fails before any window is fitted; that trace calls each metric once more, on tracers. It is a `jit`-style trace, so a metric must be `jit`-compatible as [Metric](../reference/typing.Metric.md) says: a host conversion of a `jnp` value, even one computed from shapes or constants (`int(jnp.ceil(p.shape[0] * 0.1))`), raises [VectorizedMetricError](../reference/exceptions.VectorizedMetricError.md); compute static values with Python or `math` instead. A bool, integer, `float8` or `float4` metric result is cast to float (a `float6` one keeps its dtype: XLA on CPU cannot convert it), so every entry of `VectorizedBacktestResult.metrics` has a floating dtype. A metric function called with `by` returns one value per slice, so it raises `ValueError` before the fit; for scores per step, see `keep_predictions`.
 
 `keep_predictions: bool = False`  
-If `True`, retain the stacked forecast samples on the result. To score them per forecast step, pass the window axis as one more `by` axis of a metric function:
+If `True`, retain the stacked forecast samples on `VectorizedBacktestResult.predictions` and the truth of every test window, `data[..., t1:t2, :]`, on `VectorizedBacktestResult.truth`. To score the samples per forecast step, pass the window axis as one more `by` axis of a metric function:
 
 ``` python
-truth = jnp.stack([data[..., a:b, :] for a, b in zip(result.t1, result.t2, strict=True)])
-eval_crps(jnp.moveaxis(result.predictions, 1, 0), truth, by=(0, -2))
+eval_crps(jnp.moveaxis(result.predictions, 1, 0), result.truth, by=(0, -2))
 ```
 
 The result has shape `(num_windows, test_window)`. This form takes `batch_size`, while `jax.vmap` over a metric with `batch_size` set fails, because the chunked path stages its values on the host.
+
+`log_density: bool = False`  
+If `True`, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on `VectorizedBacktestResult.log_density` and `VectorizedBacktestResult.log_density_ess`, and the truth on `VectorizedBacktestResult.truth`. After the forecasts, one more vmapped pass calls `forecast_log_density()` on the `num_samples` posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. A latent site of the model that the guide does not sample is reported with a `MissingPosteriorSiteWarning`. The forecasts, the losses and the metrics are the same as with `log_density=False`.
 
 ## Returns
 
@@ -95,7 +98,7 @@ The stacked per-window losses, metrics, and window indices.
 ## Raises
 
 `ValueError`  
-If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `num_samples` is too small (see `num_samples`), if `guide` is an autoguide that is already set up (see `guide`), or if `metrics` is not empty and the model's `"forecast"` site does not have the shape of `data` over the test window. Also, before the fit, if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype for one window: the message names the metric and gives the shape and dtype it returned for one window.
+If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `num_samples` is too small (see `num_samples`), if `guide` is an autoguide that is already set up (see `guide`), or if `metrics` is not empty and the model's `"forecast"` site does not have the shape of `data` over the test window. Also, before the fit, if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype for one window: the message names the metric and gives the shape and dtype it returned for one window. With `log_density=True`, before the fit, if the model cannot be scored (see `forecast_log_density()`), and after the fit if the posterior fails a check of that function.
 
 `BacktestWindowError`  
 If `train_window`, `test_window`, or `stride` is `< 1`, or there is no room for a single window.

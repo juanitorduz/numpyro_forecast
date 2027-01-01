@@ -106,6 +106,10 @@
       "dev",
       "0.6.0"
     ],
+    "docs/examples/model_stacking.html": [
+      "dev",
+      "0.6.0"
+    ],
     "docs/examples/related_time_series.html": [
       "dev",
       "0.6.0"
@@ -266,6 +270,12 @@
       "dev",
       "0.6.0"
     ],
+    "reference/evaluate.make_psis_fit.html": [
+      "dev"
+    ],
+    "reference/evaluate.posterior_forecast.html": [
+      "dev"
+    ],
     "reference/evaluate.results_to_dataframe.html": [
       "dev",
       "0.6.0"
@@ -412,6 +422,9 @@
     "reference/names.Site.html": [
       "dev",
       "0.6.0"
+    ],
+    "reference/names.Stacking.html": [
+      "dev"
     ],
     "reference/names.Var.html": [
       "dev",
@@ -583,6 +596,12 @@
       "dev",
       "0.6.0"
     ],
+    "reference/predictive.forecast_log_density.html": [
+      "dev"
+    ],
+    "reference/predictive.log_predictive_density.html": [
+      "dev"
+    ],
     "reference/predictive.predict_in_sample.html": [
       "dev",
       "0.6.0"
@@ -598,6 +617,33 @@
     "reference/reparam.time_reparam.html": [
       "dev",
       "0.6.0"
+    ],
+    "reference/stacking.StackingSolution.html": [
+      "dev"
+    ],
+    "reference/stacking.crps_stacking_weights.html": [
+      "dev"
+    ],
+    "reference/stacking.log_score.html": [
+      "dev"
+    ],
+    "reference/stacking.mixture_crps.html": [
+      "dev"
+    ],
+    "reference/stacking.mixture_crps_terms.html": [
+      "dev"
+    ],
+    "reference/stacking.stack_forecasts.html": [
+      "dev"
+    ],
+    "reference/stacking.stacking_cells.html": [
+      "dev"
+    ],
+    "reference/stacking.stacking_weights.html": [
+      "dev"
+    ],
+    "reference/surgery.cell_log_prob.html": [
+      "dev"
     ],
     "reference/surgery.prefix_condition.html": [
       "dev",
@@ -651,13 +697,22 @@
       "dev",
       "0.6.0"
     ],
+    "reference/typing.LogPredictiveDensity.html": [
+      "dev"
+    ],
     "reference/typing.Metric.html": [
       "dev",
       "0.6.0"
     ],
+    "reference/typing.MixtureCrpsTerms.html": [
+      "dev"
+    ],
     "reference/typing.ModelFactory.html": [
       "dev",
       "0.6.0"
+    ],
+    "reference/typing.PsisRecord.html": [
+      "dev"
     ],
     "reference/typing.RealScalar.html": [
       "dev",

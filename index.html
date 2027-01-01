@@ -433,7 +433,24 @@ NumPyro Forecast
 <figcaption>Rolling-origin backtest forecasts on weekly BART ridership</figcaption>
 </figure>
 </div>
-<p>Rolling-origin backtest from the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html">univariate example</a>: every window refits the model and forecasts the next block, shown with its <span class="math inline">50\%</span> and <span class="math inline">94\%</span> HDI bands.</p>
+<p>Rolling-origin backtest from the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html">univariate example</a>: every window refits the model and forecasts the next block, shown with its <span class="math inline">50\%</span> and <span class="math inline">94\%</span> HDI bands. For a backtest with many windows of a model that is fitted with MCMC, <code>make_psis_fit</code> wraps a <code>fit_fn</code> so that the backtest keeps a fit for the next windows while its importance weights are reliable.</p>
+</section>
+<section id="model-stacking" class="level2">
+<h2 class="anchored" data-anchor-id="model-stacking">Model stacking</h2>
+<p>When several models are candidates, stacking combines their forecasts into one mixture, with weights learned from backtests, so you do not have to pick one model. The functions are in <code>numpyro_forecast.stacking</code>:</p>
+<ul>
+<li><code>stacking_cells</code> collects the backtests of the models in one <code>xarray.Dataset</code>.</li>
+<li><code>crps_stacking_weights</code> (from the forecast draws) and <code>stacking_weights</code> (from the log densities that <code>backtest(..., log_density=True)</code> stores) return the weights of the mixture with the best mean score.</li>
+<li><code>mixture_crps</code> and <code>log_score</code> score any weights on windows that the weights have not seen.</li>
+<li><code>stack_forecasts</code> draws sample paths from the stacked forecast.</li>
+</ul>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/stacking_backtest_crps.png" class="img-fluid figure-img"></p>
+<figcaption>Backtest CRPS of four models, equal weights and CRPS stacking on weekly BART ridership</figcaption>
+</figure>
+</div>
+<p>Backtest CRPS from the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html">model stacking example</a>: four models of weekly BART ridership, a mixture with equal weights and the stacked forecast, on 20 test windows of 13 weeks. Each window is scored with weights that were learned from the windows before it. The stacked forecast has the lowest mean CRPS: 0.0251, against 0.0262 for the best single model and 0.0297 for equal weights. It stays close to the best model of each period, although the best model changes. The gain over the best single model is small next to the differences between windows.</p>
 </section>
 <section id="scaling-to-gpu" class="level2">
 <h2 class="anchored" data-anchor-id="scaling-to-gpu">Scaling to GPU</h2>
@@ -447,7 +464,7 @@ NumPyro Forecast
 <h2 class="anchored" data-anchor-id="examples">Examples</h2>
 <p>All notebooks are on the <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/">examples page</a>:</p>
 <ul>
-<li><strong>Introductory examples:</strong> <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html">univariate forecasting</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/inference_methods_comparison.html">comparing inference methods</a> (NUTS, SVI, Pathfinder, MCLMC), <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_1.html">hierarchical forecasting I</a> and <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_2.html">II</a>.</li>
+<li><strong>Introductory examples:</strong> <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html">univariate forecasting</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/inference_methods_comparison.html">comparing inference methods</a> (NUTS, SVI, Pathfinder, MCLMC), <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html">model stacking</a> (weights for several models, learned from backtests), <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_1.html">hierarchical forecasting I</a> and <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_2.html">II</a>.</li>
 <li><strong>Classical time series models:</strong> <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/exponential_smoothing_state_space.html">exponential smoothing</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/arma.html">ARMA</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/var.html">VAR</a>.</li>
 <li><strong>Retail and intermittent demand:</strong> <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/croston.html">Croston</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/tsb.html">TSB</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/availability_tsb.html">TSB with availability constraints</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/censored_demand.html">censored demand</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/fresh_retail_stockout.html">retail demand under stockouts</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/m5_forecasting.html">M5 top-down, bottom-up and middle-out</a> (the Pyro M5 starter kit on the full competition data) and a <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/m5_hierarchical_state_space.html">hierarchical count state space model</a> of all 30,490 M5 series with minibatch SVI.</li>
 <li><strong>Macroeconomics:</strong> <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/trend_inflation.html">trend inflation with stochastic volatility</a>, <a href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/related_time_series.html">related time series</a> (the Müller and Watson AR(12) ladder on employment growth in the 50 US states and DC: hierarchical priors, Student-t innovations, additive outliers and stochastic volatility).</li>

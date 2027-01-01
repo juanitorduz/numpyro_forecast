@@ -4,7 +4,7 @@ Result of a [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1434-L1484)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1984-L2051)
 
 ``` python
 evaluate.VectorizedBacktestResult(
@@ -15,6 +15,9 @@ evaluate.VectorizedBacktestResult(
     losses,
     metrics,
     predictions=None,
+    truth=None,
+    log_density=None,
+    log_density_ess=None,
 )
 ```
 
@@ -37,6 +40,15 @@ Mapping of metric name to a `(num_windows,)` array of per-window values.
 `predictions: Array | None`  
 Stacked out-of-sample forecast samples with shape `(num_windows, num_samples, *batch, test_window, obs)`, or `None` unless `keep_predictions=True`.
 
+`truth: Array | None`  
+Truth of every test window, `data[..., t1:t2, :]` stacked along the window axis, with shape `(num_windows, *batch, test_window, obs)`, or `None` unless `keep_predictions=True` or `log_density=True`.
+
+`log_density: Array | None`  
+Estimate of the forecast log density of each realized value, with shape `(num_windows, *batch, test_window, obs)`, or `None` unless `log_density=True`. See the field of the same name of [BacktestResult](../reference/evaluate.BacktestResult.md#numpyro_forecast.evaluate.BacktestResult).
+
+`log_density_ess: Array | None`  
+Effective sample size of each `log_density` cell, with the same shape, or `None` unless `log_density=True`. See the field of the same name of [BacktestResult](../reference/evaluate.BacktestResult.md#numpyro_forecast.evaluate.BacktestResult).
+
 ## Methods
 
 | Name | Description |
@@ -49,13 +61,13 @@ Return a flat dictionary view.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1469-L1484)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2035-L2051)
 
 ``` python
 to_dict()
 ```
 
-The view does not copy the arrays: `predictions`, `losses` and the window indices are the same objects as on the result. The `metrics` mapping is a shallow copy, so adding or replacing entries of the returned dictionary (or of that mapping) never changes the result. Use `copy.deepcopy(result.to_dict())` for an independent copy of the arrays.
+The view does not copy the arrays: `predictions`, `truth`, `losses` and the window indices are the same objects as on the result. The `metrics` mapping is a shallow copy, so adding or replacing entries of the returned dictionary (or of that mapping) never changes the result. Use `copy.deepcopy(result.to_dict())` for an independent copy of the arrays.
 
 #### Returns
 

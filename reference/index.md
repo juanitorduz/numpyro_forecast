@@ -138,7 +138,7 @@ Sample the in-sample posterior predictive of the `obs` site.
 
 ## Backtesting & evaluation
 
-Rolling-window backtesting and forecast metrics.
+Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
 
 [evaluate.backtest()](evaluate.backtest.md#numpyro_forecast.evaluate.backtest)  
 Backtest a forecasting model on a moving window of `(train, test)` data.

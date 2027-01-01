@@ -4,7 +4,7 @@ Run a single-source-of-error recursion over the full horizon.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L758-L971)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L758-L983)
 
 ``` python
 models.ssoe(
@@ -22,6 +22,8 @@ models.ssoe(
 The building block for innovations state-space models (ARMA, exponential smoothing, Croston/TSB levels, censored autoregressions): a deterministic filter whose state is driven by the one-step-ahead *error* `eps_t = y_t - mu_t`. In-sample it runs `mean` and `update` in a raw `jax.lax.scan` over the observed series `y` (no sample sites inside); when forecasting it draws iid future errors at the site `f"{name}_future"` from `noise_dist` under a `plate("time_future", h.future)` and runs a second scan from the final in-sample carry with `y_t = mu_t + eps_t` fed back through `update`. The guide never sees the future site, because fitting always happens with `future == 0`. Linear-Gaussian members (ARMA, additive exponential smoothing) can be marginalized exactly by a Kalman filter; the error-feedback form is the one that also covers the nonlinear members.
 
 The block registers nothing but the error site. The caller writes the likelihood against `r.mu` and registers `numpyro.deterministic("forecast", r.y_future)` when `h.future > 0` (an unconditional registration is harmless to [forecast()](../reference/predictive.forecast.md), but lands a size-0 variable in every posterior). Driver contract: [predict_in_sample()](../reference/predictive.predict_in_sample.md) and [to_datatree()](../reference/convert.to_datatree.md) call the model with `data=None` and read `"obs"`, so `y` must come from `covariates` or be computed in the model, never from `h.data`; [forecast()](../reference/predictive.forecast.md) reads `"forecast"`.
+
+**Log densities.** To score the model with `forecast_log_density()` and `backtest(..., log_density=True)`, an additive model also registers the forecast distribution given the simulated path, as a sample site `"obs_future"` that is observed at `r.y_future` (the `"obs_future"` line of the first example). The line counts the future errors a second time in the joint density of a call with a horizon, so a fit must run without a horizon, which the package already assumes. The site is a horizon marginal: at step $`j`$ it is conditioned on simulated predecessors, so never use it as a leave-future-out log likelihood.
 
 **Frozen gates.** Route an update gate (Croston's demand indicator, an availability mask) through an `xs` leaf frozen over the horizon with [pad_future()](../reference/arrays.pad_future.md), and read it from `x_t`, never from `y_t` (over the horizon `y_t = mu_t + eps_t` is nonzero). With the gate off, `update` returns the carry unchanged and the forecast is the last level plus iid errors. [backtest()](../reference/evaluate.backtest.md) and [forecast()](../reference/predictive.forecast.md) hand the model *real* future covariate rows, so a gate sliced from the full covariates keeps updating on sampled values and leaks the test window; scenario inputs such as a future availability mask are the only thing to read from those rows.
 
@@ -78,6 +80,7 @@ ARMA(1,1) (`y` is the observed series routed through `covariates`):
 >>> r = ssoe(h, "eps", y, (mu[None], jnp.zeros((1,))), mean, update, dist.Normal(0.0, sigma))
 >>> numpyro.sample("obs", dist.Normal(r.mu, sigma), obs=h.data)
 >>> if h.future > 0:
+...     numpyro.sample("obs_future", dist.Normal(r.mu_future, sigma), obs=r.y_future)
 ...     numpyro.deterministic("forecast", r.y_future)
 ```
 
