@@ -296,14 +296,19 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L403-L475" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L885-L971" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">stack_forecasts</span>(</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">rng_key</span>,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">draws</span>,</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">weights</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">rng_key</span>: <span class="va">Array</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">draws</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">weights</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">stack_forecasts</span>(</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="va">rng_key</span>: <span class="va">Array</span>,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">draws</span>: <span class="va">Num</span>[<span class="va">ArrayLike</span>, <span class="st">" sample *cells models"</span>],</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="va">weights</span>: <span class="va">Float</span>[<span class="va">ArrayLike</span>, <span class="st">" *weight_axes models"</span>],</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="va">Num</span>[<span class="va">Array</span>, <span class="st">" sample *cells"</span>]</span></code></pre></div>
 </div>
 <div class="doc-text">
 <p>Every sample path gets one number <span class="math inline">u</span> in <span class="math inline">[0, 1)</span> and takes, at each cell, the draw of the first model whose cumulative weight is above <span class="math inline">u</span>. The numbers are stratified: one in each interval of length <span class="math inline">1 / S</span>, in random order. So:</p>
@@ -323,13 +328,13 @@ window.Quarto = {
 <dd>
 <p>PRNG key.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">draws</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Num[ArrayLike, <span class="st">" sample *cells models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">draws</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Num[ArrayLike, <span class="st">" sample *cells models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-<p>Forecast draws with shape <code>(sample, *cells, models)</code>. Integer draws stay integer.</p>
+<p>Forecast draws with shape <code>(sample, *cells, models)</code>. Integer draws stay integer. Or an <code>xarray.DataArray</code> with the dimensions <code>sample</code> and <code>model</code>, such as the variable <code>draws</code> of <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">weights</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *weight_axes models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">weights</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *weight_axes models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-Model weights with shape <code>(models,)</code> or any shape that broadcasts to <code>(*cells, models)</code> without making it larger. Write weights per horizon step as <code>(future, 1, models)</code> for cells <code>(window, future, obs)</code>, because <code>(future, models)</code> is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one within <span class="math inline">10^{-5}</span> along the model axis. Traced weights (under <code>jax.jit</code> or <code>jax.vmap</code>) are not checked.
+Model weights with shape <code>(models,)</code> or any shape that broadcasts to <code>(*cells, models)</code> without making it larger. Write weights per horizon step as <code>(future, 1, models)</code> for cells <code>(window, future, obs)</code>, because <code>(future, models)</code> is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (<code>require_simplex_weights()</code> gives the tolerance). Traced weights (under <code>jax.jit</code> or <code>jax.vmap</code>) are not checked. With labeled <code>draws</code>, an <code>xarray.DataArray</code> with the dimension <code>model</code> and any of the cell dimensions of <code>draws</code>.
 </dd>
 </dl>
 </div>
@@ -338,9 +343,9 @@ Model weights with shape <code>(models,)</code> or any shape that broadcasts to 
 <h2 class="doc-returns anchored" data-anchor-id="returns">Returns</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code> <span class="doc-parameter-annotation">Num[Array, sample * cells]</span></code></dt>
+<dt><code> <span class="doc-parameter-annotation">Num[Array, sample * cells] or xarray.DataArray</span></code></dt>
 <dd>
-One draw of the mixture per sample path and cell, with the dtype of <code>draws</code>.
+One draw of the mixture per sample path and cell, with the dtype of <code>draws</code>. For labeled inputs, a NumPy-backed array in host memory with the dimension <code>window</code> right after <code>sample</code>; the draws go to the default device one window at a time, and every window uses the same numbers <span class="math inline">u</span>, so the result is the one of the array mode.
 </dd>
 </dl>
 </div>
@@ -351,7 +356,11 @@ One draw of the mixture per sample path and cell, with the dtype of <code>draws<
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-If <code>weights</code> would enlarge the cells, or if concrete weights are not on the simplex.
+<p>If <code>weights</code> would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if <code>draws</code> lacks the dimension <code>sample</code> or <code>model</code>, or if the two arguments differ on the coordinates of a shared dimension.</p>
+</dd>
+<dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
+<dd>
+If one of <code>draws</code> and <code>weights</code> is labeled and the other is not.
 </dd>
 </dl>
 </div>

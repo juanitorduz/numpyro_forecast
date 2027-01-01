@@ -1,10 +1,10 @@
 # stacking.stacking_cells()
 
-Stack the results of several backtests along a new last model axis.
+Stack the results of several backtests into one labeled Dataset.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L802-L957)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1787-L1922)
 
 ``` python
 stacking.stacking_cells(
@@ -14,7 +14,7 @@ stacking.stacking_cells(
 )
 ```
 
-The models must have scored the same test blocks, and the blocks must not overlap, so that each cell counts once. The truth comes from the results (`BacktestResult.truth`, `VectorizedBacktestResult.truth`) and not from the data, so the draws and the truth of a cell are on the same scale when a backtest ran with a `transform`. The training start `t0` is not compared: a rolling and an expanding backtest with the same test blocks stack. The results of [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) and of [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized) can be mixed. The next step is [mixture_crps_terms()](../reference/stacking.mixture_crps_terms.md#numpyro_forecast.stacking.mixture_crps_terms) for the draws and [stacking_weights()](../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) for the densities. One backtest per candidate model gives the cells:
+A cell is one value of the truth: one test window, one forecast step and one observation column (and one index of every batch axis). The models must have scored the same test blocks, and the blocks must not overlap, so that each cell counts once. The truth comes from the results (`BacktestResult.truth`, `VectorizedBacktestResult.truth`) and not from the data, so the draws and the truth of a cell are on the same scale when a backtest ran with a `transform`. The training start `t0` is not compared: a rolling and an expanding backtest with the same test blocks stack. The results of [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) and of [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized) can be mixed. The next step is [mixture_crps_terms()](../reference/stacking.mixture_crps_terms.md#numpyro_forecast.stacking.mixture_crps_terms) for the draws and [stacking_weights()](../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) for the densities. One backtest per candidate model gives the cells:
 
 ``` python
 results = {
@@ -23,30 +23,39 @@ results = {
         model_fn,
         data,
         covariates,
-        forecast_fn=forecast_fn,
+        fit_fn=fit_fn,
         min_train_window=140,
         test_window=14,
         stride=14,
+        num_samples=400,
         keep_predictions=True,
     )
     for name, model_fn in candidates.items()
 }
 cells = stacking_cells(results)
-cells.draws.shape  # (sample, window, future, obs, models)
+cells["draws"].dims  # ("sample", "window", "step", "obs_dim", "model")
 ```
+
+**Memory.** The Dataset holds NumPy arrays in host memory. Each variable is allocated once and filled one window at a time, so an array on an accelerator is copied to the host once, with one window in transit. A vectorized result is moved one field at a time. The results keep their own arrays: for a large panel, keep the draws of the backtest on the host in the first place (the default forecast of [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) does so with `keep_predictions=True`, and a `forecast_fn` of your own can pass `device="host"` to [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast)).
 
 ## Parameters
 
 `results: Mapping[str, Sequence[BacktestResult] | VectorizedBacktestResult]`  
-Mapping of model name to the result of its backtest: the list that [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) returns or the [VectorizedBacktestResult](../reference/evaluate.VectorizedBacktestResult.md#numpyro_forecast.evaluate.VectorizedBacktestResult) of [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized), run with `keep_predictions=True` for the draws and with `log_density=True` for the densities. The key order is the order of the model axis.
+Mapping of model name to the result of its backtest: the list that [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) returns or the [VectorizedBacktestResult](../reference/evaluate.VectorizedBacktestResult.md#numpyro_forecast.evaluate.VectorizedBacktestResult) of [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized), run with `keep_predictions=True` for the draws and with `log_density=True` for the densities. The key order is the order of the dimension `model`.
 
 `thin: int = 1`  
 Keep every `thin`-th window of every result (`[::thin]`), before any check. A backtest that ran with `stride=1` and `test_window=h` is usable with `thin=h` without a new run.
 
 ## Returns
 
-`StackingCells`  
-The truth and the stacked draws and densities as NumPy arrays. `draws` is `None` when no result kept its predictions. `log_density` and `log_density_ess` are `None` when no result holds them, and when a result holds them with another shape than its truth (a `transform` that changes the shape of the truth leaves the densities, which are on the scale of the data, without a matching truth).
+`xarray.Dataset`  
+The cells, named by [cells_dataset()](../reference/stacking.cells_dataset.md#numpyro_forecast.stacking.cells_dataset):
+
+- `truth` with the dimensions `(window, *batch, step, obs_dim)`.
+- `draws` with `(sample, window, *batch, step, obs_dim, model)`, when every result kept its predictions.
+- `log_density` and `log_density_ess` with `(window, *batch, step, obs_dim, model)`, when every result holds them with the shape of its truth (a `transform` that changes the shape of the truth leaves the densities, which are on the scale of the data, without a matching truth).
+
+The coordinate `model` holds the keys of `results`, and `t1` and `t2` hold the test block of each window. `step` counts the forecast steps of a window from zero, so the time index of a cell is `t1 + step` when no `transform` changed the time axis.
 
 ## Raises
 

@@ -64,10 +64,10 @@ pip install numpyro_forecast
 | Forecast over the horizon | `forecast(rng_key, model, posterior, data, covariates)` |
 | In-sample posterior predictive | `predict_in_sample(rng_key, model, posterior, covariates)` |
 | ArviZ DataTree with posterior, in-sample predictive, forecasts and observed data | `to_datatree(rng_key, model, posterior, data, covariates)` |
-| Rolling or expanding window backtest with scores per window | `backtest(rng_key, model_fn, data, covariates, forecast_fn=...); pass fit_fn=... and fit-taking predictive closures to share one fit between test and train scores; backtest_vectorized for one vmapped SVI fit` |
+| Rolling or expanding window backtest with scores per window | `backtest(rng_key, model_fn, data, covariates, forecast_fn=...); pass fit_fn=... and fit-taking predictive closures to share one fit between test and train scores (with a fit_fn that returns the posterior draws, forecast_fn can be left out: the forecast is then drawn from those draws, and num_samples must be their number); backtest_vectorized for one vmapped SVI fit` |
 | A backtest with many windows of a model that is fitted with MCMC | `backtest(..., fit_fn=make_psis_fit(nuts_fit, history=history)): it keeps the last fit, with importance weights for the new training window, while Pareto k and the weight ESS allow it; read history to see how many windows were fitted again` |
-| Combine the forecasts of several models into one forecast distribution | `backtest every model with keep_predictions=True on the same test blocks (stride >= test_window, so the blocks do not overlap), then with the functions of numpyro_forecast.stacking: cells = stacking_cells(results), a, b = mixture_crps_terms(cells.draws, cells.truth), crps_stacking_weights(a.mean(cell_axes), b.mean(cell_axes)).weights on the windows that fit the weights, mixture_crps(a, b, weights) on later windows, stack_forecasts(rng_key, draws, weights) for sample paths of the mixture` |
-| Stacking weights by log score, or the log density of each realized value of a backtest | `backtest(..., fit_fn=..., log_density=True) with a fit_fn that returns the posterior draws (mcmc.get_samples() or draw_posterior(...), not the SVI params), or backtest_vectorized(..., log_density=True), then stacking_weights(cells.log_density).weights and log_score(cells.log_density, weights) from numpyro_forecast.stacking; forecast_log_density(rng_key, model, posterior, data, covariates, truth) for one window` |
+| Combine the forecasts of several models into one forecast distribution | `backtest every model with keep_predictions=True on the same test blocks (stride >= test_window, so the blocks do not overlap), then with the functions of numpyro_forecast.stacking: cells = stacking_cells(results) (an xarray.Dataset), terms = mixture_crps_terms(cells["draws"], cells["truth"]) (a Dataset with a and b), mean = terms.isel(window=fit_windows).mean(["window", "step", "obs_dim"]), weights = crps_stacking_weights(mean["a"], mean["b"])["weights"], mixture_crps(terms["a"], terms["b"], weights) on later windows, stack_forecasts(rng_key, cells["draws"], weights) for sample paths of the mixture` |
+| Stacking weights by log score, or the log density of each realized value of a backtest | `backtest(..., fit_fn=..., log_density=True) with a fit_fn that returns the posterior draws (mcmc.get_samples() or draw_posterior(...), not the SVI params), or backtest_vectorized(..., log_density=True), then stacking_weights(cells["log_density"])["weights"] and log_score(cells["log_density"], weights) from numpyro_forecast.stacking; forecast_log_density(rng_key, model, posterior, data, covariates, truth) for one window` |
 | Better SVI or NUTS geometry for a random-walk level | `time_reparam(model, "dct") or time_reparam(model, "haar"), created once and reused` |
 | BlackJAX samplers or Pathfinder | `the separate blackro package (pip install blackro): blackro.mclmc(model) or blackro.nuts(model) as the MCMC kernel, blackro.multipathfinder(model, ...).run(rng_key, covariates, data) for Pathfinder; mcmc.get_samples() or the samples dict of the Pathfinder result goes to the drivers` |
 | A dynestyx DynamicalModel as the series model (Kalman filter or smoother, explicit latent path, missing observations) | `contrib.dynestyx.state_space(h, name, y, dynamics, controls=...) with y read from the covariates; the dynestyx handler goes around every call that runs the model` |
@@ -147,6 +147,15 @@ Drawing posterior samples and generating forecasts and in-sample predictions.
 - `predictive.forecast`
 - `predictive.predict_in_sample`
 - `predictive.forecast_log_density`
+- `predictive.log_predictive_density`
+
+### Steps of the forecast log density
+
+The functions that `forecast_log_density` is made of: one draw, one chunk of draws, and the rule that substitutes the posterior.
+
+- `predictive.draws_log_density`
+- `predictive.draw_log_density`
+- `predictive.posterior_site_value`
 
 ### Backtesting & evaluation
 
@@ -154,6 +163,8 @@ Rolling-window backtesting, a backtest that reuses MCMC fits between windows, an
 
 - `evaluate.backtest`
 - `evaluate.backtest_vectorized`
+- `evaluate.posterior_forecast`
+- `evaluate.run_window`
 - `evaluate.make_psis_fit`
 - `evaluate.BacktestResult`
 - `evaluate.VectorizedBacktestResult`
@@ -170,12 +181,22 @@ Rolling-window backtesting, a backtest that reuses MCMC fits between windows, an
 - `metrics.eval_interval_score`
 - `metrics.make_mase`
 
+### Steps of the reuse of fits
+
+The functions that `make_psis_fit` is made of: the log joint density of a training window, Pareto smoothed importance weights, and the resampling of the draws.
+
+- `evaluate.PsisFit`
+- `evaluate.psis_weights`
+- `evaluate.systematic_resample`
+- `evaluate.window_log_joint`
+- `evaluate.compile_log_joint_terms`
+- `evaluate.site_log_probs`
+
 ### Model stacking
 
 Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
 
 - `stacking.stacking_cells`
-- `stacking.StackingCells`
 - `stacking.mixture_crps_terms`
 - `stacking.mixture_crps`
 - `stacking.crps_stacking_weights`
@@ -183,6 +204,29 @@ Combine the forecasts of several models into one mixture: the cells of their bac
 - `stacking.log_score`
 - `stacking.StackingSolution`
 - `stacking.stack_forecasts`
+
+### Steps of model stacking
+
+The functions that the stacking functions are made of: the two terms of the CRPS of a mixture, the steps of the two solvers, the labeled mode, and the checks and the assembly of the cells.
+
+- `stacking.absolute_error_term`
+- `stacking.model_distance_term`
+- `stacking.cross_mean_distance`
+- `stacking.half_mean_difference`
+- `stacking.solve_crps_weights`
+- `stacking.pair_step_state`
+- `stacking.crps_pair_step`
+- `stacking.solve_log_score_weights`
+- `stacking.log_score_and_gradient`
+- `stacking.squarem_step`
+- `stacking.squarem_jump`
+- `stacking.window_results`
+- `stacking.unstack_windows`
+- `stacking.window_truths`
+- `stacking.require_cell_shapes`
+- `stacking.require_same_truth`
+- `stacking.stack_windows`
+- `stacking.cells_dataset`
 
 ### ArviZ export
 
@@ -217,6 +261,16 @@ Public type contracts.
 - `typing.Array`
 - `typing.IntScalar`
 - `typing.RealScalar`
+- `typing.PosteriorDraws`
+- `typing.ModelTrace`
+- `typing.LogJointTerms`
+- `typing.LogPredictiveDensity`
+- `typing.MixtureCrpsTerms`
+- `typing.PairStepState`
+- `typing.ScoreGradient`
+- `typing.SquaremState`
+- `typing.PsisWeights`
+- `typing.PsisRecord`
 
 ### Autocorrelation
 
@@ -288,8 +342,8 @@ Package exception hierarchy raised at validation boundaries, and the warning cat
 9. innovations is called inside plates you open yourself; markov_series rejects an enclosing plate and takes plates=[(name, size), ...] instead, outermost first with distinct names: plates=[("store", 2), ("item", 3)] puts item at dim=-2 and store at dim=-3, so an elementwise transition returns a (2, 3, duration, obs) latent. A transition with an obs event (MultivariateNormal) needs a trailing size-1 batch axis, which the latent keeps: drop it with z[..., 0, :, :] before predict. The plate names join the model's site namespace and must not match a sample, deterministic or parameter site name. Autoguides need markov_series at the top level of the model, not inside another scan body.
 10. ssoe registers only the <name>_future error site: write the likelihood against result.mu yourself and register numpyro.deterministic("forecast", result.y_future) when h.future > 0. Its mean and update functions must not call numpyro.sample.
 11. backtest(..., log_density=True) and forecast_log_density read the sample site obs_future of a model call with a horizon: its distribution is the forecast distribution given the sampled path, and the forecast site is registered with the value of that site (the same array). predict does both. An additive ssoe model adds one line next to its forecast site: numpyro.sample("obs_future", dist.Normal(r.mu_future, sigma), obs=r.y_future), with the family and the scale of its obs line. The line adds no randomness and changes no forecast, a fit runs without a horizon, and the site is the marginal of each horizon step given simulated predecessors: never sum it over the horizon as a log likelihood. A transformed forecast (a clip) raises ValueError; stack such a model from its forecast draws.
-12. Import the stacking functions from numpyro_forecast.stacking (stacking_cells, mixture_crps_terms, mixture_crps, crps_stacking_weights, stacking_weights, log_score, stack_forecasts): the package root does not re-export them. Stacking arrays put the sample axis first, the model axis last and the cell axes (window, *batch, future, obs) between them. Weights are (models,) or broadcast to (*cells, models) without making it larger: write weights per forecast step as (future, 1, models), because (future, models) is read along the last cell axis. Learn weights on some backtest windows and score them on later windows, with test blocks that do not overlap (stacking_cells raises otherwise; thin keeps every n-th window of a stride-1 run), take standard errors over windows (arviz_stats.mcse(values[None, :]) on the per-window values; it needs 4 windows or more and returns NaN for fewer), and show equal weights and the single models next to every stacking score. Compare candidates with mixture_crps (one-hot weights give one model), not with the crps of BacktestResult.metrics, which pairs all draws and is higher by a term of order 1/S. Stacking weights are not model probabilities and are not regularized: with few windows they can be worse than equal weights.
-13. The log density of a backtest cell is an estimate: one future path per posterior draw, averaged. log_density_ess is its effective sample size per cell; a low value (a model whose future latent path spreads far more than its observation noise) means the estimate is noisy and too low, so add paths: fit_fn returns each draw repeated (jnp.repeat(value, r, axis=0) for every site) and forecast_fn forecasts from every r-th row (value[::r]), so the forecast keeps its number of draws; never mask the weak cells. A missing (NaN) realized value scores NaN: give it a cell weight of zero in stacking_weights, and use jnp.nanmean on the terms of mixture_crps_terms.
+12. Import the stacking functions from numpyro_forecast.stacking (stacking_cells, mixture_crps_terms, mixture_crps, crps_stacking_weights, stacking_weights, log_score, stack_forecasts): the package root does not re-export them. stacking_cells returns an xarray.Dataset (truth, draws, log_density, log_density_ess; dimensions sample, window, step, obs_dim, model). The six other functions have two modes: with xarray.DataArray inputs they match dimensions by name and return xarray objects backed by NumPy arrays in host memory (mixture_crps_terms returns a Dataset: read terms["a"] and terms["b"], do not unpack it), and with plain arrays they return jax arrays and work under jit and vmap. Never mix a DataArray with a plain array in one call. Plain arrays put the sample axis first, the model axis last and the cell axes (window, *batch, future, obs) between them, and weights are (models,) or broadcast to (*cells, models) without making it larger: write array weights per forecast step as (future, 1, models), because (future, models) is read along the last cell axis (labeled weights per step have the dimension step). Learn weights on some backtest windows and score them on later windows, with test blocks that do not overlap (stacking_cells raises otherwise; thin keeps every n-th window of a stride-1 run), show the score of each window, and show equal weights and the single models next to every stacking score. Compare candidates with mixture_crps (one-hot weights give one model), not with the crps of BacktestResult.metrics, which pairs all draws and is higher by a term of order 1/S. Stacking weights are not model probabilities and are not regularized: with few windows they can be worse than equal weights.
+13. The log density of a backtest cell is an estimate: one future path per posterior draw, averaged. log_density_ess is its effective sample size per cell; a low value (a model whose future latent path spreads far more than its observation noise) means the estimate is noisy and too low, so add paths: fit_fn returns each draw repeated (jnp.repeat(value, r, axis=0) for every site) and a forecast_fn of your own forecasts from every r-th row (value[::r]), so the forecast keeps its number of draws; never mask the weak cells. A missing (NaN) realized value scores NaN: give it a cell weight of zero in stacking_weights, and take the mean of the terms of mixture_crps_terms without it (jnp.nanmean on arrays; the mean of xarray skips NaN).
 14. innovations, ssoe and predict take distribution instances (dist.Normal(0.0, scale)), not distribution classes or thunks.
 15. predict shifts the location of a loc=0 noise instance onto the predictor, and ssoe adds its draws to the step mean: the predictor is the mean for Normal, StudentT (df > 1), Laplace and MultivariateNormal noise, but the mode for Gumbel and AsymmetricLaplace, whose mean is offset (for AsymmetricLaplace unless asymmetry = 1; Cauchy has no mean). Center that noise yourself when the predictor must be the mean, e.g. dist.Gumbel(-np.euler_gamma * scale, scale).
 16. A discrete observation family in predict (Poisson, NegativeBinomial, ...) needs integer-dtyped data (data.astype('int32')), while bool data for a Bernoulli fits and forecasts in predict; floating zero-one data is rejected. Cast boolean data with data.astype('int32') before scoring it with the metrics, evaluate_forecast, backtest or backtest_vectorized. Forecast draws of a count model are integers. Score integer draws as they are: every metric, evaluate_forecast, backtest, backtest_vectorized, make_mase, acf and pacf accept integer arrays and compute in the default float dtype, and a custom metric passed to evaluate_forecast, backtest or backtest_vectorized receives floating arrays; a custom metric called directly on the draws must cast them itself.

@@ -2325,17 +2325,13 @@ on ``truth``, and the function returns no forecast draws.
 
 **Reductions.** The result has one value per draw and cell. The mean of the
 densities over the draws estimates the forecast density of a cell, and the
-effective sample size of that mean tells how many draws carry it:
+effective sample size of that mean tells how many draws carry it.
+`log_predictive_density()` returns both:
 
 ```python
 ld = forecast_log_density(rng_key, model, posterior, data, covariates, truth)
-total = logsumexp(ld, axis=0)
-log_density = total - jnp.log(ld.shape[0])
-ess = jnp.where(jnp.isneginf(total), 0.0, jnp.exp(2 * total - logsumexp(2 * ld, axis=0)))
+log_density, ess = log_predictive_density(ld)
 ```
-
-The effective sample size is set to zero where the estimate is ``-inf``,
-because the expression is NaN there.
 
 **Limit of the estimate.** The estimate averages the density of the
 observation noise over the sampled paths. It is low on average, and it is
@@ -2504,13 +2500,200 @@ and the values are reproducible per ``(rng_key, batch_size)``. The call
 also runs inside an outer ``jax.jit`` or ``jax.vmap`` (one compilation for
 many windows) when ``batch_size`` and ``device`` keep their defaults.
 
+log_predictive_density(log_density: Float[ArrayLike, ' sample *cells']) -> LogPredictiveDensity
+
+Reduce the per-draw log densities of `forecast_log_density()` over the draws.
+
+::: {.doc-text}
+
+With $L_s$ the log density of a cell under draw $s$ of $S$, the estimate of
+the log predictive density of the cell and its effective sample size are
+
+$$
+\log \frac{1}{S} \sum_s \exp L_s, \qquad
+\frac{\left( \sum_s \exp L_s \right)^2}{\sum_s \exp 2 L_s} ,
+$$
+
+both computed in log space. The effective sample size is the number of
+draws that carry the mean: near $S$ when every draw counts, near one when
+one draw dominates.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; sample *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Log densities with the sample axis first, the result of
+    `forecast_log_density()`. A host-resident result is moved to the
+    default device.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [LogPredictiveDensity]{.doc-parameter-annotation}</code>
+
+:   The estimate per cell and its effective sample size. The effective
+    sample size is zero where the estimate is ``-inf`` (the expression is
+    NaN there). A cell with a missing (NaN) realized value has NaN
+    densities, and both results are NaN for it. The function works under
+    ``jax.jit`` and ``jax.vmap``.
+:::
+
+
+## Steps of the forecast log density
+
+The functions that `forecast_log_density` is made of: one draw, one chunk of draws, and the rule that substitutes the posterior.
+
+
+draws_log_density(rng_key: Array, model: ForecastModel, posterior: Mapping[str, Array | np.ndarray], covariates: Array, data: Array, truth: Shaped[Array, ' *batch future obs']) -> Float[Array, ' sample *batch future obs']
+
+Return the log density of ``truth`` under the forecast distribution of each draw.
+
+::: {.doc-text}
+
+The pass of `forecast_log_density()` over one chunk of posterior draws:
+one key per draw, then `draw_log_density()` under ``jax.vmap``.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[rng_key]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   PRNG key of the chunk.
+
+<code>[model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel]{.doc-parameter-annotation}</code>
+
+:   The forecasting model.
+
+<code>[posterior]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Array | np.ndarray]]{.doc-parameter-annotation}</code>
+
+:   Posterior draws of the chunk, with the sample axis first.
+
+<code>[covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates over the training window and the horizon.
+
+<code>[data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Data of the training window.
+
+<code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Shaped[Array, [&quot; *batch future obs&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Realized values over the horizon.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[Array, [&quot;sample *batch future obs&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   The log density of each cell for each draw.
+:::
+
+draw_log_density(rng_key: Array, model: ForecastModel, draw: Mapping[str, Array], covariates: Array, data: Array, truth: Shaped[Array, ' *batch future obs']) -> Float[Array, ' *batch future obs']
+
+Return the log density of ``truth`` under the forecast distribution of one draw.
+
+::: {.doc-text}
+
+One pass of `forecast_log_density()`: the model runs once with the sample
+sites of ``draw`` substituted (`posterior_site_value()`), the future
+latents are drawn with ``rng_key``, and the distribution of the
+``"obs_future"`` site scores each cell of ``truth``
+(`~~numpyro_forecast.surgery.cell_log_prob()`).
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[rng_key]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   PRNG key of the future path.
+
+<code>[model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel]{.doc-parameter-annotation}</code>
+
+:   The forecasting model.
+
+<code>[draw]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Array]]{.doc-parameter-annotation}</code>
+
+:   One posterior draw: site name to value, without a sample axis.
+
+<code>[covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates over the training window and the horizon.
+
+<code>[data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Data of the training window.
+
+<code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Shaped[Array, [&quot; *batch future obs&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Realized values over the horizon.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[Array, [&quot;*batch future obs&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   The log density of each cell. A cell with a missing (NaN) realized
+    value is NaN: NumPyro scores a NaN as outside the support, but a
+    missing value has no density.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If the model fails a check of
+    `~~numpyro_forecast.validation.require_density_site()` or of
+    `~~numpyro_forecast.surgery.cell_log_prob()`.
+:::
+
+posterior_site_value(draw: Mapping[str, Array], msg: Mapping[str, Any]) -> Array | None
+
+Return the posterior value of the site of a NumPyro message, or ``None``.
+
+::: {.doc-text}
+
+The substitute rule of ``numpyro.infer.Predictive``: every site that the
+draw holds gets its value, but a deterministic site is computed again.
+Bind the draw with ``functools.partial`` to get the ``substitute_fn`` of
+``numpyro.handlers.substitute``.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[draw]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Array]]{.doc-parameter-annotation}</code>
+
+:   One posterior draw: site name to value, without a sample axis.
+
+<code>[msg]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Any]]{.doc-parameter-annotation}</code>
+
+:   The message of a site.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Array or None]{.doc-parameter-annotation}</code>
+
+:   The value of the site in ``draw``, or ``None`` when the site is
+    deterministic or the draw does not hold it.
+:::
+
 
 ## Backtesting & evaluation
 
 Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
 
 
-backtest(rng_key: Array, model_fn: ModelFactory, data: Array, covariates: Array, *, forecast_fn: ForecastFn | FitForecastFn, in_sample_fn: InSampleFn | FitInSampleFn | None = None, fit_fn: FitFn | None = None, metrics: Mapping[str, Metric] | None = None, per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None = None, transform: Callable[[Array, Array], tuple[Array, Array]] | None = None, window_type: WindowType | None = None, train_window: int | None = None, min_train_window: int = 1, test_window: int | None = None, min_test_window: int = 1, stride: int = 1, num_samples: int = 100, batch_size: int | None = None, eval_train: bool = False, keep_predictions: bool = False, reuse_model: bool = True, log_density: bool = False) -> list[BacktestResult]
+backtest(rng_key: Array, model_fn: ModelFactory, data: Array, covariates: Array, *, forecast_fn: ForecastFn | FitForecastFn | None = None, in_sample_fn: InSampleFn | FitInSampleFn | None = None, fit_fn: FitFn | None = None, metrics: Mapping[str, Metric] | None = None, per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None = None, transform: Callable[[Array, Array], tuple[Array, Array]] | None = None, window_type: WindowType | None = None, train_window: int | None = None, min_train_window: int = 1, test_window: int | None = None, min_test_window: int = 1, stride: int = 1, num_samples: int = 100, batch_size: int | None = None, eval_train: bool = False, keep_predictions: bool = False, reuse_model: bool = True, log_density: bool = False) -> list[BacktestResult]
 
 Backtest a forecasting model on a moving window of ``(train, test)`` data.
 
@@ -2681,12 +2864,20 @@ and has no meaning. A per-series or per-column entry is meaningful there.
 
 :   Covariates with time at axis ``-2`` (same duration as ``data``).
 
-<code>[forecast_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastFn | FitForecastFn]{.doc-parameter-annotation}</code>
+<code>[forecast_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastFn | FitForecastFn | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
 :   Closure that forecasts the test horizon and may fit ``model`` on the
     training window (see `~~numpyro_forecast.typing.ForecastFn` and the
     contract above). When ``fit_fn`` is set, it must instead follow
-    `~~numpyro_forecast.typing.FitForecastFn` and accept ``fit``.
+    `~~numpyro_forecast.typing.FitForecastFn` and accept ``fit``, and it
+    may be left out: the default is `posterior_forecast()`, which draws
+    the forecast from the posterior draws that ``fit_fn`` returns with
+    `~~numpyro_forecast.predictive.forecast()`. The default needs
+    ``num_samples`` to be the number of posterior draws. With
+    ``keep_predictions=True`` and the default, the draws of a window move
+    to host memory after the window is scored (as ``device="host"``
+    places them), so the kept windows of a long backtest do not fill an
+    accelerator.
 
 <code>[in_sample_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [InSampleFn | FitInSampleFn | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
@@ -2839,8 +3030,8 @@ and has no meaning. A per-series or per-column entry is meaningful there.
     of the model with no key in the mapping is drawn from its prior, so
     the densities are not those of the fit, and it is reported with a
     `~~numpyro_forecast.exceptions.MissingPosteriorSiteWarning`, as in
-    `~~numpyro_forecast.predictive.forecast()`. A shared-fit pair of
-    closures with NUTS:
+    `~~numpyro_forecast.predictive.forecast()`. A fit with NUTS, with
+    the default ``forecast_fn``:
 
     ```python
     def nuts_fit(rng_key, model, train_data, train_covariates):
@@ -2849,29 +3040,12 @@ and has no meaning. A per-series or per-column entry is meaningful there.
         return mcmc.get_samples()
 
 
-    def forecast_fn(
-        rng_key,
-        model,
-        train_data,
-        train_covariates,
-        full_covariates,
-        num_samples,
-        *,
-        fit,
-        batch_size=None,
-    ):
-        return forecast(
-            rng_key, model, fit, train_data, full_covariates, batch_size=batch_size
-        )
-
-
     results = backtest(
         rng_key,
         model_fn,
         data,
         covariates,
         fit_fn=nuts_fit,
-        forecast_fn=forecast_fn,
         min_train_window=140,
         test_window=14,
         stride=14,
@@ -2882,8 +3056,8 @@ and has no meaning. A per-series or per-column entry is meaningful there.
 
     Every posterior draw gets its own future path, so more rows lower the
     error of the estimate. To add paths, repeat each draw in ``fit_fn``
-    and forecast from every ``r``-th row in ``forecast_fn``, so that the
-    forecast keeps its number of draws:
+    and forecast from every ``r``-th row in a ``forecast_fn`` of your
+    own, so that the forecast keeps its number of draws:
 
     ```python
     fit = {name: jnp.repeat(value, r, axis=0) for name, value in posterior.items()}
@@ -2912,7 +3086,8 @@ and has no meaning. A per-series or per-column entry is meaningful there.
 
 :   If ``data`` or ``covariates`` has fewer than two axes (time must be at
     axis ``-2``), if their durations differ, if ``eval_train=True`` but
-    ``in_sample_fn`` is ``None``, if ``num_samples`` is too small (see
+    ``in_sample_fn`` is ``None``, if ``forecast_fn`` and ``fit_fn`` are
+    both ``None``, if ``num_samples`` is too small (see
     ``num_samples``), or if ``data`` is bool-dtyped and ``transform`` is
     ``None``: the metrics take real truth, so cast with
     ``data.astype('int32')``. With a ``transform``, a bool truth that it
@@ -2934,6 +3109,8 @@ and has no meaning. A per-series or per-column entry is meaningful there.
     ``fit_fn`` is ``None`` or the model of the first window cannot be
     scored (see `~~numpyro_forecast.predictive.forecast_log_density()`);
     after the first fit, if the posterior fails a check of that function.
+    With the default ``forecast_fn``, after the first fit, if the fit does
+    not hold ``num_samples`` draws of every site.
 
 <code> [BacktestWindowError]{.doc-parameter-annotation}</code>
 
@@ -2947,9 +3124,9 @@ and has no meaning. A per-series or per-column entry is meaningful there.
     ``eval_train=True``, cannot take the arguments that ``backtest`` passes:
     with ``fit_fn`` set, both must accept the keyword-only ``fit``; without
     it, neither may require ``fit``. A callable without a readable
-    signature is not checked. With ``log_density=True``, after the first
-    fit and before the first forecast, if ``fit_fn`` does not return a
-    mapping.
+    signature is not checked. With ``log_density=True`` or the default
+    ``forecast_fn``, after the first fit and before the first forecast,
+    if ``fit_fn`` does not return a mapping.
 :::
 
 backtest_vectorized(rng_key: Array, model_fn: ModelFactory, data: Array, covariates: Array, *, train_window: int, test_window: int, guide: Guide, optim: _NumPyroOptim | None = None, stride: int = 1, num_steps: int = 1001, num_samples: int = 100, metrics: Mapping[str, Metric] | None = None, keep_predictions: bool = False, log_density: bool = False) -> VectorizedBacktestResult
@@ -3180,6 +3357,206 @@ seeds the Monte Carlo ELBO estimate of every SVI step of the window
     Raised before the fit, from the trace of the scoring (see ``metrics``).
 :::
 
+posterior_forecast(rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array, full_covariates: Array, num_samples: int, /, *, fit: Any, batch_size: int | None = None) -> Array | np.ndarray
+
+Forecast a test window from the posterior draws that a ``fit_fn`` returned.
+
+::: {.doc-text}
+
+The default ``forecast_fn`` of `backtest()` with a ``fit_fn`` (a
+`~~numpyro_forecast.typing.FitForecastFn`): one call of
+`~~numpyro_forecast.predictive.forecast()` on the draws, with one forecast
+draw per posterior draw.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[rng_key]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   PRNG key of the forecast.
+
+<code>[model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel]{.doc-parameter-annotation}</code>
+
+:   The forecasting model.
+
+<code>[train_data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Data of the training window.
+
+<code>[train_covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates of the training window. Not used.
+
+<code>[full_covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates over the training window and the test window.
+
+<code>[num_samples]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation}</code>
+
+:   The ``num_samples`` of the backtest. The fit must hold this many
+    draws of every site.
+
+<code>[fit]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Any]{.doc-parameter-annotation}</code>
+
+:   The return value of ``fit_fn``: posterior draws by site name, with
+    the sample axis first (``mcmc.get_samples()`` or
+    `~~numpyro_forecast.predictive.draw_posterior()`).
+
+<code>[batch_size]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Optional chunk size over the draws, as in ``forecast()``.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Array | np.ndarray]{.doc-parameter-annotation}</code>
+
+:   Forecast draws with shape ``(num_samples, *batch, future, obs)``.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If ``fit`` is not a mapping.
+
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If ``fit`` does not hold ``num_samples`` draws of every site.
+:::
+
+run_window(rng_key: Array, t0: int, t1: int, t2: int, *, data: Array, covariates: Array, model_fn: ModelFactory, shared_model: ForecastModel | None, forecast_fn: ForecastFn | FitForecastFn, in_sample_fn: InSampleFn | FitInSampleFn | None, num_samples: int, batch_size: int | None, metrics: Mapping[str, Metric], per_window_metrics: Callable[[int, int, int], Mapping[str, Metric]] | None, transform: Callable[[Array, Array], tuple[Array, Array]] | None, eval_train: bool, keep_predictions: bool, fit_fn: FitFn | None = None, log_density: bool = False, check_density: bool = False, host_predictions: bool = False) -> BacktestResult
+
+Fit, forecast and score one window of a backtest.
+
+::: {.doc-text}
+
+The body of the loop of `backtest()`, which checks its arguments once
+before the first window: call `backtest()` unless you need one window
+alone. The window trains on ``data[t0:t1]`` and is scored on
+``data[t1:t2]``.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[rng_key]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   PRNG key of the window. The forecast, the in-sample draws, the fit and
+    the log density each get their own key from it.
+
+<code>[t0]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation}</code>
+
+:   First time index of the training window.
+
+<code>[t1]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation}</code>
+
+:   First time index of the test window.
+
+<code>[t2]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation}</code>
+
+:   Time index after the end of the test window.
+
+<code>[data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Observed data with time at axis ``-2``.
+
+<code>[covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates with time at axis ``-2`` and the duration of ``data``.
+
+<code>[model_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ModelFactory]{.doc-parameter-annotation}</code>
+
+:   Factory of the model. Called once for this window when
+    ``shared_model`` is ``None``.
+
+<code>[shared_model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel | None]{.doc-parameter-annotation}</code>
+
+:   The model of every window, or ``None``.
+
+<code>[forecast_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastFn | FitForecastFn]{.doc-parameter-annotation}</code>
+
+:   Closure that forecasts the test window
+    (`~~numpyro_forecast.typing.ForecastFn`, or
+    `~~numpyro_forecast.typing.FitForecastFn` with ``fit_fn``).
+
+<code>[in_sample_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [InSampleFn | FitInSampleFn | None]{.doc-parameter-annotation}</code>
+
+:   Closure that draws the in-sample predictive, or ``None``. Read only
+    with ``eval_train=True``.
+
+<code>[num_samples]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation}</code>
+
+:   Number of forecast draws.
+
+<code>[batch_size]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int | None]{.doc-parameter-annotation}</code>
+
+:   Chunk size that the closures and the log density get, or ``None``.
+
+<code>[metrics]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Metric]]{.doc-parameter-annotation}</code>
+
+:   Metrics by name.
+
+<code>[per_window_metrics]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Callable[[int, int, int], Mapping[str, Metric]] | None]{.doc-parameter-annotation}</code>
+
+:   ``None``, or a function of ``(t0, t1, t2)`` that returns more metrics
+    for this window, such as a scaled error that reads the training data.
+
+<code>[transform]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Callable[[Array, Array], tuple[Array, Array]] | None]{.doc-parameter-annotation}</code>
+
+:   ``None``, or a function of the draws and the truth that returns both
+    on the scale of the metrics.
+
+<code>[eval_train]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation}</code>
+
+:   Whether to score the in-sample draws of the training window.
+
+<code>[keep_predictions]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation}</code>
+
+:   Whether the result keeps the draws and the truth.
+
+<code>[fit_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [FitFn | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   ``None``, or the closure that fits the model once for the window
+    (`~~numpyro_forecast.typing.FitFn`). The other closures get its
+    return value as ``fit``.
+
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[False]{.va}]{.doc-parameter-default}</code>
+
+:   Whether to score the log density of the truth under the posterior
+    that ``fit_fn`` returns (`~~numpyro_forecast.predictive.forecast_log_density()`).
+
+<code>[check_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[False]{.va}]{.doc-parameter-default}</code>
+
+:   Whether to check first that the model can be scored
+    (`~~numpyro_forecast.validation.require_scorable_density()`).
+    `backtest()` sets it for the first window.
+
+<code>[host_predictions]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[False]{.va}]{.doc-parameter-default}</code>
+
+:   Whether the kept draws move to host memory after the window is scored
+    (`~~numpyro_forecast.offload.host_resident()`).
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [BacktestResult]{.doc-parameter-annotation}</code>
+
+:   The scores of the window, its wall time, and the kept arrays.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If ``log_density`` is set and ``fit_fn`` does not return a mapping.
+:::
+
 make_psis_fit(fit_fn: FitFn, *, k_threshold: float = 0.7, min_ess_fraction: float = 0.5, history: list[tuple[float, float, bool]] | None = None) -> FitFn
 
 Wrap the ``fit_fn`` of a `backtest()` so that it fits only the windows that need a fit.
@@ -3206,16 +3583,16 @@ $$
 
 The draws of the fit at $\star$, with weights from this ratio, therefore
 stand in for a fit at $w$. Each joint density is one pass over the draws
-with the model on the training window. It sums the terms of
-``numpyro.infer.util.log_density``: the log density of every sample site,
-latent and observed, times its ``scale``. A prior that depends on the
-training data and a site under ``numpyro.handlers.scale`` are thus
-counted. The same ratio is valid for expanding windows and for rolling
-windows, where old observations also leave.
+with the model on the training window (`window_log_joint()`). It sums the
+terms of ``numpyro.infer.util.log_density``: the log density of every
+sample site, latent and observed, times its ``scale``. A prior that
+depends on the training data and a site under ``numpyro.handlers.scale``
+are thus counted. The same ratio is valid for expanding windows and for
+rolling windows, where old observations also leave.
 
-The weights come from ``arviz_stats.base.array_stats.psislw``, which
-smooths their tail and returns the Pareto shape estimate $k$. The closure
-keeps the last fit only when both guards pass:
+The weights come from `psis_weights()`, which smooths their tail and
+returns the Pareto shape estimate $k$. The closure keeps the last fit only
+when both guards pass:
 
 - $k$ is at most ``k_threshold``. A $k$ that is not a number (very wide
   log ratios, a window that adds no term such as a block of masked
@@ -3231,8 +3608,7 @@ of the last fit is fitted again without a look at the weights.
 
 The closure returns a mapping of the latent sample sites at every window:
 those of a new fit, or the draws of the last fit resampled with the
-weights (systematic resampling: one uniform number for all strata, which
-keeps the order of the draws). It
+weights (`systematic_resample()`). It
 drops the deterministic sites of the fit, because they hold the values of
 the window of that fit;
 `~~numpyro_forecast.predictive.forecast()` and
@@ -3272,20 +3648,6 @@ def nuts_fit(rng_key, model, train_data, train_covariates):
     return mcmc.get_samples()
 
 
-def forecast_fn(
-    rng_key,
-    model,
-    train_data,
-    train_covariates,
-    full_covariates,
-    num_samples,
-    *,
-    fit,
-    batch_size=None,
-):
-    return forecast(rng_key, model, fit, train_data, full_covariates, batch_size=batch_size)
-
-
 history = []
 results = backtest(
     rng_key,
@@ -3293,7 +3655,6 @@ results = backtest(
     data,
     covariates,
     fit_fn=make_psis_fit(nuts_fit, history=history),
-    forecast_fn=forecast_fn,
     min_train_window=140,
     test_window=14,
     stride=14,
@@ -3328,9 +3689,10 @@ num_fits = sum(refit for _, _, refit in history)
 
 <code>[history]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [list[tuple[float, float, bool]] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
-:   Optional list that receives one ``(k, weight_ess, refit)`` tuple per
-    window, in window order. A window with no weights (the first fit, and
-    a new fit after a change of the latent sites) gets
+:   Optional list that receives one
+    `~~numpyro_forecast.typing.PsisRecord` per window, in window order: a
+    tuple ``(pareto_k, ess, refit)``. A window with no weights (the first
+    fit, and a new fit after a change of the latent sites) gets
     ``(nan, nan, True)``.
 :::
 
@@ -3339,7 +3701,7 @@ num_fits = sum(refit for _, _, refit in history)
 ::: {.doc-definition-items}
 <code> [FitFn]{.doc-parameter-annotation}</code>
 
-:   A closure for the ``fit_fn`` argument of `backtest()`. The pass over
+:   A `PsisFit` for the ``fit_fn`` argument of `backtest()`. The pass over
     the draws compiles once per model object and window shape: once for
     the rolling windows of ``reuse_model=True``, and once per window for
     expanding windows.
@@ -4216,19 +4578,362 @@ the ``int16`` minimum stays negative.
 :::
 
 
+## Steps of the reuse of fits
+
+The functions that `make_psis_fit` is made of: the log joint density of a training window, Pareto smoothed importance weights, and the resampling of the draws.
+
+
+PsisFit(fit_fn: FitFn, k_threshold: float = 0.7, min_ess_fraction: float = 0.5, history: list[tuple[float, float, bool]] | None = None)
+
+The ``fit_fn`` that `make_psis_fit()` returns: it keeps the last fit between windows.
+
+::: {.doc-text}
+
+Build it with `make_psis_fit()`, which documents the method and the
+arguments. The object holds the draws of the last fit, so use a new one
+for each `backtest()` call and each model.
+:::
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[fit_fn]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [FitFn]{.doc-parameter-annotation}</code>
+
+:   The wrapped fit.
+
+<code>[k_threshold]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation}</code>
+
+:   Largest Pareto $k$ at which the last fit is kept.
+
+<code>[min_ess_fraction]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation}</code>
+
+:   Smallest effective sample size of the weights, as a fraction of the
+    number of draws, at which the last fit is kept.
+
+<code>[history]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [list[tuple[float, float, bool]] | None]{.doc-parameter-annotation}</code>
+
+:   Optional list that receives one `~~numpyro_forecast.typing.PsisRecord`
+    per window.
+
+<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [dict[str, Array | np.ndarray]]{.doc-parameter-annotation}</code>
+
+:   Draws of the latent sample sites of the last fit.
+
+<code>[shapes]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [dict[str, tuple[int, ...]] | None]{.doc-parameter-annotation}</code>
+
+:   Shape of one draw of each latent sample site of the last fit, or
+    ``None`` before the first fit.
+
+<code>[fit_window]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [tuple[Array, Array] | None]{.doc-parameter-annotation}</code>
+
+:   The ``(covariates, data)`` of the window of the last fit.
+
+<code>[reference]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [np.ndarray | None]{.doc-parameter-annotation}</code>
+
+:   Log joint density of ``draws`` on the window of the last fit, or
+    ``None`` until a later window needs it.
+
+<code>[model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel | None]{.doc-parameter-annotation}</code>
+
+:   The model object that ``log_joint_terms`` was compiled for.
+
+<code>[log_joint_terms]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [LogJointTerms | None]{.doc-parameter-annotation}</code>
+
+:   The compiled pass of ``model`` (`compile_log_joint_terms()`).
+:::
+
+__call__(self, rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array, /) -> dict[str, Array | np.ndarray]
+
+Return the posterior of one training window: resampled draws or a new fit.
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[rng_key]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   PRNG key of the window. A new fit gets it unchanged, and a
+    resample draws its one uniform number from it.
+
+<code>[model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel]{.doc-parameter-annotation}</code>
+
+:   The forecasting model.
+
+<code>[train_data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Data of the training window.
+
+<code>[train_covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates of the training window.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [dict[str, Array | np.ndarray]]{.doc-parameter-annotation}</code>
+
+:   The draws of the latent sample sites of the model.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If ``fit_fn`` does not return a mapping.
+
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If the mapping lacks a latent sample site of the model or holds
+    one with a wrong shape.
+:::
+
+log_ratio(self, model: ForecastModel, train_data: Array, train_covariates: Array) -> Float[np.ndarray, ' sample']
+
+Return the log importance ratio of each draw of the last fit for a new window.
+
+::: {.doc-text}
+
+The log joint density of the draws on the new training window minus
+the one on the window of the last fit (`window_log_joint()`). The pass
+of the model is compiled at the first call for a model object, and the
+density on the window of the fit is computed at the first window that
+needs it.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel]{.doc-parameter-annotation}</code>
+
+:   The forecasting model.
+
+<code>[train_data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Data of the new training window.
+
+<code>[train_covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates of the new training window.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[np.ndarray, sample]]{.doc-parameter-annotation}</code>
+
+:   The log ratio per draw, in float64.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [RuntimeError]{.doc-parameter-annotation}</code>
+
+:   If no fit is kept yet.
+:::
+
+record(self, record: PsisRecord) -> None
+
+Append the record of one window to ``history``, when there is one.
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[record]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [PsisRecord]{.doc-parameter-annotation}</code>
+
+:   Pareto $k$, the effective sample size of the weights and whether
+    the window was fitted again.
+:::
+
+psis_weights(log_ratio: Float[np.ndarray, ' sample']) -> PsisWeights
+
+Turn the log importance ratios of posterior draws into Pareto smoothed weights.
+
+::: {.doc-text}
+
+The weights come from ``arviz_stats.base.array_stats.psislw``, which
+smooths the tail of the ratios and returns the Pareto shape estimate $k$.
+The effective sample size of the weights $w_s$ is $1 / \sum_s w_s^2$.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[log_ratio]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[np.ndarray, [&quot; sample&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Log of the importance ratio of each draw: the log joint density on
+    the new training window minus the one on the window of the fit.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [PsisWeights]{.doc-parameter-annotation}</code>
+
+:   The normalized weights, Pareto $k$ and the effective sample size. All
+    are NaN when the smoothing has no answer (very wide log ratios, a
+    constant ratio, fewer than 25 draws).
+:::
+
+systematic_resample(rng_key: Array, weights: Float[np.ndarray, ' sample']) -> Int[np.ndarray, ' sample']
+
+Draw the indices of a systematic resample of weighted draws.
+
+::: {.doc-text}
+
+One uniform number $u$ places the points $(s + u) / S$, $s = 0, \dots,
+S - 1$, on the cumulative weights, and point $s$ takes the draw whose
+interval it falls in. A draw of weight $w$ is taken $\lfloor S w \rfloor$
+or $\lceil S w \rceil$ times, and the indices are sorted, so the order of
+the draws (the chains, one after the other) is kept.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[rng_key]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   PRNG key of the one uniform number.
+
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[np.ndarray, [&quot; sample&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Normalized weights of the draws.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Int[np.ndarray, sample]]{.doc-parameter-annotation}</code>
+
+:   One index into the draws per draw, in increasing order.
+:::
+
+window_log_joint(log_joint_terms: LogJointTerms, draws: PosteriorDraws, covariates: Array, data: Array) -> Float[np.ndarray, ' sample']
+
+Return the log joint density of one training window for each draw.
+
+::: {.doc-text}
+
+The sum over the sites and over every axis but the sample axis runs in
+float64 on the host. The difference of two such sums is the log ratio of
+`make_psis_fit()`: summed in float32, the ratios of a window with about
+100,000 cells or more take few distinct values, Pareto $k$ is then often
+not a number, and many windows are fitted again (from about 500,000 cells
+nearly all).
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[log_joint_terms]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [LogJointTerms]{.doc-parameter-annotation}</code>
+
+:   The compiled pass of the model (`compile_log_joint_terms()`).
+
+<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [PosteriorDraws]{.doc-parameter-annotation}</code>
+
+:   Posterior draws of the latent sample sites, with the sample axis first.
+
+<code>[covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates of the training window.
+
+<code>[data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Data of the training window.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[np.ndarray, sample]]{.doc-parameter-annotation}</code>
+
+:   The log joint density per draw, in float64.
+:::
+
+compile_log_joint_terms(model: ForecastModel) -> LogJointTerms
+
+Build the compiled pass of ``model`` over the sample axis of posterior draws.
+
+::: {.doc-text}
+
+The pass maps ``(draws, covariates, data)`` to the `site_log_probs()` of
+every draw, by site name and with the sample axis first: a jitted
+``jax.vmap`` over the draws. It compiles once per shape of its arguments,
+so the rolling windows of one model object share one program.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel]{.doc-parameter-annotation}</code>
+
+:   The forecasting model.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [LogJointTerms]{.doc-parameter-annotation}</code>
+
+:   The compiled pass.
+:::
+
+site_log_probs(model: ForecastModel, draw: dict[str, Array], covariates: Array, data: Array) -> dict[str, Array]
+
+Return the log density of every sample site of ``model`` at one posterior draw.
+
+::: {.doc-text}
+
+The terms that ``numpyro.infer.util.log_density`` adds: the log density of
+each sample site, latent and observed, times its ``scale``
+(``numpyro.infer.util.compute_log_probs``).
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[model]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [ForecastModel]{.doc-parameter-annotation}</code>
+
+:   The forecasting model.
+
+<code>[draw]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [dict[str, Array]]{.doc-parameter-annotation}</code>
+
+:   One posterior draw of the latent sample sites, without a sample axis.
+
+<code>[covariates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Covariates of one training window.
+
+<code>[data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Array]{.doc-parameter-annotation}</code>
+
+:   Data of that window.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [dict[str, Array]]{.doc-parameter-annotation}</code>
+
+:   Site name to the log density of the site, with the shape of the site.
+:::
+
+
 ## Model stacking
 
 Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
 
 
-stacking_cells(results: Mapping[str, Sequence[BacktestResult] | VectorizedBacktestResult], *, thin: int = 1) -> StackingCells
+stacking_cells(results: Mapping[str, Sequence[BacktestResult] | VectorizedBacktestResult], *, thin: int = 1) -> xr.Dataset
 
-Stack the results of several backtests along a new last model axis.
+Stack the results of several backtests into one labeled Dataset.
 
 ::: {.doc-text}
 
-The models must have scored the same test blocks, and the blocks must not
-overlap, so that each cell counts once. The truth comes from the results
+A cell is one value of the truth: one test window, one forecast step and
+one observation column (and one index of every batch axis). The models
+must have scored the same test blocks, and the blocks must not overlap, so
+that each cell counts once. The truth comes from the results
 (``BacktestResult.truth``, ``VectorizedBacktestResult.truth``) and not
 from the data, so the draws and the truth of a cell are on the same scale
 when a backtest ran with a ``transform``. The training start ``t0`` is not
@@ -4245,17 +4950,28 @@ results = {
         model_fn,
         data,
         covariates,
-        forecast_fn=forecast_fn,
+        fit_fn=fit_fn,
         min_train_window=140,
         test_window=14,
         stride=14,
+        num_samples=400,
         keep_predictions=True,
     )
     for name, model_fn in candidates.items()
 }
 cells = stacking_cells(results)
-cells.draws.shape  # (sample, window, future, obs, models)
+cells["draws"].dims  # ("sample", "window", "step", "obs_dim", "model")
 ```
+
+**Memory.** The Dataset holds NumPy arrays in host memory. Each variable
+is allocated once and filled one window at a time, so an array on an
+accelerator is copied to the host once, with one window in transit. A
+vectorized result is moved one field at a time. The results keep their own
+arrays: for a large panel, keep the draws of the backtest on the host in
+the first place (the default forecast of
+`~~numpyro_forecast.evaluate.backtest()` does so with
+``keep_predictions=True``, and a ``forecast_fn`` of your own can pass
+``device="host"`` to `~~numpyro_forecast.predictive.forecast()`).
 :::
 
 ## Parameters {.doc-parameters}
@@ -4267,7 +4983,7 @@ cells.draws.shape  # (sample, window, future, obs, models)
     `backtest()` returns or the `VectorizedBacktestResult` of
     `backtest_vectorized()`, run with ``keep_predictions=True`` for the
     draws and with ``log_density=True`` for the densities. The key order
-    is the order of the model axis.
+    is the order of the dimension ``model``.
 
 <code>[thin]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[1]{.dv}]{.doc-parameter-default}</code>
 
@@ -4279,15 +4995,23 @@ cells.draws.shape  # (sample, window, future, obs, models)
 ## Returns {.doc-returns}
 
 ::: {.doc-definition-items}
-<code> [StackingCells]{.doc-parameter-annotation}</code>
+<code> [xarray.Dataset]{.doc-parameter-annotation}</code>
 
-:   The truth and the stacked draws and densities as NumPy arrays.
-    ``draws`` is ``None`` when no result kept its predictions.
-    ``log_density`` and ``log_density_ess`` are ``None`` when no result
-    holds them, and when a result holds them with another shape than its
-    truth (a ``transform`` that changes the shape of the truth leaves the
-    densities, which are on the scale of the data, without a matching
-    truth).
+:   The cells, named by `cells_dataset()`:
+
+    - ``truth`` with the dimensions ``(window, *batch, step, obs_dim)``.
+    - ``draws`` with ``(sample, window, *batch, step, obs_dim, model)``,
+      when every result kept its predictions.
+    - ``log_density`` and ``log_density_ess`` with
+      ``(window, *batch, step, obs_dim, model)``, when every result holds
+      them with the shape of its truth (a ``transform`` that changes the
+      shape of the truth leaves the densities, which are on the scale of
+      the data, without a matching truth).
+
+    The coordinate ``model`` holds the keys of ``results``, and ``t1``
+    and ``t2`` hold the test block of each window. ``step`` counts the
+    forecast steps of a window from zero, so the time index of a cell is
+    ``t1 + step`` when no ``transform`` changed the time axis.
 :::
 
 ## Raises {.doc-raises}
@@ -4310,44 +5034,8 @@ cells.draws.shape  # (sample, window, future, obs, models)
     and the flag to set (``keep_predictions=True``, ``log_density=True``).
 :::
 
-StackingCells()
-
-Cells of several backtests, stacked along a last model axis.
-
-::: {.doc-text}
-
-The result of `stacking_cells()`. A cell is one value of the truth: one
-test window, one forecast step and one observation column (and one index
-of every batch axis). The model axis follows the key order of the
-``results`` mapping.
-:::
-
-## Attributes {.doc-attributes}
-
-::: {.doc-definition-items}
-<code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Num[np.ndarray, [&quot; window *batch future obs&quot;]{.st}]]{.doc-parameter-annotation}</code>
-
-:   Truth of every cell, with shape ``(window, *batch, future, obs)``.
-
-<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Num[np.ndarray, [&quot; sample window *batch future obs models&quot;]{.st}] | None]{.doc-parameter-annotation}</code>
-
-:   Forecast draws of every model, with shape
-    ``(sample, window, *batch, future, obs, models)``, or ``None`` when
-    no result kept its predictions.
-
-<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[np.ndarray, [&quot; window *batch future obs models&quot;]{.st}] | None]{.doc-parameter-annotation}</code>
-
-:   Forecast log density of every model at the truth, with shape
-    ``(window, *batch, future, obs, models)``, or ``None`` when no result
-    holds it.
-
-<code>[log_density_ess]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[np.ndarray, [&quot; window *batch future obs models&quot;]{.st}] | None]{.doc-parameter-annotation}</code>
-
-:   Effective sample size of every ``log_density`` cell, with the same
-    shape, or ``None`` when no result holds it.
-:::
-
-mixture_crps_terms(draws: Real[ArrayLike, ' sample *cells models'], truth: Real[ArrayLike, ' *cells']) -> tuple[Float[Array, ' *cells models'], Float[Array, ' *cells models models']]
+mixture_crps_terms(draws: xr.DataArray, truth: xr.DataArray) -> xr.Dataset
+mixture_crps_terms(draws: Real[ArrayLike, ' sample *cells models'], truth: Real[ArrayLike, ' *cells']) -> MixtureCrpsTerms
 
 Reduce forecast draws to the two terms of the CRPS of a mixture.
 
@@ -4364,9 +5052,10 @@ $$
 with $X_k$ and $X_l$ independent, also for $k = l$. The diagonal $B_{kk}$ is
 the spread of model $k$ and is not zero.
 
-$a_k$ is the mean of $|x_k[i] - y|$ over all draws. $B$ pairs draws from the
-two halves of the sample axis. With $h = \lfloor S / 2 \rfloor$, $u_k$ the
-first $h$ draws of model $k$ and $v_k$ the next $h$,
+$a_k$ is the mean of $|x_k[i] - y|$ over all draws
+(`absolute_error_term()`). $B$ pairs draws from the two halves of the
+sample axis (`model_distance_term()`). With $h = \lfloor S / 2 \rfloor$,
+$u_k$ the first $h$ draws of model $k$ and $v_k$ the next $h$,
 
 $$
 B_{kl} = \tfrac{1}{2} \left( \text{cross}(u_k, v_l) + \text{cross}(u_l, v_k) \right) ,
@@ -4383,7 +5072,9 @@ term of order $1 / S$.
 The cost is $K^2$ sorts of $2h$ draws per cell, one pair of models at a
 time. The working memory is about 3.5 times the size of ``draws`` (measured
 on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and
-0.5 s). For a panel, map over the window axis with
+0.5 s). Labeled draws with a dimension ``window`` are reduced one window
+at a time, so the working memory is that of one window. For a panel as a
+plain array, map over the window axis with
 ``jax.lax.map(..., batch_size=n)``.
 
 The draws of one MCMC chain still bias the terms toward mixtures, because
@@ -4396,28 +5087,34 @@ axis, has no such bias, because the two halves are then independent.
 ## Parameters {.doc-parameters}
 
 ::: {.doc-definition-items}
-<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; sample *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; sample *cells models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
 :   Forecast draws with shape ``(sample, *cells, models)``, at least 4 along
     the sample axis. Integer draws (a count model) are cast to the default
     float dtype (`~~numpyro_forecast.offload.float_view()`). An odd number
-    of draws drops the last draw from ``b`` only.
+    of draws drops the last draw from ``b`` only. Or an
+    ``xarray.DataArray`` with the dimensions ``sample`` and ``model``, such
+    as the variable ``draws`` of `stacking_cells()`.
 
-<code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; *cells&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
-:   Realized values with shape ``(*cells)``, on the scale of ``draws``.
+:   Realized values with shape ``(*cells)``, on the scale of ``draws``. With
+    labeled ``draws``, an ``xarray.DataArray`` with the cell dimensions of
+    ``draws``.
 :::
 
 ## Returns {.doc-returns}
 
 ::: {.doc-definition-items}
-<code> [tuple[Float[Array, [&quot;*cells models&quot;]{.st}], Float[Array, [&quot;*cells models models&quot;]{.st}]]]{.doc-parameter-annotation}</code>
+<code> [MixtureCrpsTerms or xarray.Dataset]{.doc-parameter-annotation}</code>
 
 :   The terms ``(a, b)`` per cell. ``b`` is exactly symmetric. The
     objective is linear in both, so their mean over cells is all that
     `crps_stacking_weights()` needs. A cell whose realized value is NaN is
-    NaN in ``a`` and in ``b``, so ``jax.numpy.nanmean`` leaves it out of
-    both terms.
+    NaN in ``a`` and in ``b``, so ``jax.numpy.nanmean`` and the ``mean`` of
+    xarray leave it out of both terms. For labeled inputs the result is a
+    Dataset with the variables ``a`` and ``b`` in host memory; ``b`` has
+    the second model dimension ``model_other``.
 :::
 
 ## Raises {.doc-raises}
@@ -4425,9 +5122,17 @@ axis, has no such bias, because the two halves are then independent.
 ::: {.doc-definition-items}
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
-:   If ``draws`` has fewer than 4 draws: each half needs 2.
+:   If ``draws`` has fewer than 4 draws: each half needs 2. With labeled
+    inputs, if ``draws`` lacks the dimension ``sample`` or ``model``, or if
+    ``truth`` does not have the cell dimensions and coordinates of
+    ``draws``.
+
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If one of ``draws`` and ``truth`` is labeled and the other is not.
 :::
 
+mixture_crps(a: xr.DataArray, b: xr.DataArray, weights: xr.DataArray) -> xr.DataArray
 mixture_crps(a: Float[ArrayLike, ' *cells models'], b: Float[ArrayLike, ' *cells models models'], weights: Float[ArrayLike, ' *weight_axes models']) -> Float[Array, ' *cells']
 
 Evaluate the CRPS of a mixture of forecasts per cell.
@@ -4453,31 +5158,40 @@ the model. Do not subtract a number of one from a number of the other.
 ## Parameters {.doc-parameters}
 
 ::: {.doc-definition-items}
-<code>[a]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[a]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *cells models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
-:   First term with shape ``(*cells, models)``.
+:   First term with shape ``(*cells, models)``, or an ``xarray.DataArray``
+    with the dimension ``model``.
 
-<code>[b]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *cells models models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[b]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *cells models models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
-:   Second term with shape ``(*cells, models, models)``.
+:   Second term with shape ``(*cells, models, models)``, or an
+    ``xarray.DataArray`` with the dimensions ``model`` and ``model_other``.
 
-<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *weight_axes models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *weight_axes models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
 :   Model weights with shape ``(models,)`` or any shape that broadcasts to
     ``(*cells, models)`` without making it larger. Write weights per
     horizon step as ``(future, 1, models)`` for cells
     ``(window, future, obs)``, because ``(future, models)`` is read along
     the last cell axis. Concrete weights must be finite, not negative, and
-    sum to one within $10^{-5}$ along the model axis. Traced weights (under
-    ``jax.jit`` or ``jax.vmap``) are not checked.
+    sum to one along the model axis
+    (`~~numpyro_forecast.validation.require_simplex_weights()` gives the
+    tolerance). Traced weights (under ``jax.jit`` or ``jax.vmap``) are not
+    checked. Labeled weights are an ``xarray.DataArray`` with the dimension
+    ``model``. Their other dimensions are matched by name: a cell
+    dimension applies the weights per cell, and a new dimension, such as
+    the draws of a posterior of the weights, becomes a dimension of the
+    result.
 :::
 
 ## Returns {.doc-returns}
 
 ::: {.doc-definition-items}
-<code> [Float[Array, [&quot;*cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code> [Float[Array, [&quot;*cells&quot;]{.st}] or xarray.DataArray]{.doc-parameter-annotation}</code>
 
-:   The CRPS of the mixture per cell. Lower is better.
+:   The CRPS of the mixture per cell. Lower is better. For labeled inputs,
+    a NumPy-backed array in host memory.
 :::
 
 ## Raises {.doc-raises}
@@ -4486,9 +5200,15 @@ the model. Do not subtract a number of one from a number of the other.
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``weights`` would enlarge the cells, or if concrete weights are not
-    on the simplex.
+    on the simplex. With labeled inputs, if two arguments differ on the
+    coordinates of a shared dimension.
+
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If one argument is labeled and another is not.
 :::
 
+crps_stacking_weights(a: xr.DataArray, b: xr.DataArray, *, tol: float = 1e-06, max_iter: int = 10000) -> xr.Dataset
 crps_stacking_weights(a: Float[ArrayLike, ' models'], b: Float[ArrayLike, ' models models'], *, tol: float = 1e-06, max_iter: int = 10000) -> StackingSolution
 
 Find the weights that minimize the CRPS of a mixture of forecasts.
@@ -4511,17 +5231,10 @@ map the solver over the resampled means with ``jax.vmap``.
 The terms are divided by the CRPS of the best single model, so ``tol`` is a
 fraction of that CRPS and does not depend on the unit of the data. A step
 moves weight from the model $o$ with the largest gradient among the models
-that have weight to the model $j$ with the smallest gradient. The amount is
-the minimizer of $f$ along that direction,
-
-$$
-\frac{\nabla f(w)_o - \nabla f(w)_j}{2 B_{oj} - B_{oo} - B_{jj}} ,
-$$
-
-and at most $w_o$ (all of $w_o$ when the denominator is not positive). A step
-between two models does not depend on the scale of a third model, so one
-candidate with a very large CRPS does not slow the solver down. The loop
-stops when
+that have weight to the model $j$ with the smallest gradient
+(`crps_pair_step()`). A step between two models does not depend on the
+scale of a third model, so one candidate with a very large CRPS does not
+slow the solver down. The loop (`solve_crps_weights()`) stops when
 
 $$
 \text{gap}(w) = \nabla f(w)^\top w - \min_k \nabla f(w)_k
@@ -4541,14 +5254,17 @@ the result.
 ## Parameters {.doc-parameters}
 
 ::: {.doc-definition-items}
-<code>[a]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[a]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
 :   First term of `mixture_crps_terms()`, averaged over the cells, with shape
-    ``(models,)``.
+    ``(models,)``, or an ``xarray.DataArray`` with the one dimension
+    ``model``.
 
-<code>[b]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; models models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[b]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; models models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
-:   Second term, averaged over the cells, with shape ``(models, models)``.
+:   Second term, averaged over the cells, with shape ``(models, models)``,
+    or an ``xarray.DataArray`` with the dimensions ``model`` and
+    ``model_other``.
 
 <code>[tol]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[1e-06]{.fl}]{.doc-parameter-default}</code>
 
@@ -4563,12 +5279,29 @@ the result.
 ## Returns {.doc-returns}
 
 ::: {.doc-definition-items}
-<code> [StackingSolution]{.doc-parameter-annotation}</code>
+<code> [StackingSolution or xarray.Dataset]{.doc-parameter-annotation}</code>
 
 :   The weights and the gap that the loop tested. A NaN in the terms gives
     NaN weights. The function works under ``jax.jit`` and ``jax.vmap``.
+    For labeled inputs, a Dataset with the variables ``weights`` (with the
+    dimension ``model``) and ``gap`` in host memory.
 :::
 
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   With labeled inputs, if ``a`` has another dimension than ``model`` or
+    ``b`` another dimension than ``model`` and ``model_other``: take the
+    mean of the terms over the cell dimensions first.
+
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If one of ``a`` and ``b`` is labeled and the other is not.
+:::
+
+stacking_weights(log_density: xr.DataArray, *, cell_weights: xr.DataArray | None = None, tol: float = 1e-06, max_iter: int = 10000) -> xr.Dataset
 stacking_weights(log_density: Float[ArrayLike, ' *cells models'], *, cell_weights: Real[ArrayLike, ' *#cells'] | Bool[ArrayLike, ' *#cells'] | None = None, tol: float = 1e-06, max_iter: int = 10000) -> StackingSolution
 
 Find the weights that maximize the log score of a mixture of forecasts.
@@ -4595,12 +5328,12 @@ $$
 
 This update keeps the weights on the simplex and never lowers the score,
 but it needs thousands of steps when one model takes almost all the weight.
-So each iteration extrapolates from two updates with the squared iterative
-method SQUAREM (Varadhan and Roland 2008). The loop keeps the extrapolated
-point only when it is on the simplex and its score is not below the score
-of the current point, and takes plain updates otherwise. The weights stay
-on the simplex and the score never decreases. $g$ is the gradient of $f$
-and $f$ is concave, so
+So each iteration (`squarem_step()`) extrapolates from two updates with the
+squared iterative method SQUAREM (Varadhan and Roland 2008). The loop keeps
+the extrapolated point only when it is on the simplex and its score is not
+below the score of the current point, and takes plain updates otherwise.
+The weights stay on the simplex and the score never decreases. $g$ is the
+gradient of $f$ (`log_score_and_gradient()`) and $f$ is concave, so
 
 $$
 \max_w f - f(w) \le \text{gap}(w) = \max_k g_k(w) - 1 ,
@@ -4634,17 +5367,23 @@ always report equal weights next to the result.
 ## Parameters {.doc-parameters}
 
 ::: {.doc-definition-items}
-<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *cells models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
-:   Log densities with shape ``(*cells, models)``.
+:   Log densities with shape ``(*cells, models)``, or an
+    ``xarray.DataArray`` with the dimension ``model``, such as the
+    variable ``log_density`` of `stacking_cells()`. Every other dimension
+    is a cell dimension.
 
-<code>[cell_weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; *#cells&quot;]{.st}] | Bool[ArrayLike, [&quot; *#cells&quot;]{.st}] | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+<code>[cell_weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Real[ArrayLike, [&quot; *#cells&quot;]{.st}] | Bool[ArrayLike, [&quot; *#cells&quot;]{.st}] | xr.DataArray | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
 :   Weights of the cells, not negative, with any shape that broadcasts to
     ``(*cells)`` without making it larger: one weight per window has shape
     ``(window, 1, 1)`` for cells ``(window, future, obs)``. All one by
     default. A boolean or integer mask is cast to the float dtype. Use them
     for recency weights along the window axis or for a window bootstrap.
+    With a labeled ``log_density``, an ``xarray.DataArray`` with any of
+    its cell dimensions: one weight per window has the one dimension
+    ``window``.
 
 <code>[tol]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[1e-06]{.fl}]{.doc-parameter-default}</code>
 
@@ -4658,13 +5397,29 @@ always report equal weights next to the result.
 ## Returns {.doc-returns}
 
 ::: {.doc-definition-items}
-<code> [StackingSolution]{.doc-parameter-annotation}</code>
+<code> [StackingSolution or xarray.Dataset]{.doc-parameter-annotation}</code>
 
 :   The weights and the gap that the loop tested. The weights are NaN when
     a cell with positive weight has a NaN or has a density of zero under
     every model, when a cell weight is negative or NaN, and when the cell
     weights are all zero. The function works under ``jax.jit`` and
-    ``jax.vmap``.
+    ``jax.vmap``. For a labeled ``log_density``, a Dataset with the
+    variables ``weights`` (with the dimension ``model``) and ``gap`` in
+    host memory.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   With labeled inputs, if ``log_density`` lacks the dimension ``model``,
+    if ``cell_weights`` has a dimension that ``log_density`` does not
+    have, or if the two differ on the coordinates of a shared dimension.
+
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If ``log_density`` is labeled and ``cell_weights`` is an array.
 :::
 
 ## References {.doc-references}
@@ -4679,6 +5434,7 @@ Journal of Statistics*.
 Yuling Yao, Aki Vehtari, Daniel Simpson, Andrew Gelman (2018). "Using Stacking
 to Average Bayesian Predictive Distributions". *Bayesian Analysis*.
 
+log_score(log_density: xr.DataArray, weights: xr.DataArray) -> xr.DataArray
 log_score(log_density: Float[ArrayLike, ' *cells models'], weights: Float[ArrayLike, ' *weight_axes models']) -> Float[Array, ' *cells']
 
 Evaluate the log density of a mixture of forecasts per cell.
@@ -4699,27 +5455,36 @@ computed in log space. Its mean over the cells is the objective of
 ## Parameters {.doc-parameters}
 
 ::: {.doc-definition-items}
-<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *cells models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
-:   Log densities with shape ``(*cells, models)``.
+:   Log densities with shape ``(*cells, models)``, or an
+    ``xarray.DataArray`` with the dimension ``model``, such as the
+    variable ``log_density`` of `stacking_cells()`.
 
-<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *weight_axes models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *weight_axes models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
 :   Model weights with shape ``(models,)`` or any shape that broadcasts to
     ``(*cells, models)`` without making it larger. Write weights per
     horizon step as ``(future, 1, models)`` for cells
     ``(window, future, obs)``, because ``(future, models)`` is read along
     the last cell axis. Concrete weights must be finite, not negative, and
-    sum to one within $10^{-5}$ along the model axis. Traced weights (under
-    ``jax.jit`` or ``jax.vmap``) are not checked.
+    sum to one along the model axis
+    (`~~numpyro_forecast.validation.require_simplex_weights()` gives the
+    tolerance). Traced weights (under ``jax.jit`` or ``jax.vmap``) are not
+    checked. Labeled weights are an ``xarray.DataArray`` with the dimension
+    ``model``. Their other dimensions are matched by name: a cell
+    dimension applies the weights per cell, and a new dimension, such as
+    the draws of a posterior of the weights, becomes a dimension of the
+    result.
 :::
 
 ## Returns {.doc-returns}
 
 ::: {.doc-definition-items}
-<code> [Float[Array, [&quot;*cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code> [Float[Array, [&quot;*cells&quot;]{.st}] or xarray.DataArray]{.doc-parameter-annotation}</code>
 
-:   The log score of the mixture per cell, in nats. Higher is better.
+:   The log score of the mixture per cell, in nats. Higher is better. For
+    labeled inputs, a NumPy-backed array in host memory.
 :::
 
 ## Raises {.doc-raises}
@@ -4728,12 +5493,24 @@ computed in log space. Its mean over the cells is the objective of
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``weights`` would enlarge the cells, or if concrete weights are not
-    on the simplex.
+    on the simplex. With labeled inputs, if the two arguments differ on
+    the coordinates of a shared dimension.
+
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If one of ``log_density`` and ``weights`` is labeled and the other is not.
 :::
 
 StackingSolution()
 
 Weights of a stacking solver and the number that says how far it is from done.
+
+::: {.doc-text}
+
+The result of `crps_stacking_weights()` and `stacking_weights()` for array
+inputs. With labeled inputs they return an ``xarray.Dataset`` with the
+variables ``weights`` and ``gap``.
+:::
 
 ## Attributes {.doc-attributes}
 
@@ -4750,6 +5527,7 @@ Weights of a stacking solver and the number that says how far it is from done.
     See `crps_stacking_weights()` and `stacking_weights()` for its meaning.
 :::
 
+stack_forecasts(rng_key: Array, draws: xr.DataArray, weights: xr.DataArray) -> xr.DataArray
 stack_forecasts(rng_key: Array, draws: Num[ArrayLike, ' sample *cells models'], weights: Float[ArrayLike, ' *weight_axes models']) -> Num[Array, ' sample *cells']
 
 Draw sample paths from a mixture of forecasts.
@@ -4783,29 +5561,37 @@ nominal (Gneiting and Ranjan 2013).
 
 :   PRNG key.
 
-<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Num[ArrayLike, [&quot; sample *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Num[ArrayLike, [&quot; sample *cells models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
 :   Forecast draws with shape ``(sample, *cells, models)``. Integer draws
-    stay integer.
+    stay integer. Or an ``xarray.DataArray`` with the dimensions
+    ``sample`` and ``model``, such as the variable ``draws`` of
+    `stacking_cells()`.
 
-<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *weight_axes models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *weight_axes models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
 :   Model weights with shape ``(models,)`` or any shape that broadcasts to
     ``(*cells, models)`` without making it larger. Write weights per
     horizon step as ``(future, 1, models)`` for cells
     ``(window, future, obs)``, because ``(future, models)`` is read along
     the last cell axis. Concrete weights must be finite, not negative, and
-    sum to one within $10^{-5}$ along the model axis. Traced weights (under
-    ``jax.jit`` or ``jax.vmap``) are not checked.
+    sum to one along the model axis
+    (`~~numpyro_forecast.validation.require_simplex_weights()` gives the
+    tolerance). Traced weights (under ``jax.jit`` or ``jax.vmap``) are not
+    checked. With labeled ``draws``, an ``xarray.DataArray`` with the
+    dimension ``model`` and any of the cell dimensions of ``draws``.
 :::
 
 ## Returns {.doc-returns}
 
 ::: {.doc-definition-items}
-<code> [Num[Array, sample * cells]]{.doc-parameter-annotation}</code>
+<code> [Num[Array, sample * cells] or xarray.DataArray]{.doc-parameter-annotation}</code>
 
 :   One draw of the mixture per sample path and cell, with the dtype of
-    ``draws``.
+    ``draws``. For labeled inputs, a NumPy-backed array in host memory
+    with the dimension ``window`` right after ``sample``; the draws go to
+    the default device one window at a time, and every window uses the
+    same numbers $u$, so the result is the one of the array mode.
 :::
 
 ## Raises {.doc-raises}
@@ -4814,13 +5600,701 @@ nominal (Gneiting and Ranjan 2013).
 <code> [ValueError]{.doc-parameter-annotation}</code>
 
 :   If ``weights`` would enlarge the cells, or if concrete weights are not
-    on the simplex.
+    on the simplex. With labeled inputs, if ``draws`` lacks the dimension
+    ``sample`` or ``model``, or if the two arguments differ on the
+    coordinates of a shared dimension.
+
+<code> [TypeError]{.doc-parameter-annotation}</code>
+
+:   If one of ``draws`` and ``weights`` is labeled and the other is not.
 :::
 
 ## References {.doc-references}
 
 Tilmann Gneiting, Roopesh Ranjan (2013). "Combining predictive distributions".
 *Electronic Journal of Statistics*.
+
+
+## Steps of model stacking
+
+The functions that the stacking functions are made of: the two terms of the CRPS of a mixture, the steps of the two solvers, the labeled mode, and the checks and the assembly of the cells.
+
+
+absolute_error_term(draws: Float[Array, ' sample *cells models'], truth: Float[Array, ' *cells']) -> Float[Array, ' *cells models']
+
+Return the first term of the CRPS of a mixture, $a_k = \mathbb{E}|X_k - y|$.
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; sample *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Forecast draws with shape ``(sample, *cells, models)``.
+
+<code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Realized values with shape ``(*cells)``.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[Array, [&quot;*cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   The mean of $|x_k[i] - y|$ over all draws, per cell and model.
+:::
+
+model_distance_term(draws: Float[Array, ' sample *cells models']) -> Float[Array, ' *cells models models']
+
+Return the second term of the CRPS of a mixture, $B_{kl} = \mathbb{E}|X_k - X_l|$.
+
+::: {.doc-text}
+
+The draws are split in two halves along the sample axis, $u$ and $v$, and
+
+$$
+B_{kl} = \tfrac{1}{2} \left( \text{cross}(u_k, v_l) + \text{cross}(u_l, v_k) \right) ,
+$$
+
+with $\text{cross}$ from `cross_mean_distance()`. `mixture_crps_terms()`
+explains why the two halves are paired.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; sample *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Forecast draws with shape ``(sample, *cells, models)``, at least 4
+    along the sample axis. An odd number of draws drops the last draw.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[Array, [&quot;*cells models models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   The term per cell, exactly symmetric in its last two axes.
+:::
+
+cross_mean_distance(first: Float[Array, ' models half *cells'], second: Float[Array, ' models half *cells']) -> Float[Array, ' models models *cells']
+
+Return the mean of ``|first[k, i] - second[l, j]|`` over all pairs of draws.
+
+::: {.doc-text}
+
+Entry ``[k, l]`` pairs every draw of model $k$ in ``first`` with every draw
+of model $l$ in ``second``. With $m(z)$ the `half_mean_difference()` of a
+set of draws and $u \cup v$ the two sets pooled, the mean over the $h^2$
+pairs is
+
+$$
+\text{cross}(u, v) = 4 \, m(u \cup v) - m(u) - m(v) ,
+$$
+
+because the $(2h)^2$ pairs of the pooled set are the pairs inside $u$, the
+pairs inside $v$ and twice the pairs between them. So a pair of models
+costs one sort of $2h$ draws. The pairs of models run one at a time
+(``jax.lax.map``), because the grid of all pairs is over 20 times the size
+of the draws.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[first]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models half *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Draws with the model axis first and the sample axis second.
+
+<code>[second]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models half *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Draws of the same shape, independent of ``first``.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[Array, [&quot;models models *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   The mean absolute difference between the draws of each pair of models.
+    It is not symmetric: entry ``[k, l]`` reads model $k$ from ``first``.
+:::
+
+half_mean_difference(z: Float[Array, ' sample *batch']) -> Float[Array, ' *batch']
+
+Return half the mean of ``|z[i] - z[j]|`` over all pairs of draws, from one sort.
+
+::: {.doc-text}
+
+For $n$ draws the result is
+
+$$
+\frac{1}{2 n^2} \sum_{i, j} |z_i - z_j| ,
+$$
+
+with the pairs $i = j$ in the count. It is the spread term of the CRPS
+(`~~numpyro_forecast.metrics.crps_empirical()`), so it costs one sort and
+not $n^2$ differences. The reference point of the CRPS is the sample mean,
+so the two terms that cancel are small and float32 keeps the result.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[z]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; sample *batch&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Draws with the sample axis first.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[Array, [&quot;*batch&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Half the mean absolute difference of the draws, per entry of the
+    other axes.
+:::
+
+solve_crps_weights(a: Float[Array, ' models'], b: Float[Array, ' models models'], tol: Float[ArrayLike, ''], max_iter: Int[ArrayLike, '']) -> StackingSolution
+
+Run the solver of `crps_stacking_weights()` on device arrays.
+
+::: {.doc-text}
+
+The compiled loop: it divides the terms by the CRPS of the best single
+model, starts from equal weights, and takes a `crps_pair_step()` until the
+gap of `pair_step_state()` is at most ``tol`` or ``max_iter`` steps are
+done. It compiles once per number of models and dtype.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[a]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   First term, averaged over the cells.
+
+<code>[b]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Second term, averaged over the cells.
+
+<code>[tol]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Largest gap at which the loop stops.
+
+<code>[max_iter]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Int[ArrayLike, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Largest number of steps.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [StackingSolution]{.doc-parameter-annotation}</code>
+
+:   The weights and the gap that the loop tested.
+:::
+
+pair_step_state(a: Float[Array, ' models'], b: Float[Array, ' models models'], weights: Float[Array, ' models'], iteration: Int[ArrayLike, '']) -> PairStepState
+
+Return the state of the CRPS solver at ``weights``.
+
+::: {.doc-text}
+
+The state holds the gradient of the mixture CRPS,
+$\nabla f(w) = a - B w$, and the stopping quantity
+
+$$
+\text{gap}(w) = \nabla f(w)^\top w - \min_k \nabla f(w)_k ,
+$$
+
+which is zero when no model has a smaller gradient than the weighted mean
+of the gradients.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[a]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   First term, averaged over the cells.
+
+<code>[b]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Second term, averaged over the cells.
+
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Weights on the simplex.
+
+<code>[iteration]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Int[ArrayLike, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Number of steps taken so far.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [PairStepState]{.doc-parameter-annotation}</code>
+
+:   The weights, the gradient, the gap and the iteration.
+:::
+
+crps_pair_step(b: Float[Array, ' models models'], weights: Float[Array, ' models'], gradient: Float[Array, ' models']) -> Float[Array, ' models']
+
+Move weight between one pair of models by the exact minimizer along that direction.
+
+::: {.doc-text}
+
+The step takes weight from the model $o$ with the largest gradient among
+the models that have weight and gives it to the model $j$ with the smallest
+gradient. The amount is the minimizer of the mixture CRPS along that
+direction,
+
+$$
+\frac{\nabla f(w)_o - \nabla f(w)_j}{2 B_{oj} - B_{oo} - B_{jj}} ,
+$$
+
+and at most $w_o$ (all of $w_o$ when the denominator is not positive). The
+step does not depend on the scale of a third model.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[b]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Second term, averaged over the cells.
+
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Weights on the simplex.
+
+<code>[gradient]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Gradient of the mixture CRPS at ``weights``.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[Array, models]]{.doc-parameter-annotation}</code>
+
+:   The new weights, on the simplex up to rounding.
+:::
+
+solve_log_score_weights(log_density: Float[Array, ' *cells models'], cell_weights: Float[Array, ' *cells'], tol: Float[ArrayLike, ''], max_iter: Int[ArrayLike, '']) -> StackingSolution
+
+Run the solver of `stacking_weights()` on device arrays.
+
+::: {.doc-text}
+
+The compiled loop: it shifts each cell by its largest log density, replaces
+a cell of weight zero by zeros, divides the cell weights by their sum,
+starts from equal weights, and takes a `squarem_step()` until the gap is
+at most ``tol`` or ``max_iter`` iterations are done. It compiles once per
+shape and dtype.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Log densities with shape ``(*cells, models)``.
+
+<code>[cell_weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Weights of the cells with shape ``(*cells)``, not negative.
+
+<code>[tol]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Largest gap at which the loop stops, in nats per cell.
+
+<code>[max_iter]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Int[ArrayLike, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Largest number of iterations.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [StackingSolution]{.doc-parameter-annotation}</code>
+
+:   The weights and the gap that the loop tested.
+:::
+
+log_score_and_gradient(log_density: Float[Array, ' *cells models'], cell_weights: Float[Array, ' *cells'], weights: Float[Array, ' models']) -> ScoreGradient
+
+Return the weighted mean log score of a mixture and its gradient in the weights.
+
+::: {.doc-text}
+
+With cell weights $\pi_c$ that sum to one and $p_{ck} = \exp L_{ck}$,
+
+$$
+f(w) = \sum_c \pi_c \log \sum_k w_k p_{ck}, \qquad
+g_k(w) = \sum_c \pi_c \frac{p_{ck}}{\sum_l w_l p_{cl}} .
+$$
+
+$g$ is the gradient of $f$, and $w_k g_k(w)$ is the fixed-point update of
+`stacking_weights()`. The function computes
+$g_k = 1 + \sum_c \pi_c (p_{ck} / \sum_l w_l p_{cl} - 1)$, a sum of small
+terms that keeps a float32 gradient near one.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Log densities with shape ``(*cells, models)``.
+
+<code>[cell_weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Weights of the cells with shape ``(*cells)``. They must sum to one.
+
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Model weights on the simplex.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [ScoreGradient]{.doc-parameter-annotation}</code>
+
+:   The score $f(w)$ and the gradient $g(w)$.
+:::
+
+squarem_step(state: SquaremState, log_density: Float[Array, ' *cells models'], cell_weights: Float[Array, ' *cells']) -> SquaremState
+
+Take one iteration of the solver of `stacking_weights()`.
+
+::: {.doc-text}
+
+The iteration takes two fixed-point updates and extrapolates from them
+with `squarem_jump()`. It keeps the extrapolated point only when that
+point is on the simplex and its score is not below the score of the
+current point. Otherwise it keeps the second update, and when that one has
+a lower score too, the first update, which never lowers the score.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[state]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [SquaremState]{.doc-parameter-annotation}</code>
+
+:   The current state.
+
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Log densities with shape ``(*cells, models)``.
+
+<code>[cell_weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Weights of the cells with shape ``(*cells)``. They must sum to one.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [SquaremState]{.doc-parameter-annotation}</code>
+
+:   The next state. Its weights are on the simplex and its score is not
+    below the score of ``state``.
+:::
+
+squarem_jump(weights: Float[Array, ' models'], once: Float[Array, ' models'], twice: Float[Array, ' models']) -> Float[Array, ' models']
+
+Extrapolate from two fixed-point updates with the squared iterative method.
+
+::: {.doc-text}
+
+With $r = w_1 - w_0$ and $v = (w_2 - w_1) - r$ for the points $w_0$, $w_1$,
+$w_2$ of two updates, SQUAREM (Varadhan and Roland 2008) jumps to
+
+$$
+w_0 - 2 \alpha r + \alpha^2 v, \qquad
+\alpha = \min \left( - \frac{\lVert r \rVert}{\lVert v \rVert}, \, -1 \right) .
+$$
+
+$\alpha = -1$ gives $w_2$, and a more negative $\alpha$ goes further along
+the same curve. For an update with one contraction rate the jump lands on
+the fixed point.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   The starting point $w_0$.
+
+<code>[once]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   The point $w_1$ after one update.
+
+<code>[twice]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   The point $w_2$ after two updates.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Float[Array, models]]{.doc-parameter-annotation}</code>
+
+:   The extrapolated point, divided by its sum. It can have negative
+    entries, and it is NaN when the two updates do not move (``v`` is
+    zero): the caller tests it before use.
+:::
+
+window_results(result: Sequence[BacktestResult] | VectorizedBacktestResult, thin: int) -> list[BacktestResult]
+
+List every ``thin``-th window of a backtest as a `BacktestResult`.
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[result]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Sequence[BacktestResult] | VectorizedBacktestResult]{.doc-parameter-annotation}</code>
+
+:   The list that `~~numpyro_forecast.evaluate.backtest()` returns, or the
+    result of `~~numpyro_forecast.evaluate.backtest_vectorized()`
+    (`unstack_windows()`).
+
+<code>[thin]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation}</code>
+
+:   Keep every ``thin``-th window, from the first one.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [list[BacktestResult]]{.doc-parameter-annotation}</code>
+
+:   The kept windows, in window order.
+:::
+
+unstack_windows(result: VectorizedBacktestResult, thin: int = 1) -> list[BacktestResult]
+
+List every ``thin``-th window of a vectorized backtest as a `BacktestResult`.
+
+::: {.doc-text}
+
+The kept windows of each stacked field (the predictions, the truth and
+the two density fields) are moved to host memory in one copy
+(`~~numpyro_forecast.offload.host_array()`), and a window is a view of
+that copy. So the host holds the kept predictions twice while
+`stack_windows()` runs, and an accelerator holds nothing new with
+``thin=1``.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[result]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [VectorizedBacktestResult]{.doc-parameter-annotation}</code>
+
+:   The result of `~~numpyro_forecast.evaluate.backtest_vectorized()`.
+
+<code>[thin]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[1]{.dv}]{.doc-parameter-default}</code>
+
+:   Keep every ``thin``-th window, from the first one.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [list[BacktestResult]]{.doc-parameter-annotation}</code>
+
+:   One entry per kept window, in window order, with NumPy arrays, a NaN
+    ``walltime`` and no metrics.
+:::
+
+window_truths(windows: Mapping[str, Sequence[BacktestResult]]) -> dict[str, list[np.ndarray]]
+
+Return the truth of every window of every model as NumPy arrays.
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[windows]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Sequence[BacktestResult]]]{.doc-parameter-annotation}</code>
+
+:   Model name to the results of its windows.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [dict[str, list[np.ndarray]]]{.doc-parameter-annotation}</code>
+
+:   Model name to the truth of each window, in host memory.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If a result has no ``truth``. The message names the model, the window
+    and the `~~numpyro_forecast.evaluate.backtest()` flags that store it.
+:::
+
+require_cell_shapes(windows: Mapping[str, Sequence[BacktestResult]], truths: Mapping[str, Sequence[np.ndarray]]) -> None
+
+Raise ``ValueError`` unless the truth and the draws of every window have one shape.
+
+::: {.doc-text}
+
+The reference is window 0 of the first model: every truth must have its
+shape, and every kept array of draws must have its sample count followed
+by that shape.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[windows]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Sequence[BacktestResult]]]{.doc-parameter-annotation}</code>
+
+:   Model name to the results of its windows.
+
+<code>[truths]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Sequence[np.ndarray]]]{.doc-parameter-annotation}</code>
+
+:   Model name to the truth of each window (`window_truths()`).
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If a truth or an array of draws has another shape. The message names
+    the model and the window.
+:::
+
+require_same_truth(windows: Mapping[str, Sequence[BacktestResult]], truths: Mapping[str, Sequence[np.ndarray]]) -> None
+
+Raise ``ValueError`` unless every model was scored on the truth of the first model.
+
+::: {.doc-text}
+
+Missing values (NaN) at the same cells compare equal.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[windows]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Sequence[BacktestResult]]]{.doc-parameter-annotation}</code>
+
+:   Model name to the results of its windows.
+
+<code>[truths]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Mapping[str, Sequence[np.ndarray]]]{.doc-parameter-annotation}</code>
+
+:   Model name to the truth of each window (`window_truths()`).
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [ValueError]{.doc-parameter-annotation}</code>
+
+:   If the truth of a window differs from the truth of the first model,
+    for example after different ``transform`` functions. The message names
+    the model and the window.
+:::
+
+stack_windows(values: Sequence[Sequence[Array | np.ndarray]], *, window_axis: int) -> np.ndarray
+
+Stack the arrays ``values[model][window]`` along a window axis and a last model axis.
+
+::: {.doc-text}
+
+The result is allocated once in host memory and filled one window at a
+time (`~~numpyro_forecast.offload.host_array()`), so an array on an
+accelerator is copied once and the transient is one window.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[values]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Sequence[Sequence[Array | np.ndarray]]]{.doc-parameter-annotation}</code>
+
+:   For each model, the array of each window. All have one shape.
+
+<code>[window_axis]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation}</code>
+
+:   Position of the new window axis: 0 for a field without a sample axis,
+    1 for the draws.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [np.ndarray]{.doc-parameter-annotation}</code>
+
+:   The stacked array, with the joint dtype of all windows of all models
+    under the promotion rules of JAX.
+:::
+
+cells_dataset(models: Sequence[str], t1: Sequence[int], t2: Sequence[int], truth: np.ndarray, *, draws: np.ndarray | None = None, log_density: np.ndarray | None = None, log_density_ess: np.ndarray | None = None) -> xr.Dataset
+
+Name the dimensions of the stacked cells of several backtests.
+
+::: {.doc-text}
+
+The last step of `stacking_cells()`. The truth has the axes
+``(window, *batch, step, obs_dim)``: the first axis is ``window``, the
+last two are ``step`` and ``obs_dim``, and an axis between them is
+``batch_0``, ``batch_1``, ... (a truth with fewer than three axes drops
+names from the right). Rename a batch dimension with
+``Dataset.rename``.
+:::
+
+## Parameters {.doc-parameters}
+
+::: {.doc-definition-items}
+<code>[models]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Sequence[str]]{.doc-parameter-annotation}</code>
+
+:   Names of the models, in the order of the model axis.
+
+<code>[t1]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Sequence[int]]{.doc-parameter-annotation}</code>
+
+:   First time index of each test window.
+
+<code>[t2]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Sequence[int]]{.doc-parameter-annotation}</code>
+
+:   Time index after the end of each test window.
+
+<code>[truth]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [np.ndarray]{.doc-parameter-annotation}</code>
+
+:   Truth of every cell, with the window axis first.
+
+<code>[draws]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [np.ndarray | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Forecast draws with shape ``(sample, *truth.shape, models)``, or
+    ``None``.
+
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [np.ndarray | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Forecast log densities with shape ``(*truth.shape, models)``, or
+    ``None``.
+
+<code>[log_density_ess]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [np.ndarray | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
+
+:   Effective sample size of the log densities, with the same shape, or
+    ``None``.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [xarray.Dataset]{.doc-parameter-annotation}</code>
+
+:   The variable ``truth`` and one variable per array that is given, with
+    the coordinates ``model``, ``t1`` and ``t2``. Every cell dimension has
+    the positions ``0, 1, ...`` as its coordinate, so two arrays that were
+    sliced in different ways do not combine: the labeled functions raise.
+:::
 
 
 ## ArviZ export
@@ -6782,6 +8256,211 @@ spells ``int``, so an integer passes it under any runtime configuration; it
 matters for NumPy scalars such as ``np.int64(7)`` or ``np.float32(7.0)``, which
 a plain ``float`` hint rejects. A JAX array (also a tracer) is rejected; a
 Python ``bool`` passes as ``0`` or ``1``.
+:::
+
+PosteriorDraws = Mapping[str, Array | np.ndarray]
+
+Posterior draws by site name, with the sample axis first.
+
+::: {.doc-text}
+
+The mapping that ``mcmc.get_samples()`` and
+`~~numpyro_forecast.predictive.draw_posterior()` return. A leaf is a jax array
+or, after ``device="host"``, a host-resident jax array or a NumPy array.
+:::
+
+ModelTrace = Mapping[str, Mapping[str, Any]]
+
+A NumPyro model trace: site name to the message of the site.
+
+::: {.doc-text}
+
+The return value of ``numpyro.handlers.trace(model).get_trace(...)``. A message
+holds, among others, ``"type"``, ``"fn"``, ``"value"`` and ``"is_observed"``.
+:::
+
+LogJointTerms = Callable[[PosteriorDraws, Array, Array], dict[str, Array]]
+
+A compiled pass of a model over posterior draws: ``(draws, covariates, data)`` to site terms.
+
+::: {.doc-text}
+
+The result maps each sample site, latent and observed, to its log density
+times its ``scale``, with the sample axis first. See
+`~~numpyro_forecast.evaluate.compile_log_joint_terms()`.
+:::
+
+LogPredictiveDensity()
+
+Estimate of the log predictive density of each cell and how many draws carry it.
+
+::: {.doc-text}
+
+The result of `~~numpyro_forecast.predictive.log_predictive_density()`. It
+unpacks as ``log_density, ess``.
+:::
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[log_density]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Log of the mean density over the draws, with shape ``(*cells)``.
+
+<code>[ess]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Effective sample size of that mean, with the same shape: between zero
+    and the number of draws.
+:::
+
+MixtureCrpsTerms()
+
+The two terms of the CRPS of a mixture of forecasts, per cell.
+
+::: {.doc-text}
+
+The result of `~~numpyro_forecast.stacking.mixture_crps_terms()` for array
+inputs. It unpacks as ``a, b``.
+:::
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[a]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   $a_k = \mathbb{E}|X_k - y|$ with shape ``(*cells, models)``.
+
+<code>[b]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; *cells models models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   $B_{kl} = \mathbb{E}|X_k - X_l|$ with shape ``(*cells, models, models)``,
+    exactly symmetric.
+:::
+
+PairStepState()
+
+State of the solver of `~~numpyro_forecast.stacking.crps_stacking_weights()`.
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Current weights on the simplex, with shape ``(models,)``.
+
+<code>[gradient]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Gradient of the mixture CRPS at ``weights``.
+
+<code>[gap]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Stopping quantity at ``weights``, a 0-d array.
+
+<code>[iteration]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Int[Array, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Number of steps taken, a 0-d integer array.
+:::
+
+ScoreGradient()
+
+The mean log score of a mixture and its gradient in the weights.
+
+::: {.doc-text}
+
+The result of `~~numpyro_forecast.stacking.log_score_and_gradient()`.
+:::
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[score]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Weighted mean log score over the cells, a 0-d array.
+
+<code>[gradient]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Gradient of the score in the weights, with shape ``(models,)``.
+:::
+
+SquaremState()
+
+State of the solver of `~~numpyro_forecast.stacking.stacking_weights()`.
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Current weights on the simplex, with shape ``(models,)``.
+
+<code>[score]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Mean log score of the mixture at ``weights``, a 0-d array.
+
+<code>[gradient]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot; models&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Gradient of the score at ``weights``.
+
+<code>[gap]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[Array, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Stopping quantity at ``weights``, a 0-d array.
+
+<code>[iteration]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Int[Array, [&quot;&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Number of iterations taken, a 0-d integer array.
+:::
+
+PsisWeights()
+
+Pareto smoothed importance weights of posterior draws and their two diagnostics.
+
+::: {.doc-text}
+
+The result of `~~numpyro_forecast.evaluate.psis_weights()`.
+:::
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[np.ndarray, [&quot; sample&quot;]{.st}]]{.doc-parameter-annotation}</code>
+
+:   Normalized weights of the draws, a float64 NumPy array with shape
+    ``(sample,)``. NaN when the smoothing has no answer.
+
+<code>[pareto_k]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation}</code>
+
+:   Estimate of the Pareto shape of the tail of the weights. NaN when the
+    smoothing has no answer.
+
+<code>[ess]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation}</code>
+
+:   Effective sample size of the weights, ``1 / sum(weights ** 2)``.
+:::
+
+PsisRecord()
+
+What `~~numpyro_forecast.evaluate.make_psis_fit()` records for one window.
+
+::: {.doc-text}
+
+One entry of its ``history`` list. It unpacks as ``pareto_k, ess, refit``.
+:::
+
+## Attributes {.doc-attributes}
+
+::: {.doc-definition-items}
+<code>[pareto_k]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation}</code>
+
+:   Pareto $k$ of the importance weights of the window, or NaN for a
+    window with no weights.
+
+<code>[ess]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [float]{.doc-parameter-annotation}</code>
+
+:   Effective sample size of the weights, or NaN for a window with no
+    weights.
+
+<code>[refit]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation}</code>
+
+:   Whether the window was fitted again.
 :::
 
 

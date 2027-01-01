@@ -8,7 +8,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Stack the results of several backtests along a new last model axis.">
+<meta name="description" content="Stack the results of several backtests into one labeled Dataset.">
 
 <title>stacking.stacking_cells() | numpyro_forecast</title>
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "stacking.stacking_cells - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stacking_cells.html"}]</script>
@@ -134,10 +134,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <meta property="og:title" content="stacking.stacking_cells() | numpyro_forecast">
-<meta property="og:description" content="Stack the results of several backtests along a new last model axis.">
+<meta property="og:description" content="Stack the results of several backtests into one labeled Dataset.">
 <meta property="og:site_name" content="numpyro_forecast">
 <meta name="twitter:title" content="stacking.stacking_cells() | numpyro_forecast">
-<meta name="twitter:description" content="Stack the results of several backtests along a new last model axis.">
+<meta name="twitter:description" content="Stack the results of several backtests into one labeled Dataset.">
 <meta name="twitter:card" content="summary">
 </head>
 
@@ -248,11 +248,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 </div>
 <div class="doc-subject">
-<p>Stack the results of several backtests along a new last model axis.</p>
+<p>Stack the results of several backtests into one labeled Dataset.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L802-L957" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1787-L1922" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">stacking_cells</span>(</span>
@@ -262,23 +262,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>The models must have scored the same test blocks, and the blocks must not overlap, so that each cell counts once. The truth comes from the results (<code>BacktestResult.truth</code>, <code>VectorizedBacktestResult.truth</code>) and not from the data, so the draws and the truth of a cell are on the same scale when a backtest ran with a <code>transform</code>. The training start <code>t0</code> is not compared: a rolling and an expanding backtest with the same test blocks stack. The results of <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> and of <a href="../reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="gdls-link gdls-code">backtest_vectorized()</a> can be mixed. The next step is <a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms()</a> for the draws and <a href="../reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights()</a> for the densities. One backtest per candidate model gives the cells:</p>
+<p>A cell is one value of the truth: one test window, one forecast step and one observation column (and one index of every batch axis). The models must have scored the same test blocks, and the blocks must not overlap, so that each cell counts once. The truth comes from the results (<code>BacktestResult.truth</code>, <code>VectorizedBacktestResult.truth</code>) and not from the data, so the draws and the truth of a cell are on the same scale when a backtest ran with a <code>transform</code>. The training start <code>t0</code> is not compared: a rolling and an expanding backtest with the same test blocks stack. The results of <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> and of <a href="../reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="gdls-link gdls-code">backtest_vectorized()</a> can be mixed. The next step is <a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms()</a> for the draws and <a href="../reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights()</a> for the densities. One backtest per candidate model gives the cells:</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> {</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    name: backtest(</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        rng_key,</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        model_fn,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        data,</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        covariates,</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        forecast_fn<span class="op">=</span>forecast_fn,</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        fit_fn<span class="op">=</span>fit_fn,</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        min_train_window<span class="op">=</span><span class="dv">140</span>,</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        test_window<span class="op">=</span><span class="dv">14</span>,</span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        stride<span class="op">=</span><span class="dv">14</span>,</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        keep_predictions<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, model_fn <span class="kw">in</span> candidates.items()</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>cells <span class="op">=</span> stacking_cells(results)</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>cells.draws.shape  <span class="co"># (sample, window, future, obs, models)</span></span></code></pre></div>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        num_samples<span class="op">=</span><span class="dv">400</span>,</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        keep_predictions<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, model_fn <span class="kw">in</span> candidates.items()</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>cells <span class="op">=</span> stacking_cells(results)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>cells[<span class="st">"draws"</span>].dims  <span class="co"># ("sample", "window", "step", "obs_dim", "model")</span></span></code></pre></div>
+<p><strong>Memory.</strong> The Dataset holds NumPy arrays in host memory. Each variable is allocated once and filled one window at a time, so an array on an accelerator is copied to the host once, with one window in transit. A vectorized result is moved one field at a time. The results keep their own arrays: for a large panel, keep the draws of the backtest on the host in the first place (the default forecast of <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> does so with <code>keep_predictions=True</code>, and a <code>forecast_fn</code> of your own can pass <code>device="host"</code> to <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>).</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
@@ -286,7 +288,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <dl>
 <dt><code><span class="doc-parameter-name">results</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Mapping[str, Sequence[BacktestResult] | VectorizedBacktestResult]</span></code></dt>
 <dd>
-<p>Mapping of model name to the result of its backtest: the list that <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> returns or the <a href="../reference/evaluate.VectorizedBacktestResult.html#numpyro_forecast.evaluate.VectorizedBacktestResult" class="gdls-link gdls-code">VectorizedBacktestResult</a> of <a href="../reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="gdls-link gdls-code">backtest_vectorized()</a>, run with <code>keep_predictions=True</code> for the draws and with <code>log_density=True</code> for the densities. The key order is the order of the model axis.</p>
+<p>Mapping of model name to the result of its backtest: the list that <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> returns or the <a href="../reference/evaluate.VectorizedBacktestResult.html#numpyro_forecast.evaluate.VectorizedBacktestResult" class="gdls-link gdls-code">VectorizedBacktestResult</a> of <a href="../reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="gdls-link gdls-code">backtest_vectorized()</a>, run with <code>keep_predictions=True</code> for the draws and with <code>log_density=True</code> for the densities. The key order is the order of the dimension <code>model</code>.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">thin</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">int</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="dv">1</span></span></code></dt>
 <dd>
@@ -299,9 +301,15 @@ Keep every <code>thin</code>-th window of every result (<code>[::thin]</code>), 
 <h2 class="doc-returns anchored" data-anchor-id="returns">Returns</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code> <span class="doc-parameter-annotation">StackingCells</span></code></dt>
+<dt><code> <span class="doc-parameter-annotation">xarray.Dataset</span></code></dt>
 <dd>
-The truth and the stacked draws and densities as NumPy arrays. <code>draws</code> is <code>None</code> when no result kept its predictions. <code>log_density</code> and <code>log_density_ess</code> are <code>None</code> when no result holds them, and when a result holds them with another shape than its truth (a <code>transform</code> that changes the shape of the truth leaves the densities, which are on the scale of the data, without a matching truth).
+<p>The cells, named by <a href="../reference/stacking.cells_dataset.html#numpyro_forecast.stacking.cells_dataset" class="gdls-link gdls-code">cells_dataset()</a>:</p>
+<ul>
+<li><code>truth</code> with the dimensions <code>(window, *batch, step, obs_dim)</code>.</li>
+<li><code>draws</code> with <code>(sample, window, *batch, step, obs_dim, model)</code>, when every result kept its predictions.</li>
+<li><code>log_density</code> and <code>log_density_ess</code> with <code>(window, *batch, step, obs_dim, model)</code>, when every result holds them with the shape of its truth (a <code>transform</code> that changes the shape of the truth leaves the densities, which are on the scale of the data, without a matching truth).</li>
+</ul>
+The coordinate <code>model</code> holds the keys of <code>results</code>, and <code>t1</code> and <code>t2</code> hold the test block of each window. <code>step</code> counts the forecast steps of a window from zero, so the time index of a cell is <code>t1 + step</code> when no <code>transform</code> changed the time axis.
 </dd>
 </dl>
 </div>

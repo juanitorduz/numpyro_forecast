@@ -4,14 +4,19 @@ Evaluate the CRPS of a mixture of forecasts per cell.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L244-L294)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L521-L595)
 
 ``` python
 stacking.mixture_crps(
-    a,
-    b,
-    weights,
-)
+    a: xr.DataArray,
+    b: xr.DataArray,
+    weights: xr.DataArray,
+) -> xr.DataArray
+stacking.mixture_crps(
+    a: Float[ArrayLike, " *cells models"],
+    b: Float[ArrayLike, " *cells models models"],
+    weights: Float[ArrayLike, " *weight_axes models"],
+) -> Float[Array, " *cells"]
 ```
 
 With the terms of [mixture_crps_terms()](../reference/stacking.mixture_crps_terms.md#numpyro_forecast.stacking.mixture_crps_terms), the score of the weights $`w`$ is
@@ -24,21 +29,24 @@ One-hot weights give the CRPS of one model, $`a_k - B_{kk} / 2`$. This is the sc
 
 ## Parameters
 
-`a: Float[ArrayLike, " *cells models"]`  
-First term with shape `(*cells, models)`.
+`a: Float[ArrayLike, " *cells models"] | xr.DataArray`  
+First term with shape `(*cells, models)`, or an `xarray.DataArray` with the dimension `model`.
 
-`b: Float[ArrayLike, " *cells models models"]`  
-Second term with shape `(*cells, models, models)`.
+`b: Float[ArrayLike, " *cells models models"] | xr.DataArray`  
+Second term with shape `(*cells, models, models)`, or an `xarray.DataArray` with the dimensions `model` and `model_other`.
 
-`weights: Float[ArrayLike, " *weight_axes models"]`  
-Model weights with shape `(models,)` or any shape that broadcasts to `(*cells, models)` without making it larger. Write weights per horizon step as `(future, 1, models)` for cells `(window, future, obs)`, because `(future, models)` is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one within $`10^{-5}`$ along the model axis. Traced weights (under `jax.jit` or `jax.vmap`) are not checked.
+`weights: Float[ArrayLike, " *weight_axes models"] | xr.DataArray`  
+Model weights with shape `(models,)` or any shape that broadcasts to `(*cells, models)` without making it larger. Write weights per horizon step as `(future, 1, models)` for cells `(window, future, obs)`, because `(future, models)` is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (`require_simplex_weights()` gives the tolerance). Traced weights (under `jax.jit` or `jax.vmap`) are not checked. Labeled weights are an `xarray.DataArray` with the dimension `model`. Their other dimensions are matched by name: a cell dimension applies the weights per cell, and a new dimension, such as the draws of a posterior of the weights, becomes a dimension of the result.
 
 ## Returns
 
-`Float[Array, "*cells"]`  
-The CRPS of the mixture per cell. Lower is better.
+`Float[Array, "*cells"] or xarray.DataArray`  
+The CRPS of the mixture per cell. Lower is better. For labeled inputs, a NumPy-backed array in host memory.
 
 ## Raises
 
 `ValueError`  
-If `weights` would enlarge the cells, or if concrete weights are not on the simplex.
+If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if two arguments differ on the coordinates of a shared dimension.
+
+`TypeError`  
+If one argument is labeled and another is not.

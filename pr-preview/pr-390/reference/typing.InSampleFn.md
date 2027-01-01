@@ -4,7 +4,7 @@ A closure that draws in-sample predictions and may fit the model first.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L281-L303)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L282-L304)
 
 ``` python
 typing.InSampleFn()
@@ -24,7 +24,7 @@ Return in-sample predictive draws, fitting the model if needed.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L292-L303)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L293-L304)
 
 ``` python
 __call__(

@@ -142,6 +142,22 @@ Sample the in-sample posterior predictive of the `obs` site.
 [predictive.forecast_log_density()](predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density)  
 Return the log density of `truth` under the forecast distribution of each draw.
 
+[predictive.log_predictive_density()](predictive.log_predictive_density.md#numpyro_forecast.predictive.log_predictive_density)  
+Reduce the per-draw log densities of [forecast_log_density()](../reference/predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density) over the draws.
+
+## Steps of the forecast log density
+
+The functions that [forecast_log_density](../reference/predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density) is made of: one draw, one chunk of draws, and the rule that substitutes the posterior.
+
+[predictive.draws_log_density()](predictive.draws_log_density.md#numpyro_forecast.predictive.draws_log_density)  
+Return the log density of `truth` under the forecast distribution of each draw.
+
+[predictive.draw_log_density()](predictive.draw_log_density.md#numpyro_forecast.predictive.draw_log_density)  
+Return the log density of `truth` under the forecast distribution of one draw.
+
+[predictive.posterior_site_value()](predictive.posterior_site_value.md#numpyro_forecast.predictive.posterior_site_value)  
+Return the posterior value of the site of a NumPyro message, or `None`.
+
 ## Backtesting & evaluation
 
 Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
@@ -151,6 +167,12 @@ Backtest a forecasting model on a moving window of `(train, test)` data.
 
 [evaluate.backtest_vectorized()](evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized)  
 Rolling-window backtest with all windows fitted in one vmapped SVI run.
+
+[evaluate.posterior_forecast()](evaluate.posterior_forecast.md#numpyro_forecast.evaluate.posterior_forecast)  
+Forecast a test window from the posterior draws that a `fit_fn` returned.
+
+[evaluate.run_window()](evaluate.run_window.md#numpyro_forecast.evaluate.run_window)  
+Fit, forecast and score one window of a backtest.
 
 [evaluate.make_psis_fit()](evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit)  
 Wrap the `fit_fn` of a [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) so that it fits only the windows that need a fit.
@@ -197,15 +219,34 @@ Mean Winkler interval score for the central `alpha` prediction interval.
 [metrics.make_mase()](metrics.make_mase.md#numpyro_forecast.metrics.make_mase)  
 Build a Mean Absolute Scaled Error metric scaled by `train_data`.
 
+## Steps of the reuse of fits
+
+The functions that [make_psis_fit](../reference/evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit) is made of: the log joint density of a training window, Pareto smoothed importance weights, and the resampling of the draws.
+
+[evaluate.PsisFit](evaluate.PsisFit.md#numpyro_forecast.evaluate.PsisFit)  
+The `fit_fn` that [make_psis_fit()](../reference/evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit) returns: it keeps the last fit between windows.
+
+[evaluate.psis_weights()](evaluate.psis_weights.md#numpyro_forecast.evaluate.psis_weights)  
+Turn the log importance ratios of posterior draws into Pareto smoothed weights.
+
+[evaluate.systematic_resample()](evaluate.systematic_resample.md#numpyro_forecast.evaluate.systematic_resample)  
+Draw the indices of a systematic resample of weighted draws.
+
+[evaluate.window_log_joint()](evaluate.window_log_joint.md#numpyro_forecast.evaluate.window_log_joint)  
+Return the log joint density of one training window for each draw.
+
+[evaluate.compile_log_joint_terms()](evaluate.compile_log_joint_terms.md#numpyro_forecast.evaluate.compile_log_joint_terms)  
+Build the compiled pass of `model` over the sample axis of posterior draws.
+
+[evaluate.site_log_probs()](evaluate.site_log_probs.md#numpyro_forecast.evaluate.site_log_probs)  
+Return the log density of every sample site of `model` at one posterior draw.
+
 ## Model stacking
 
 Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
 
 [stacking.stacking_cells()](stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells)  
-Stack the results of several backtests along a new last model axis.
-
-[stacking.StackingCells](stacking.StackingCells.md#numpyro_forecast.stacking.StackingCells)  
-Cells of several backtests, stacked along a last model axis.
+Stack the results of several backtests into one labeled Dataset.
 
 [stacking.mixture_crps_terms()](stacking.mixture_crps_terms.md#numpyro_forecast.stacking.mixture_crps_terms)  
 Reduce forecast draws to the two terms of the CRPS of a mixture.
@@ -227,6 +268,64 @@ Weights of a stacking solver and the number that says how far it is from done.
 
 [stacking.stack_forecasts()](stacking.stack_forecasts.md#numpyro_forecast.stacking.stack_forecasts)  
 Draw sample paths from a mixture of forecasts.
+
+## Steps of model stacking
+
+The functions that the stacking functions are made of: the two terms of the CRPS of a mixture, the steps of the two solvers, the labeled mode, and the checks and the assembly of the cells.
+
+[stacking.absolute_error_term()](stacking.absolute_error_term.md#numpyro_forecast.stacking.absolute_error_term)  
+Return the first term of the CRPS of a mixture, $`a_k = \mathbb{E}|X_k - y|`$.
+
+[stacking.model_distance_term()](stacking.model_distance_term.md#numpyro_forecast.stacking.model_distance_term)  
+Return the second term of the CRPS of a mixture, $`B_{kl} = \mathbb{E}|X_k - X_l|`$.
+
+[stacking.cross_mean_distance()](stacking.cross_mean_distance.md#numpyro_forecast.stacking.cross_mean_distance)  
+Return the mean of `|first[k, i] - second[l, j]|` over all pairs of draws.
+
+[stacking.half_mean_difference()](stacking.half_mean_difference.md#numpyro_forecast.stacking.half_mean_difference)  
+Return half the mean of `|z[i] - z[j]|` over all pairs of draws, from one sort.
+
+[stacking.solve_crps_weights()](stacking.solve_crps_weights.md#numpyro_forecast.stacking.solve_crps_weights)  
+Run the solver of [crps_stacking_weights()](../reference/stacking.crps_stacking_weights.md#numpyro_forecast.stacking.crps_stacking_weights) on device arrays.
+
+[stacking.pair_step_state()](stacking.pair_step_state.md#numpyro_forecast.stacking.pair_step_state)  
+Return the state of the CRPS solver at `weights`.
+
+[stacking.crps_pair_step()](stacking.crps_pair_step.md#numpyro_forecast.stacking.crps_pair_step)  
+Move weight between one pair of models by the exact minimizer along that direction.
+
+[stacking.solve_log_score_weights()](stacking.solve_log_score_weights.md#numpyro_forecast.stacking.solve_log_score_weights)  
+Run the solver of [stacking_weights()](../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) on device arrays.
+
+[stacking.log_score_and_gradient()](stacking.log_score_and_gradient.md#numpyro_forecast.stacking.log_score_and_gradient)  
+Return the weighted mean log score of a mixture and its gradient in the weights.
+
+[stacking.squarem_step()](stacking.squarem_step.md#numpyro_forecast.stacking.squarem_step)  
+Take one iteration of the solver of [stacking_weights()](../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights).
+
+[stacking.squarem_jump()](stacking.squarem_jump.md#numpyro_forecast.stacking.squarem_jump)  
+Extrapolate from two fixed-point updates with the squared iterative method.
+
+[stacking.window_results()](stacking.window_results.md#numpyro_forecast.stacking.window_results)  
+List every `thin`-th window of a backtest as a [BacktestResult](../reference/evaluate.BacktestResult.md#numpyro_forecast.evaluate.BacktestResult).
+
+[stacking.unstack_windows()](stacking.unstack_windows.md#numpyro_forecast.stacking.unstack_windows)  
+List every `thin`-th window of a vectorized backtest as a [BacktestResult](../reference/evaluate.BacktestResult.md#numpyro_forecast.evaluate.BacktestResult).
+
+[stacking.window_truths()](stacking.window_truths.md#numpyro_forecast.stacking.window_truths)  
+Return the truth of every window of every model as NumPy arrays.
+
+[stacking.require_cell_shapes()](stacking.require_cell_shapes.md#numpyro_forecast.stacking.require_cell_shapes)  
+Raise `ValueError` unless the truth and the draws of every window have one shape.
+
+[stacking.require_same_truth()](stacking.require_same_truth.md#numpyro_forecast.stacking.require_same_truth)  
+Raise `ValueError` unless every model was scored on the truth of the first model.
+
+[stacking.stack_windows()](stacking.stack_windows.md#numpyro_forecast.stacking.stack_windows)  
+Stack the arrays `values[model][window]` along a window axis and a last model axis.
+
+[stacking.cells_dataset()](stacking.cells_dataset.md#numpyro_forecast.stacking.cells_dataset)  
+Name the dimensions of the stacked cells of several backtests.
 
 ## ArviZ export
 
@@ -296,6 +395,36 @@ A concrete integer scalar: a Python `int` or a NumPy integer scalar (`np.int64`,
 
 [typing.RealScalar](typing.RealScalar.md#numpyro_forecast.typing.RealScalar)  
 A concrete real scalar: a Python `float` or `int`, or a NumPy integer or floating scalar.
+
+[typing.PosteriorDraws](typing.PosteriorDraws.md#numpyro_forecast.typing.PosteriorDraws)  
+Posterior draws by site name, with the sample axis first.
+
+[typing.ModelTrace](typing.ModelTrace.md#numpyro_forecast.typing.ModelTrace)  
+A NumPyro model trace: site name to the message of the site.
+
+[typing.LogJointTerms](typing.LogJointTerms.md#numpyro_forecast.typing.LogJointTerms)  
+A compiled pass of a model over posterior draws: `(draws, covariates, data)` to site terms.
+
+[typing.LogPredictiveDensity](typing.LogPredictiveDensity.md#numpyro_forecast.typing.LogPredictiveDensity)  
+Estimate of the log predictive density of each cell and how many draws carry it.
+
+[typing.MixtureCrpsTerms](typing.MixtureCrpsTerms.md#numpyro_forecast.typing.MixtureCrpsTerms)  
+The two terms of the CRPS of a mixture of forecasts, per cell.
+
+[typing.PairStepState](typing.PairStepState.md#numpyro_forecast.typing.PairStepState)  
+State of the solver of [crps_stacking_weights()](../reference/stacking.crps_stacking_weights.md#numpyro_forecast.stacking.crps_stacking_weights).
+
+[typing.ScoreGradient](typing.ScoreGradient.md#numpyro_forecast.typing.ScoreGradient)  
+The mean log score of a mixture and its gradient in the weights.
+
+[typing.SquaremState](typing.SquaremState.md#numpyro_forecast.typing.SquaremState)  
+State of the solver of [stacking_weights()](../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights).
+
+[typing.PsisWeights](typing.PsisWeights.md#numpyro_forecast.typing.PsisWeights)  
+Pareto smoothed importance weights of posterior draws and their two diagnostics.
+
+[typing.PsisRecord](typing.PsisRecord.md#numpyro_forecast.typing.PsisRecord)  
+What [make_psis_fit()](../reference/evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit) records for one window.
 
 ## Autocorrelation
 

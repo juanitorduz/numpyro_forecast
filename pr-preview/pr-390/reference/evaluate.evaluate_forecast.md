@@ -4,7 +4,7 @@ Evaluate forecast samples against ground truth for several metrics at once.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L472-L555)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L482-L565)
 
 ``` python
 evaluate.evaluate_forecast(

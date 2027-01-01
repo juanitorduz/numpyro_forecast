@@ -4,14 +4,19 @@ Draw sample paths from a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L403-L475)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L885-L971)
 
 ``` python
 stacking.stack_forecasts(
-    rng_key,
-    draws,
-    weights,
-)
+    rng_key: Array,
+    draws: xr.DataArray,
+    weights: xr.DataArray,
+) -> xr.DataArray
+stacking.stack_forecasts(
+    rng_key: Array,
+    draws: Num[ArrayLike, " sample *cells models"],
+    weights: Float[ArrayLike, " *weight_axes models"],
+) -> Num[Array, " sample *cells"]
 ```
 
 Every sample path gets one number $`u`$ in $`[0, 1)`$ and takes, at each cell, the draw of the first model whose cumulative weight is above $`u`$. The numbers are stratified: one in each interval of length $`1 / S`$, in random order. So:
@@ -28,21 +33,24 @@ A mixture of calibrated forecasts is overdispersed: its coverage is above nomina
 `rng_key: Array`  
 PRNG key.
 
-`draws: Num[ArrayLike, " sample *cells models"]`  
-Forecast draws with shape `(sample, *cells, models)`. Integer draws stay integer.
+`draws: Num[ArrayLike, " sample *cells models"] | xr.DataArray`  
+Forecast draws with shape `(sample, *cells, models)`. Integer draws stay integer. Or an `xarray.DataArray` with the dimensions `sample` and `model`, such as the variable `draws` of [stacking_cells()](../reference/stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells).
 
-`weights: Float[ArrayLike, " *weight_axes models"]`  
-Model weights with shape `(models,)` or any shape that broadcasts to `(*cells, models)` without making it larger. Write weights per horizon step as `(future, 1, models)` for cells `(window, future, obs)`, because `(future, models)` is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one within $`10^{-5}`$ along the model axis. Traced weights (under `jax.jit` or `jax.vmap`) are not checked.
+`weights: Float[ArrayLike, " *weight_axes models"] | xr.DataArray`  
+Model weights with shape `(models,)` or any shape that broadcasts to `(*cells, models)` without making it larger. Write weights per horizon step as `(future, 1, models)` for cells `(window, future, obs)`, because `(future, models)` is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (`require_simplex_weights()` gives the tolerance). Traced weights (under `jax.jit` or `jax.vmap`) are not checked. With labeled `draws`, an `xarray.DataArray` with the dimension `model` and any of the cell dimensions of `draws`.
 
 ## Returns
 
-`Num[Array, sample * cells]`  
-One draw of the mixture per sample path and cell, with the dtype of `draws`.
+`Num[Array, sample * cells] or xarray.DataArray`  
+One draw of the mixture per sample path and cell, with the dtype of `draws`. For labeled inputs, a NumPy-backed array in host memory with the dimension `window` right after `sample`; the draws go to the default device one window at a time, and every window uses the same numbers $`u`$, so the result is the one of the array mode.
 
 ## Raises
 
 `ValueError`  
-If `weights` would enlarge the cells, or if concrete weights are not on the simplex.
+If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if `draws` lacks the dimension `sample` or `model`, or if the two arguments differ on the coordinates of a shared dimension.
+
+`TypeError`  
+If one of `draws` and `weights` is labeled and the other is not.
 
 ## References
 

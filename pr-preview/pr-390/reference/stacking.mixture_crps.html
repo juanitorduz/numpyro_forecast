@@ -295,14 +295,19 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L244-L294" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L521-L595" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">mixture_crps</span>(</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">a</span>,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">b</span>,</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">weights</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">a</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">b</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">weights</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">mixture_crps</span>(</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="va">a</span>: <span class="va">Float</span>[<span class="va">ArrayLike</span>, <span class="st">" *cells models"</span>],</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">b</span>: <span class="va">Float</span>[<span class="va">ArrayLike</span>, <span class="st">" *cells models models"</span>],</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="va">weights</span>: <span class="va">Float</span>[<span class="va">ArrayLike</span>, <span class="st">" *weight_axes models"</span>],</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="va">Float</span>[<span class="va">Array</span>, <span class="st">" *cells"</span>]</span></code></pre></div>
 </div>
 <div class="doc-text">
 <p>With the terms of <a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms()</a>, the score of the weights <span class="math inline">w</span> is</p>
@@ -315,17 +320,17 @@ window.Quarto = {
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code><span class="doc-parameter-name">a</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *cells models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">a</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *cells models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-<p>First term with shape <code>(*cells, models)</code>.</p>
+<p>First term with shape <code>(*cells, models)</code>, or an <code>xarray.DataArray</code> with the dimension <code>model</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">b</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *cells models models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">b</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *cells models models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-<p>Second term with shape <code>(*cells, models, models)</code>.</p>
+<p>Second term with shape <code>(*cells, models, models)</code>, or an <code>xarray.DataArray</code> with the dimensions <code>model</code> and <code>model_other</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">weights</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *weight_axes models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">weights</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *weight_axes models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-Model weights with shape <code>(models,)</code> or any shape that broadcasts to <code>(*cells, models)</code> without making it larger. Write weights per horizon step as <code>(future, 1, models)</code> for cells <code>(window, future, obs)</code>, because <code>(future, models)</code> is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one within <span class="math inline">10^{-5}</span> along the model axis. Traced weights (under <code>jax.jit</code> or <code>jax.vmap</code>) are not checked.
+Model weights with shape <code>(models,)</code> or any shape that broadcasts to <code>(*cells, models)</code> without making it larger. Write weights per horizon step as <code>(future, 1, models)</code> for cells <code>(window, future, obs)</code>, because <code>(future, models)</code> is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (<code>require_simplex_weights()</code> gives the tolerance). Traced weights (under <code>jax.jit</code> or <code>jax.vmap</code>) are not checked. Labeled weights are an <code>xarray.DataArray</code> with the dimension <code>model</code>. Their other dimensions are matched by name: a cell dimension applies the weights per cell, and a new dimension, such as the draws of a posterior of the weights, becomes a dimension of the result.
 </dd>
 </dl>
 </div>
@@ -334,9 +339,9 @@ Model weights with shape <code>(models,)</code> or any shape that broadcasts to 
 <h2 class="doc-returns anchored" data-anchor-id="returns">Returns</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code> <span class="doc-parameter-annotation">Float[Array, <span class="st">"*cells"</span>]</span></code></dt>
+<dt><code> <span class="doc-parameter-annotation">Float[Array, <span class="st">"*cells"</span>] or xarray.DataArray</span></code></dt>
 <dd>
-The CRPS of the mixture per cell. Lower is better.
+The CRPS of the mixture per cell. Lower is better. For labeled inputs, a NumPy-backed array in host memory.
 </dd>
 </dl>
 </div>
@@ -347,7 +352,11 @@ The CRPS of the mixture per cell. Lower is better.
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-If <code>weights</code> would enlarge the cells, or if concrete weights are not on the simplex.
+<p>If <code>weights</code> would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if two arguments differ on the coordinates of a shared dimension.</p>
+</dd>
+<dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
+<dd>
+If one argument is labeled and another is not.
 </dd>
 </dl>
 </div>

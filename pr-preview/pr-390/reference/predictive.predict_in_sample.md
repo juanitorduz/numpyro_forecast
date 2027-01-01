@@ -4,7 +4,7 @@ Sample the in-sample posterior predictive of the `obs` site.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L720-L884)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L723-L887)
 
 ``` python
 predictive.predict_in_sample(

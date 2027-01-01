@@ -4,11 +4,13 @@ Weights of a stacking solver and the number that says how far it is from done.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L81-L96)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L168-L187)
 
 ``` python
 stacking.StackingSolution()
 ```
+
+The result of [crps_stacking_weights()](../reference/stacking.crps_stacking_weights.md#numpyro_forecast.stacking.crps_stacking_weights) and [stacking_weights()](../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) for array inputs. With labeled inputs they return an `xarray.Dataset` with the variables `weights` and `gap`.
 
 ## Attributes
 

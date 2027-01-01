@@ -295,7 +295,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1694-L1931" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2030-L2181" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">make_psis_fit</span>(</span>
@@ -313,14 +313,14 @@ window.Quarto = {
 p(\theta \mid D_w) \propto p(\theta \mid D_\star) \,
 \frac{p(\theta, D_w)}{p(\theta, D_\star)} .
 </span></p>
-<p>The draws of the fit at <span class="math inline">\star</span>, with weights from this ratio, therefore stand in for a fit at <span class="math inline">w</span>. Each joint density is one pass over the draws with the model on the training window. It sums the terms of <code>numpyro.infer.util.log_density</code>: the log density of every sample site, latent and observed, times its <code>scale</code>. A prior that depends on the training data and a site under <code>numpyro.handlers.scale</code> are thus counted. The same ratio is valid for expanding windows and for rolling windows, where old observations also leave.</p>
-<p>The weights come from <code>arviz_stats.base.array_stats.psislw</code>, which smooths their tail and returns the Pareto shape estimate <span class="math inline">k</span>. The closure keeps the last fit only when both guards pass:</p>
+<p>The draws of the fit at <span class="math inline">\star</span>, with weights from this ratio, therefore stand in for a fit at <span class="math inline">w</span>. Each joint density is one pass over the draws with the model on the training window (<a href="../reference/evaluate.window_log_joint.html#numpyro_forecast.evaluate.window_log_joint" class="gdls-link gdls-code">window_log_joint()</a>). It sums the terms of <code>numpyro.infer.util.log_density</code>: the log density of every sample site, latent and observed, times its <code>scale</code>. A prior that depends on the training data and a site under <code>numpyro.handlers.scale</code> are thus counted. The same ratio is valid for expanding windows and for rolling windows, where old observations also leave.</p>
+<p>The weights come from <a href="../reference/evaluate.psis_weights.html#numpyro_forecast.evaluate.psis_weights" class="gdls-link gdls-code">psis_weights()</a>, which smooths their tail and returns the Pareto shape estimate <span class="math inline">k</span>. The closure keeps the last fit only when both guards pass:</p>
 <ul>
 <li><span class="math inline">k</span> is at most <code>k_threshold</code>. A <span class="math inline">k</span> that is not a number (very wide log ratios, a window that adds no term such as a block of masked observations, fewer than 25 draws) fails this test, so the window is fitted again.</li>
 <li>The effective sample size of the weights, <span class="math inline">1 / \sum_s w_s^2</span>, is at least <code>min_ess_fraction</code> times the number of draws. <span class="math inline">k</span> measures the tail of the weights and not how few draws carry them, so <span class="math inline">k</span> alone keeps a fit for too many windows.</li>
 </ul>
 <p>A window whose latent sample sites have other names or shapes than those of the last fit is fitted again without a look at the weights.</p>
-<p>The closure returns a mapping of the latent sample sites at every window: those of a new fit, or the draws of the last fit resampled with the weights (systematic resampling: one uniform number for all strata, which keeps the order of the draws). It drops the deterministic sites of the fit, because they hold the values of the window of that fit; <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a> and <a href="../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample()</a> compute them again from the returned draws.</p>
+<p>The closure returns a mapping of the latent sample sites at every window: those of a new fit, or the draws of the last fit resampled with the weights (<a href="../reference/evaluate.systematic_resample.html#numpyro_forecast.evaluate.systematic_resample" class="gdls-link gdls-code">systematic_resample()</a>). It drops the deterministic sites of the fit, because they hold the values of the window of that fit; <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a> and <a href="../reference/predictive.predict_in_sample.html#numpyro_forecast.predictive.predict_in_sample" class="gdls-link gdls-code">predict_in_sample()</a> compute them again from the returned draws.</p>
 <p>The option can pay when a fit costs much more than a pass over the training window. Check <code>history</code> on a short run first: it shows how many windows keep the last fit.</p>
 <ul>
 <li>An MCMC posterior whose sites do not depend on the training length can gain: an additive <a href="../reference/models.ssoe.html#numpyro_forecast.models.ssoe" class="gdls-link gdls-code">ssoe()</a> model or a regression through <a href="../reference/models.predict.html#numpyro_forecast.models.predict" class="gdls-link gdls-code">predict()</a>. A window that keeps the last fit costs one pass and one trace of the model, and the first window after a fit costs one pass more.</li>
@@ -337,34 +337,19 @@ p(\theta \mid D_w) \propto p(\theta \mid D_\star) \,
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> mcmc.get_samples()</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> forecast_fn(</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    model,</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    train_data,</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    train_covariates,</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    full_covariates,</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    num_samples,</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    fit,</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    batch_size<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>):</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> forecast(rng_key, model, fit, train_data, full_covariates, batch_size<span class="op">=</span>batch_size)</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> []</span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> backtest(</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>    model_fn,</span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>    data,</span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    covariates,</span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>    fit_fn<span class="op">=</span>make_psis_fit(nuts_fit, history<span class="op">=</span>history),</span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>    forecast_fn<span class="op">=</span>forecast_fn,</span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>    min_train_window<span class="op">=</span><span class="dv">140</span>,</span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>    test_window<span class="op">=</span><span class="dv">14</span>,</span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>    stride<span class="op">=</span><span class="dv">14</span>,</span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>    num_samples<span class="op">=</span><span class="dv">400</span>,</span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>num_fits <span class="op">=</span> <span class="bu">sum</span>(refit <span class="cf">for</span> _, _, refit <span class="kw">in</span> history)</span></code></pre></div>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> []</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> backtest(</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    rng_key,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    model_fn,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    data,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    covariates,</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    fit_fn<span class="op">=</span>make_psis_fit(nuts_fit, history<span class="op">=</span>history),</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    min_train_window<span class="op">=</span><span class="dv">140</span>,</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    test_window<span class="op">=</span><span class="dv">14</span>,</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    stride<span class="op">=</span><span class="dv">14</span>,</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    num_samples<span class="op">=</span><span class="dv">400</span>,</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>num_fits <span class="op">=</span> <span class="bu">sum</span>(refit <span class="cf">for</span> _, _, refit <span class="kw">in</span> history)</span></code></pre></div>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
@@ -384,7 +369,7 @@ p(\theta \mid D_w) \propto p(\theta \mid D_\star) \,
 </dd>
 <dt><code><span class="doc-parameter-name">history</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">list[tuple[float, float, bool]] | None</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
-Optional list that receives one <code>(k, weight_ess, refit)</code> tuple per window, in window order. A window with no weights (the first fit, and a new fit after a change of the latent sites) gets <code>(nan, nan, True)</code>.
+Optional list that receives one <a href="../reference/typing.PsisRecord.html#numpyro_forecast.typing.PsisRecord" class="gdls-link gdls-code">PsisRecord</a> per window, in window order: a tuple <code>(pareto_k, ess, refit)</code>. A window with no weights (the first fit, and a new fit after a change of the latent sites) gets <code>(nan, nan, True)</code>.
 </dd>
 </dl>
 </div>
@@ -395,7 +380,7 @@ Optional list that receives one <code>(k, weight_ess, refit)</code> tuple per wi
 <dl>
 <dt><code> <span class="doc-parameter-annotation">FitFn</span></code></dt>
 <dd>
-A closure for the <code>fit_fn</code> argument of <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a>. The pass over the draws compiles once per model object and window shape: once for the rolling windows of <code>reuse_model=True</code>, and once per window for expanding windows.
+A <a href="../reference/evaluate.PsisFit.html#numpyro_forecast.evaluate.PsisFit" class="gdls-link gdls-code">PsisFit</a> for the <code>fit_fn</code> argument of <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a>. The pass over the draws compiles once per model object and window shape: once for the rolling windows of <code>reuse_model=True</code>, and once per window for expanding windows.
 </dd>
 </dl>
 </div>

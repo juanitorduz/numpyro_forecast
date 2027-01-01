@@ -261,6 +261,7 @@ window.Quarto = {
   <ul>
   <li><a href="#parameters" id="toc-parameters" class="nav-link active" data-scroll-target="#parameters">Parameters</a></li>
   <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  <li><a href="#raises" id="toc-raises" class="nav-link" data-scroll-target="#raises">Raises</a></li>
   </ul>
 </nav>
     </div>
@@ -294,16 +295,21 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L297-L400" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L738-L818" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">crps_stacking_weights</span>(</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">a</span>,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">b</span>,</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="va">tol</span><span class="op">=</span><span class="fl">1e-06</span>,</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="va">max_iter</span><span class="op">=</span><span class="dv">10000</span>,</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">a</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">b</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">tol</span>: <span class="bu">float</span> <span class="op">=</span> <span class="fl">1e-06</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="va">max_iter</span>: <span class="bu">int</span> <span class="op">=</span> <span class="dv">10000</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="va">xr</span><span class="op">.</span><span class="va">Dataset</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">crps_stacking_weights</span>(</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">a</span>: <span class="va">Float</span>[<span class="va">ArrayLike</span>, <span class="st">" models"</span>],</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="va">b</span>: <span class="va">Float</span>[<span class="va">ArrayLike</span>, <span class="st">" models models"</span>],</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="va">tol</span>: <span class="bu">float</span> <span class="op">=</span> <span class="fl">1e-06</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="va">max_iter</span>: <span class="bu">int</span> <span class="op">=</span> <span class="dv">10000</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="va">StackingSolution</span></span></code></pre></div>
 </div>
 <div class="doc-text">
 <p>The function minimizes, over the weights <span class="math inline">w</span> on the simplex,</p>
@@ -311,11 +317,7 @@ window.Quarto = {
 f(w) = \sum_k w_k a_k - \tfrac{1}{2} \sum_{k,l} w_k w_l B_{kl} ,
 </span></p>
 <p>with exact steps along pairs of models. The objective is linear in the terms, so the solver takes their mean over the cells, and the caller chooses the mean: the plain mean for equal cell weights, a weighted mean over the window axis for recency weights, <code>jax.numpy.nanmean</code> to leave out a cell with a missing realized value. For a window bootstrap, take the per-window means once and map the solver over the resampled means with <code>jax.vmap</code>.</p>
-<p>The terms are divided by the CRPS of the best single model, so <code>tol</code> is a fraction of that CRPS and does not depend on the unit of the data. A step moves weight from the model <span class="math inline">o</span> with the largest gradient among the models that have weight to the model <span class="math inline">j</span> with the smallest gradient. The amount is the minimizer of <span class="math inline">f</span> along that direction,</p>
-<p><span class="math display">
-\frac{\nabla f(w)_o - \nabla f(w)_j}{2 B_{oj} - B_{oo} - B_{jj}} ,
-</span></p>
-<p>and at most <span class="math inline">w_o</span> (all of <span class="math inline">w_o</span> when the denominator is not positive). A step between two models does not depend on the scale of a third model, so one candidate with a very large CRPS does not slow the solver down. The loop stops when</p>
+<p>The terms are divided by the CRPS of the best single model, so <code>tol</code> is a fraction of that CRPS and does not depend on the unit of the data. A step moves weight from the model <span class="math inline">o</span> with the largest gradient among the models that have weight to the model <span class="math inline">j</span> with the smallest gradient (<a href="../reference/stacking.crps_pair_step.html#numpyro_forecast.stacking.crps_pair_step" class="gdls-link gdls-code">crps_pair_step()</a>). A step between two models does not depend on the scale of a third model, so one candidate with a very large CRPS does not slow the solver down. The loop (<a href="../reference/stacking.solve_crps_weights.html#numpyro_forecast.stacking.solve_crps_weights" class="gdls-link gdls-code">solve_crps_weights()</a>) stops when</p>
 <p><span class="math display">
 \text{gap}(w) = \nabla f(w)^\top w - \min_k \nabla f(w)_k
 </span></p>
@@ -326,13 +328,13 @@ f(w) = \sum_k w_k a_k - \tfrac{1}{2} \sum_{k,l} w_k w_l B_{kl} ,
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code><span class="doc-parameter-name">a</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">a</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-<p>First term of <a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms()</a>, averaged over the cells, with shape <code>(models,)</code>.</p>
+<p>First term of <a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms()</a>, averaged over the cells, with shape <code>(models,)</code>, or an <code>xarray.DataArray</code> with the one dimension <code>model</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">b</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" models models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">b</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" models models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-<p>Second term, averaged over the cells, with shape <code>(models, models)</code>.</p>
+<p>Second term, averaged over the cells, with shape <code>(models, models)</code>, or an <code>xarray.DataArray</code> with the dimensions <code>model</code> and <code>model_other</code>.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">tol</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">float</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="fl">1e-06</span></span></code></dt>
 <dd>
@@ -349,9 +351,24 @@ Largest number of steps.
 <h2 class="doc-returns anchored" data-anchor-id="returns">Returns</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code> <span class="doc-parameter-annotation">StackingSolution</span></code></dt>
+<dt><code> <span class="doc-parameter-annotation">StackingSolution or xarray.Dataset</span></code></dt>
 <dd>
-The weights and the gap that the loop tested. A NaN in the terms gives NaN weights. The function works under <code>jax.jit</code> and <code>jax.vmap</code>.
+The weights and the gap that the loop tested. A NaN in the terms gives NaN weights. The function works under <code>jax.jit</code> and <code>jax.vmap</code>. For labeled inputs, a Dataset with the variables <code>weights</code> (with the dimension <code>model</code>) and <code>gap</code> in host memory.
+</dd>
+</dl>
+</div>
+</section>
+<section id="raises" class="level2 doc-raises">
+<h2 class="doc-raises anchored" data-anchor-id="raises">Raises</h2>
+<div class="doc-definition-items">
+<dl>
+<dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
+<dd>
+<p>With labeled inputs, if <code>a</code> has another dimension than <code>model</code> or <code>b</code> another dimension than <code>model</code> and <code>model_other</code>: take the mean of the terms over the cell dimensions first.</p>
+</dd>
+<dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
+<dd>
+If one of <code>a</code> and <code>b</code> is labeled and the other is not.
 </dd>
 </dl>
 </div>

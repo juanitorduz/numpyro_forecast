@@ -4,7 +4,7 @@ Return the log density of `truth` under the forecast distribution of each draw.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L887-L1118)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L890-L1092)
 
 ``` python
 predictive.forecast_log_density(
@@ -23,16 +23,12 @@ predictive.forecast_log_density(
 
 For each posterior draw the model runs once with the full-horizon `covariates` and the in-sample `data`, as in [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast): the sample sites of `posterior` are substituted, and the `_future` latents and the auxiliary sites of a reparameterization are drawn from the prior. The distribution of the `"obs_future"` site of that run is the forecast distribution given the sampled path, and the result is the log density of each cell of `truth` under it (see [cell_log_prob()](../reference/surgery.cell_log_prob.md#numpyro_forecast.surgery.cell_log_prob)). The model is not conditioned on `truth`, and the function returns no forecast draws.
 
-**Reductions.** The result has one value per draw and cell. The mean of the densities over the draws estimates the forecast density of a cell, and the effective sample size of that mean tells how many draws carry it:
+**Reductions.** The result has one value per draw and cell. The mean of the densities over the draws estimates the forecast density of a cell, and the effective sample size of that mean tells how many draws carry it. [log_predictive_density()](../reference/predictive.log_predictive_density.md#numpyro_forecast.predictive.log_predictive_density) returns both:
 
 ``` python
 ld = forecast_log_density(rng_key, model, posterior, data, covariates, truth)
-total = logsumexp(ld, axis=0)
-log_density = total - jnp.log(ld.shape[0])
-ess = jnp.where(jnp.isneginf(total), 0.0, jnp.exp(2 * total - logsumexp(2 * ld, axis=0)))
+log_density, ess = log_predictive_density(ld)
 ```
-
-The effective sample size is set to zero where the estimate is `-inf`, because the expression is NaN there.
 
 **Limit of the estimate.** The estimate averages the density of the observation noise over the sampled paths. It is low on average, and it is much too low at a cell where few paths come near the realized value. That happens when the observation noise is small against the spread of the future latent path, more so at late steps. A model without future latents has no such error, so a comparison of the two kinds of model is tilted against the model with future latents. More paths fix it: `posterior` may repeat each draw, because each row gets its own future path. A low effective sample size is a reason to add paths. Never use it as a mask: the cells with a low value are the cells where the model scores badly, so the score of the model goes up when they are left out.
 

@@ -4,7 +4,7 @@ Backtest a forecasting model on a moving window of `(train, test)` data.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1148-L1631)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1240-L1729)
 
 ``` python
 evaluate.backtest(
@@ -13,7 +13,7 @@ evaluate.backtest(
     data,
     covariates,
     *,
-    forecast_fn,
+    forecast_fn=None,
     in_sample_fn=None,
     fit_fn=None,
     metrics=None,
@@ -138,8 +138,8 @@ Dataset with time at axis `-2`.
 `covariates: Array`  
 Covariates with time at axis `-2` (same duration as `data`).
 
-`forecast_fn: ForecastFn | FitForecastFn`  
-Closure that forecasts the test horizon and may fit `model` on the training window (see [ForecastFn](../reference/typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn) and the contract above). When `fit_fn` is set, it must instead follow [FitForecastFn](../reference/typing.FitForecastFn.md#numpyro_forecast.typing.FitForecastFn) and accept `fit`.
+`forecast_fn: ForecastFn | FitForecastFn | None = None`  
+Closure that forecasts the test horizon and may fit `model` on the training window (see [ForecastFn](../reference/typing.ForecastFn.md#numpyro_forecast.typing.ForecastFn) and the contract above). When `fit_fn` is set, it must instead follow [FitForecastFn](../reference/typing.FitForecastFn.md#numpyro_forecast.typing.FitForecastFn) and accept `fit`, and it may be left out: the default is [posterior_forecast()](../reference/evaluate.posterior_forecast.md#numpyro_forecast.evaluate.posterior_forecast), which draws the forecast from the posterior draws that `fit_fn` returns with [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast). The default needs `num_samples` to be the number of posterior draws. With `keep_predictions=True` and the default, the draws of a window move to host memory after the window is scored (as `device="host"` places them), so the kept windows of a long backtest do not fill an accelerator.
 
 `in_sample_fn: InSampleFn | FitInSampleFn | None = None`  
 Optional closure that draws the in-sample predictive and may fit `model` (see [InSampleFn](../reference/typing.InSampleFn.md#numpyro_forecast.typing.InSampleFn) and the contract above). Required when `eval_train=True`. When `fit_fn` is set, it must instead follow [FitInSampleFn](../reference/typing.FitInSampleFn.md#numpyro_forecast.typing.FitInSampleFn) and accept the same `fit` object as `forecast_fn`. It receives its own child of `rng_key` (see `rng_key`), never a key that `forecast_fn` can derive from its own.
@@ -194,7 +194,7 @@ If `True`, also score each realized value of every test window with its forecast
 
 The model must meet the contract of [forecast_log_density()](../reference/predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density). The first window traces the model on its shapes before its fit, with no computation, so a model that cannot be scored raises before the first fit.
 
-`fit_fn` must be set, and it must return the posterior of the window as a mapping of site name to draws with the sample axis first (`mcmc.get_samples()`, or [draw_posterior()](../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) for an SVI fit, not the SVI `params`): [backtest](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) scores that mapping. A latent site of the model with no key in the mapping is drawn from its prior, so the densities are not those of the fit, and it is reported with a [MissingPosteriorSiteWarning](../reference/exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning), as in [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast). A shared-fit pair of closures with NUTS:
+`fit_fn` must be set, and it must return the posterior of the window as a mapping of site name to draws with the sample axis first (`mcmc.get_samples()`, or [draw_posterior()](../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior) for an SVI fit, not the SVI `params`): [backtest](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) scores that mapping. A latent site of the model with no key in the mapping is drawn from its prior, so the densities are not those of the fit, and it is reported with a [MissingPosteriorSiteWarning](../reference/exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning), as in [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast). A fit with NUTS, with the default `forecast_fn`:
 
 ``` python
 def nuts_fit(rng_key, model, train_data, train_covariates):
@@ -203,29 +203,12 @@ def nuts_fit(rng_key, model, train_data, train_covariates):
     return mcmc.get_samples()
 
 
-def forecast_fn(
-    rng_key,
-    model,
-    train_data,
-    train_covariates,
-    full_covariates,
-    num_samples,
-    *,
-    fit,
-    batch_size=None,
-):
-    return forecast(
-        rng_key, model, fit, train_data, full_covariates, batch_size=batch_size
-    )
-
-
 results = backtest(
     rng_key,
     model_fn,
     data,
     covariates,
     fit_fn=nuts_fit,
-    forecast_fn=forecast_fn,
     min_train_window=140,
     test_window=14,
     stride=14,
@@ -234,7 +217,7 @@ results = backtest(
 )
 ```
 
-Every posterior draw gets its own future path, so more rows lower the error of the estimate. To add paths, repeat each draw in `fit_fn` and forecast from every `r`-th row in `forecast_fn`, so that the forecast keeps its number of draws:
+Every posterior draw gets its own future path, so more rows lower the error of the estimate. To add paths, repeat each draw in `fit_fn` and forecast from every `r`-th row in a `forecast_fn` of your own, so that the forecast keeps its number of draws:
 
 ``` python
 fit = {name: jnp.repeat(value, r, axis=0) for name, value in posterior.items()}
@@ -251,10 +234,10 @@ One result per backtest window.
 ## Raises
 
 `ValueError`  
-If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `eval_train=True` but `in_sample_fn` is `None`, if `num_samples` is too small (see `num_samples`), or if `data` is bool-dtyped and `transform` is `None`: the metrics take real truth, so cast with `data.astype('int32')`. With a `transform`, a bool truth that it does not cast fails when the first window is scored, after its fit. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast)): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit. A `functools.partial()` of one of the six metric functions ([eval_mae()](../reference/evaluate.eval_mae.md#numpyro_forecast.evaluate.eval_mae), [eval_rmse()](../reference/evaluate.eval_rmse.md#numpyro_forecast.evaluate.eval_rmse), [eval_crps()](../reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps), [eval_coverage()](../reference/evaluate.eval_coverage.md#numpyro_forecast.evaluate.eval_coverage), [eval_pinball()](../reference/metrics.eval_pinball.md#numpyro_forecast.metrics.eval_pinball), [eval_interval_score()](../reference/metrics.eval_interval_score.md#numpyro_forecast.metrics.eval_interval_score)) that binds `by` to a value other than `None` raises before the first fit, with the name of the metric; a `by` inside a `lambda`, in a [make_mase()](../reference/metrics.make_mase.md#numpyro_forecast.metrics.make_mase) metric or from `per_window_metrics` raises only when the first window is scored, after its fit. With `log_density=True`: before the first fit, if `fit_fn` is `None` or the model of the first window cannot be scored (see [forecast_log_density()](../reference/predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density)); after the first fit, if the posterior fails a check of that function.
+If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `eval_train=True` but `in_sample_fn` is `None`, if `forecast_fn` and `fit_fn` are both `None`, if `num_samples` is too small (see `num_samples`), or if `data` is bool-dtyped and `transform` is `None`: the metrics take real truth, so cast with `data.astype('int32')`. With a `transform`, a bool truth that it does not cast fails when the first window is scored, after its fit. Also if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype (see [evaluate_forecast()](../reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast)): the error names the metric and comes when the first window is scored, after its fit, because a metric may run on the host here and so is not traced before the fit. A `functools.partial()` of one of the six metric functions ([eval_mae()](../reference/evaluate.eval_mae.md#numpyro_forecast.evaluate.eval_mae), [eval_rmse()](../reference/evaluate.eval_rmse.md#numpyro_forecast.evaluate.eval_rmse), [eval_crps()](../reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps), [eval_coverage()](../reference/evaluate.eval_coverage.md#numpyro_forecast.evaluate.eval_coverage), [eval_pinball()](../reference/metrics.eval_pinball.md#numpyro_forecast.metrics.eval_pinball), [eval_interval_score()](../reference/metrics.eval_interval_score.md#numpyro_forecast.metrics.eval_interval_score)) that binds `by` to a value other than `None` raises before the first fit, with the name of the metric; a `by` inside a `lambda`, in a [make_mase()](../reference/metrics.make_mase.md#numpyro_forecast.metrics.make_mase) metric or from `per_window_metrics` raises only when the first window is scored, after its fit. With `log_density=True`: before the first fit, if `fit_fn` is `None` or the model of the first window cannot be scored (see [forecast_log_density()](../reference/predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density)); after the first fit, if the posterior fails a check of that function. With the default `forecast_fn`, after the first fit, if the fit does not hold `num_samples` draws of every site.
 
 `BacktestWindowError`  
 If `window_type` and `train_window` disagree (`"rolling"` without a `train_window`, or `"expanding"` with one), if a window size or `stride` is below 1, or if there is no room for a single window.
 
 `TypeError`  
-Before the first fit, if `forecast_fn`, or `in_sample_fn` when `eval_train=True`, cannot take the arguments that [backtest](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) passes: with `fit_fn` set, both must accept the keyword-only `fit`; without it, neither may require `fit`. A callable without a readable signature is not checked. With `log_density=True`, after the first fit and before the first forecast, if `fit_fn` does not return a mapping.
+Before the first fit, if `forecast_fn`, or `in_sample_fn` when `eval_train=True`, cannot take the arguments that [backtest](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) passes: with `fit_fn` set, both must accept the keyword-only `fit`; without it, neither may require `fit`. A callable without a readable signature is not checked. With `log_density=True` or the default `forecast_fn`, after the first fit and before the first forecast, if `fit_fn` does not return a mapping.

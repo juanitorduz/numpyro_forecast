@@ -295,13 +295,17 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L169-L241" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L328-L421" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">mixture_crps_terms</span>(</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">draws</span>,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">truth</span>,</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">draws</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">truth</span>: <span class="va">xr</span><span class="op">.</span><span class="va">DataArray</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="va">xr</span><span class="op">.</span><span class="va">Dataset</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">mixture_crps_terms</span>(</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="va">draws</span>: <span class="va">Real</span>[<span class="va">ArrayLike</span>, <span class="st">" sample *cells models"</span>],</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="va">truth</span>: <span class="va">Real</span>[<span class="va">ArrayLike</span>, <span class="st">" *cells"</span>],</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="va">MixtureCrpsTerms</span></span></code></pre></div>
 </div>
 <div class="doc-text">
 <p>For draws <span class="math inline">X_k</span> of model <span class="math inline">k</span> and the realized value <span class="math inline">y</span> of one cell, the CRPS of the mixture <span class="math inline">F_w = \sum_k w_k F_k</span> is</p>
@@ -310,25 +314,25 @@ window.Quarto = {
 \qquad a_k = \mathbb{E}|X_k - y|, \quad B_{kl} = \mathbb{E}|X_k - X_l| ,
 </span></p>
 <p>with <span class="math inline">X_k</span> and <span class="math inline">X_l</span> independent, also for <span class="math inline">k = l</span>. The diagonal <span class="math inline">B_{kk}</span> is the spread of model <span class="math inline">k</span> and is not zero.</p>
-<p><span class="math inline">a_k</span> is the mean of <span class="math inline">|x_k[i] - y|</span> over all draws. <span class="math inline">B</span> pairs draws from the two halves of the sample axis. With <span class="math inline">h = \lfloor S / 2 \rfloor</span>, <span class="math inline">u_k</span> the first <span class="math inline">h</span> draws of model <span class="math inline">k</span> and <span class="math inline">v_k</span> the next <span class="math inline">h</span>,</p>
+<p><span class="math inline">a_k</span> is the mean of <span class="math inline">|x_k[i] - y|</span> over all draws (<a href="../reference/stacking.absolute_error_term.html#numpyro_forecast.stacking.absolute_error_term" class="gdls-link gdls-code">absolute_error_term()</a>). <span class="math inline">B</span> pairs draws from the two halves of the sample axis (<a href="../reference/stacking.model_distance_term.html#numpyro_forecast.stacking.model_distance_term" class="gdls-link gdls-code">model_distance_term()</a>). With <span class="math inline">h = \lfloor S / 2 \rfloor</span>, <span class="math inline">u_k</span> the first <span class="math inline">h</span> draws of model <span class="math inline">k</span> and <span class="math inline">v_k</span> the next <span class="math inline">h</span>,</p>
 <p><span class="math display">
 B_{kl} = \tfrac{1}{2} \left( \text{cross}(u_k, v_l) + \text{cross}(u_l, v_k) \right) ,
 </span></p>
 <p>where <span class="math inline">\text{cross}(u, v)</span> is the mean of <span class="math inline">|u[i] - v[j]|</span> over all <span class="math inline">h^2</span> pairs. So a draw is never paired with itself, never with the draw of another model at the same index (backtests that share one key give draws that are correlated across models at the same index), and almost never with a draw that is close along the sample axis (the draws of an MCMC chain are correlated there). With all <span class="math inline">S^2</span> pairs the objective favors mixtures by a term of order <span class="math inline">1 / S</span>.</p>
-<p>The cost is <span class="math inline">K^2</span> sorts of <span class="math inline">2h</span> draws per cell, one pair of models at a time. The working memory is about 3.5 times the size of <code>draws</code> (measured on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and 0.5 s). For a panel, map over the window axis with <code>jax.lax.map(..., batch_size=n)</code>.</p>
+<p>The cost is <span class="math inline">K^2</span> sorts of <span class="math inline">2h</span> draws per cell, one pair of models at a time. The working memory is about 3.5 times the size of <code>draws</code> (measured on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and 0.5 s). Labeled draws with a dimension <code>window</code> are reduced one window at a time, so the working memory is that of one window. For a panel as a plain array, map over the window axis with <code>jax.lax.map(..., batch_size=n)</code>.</p>
 <p>The draws of one MCMC chain still bias the terms toward mixtures, because the two halves of one chain are correlated. This bias falls with the square of the number of draws: more draws remove it and thinning does not. An even number of chains of equal length, one after the other along the sample axis, has no such bias, because the two halves are then independent.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code><span class="doc-parameter-name">draws</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Real[ArrayLike, <span class="st">" sample *cells models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">draws</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Real[ArrayLike, <span class="st">" sample *cells models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-<p>Forecast draws with shape <code>(sample, *cells, models)</code>, at least 4 along the sample axis. Integer draws (a count model) are cast to the default float dtype (<code>float_view()</code>). An odd number of draws drops the last draw from <code>b</code> only.</p>
+<p>Forecast draws with shape <code>(sample, *cells, models)</code>, at least 4 along the sample axis. Integer draws (a count model) are cast to the default float dtype (<code>float_view()</code>). An odd number of draws drops the last draw from <code>b</code> only. Or an <code>xarray.DataArray</code> with the dimensions <code>sample</code> and <code>model</code>, such as the variable <code>draws</code> of <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">truth</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Real[ArrayLike, <span class="st">" *cells"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">truth</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Real[ArrayLike, <span class="st">" *cells"</span>] | xr.DataArray</span></code></dt>
 <dd>
-Realized values with shape <code>(*cells)</code>, on the scale of <code>draws</code>.
+Realized values with shape <code>(*cells)</code>, on the scale of <code>draws</code>. With labeled <code>draws</code>, an <code>xarray.DataArray</code> with the cell dimensions of <code>draws</code>.
 </dd>
 </dl>
 </div>
@@ -337,9 +341,9 @@ Realized values with shape <code>(*cells)</code>, on the scale of <code>draws</c
 <h2 class="doc-returns anchored" data-anchor-id="returns">Returns</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code> <span class="doc-parameter-annotation">tuple[Float[Array, <span class="st">"*cells models"</span>], Float[Array, <span class="st">"*cells models models"</span>]]</span></code></dt>
+<dt><code> <span class="doc-parameter-annotation">MixtureCrpsTerms or xarray.Dataset</span></code></dt>
 <dd>
-The terms <code>(a, b)</code> per cell. <code>b</code> is exactly symmetric. The objective is linear in both, so their mean over cells is all that <a href="../reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights()</a> needs. A cell whose realized value is NaN is NaN in <code>a</code> and in <code>b</code>, so <code>jax.numpy.nanmean</code> leaves it out of both terms.
+The terms <code>(a, b)</code> per cell. <code>b</code> is exactly symmetric. The objective is linear in both, so their mean over cells is all that <a href="../reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights()</a> needs. A cell whose realized value is NaN is NaN in <code>a</code> and in <code>b</code>, so <code>jax.numpy.nanmean</code> and the <a href="../reference/numpyro_forecast.typing.Array.mean.html" class="gdls-link gdls-code">mean</a> of xarray leave it out of both terms. For labeled inputs the result is a Dataset with the variables <code>a</code> and <code>b</code> in host memory; <code>b</code> has the second model dimension <code>model_other</code>.
 </dd>
 </dl>
 </div>
@@ -350,7 +354,11 @@ The terms <code>(a, b)</code> per cell. <code>b</code> is exactly symmetric. The
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-If <code>draws</code> has fewer than 4 draws: each half needs 2.
+<p>If <code>draws</code> has fewer than 4 draws: each half needs 2. With labeled inputs, if <code>draws</code> lacks the dimension <code>sample</code> or <code>model</code>, or if <code>truth</code> does not have the cell dimensions and coordinates of <code>draws</code>.</p>
+</dd>
+<dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
+<dd>
+If one of <code>draws</code> and <code>truth</code> is labeled and the other is not.
 </dd>
 </dl>
 </div>
