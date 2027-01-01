@@ -145,7 +145,18 @@ Every driver (`forecast`, `predict_in_sample`, `to_datatree`, `backtest`) takes 
 
 Rolling-origin backtest from the [univariate example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html): every window refits the model and forecasts the next block, shown with its $50\%$ and $94\%$ HDI bands. For a backtest with many windows of a model that is fitted with MCMC, `make_psis_fit` wraps a `fit_fn` so that the backtest keeps a fit for the next windows while its importance weights are reliable.
 
-When several models are candidates, stacking combines their forecasts with weights learned from backtests. The functions are in `numpyro_forecast.stacking`: `stacking_cells` collects the backtests of the models in one `xarray.Dataset`, and `crps_stacking_weights` (from the forecast draws) or `stacking_weights` (from the log densities that `backtest(..., log_density=True)` stores) return the weights of the mixture with the best mean score. `stack_forecasts` draws from the stacked forecast. The [model stacking example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html) goes through the workflow.
+## Model stacking
+
+When several models are candidates, stacking combines their forecasts into one mixture, with weights learned from backtests, so you do not have to pick one model. The functions are in `numpyro_forecast.stacking`:
+
+- `stacking_cells` collects the backtests of the models in one `xarray.Dataset`.
+- `crps_stacking_weights` (from the forecast draws) and `stacking_weights` (from the log densities that `backtest(..., log_density=True)` stores) return the weights of the mixture with the best mean score.
+- `mixture_crps` and `log_score` score any weights on windows that the weights have not seen.
+- `stack_forecasts` draws sample paths from the stacked forecast.
+
+![Backtest CRPS of four models, equal weights and CRPS stacking on weekly BART ridership](https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/stacking_backtest_crps.png)
+
+Backtest CRPS from the [model stacking example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html): four models of weekly BART ridership, a mixture with equal weights and the stacked forecast, on 20 test windows of 13 weeks. Each window is scored with weights that were learned from the windows before it. The stacked forecast has the lowest mean CRPS: 0.0251, against 0.0262 for the best single model and 0.0297 for equal weights. It stays close to the best model of each period, although the best model changes. The gain over the best single model is small next to the differences between windows.
 
 ## Scaling to GPU
 
