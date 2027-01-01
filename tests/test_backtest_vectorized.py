@@ -258,6 +258,14 @@ def _rw_mean_field_guide(covariates: Array, data: Array | None = None) -> None:
         numpyro.sample("drift", dist.Normal(drift_loc, drift_sd))
 
 
+def _forecast_level(h: Horizon, level: Array) -> None:
+    """Forecast ``level`` without noise and score it with a unit normal."""
+    if h.future:
+        path = jnp.full((h.future, 1), level)
+        numpyro.sample("obs_future", dist.Normal(path, 1.0), obs=path)
+        numpyro.deterministic("forecast", path)
+
+
 def _param_level_model(covariates: Array, data: Array | None = None) -> None:
     """A level that SVI fits as a model parameter; the forecast is the level."""
     h = Horizon.from_data(covariates, data)
@@ -265,8 +273,7 @@ def _param_level_model(covariates: Array, data: Array | None = None) -> None:
     sigma = numpyro.sample("sigma", dist.LogNormal(0.0, 0.1))
     with numpyro.plate("time", h.t_obs, dim=-2):
         numpyro.sample("obs", dist.Normal(level, sigma), obs=data)
-    if h.future:
-        numpyro.deterministic("forecast", jnp.full((h.future, 1), level))
+    _forecast_level(h, level)
 
 
 def _running_total(name: str, covariates: Array) -> Array:
@@ -289,8 +296,7 @@ def _mutable_model(covariates: Array, data: Array | None = None) -> None:
     total = _running_total("model_state", covariates)
     with numpyro.plate("time", h.t_obs, dim=-2):
         numpyro.sample("obs", dist.Normal(mu, 1.0), obs=data)
-    if h.future:
-        numpyro.deterministic("forecast", jnp.full((h.future, 1), total + mu))
+    _forecast_level(h, total + mu)
 
 
 def _mutable_guide(covariates: Array, data: Array | None = None) -> None:
@@ -310,7 +316,7 @@ def _mutable_guide(covariates: Array, data: Array | None = None) -> None:
 def test_forecasts_use_the_fitted_state_of_their_window(
     model: ForecastModel, guide: Guide, num_steps: int, expected: list[float]
 ) -> None:
-    """Every draw uses the ``param`` and ``mutable`` values fitted on its window (#397).
+    """Forecasts and log densities use the values fitted on their window (#397).
 
     Each mutable total adds the window's level (3 or 7) 5 times: in the SVI init, in
     3 steps and in the draw. The forecast is the sum of the two totals.
@@ -329,10 +335,15 @@ def test_forecasts_use_the_fitted_state_of_their_window(
         num_steps=num_steps,
         num_samples=2,
         keep_predictions=True,
+        log_density=True,
     )
     assert result.predictions is not None
-    per_draw = np.broadcast_to(np.reshape(expected, (2, 1, 1, 1)), (2, 2, 2, 1))
+    assert result.log_density is not None
+    level = np.reshape(expected, (2, 1, 1))
+    per_draw = np.broadcast_to(level[:, None], (2, 2, 2, 1))
     np.testing.assert_allclose(result.predictions, per_draw, atol=0.01)
+    density = dist.Normal(level, 1.0).log_prob(result.truth)
+    np.testing.assert_allclose(result.log_density, density, rtol=1e-3)
 
 
 def test_handwritten_guide_runs_and_matches_autoguide_shapes() -> None:
