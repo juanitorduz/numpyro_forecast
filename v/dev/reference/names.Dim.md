@@ -4,7 +4,7 @@ xarray dimension names of the trees [to_datatree()](../reference/convert.to_data
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/names.py#L87-L113)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L87-L113)
 
 ``` python
 names.Dim()

@@ -4,7 +4,7 @@ Compute the VAR conditional mean of the next row from a lag window.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/var.py#L46-L95)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/var.py#L46-L95)
 
 ``` python
 var.var_mean(

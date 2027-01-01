@@ -4,7 +4,7 @@ A `MultivariateNormal` layout is unsupported for time-axis surgery.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/exceptions.py#L84-L106)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L84-L106)
 
 ``` python
 exceptions.MVNLayoutError(message=None)

@@ -4,7 +4,7 @@ Per-window result of a [backtest()](../reference/evaluate.backtest.md#numpyro_fo
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L587-L660)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L587-L660)
 
 ``` python
 evaluate.BacktestResult(
@@ -63,7 +63,7 @@ Return a flat dictionary view (Pyro-style access).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L643-L660)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L643-L660)
 
 ``` python
 to_dict()

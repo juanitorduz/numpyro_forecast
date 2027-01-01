@@ -4,7 +4,7 @@ A closure that forecasts a test horizon from a shared fitted state.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/typing.py#L269-L292)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L269-L292)
 
 ``` python
 typing.FitForecastFn()
@@ -24,7 +24,7 @@ Return forecast draws for the test window from `fit`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/typing.py#L279-L292)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L279-L292)
 
 ``` python
 __call__(

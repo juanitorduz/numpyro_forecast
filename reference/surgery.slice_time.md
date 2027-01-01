@@ -4,7 +4,7 @@ Slice an elementwise distribution along the time axis `-2`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/surgery.py#L268-L309)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L268-L309)
 
 ``` python
 surgery.slice_time(

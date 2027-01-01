@@ -4,7 +4,7 @@ Compute the empirical autocorrelation function up to `max_lag`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/acf.py#L103-L167)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/acf.py#L103-L167)
 
 ``` python
 acf.acf(

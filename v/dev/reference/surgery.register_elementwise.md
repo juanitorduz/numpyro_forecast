@@ -4,7 +4,7 @@ Declare a distribution family elementwise (usable as a decorator).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/surgery.py#L53-L76)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L53-L76)
 
 ``` python
 surgery.register_elementwise(cls)

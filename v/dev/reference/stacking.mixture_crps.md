@@ -4,7 +4,7 @@ Evaluate the CRPS of a mixture of forecasts per cell.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/stacking.py#L425-L500)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L425-L500)
 
 ``` python
 stacking.mixture_crps(
