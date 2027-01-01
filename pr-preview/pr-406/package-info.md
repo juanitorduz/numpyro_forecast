@@ -67,7 +67,7 @@ Includes the [`dynestyx`](#dynestyx) group.
 
 | Package      | Version Constraint | Last Published | PyPI |
 |--------------|--------------------|----------------|------|
-| `blackro`    | `>=0.1.0`          | 2026-12-26     |      |
+| `blackro`    | `>=0.1.0`          | 2027-01-01     |      |
 | `great-docs` | `==0.18.0`         | 2026-12-07     |      |
 
 ### `dynestyx`

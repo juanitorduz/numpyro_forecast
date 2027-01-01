@@ -1,284 +1,304 @@
 {
-  "build_time": "2027-01-01T17:42:46Z",
-  "total_seconds": 127.528,
+  "build_time": "2027-01-01T17:59:50Z",
+  "total_seconds": 128.698,
   "pages": [
     {
       "page": "skills.qmd",
-      "seconds": 4.776,
+      "seconds": 4.858,
       "frozen": false
     },
     {
       "page": "docs/examples/related_time_series.qmd",
-      "seconds": 3.171,
+      "seconds": 3.262,
       "frozen": false
     },
     {
       "page": "changelog.qmd",
-      "seconds": 2.894,
+      "seconds": 2.999,
       "frozen": false
     },
     {
       "page": "docs/examples/fresh_retail_stockout.qmd",
-      "seconds": 2.773,
+      "seconds": 2.886,
       "frozen": false
     },
     {
       "page": "docs/examples/model_stacking.qmd",
-      "seconds": 2.731,
-      "frozen": false
-    },
-    {
-      "page": "docs/examples/kernel_time_varying_regression.qmd",
-      "seconds": 2.652,
+      "seconds": 2.493,
       "frozen": false
     },
     {
       "page": "docs/examples/m5_forecasting.qmd",
-      "seconds": 2.29,
+      "seconds": 2.285,
+      "frozen": false
+    },
+    {
+      "page": "docs/examples/kernel_time_varying_regression.qmd",
+      "seconds": 2.136,
       "frozen": false
     },
     {
       "page": "docs/examples/m5_hierarchical_state_space.qmd",
-      "seconds": 2.031,
+      "seconds": 2.034,
       "frozen": false
     },
     {
       "page": "docs/examples/trend_inflation.qmd",
-      "seconds": 1.823,
+      "seconds": 1.824,
       "frozen": false
     },
     {
       "page": "docs/examples/dynestyx_integration.qmd",
-      "seconds": 1.762,
+      "seconds": 1.769,
       "frozen": false
     },
     {
       "page": "docs/examples/availability_tsb.qmd",
-      "seconds": 1.76,
+      "seconds": 1.748,
       "frozen": false
     },
     {
       "page": "docs/examples/inference_methods_comparison.qmd",
-      "seconds": 1.607,
+      "seconds": 1.621,
       "frozen": false
     },
     {
       "page": "docs/examples/dynestyx_getting_started.qmd",
-      "seconds": 1.571,
+      "seconds": 1.576,
       "frozen": false
     },
     {
       "page": "docs/examples/dynestyx_unobserved_components.qmd",
-      "seconds": 1.44,
-      "frozen": false
-    },
-    {
-      "page": "docs/examples/censored_demand.qmd",
-      "seconds": 1.423,
+      "seconds": 1.487,
       "frozen": false
     },
     {
       "page": "docs/examples/var.qmd",
-      "seconds": 1.417,
+      "seconds": 1.441,
       "frozen": false
     },
     {
-      "page": "docs/examples/tsb.qmd",
-      "seconds": 1.331,
+      "page": "docs/examples/censored_demand.qmd",
+      "seconds": 1.398,
       "frozen": false
     },
     {
       "page": "docs/examples/croston.qmd",
-      "seconds": 1.317,
+      "seconds": 1.383,
+      "frozen": false
+    },
+    {
+      "page": "docs/examples/tsb.qmd",
+      "seconds": 1.334,
       "frozen": false
     },
     {
       "page": "docs/examples/forecasting_univariate.qmd",
-      "seconds": 1.248,
+      "seconds": 1.246,
       "frozen": false
     },
     {
       "page": "docs/examples/arma.qmd",
-      "seconds": 1.149,
+      "seconds": 1.168,
       "frozen": false
     },
     {
       "page": "docs/examples/exponential_smoothing_state_space.qmd",
-      "seconds": 1.009,
+      "seconds": 0.997,
       "frozen": false
     },
     {
       "page": "docs/examples/electricity_forecast.qmd",
-      "seconds": 0.851,
-      "frozen": false
-    },
-    {
-      "page": "reference/evaluate.backtest.qmd",
-      "seconds": 0.826,
-      "frozen": false
-    },
-    {
-      "page": "reference/index.qmd",
-      "seconds": 0.803,
-      "frozen": false
-    },
-    {
-      "page": "docs/examples/electricity_forecast_calibration.qmd",
-      "seconds": 0.799,
-      "frozen": false
-    },
-    {
-      "page": "index.qmd",
-      "seconds": 0.76,
-      "frozen": false
-    },
-    {
-      "page": "reference/convert.to_datatree.qmd",
-      "seconds": 0.759,
-      "frozen": false
-    },
-    {
-      "page": "docs/examples/hierarchical_forecasting_2.qmd",
-      "seconds": 0.733,
-      "frozen": false
-    },
-    {
-      "page": "docs/examples/hierarchical_forecasting_1.qmd",
-      "seconds": 0.722,
-      "frozen": false
-    },
-    {
-      "page": "docs/examples/index.qmd",
-      "seconds": 0.689,
+      "seconds": 0.868,
       "frozen": false
     },
     {
       "page": "package-info.qmd",
-      "seconds": 0.682,
+      "seconds": 0.842,
+      "frozen": false
+    },
+    {
+      "page": "docs/examples/electricity_forecast_calibration.qmd",
+      "seconds": 0.816,
+      "frozen": false
+    },
+    {
+      "page": "reference/index.qmd",
+      "seconds": 0.813,
+      "frozen": false
+    },
+    {
+      "page": "reference/evaluate.backtest.qmd",
+      "seconds": 0.804,
+      "frozen": false
+    },
+    {
+      "page": "index.qmd",
+      "seconds": 0.776,
+      "frozen": false
+    },
+    {
+      "page": "reference/convert.to_datatree.qmd",
+      "seconds": 0.767,
+      "frozen": false
+    },
+    {
+      "page": "docs/examples/hierarchical_forecasting_2.qmd",
+      "seconds": 0.738,
+      "frozen": false
+    },
+    {
+      "page": "docs/examples/hierarchical_forecasting_1.qmd",
+      "seconds": 0.726,
+      "frozen": false
+    },
+    {
+      "page": "docs/examples/index.qmd",
+      "seconds": 0.686,
       "frozen": false
     },
     {
       "page": "reference/var.var_step.qmd",
-      "seconds": 0.681,
+      "seconds": 0.671,
       "frozen": false
     },
     {
       "page": "reference/evaluate.backtest_vectorized.qmd",
-      "seconds": 0.655,
+      "seconds": 0.656,
       "frozen": false
     },
     {
       "page": "reference/predictive.forecast.qmd",
-      "seconds": 0.642,
+      "seconds": 0.655,
       "frozen": false
     },
     {
       "page": "reference/predictive.forecast_log_density.qmd",
-      "seconds": 0.621,
-      "frozen": false
-    },
-    {
-      "page": "reference/gd-sidebar-reference.qmd",
-      "seconds": 0.597,
-      "frozen": false
-    },
-    {
-      "page": "reference/predictive.predict_in_sample.qmd",
-      "seconds": 0.595,
+      "seconds": 0.62,
       "frozen": false
     },
     {
       "page": "reference/contrib.dynestyx.state_space.qmd",
-      "seconds": 0.59,
+      "seconds": 0.614,
       "frozen": false
     },
     {
       "page": "reference/models.ssoe.qmd",
-      "seconds": 0.59,
+      "seconds": 0.609,
       "frozen": false
     },
     {
-      "page": "reference/typing.Array.qmd",
-      "seconds": 0.586,
+      "page": "reference/gd-sidebar-reference.qmd",
+      "seconds": 0.605,
       "frozen": false
     },
     {
-      "page": "reference/reparam.time_reparam.qmd",
-      "seconds": 0.57,
-      "frozen": false
-    },
-    {
-      "page": "reference/evaluate.make_psis_fit.qmd",
-      "seconds": 0.564,
+      "page": "reference/predictive.predict_in_sample.qmd",
+      "seconds": 0.602,
       "frozen": false
     },
     {
       "page": "reference/convert.add_forecast_groups.qmd",
-      "seconds": 0.562,
+      "seconds": 0.584,
       "frozen": false
     },
     {
-      "page": "reference/stacking.stacking_weights.qmd",
-      "seconds": 0.556,
+      "page": "reference/evaluate.make_psis_fit.qmd",
+      "seconds": 0.577,
       "frozen": false
     },
     {
-      "page": "reference/var.var_mean.qmd",
-      "seconds": 0.54,
+      "page": "reference/reparam.time_reparam.qmd",
+      "seconds": 0.575,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.Array.qmd",
+      "seconds": 0.574,
+      "frozen": false
+    },
+    {
+      "page": "reference/datasets.USInflation.qmd",
+      "seconds": 0.566,
       "frozen": false
     },
     {
       "page": "reference/priors.minnesota_prior.qmd",
-      "seconds": 0.535,
+      "seconds": 0.563,
       "frozen": false
     },
     {
-      "page": "reference/stacking.stacking_cells.qmd",
-      "seconds": 0.532,
+      "page": "reference/stacking.stacking_weights.qmd",
+      "seconds": 0.559,
       "frozen": false
     },
     {
-      "page": "reference/predictive.draw_posterior.qmd",
-      "seconds": 0.53,
+      "page": "reference/optional.require.qmd",
+      "seconds": 0.555,
+      "frozen": false
+    },
+    {
+      "page": "reference/var.impulse_response.qmd",
+      "seconds": 0.544,
       "frozen": false
     },
     {
       "page": "reference/stacking.mixture_crps_terms.qmd",
-      "seconds": 0.528,
+      "seconds": 0.537,
       "frozen": false
     },
     {
-      "page": "reference/evaluate.VectorizedBacktestResult.qmd",
-      "seconds": 0.527,
+      "page": "reference/numpyro_forecast.typing.Array.sum.qmd",
+      "seconds": 0.536,
       "frozen": false
     },
     {
-      "page": "reference/names.Stacking.qmd",
-      "seconds": 0.527,
+      "page": "reference/predictive.draw_posterior.qmd",
+      "seconds": 0.534,
       "frozen": false
     },
     {
-      "page": "reference/metrics.make_mase.qmd",
-      "seconds": 0.52,
+      "page": "reference/arrays.pad_future.qmd",
+      "seconds": 0.531,
       "frozen": false
     },
     {
-      "page": "reference/typing.Metric.qmd",
-      "seconds": 0.517,
-      "frozen": false
-    },
-    {
-      "page": "reference/models.markov_series.qmd",
-      "seconds": 0.516,
-      "frozen": false
-    },
-    {
-      "page": "reference/models.Horizon.qmd",
-      "seconds": 0.515,
+      "page": "reference/stacking.stacking_cells.qmd",
+      "seconds": 0.529,
       "frozen": false
     },
     {
       "page": "reference/contrib.dynestyx.start_state.qmd",
+      "seconds": 0.524,
+      "frozen": false
+    },
+    {
+      "page": "reference/acf.acf.qmd",
+      "seconds": 0.519,
+      "frozen": false
+    },
+    {
+      "page": "reference/models.predict.qmd",
+      "seconds": 0.519,
+      "frozen": false
+    },
+    {
+      "page": "reference/models.markov_series.qmd",
+      "seconds": 0.518,
+      "frozen": false
+    },
+    {
+      "page": "reference/metrics.make_mase.qmd",
+      "seconds": 0.512,
+      "frozen": false
+    },
+    {
+      "page": "reference/stacking.stack_forecasts.qmd",
+      "seconds": 0.512,
+      "frozen": false
+    },
+    {
+      "page": "reference/stacking.crps_stacking_weights.qmd",
       "seconds": 0.511,
       "frozen": false
     },
@@ -288,217 +308,247 @@
       "frozen": false
     },
     {
-      "page": "reference/var.impulse_response.qmd",
-      "seconds": 0.508,
-      "frozen": false
-    },
-    {
-      "page": "reference/models.predict.qmd",
+      "page": "reference/models.Horizon.qmd",
       "seconds": 0.507,
       "frozen": false
     },
     {
-      "page": "reference/evaluate.eval_crps.qmd",
-      "seconds": 0.502,
-      "frozen": false
-    },
-    {
-      "page": "reference/stacking.stack_forecasts.qmd",
-      "seconds": 0.502,
-      "frozen": false
-    },
-    {
-      "page": "reference/surgery.shift_loc.qmd",
-      "seconds": 0.5,
+      "page": "reference/contrib.dynestyx.end_state.qmd",
+      "seconds": 0.506,
       "frozen": false
     },
     {
       "page": "reference/stacking.mixture_crps.qmd",
-      "seconds": 0.496,
+      "seconds": 0.503,
       "frozen": false
     },
     {
-      "page": "reference/contrib.dynestyx.StateSpaceResult.qmd",
-      "seconds": 0.495,
+      "page": "reference/typing.Metric.qmd",
+      "seconds": 0.5,
       "frozen": false
     },
     {
-      "page": "reference/evaluate.evaluate_forecast.qmd",
-      "seconds": 0.494,
-      "frozen": false
-    },
-    {
-      "page": "reference/evaluate.BacktestResult.qmd",
-      "seconds": 0.49,
-      "frozen": false
-    },
-    {
-      "page": "reference/contrib.dynestyx.end_state.qmd",
-      "seconds": 0.488,
-      "frozen": false
-    },
-    {
-      "page": "reference/stacking.crps_stacking_weights.qmd",
-      "seconds": 0.486,
-      "frozen": false
-    },
-    {
-      "page": "reference/evaluate.eval_coverage.qmd",
-      "seconds": 0.485,
-      "frozen": false
-    },
-    {
-      "page": "contributing.qmd",
-      "seconds": 0.481,
-      "frozen": false
-    },
-    {
-      "page": "reference/acf.acf.qmd",
-      "seconds": 0.481,
-      "frozen": false
-    },
-    {
-      "page": "reference/surgery.cell_log_prob.qmd",
-      "seconds": 0.481,
+      "page": "reference/names.Stacking.qmd",
+      "seconds": 0.499,
       "frozen": false
     },
     {
       "page": "reference/acf.pacf.qmd",
-      "seconds": 0.48,
+      "seconds": 0.498,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.sum.qmd",
-      "seconds": 0.479,
+      "page": "reference/evaluate.BacktestResult.qmd",
+      "seconds": 0.498,
       "frozen": false
     },
     {
-      "page": "reference/features.periodic_repeat.qmd",
-      "seconds": 0.477,
+      "page": "reference/surgery.shift_loc.qmd",
+      "seconds": 0.498,
       "frozen": false
     },
     {
-      "page": "reference/predictive.log_predictive_density.qmd",
-      "seconds": 0.477,
+      "page": "reference/evaluate.VectorizedBacktestResult.qmd",
+      "seconds": 0.497,
       "frozen": false
     },
     {
-      "page": "reference/surgery.prefix_condition.qmd",
-      "seconds": 0.473,
+      "page": "reference/datasets.bart_available.qmd",
+      "seconds": 0.495,
       "frozen": false
     },
     {
-      "page": "license.qmd",
-      "seconds": 0.472,
+      "page": "reference/arrays.zero_data_like.qmd",
+      "seconds": 0.494,
       "frozen": false
     },
     {
-      "page": "reference/datasets.load_state_employment.qmd",
-      "seconds": 0.471,
-      "frozen": false
-    },
-    {
-      "page": "reference/evaluate.eval_rmse.qmd",
-      "seconds": 0.471,
-      "frozen": false
-    },
-    {
-      "page": "reference/evaluate.posterior_forecast.qmd",
-      "seconds": 0.469,
-      "frozen": false
-    },
-    {
-      "page": "reference/models.SSOEUpdate.qmd",
-      "seconds": 0.469,
-      "frozen": false
-    },
-    {
-      "page": "reference/stacking.log_score.qmd",
-      "seconds": 0.468,
-      "frozen": false
-    },
-    {
-      "page": "reference/metrics.eval_interval_score.qmd",
-      "seconds": 0.467,
-      "frozen": false
-    },
-    {
-      "page": "reference/datasets.load_bart_hierarchical.qmd",
-      "seconds": 0.466,
-      "frozen": false
-    },
-    {
-      "page": "reference/models.SSOEMean.qmd",
-      "seconds": 0.466,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.__pos__.qmd",
-      "seconds": 0.466,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.view.qmd",
-      "seconds": 0.466,
-      "frozen": false
-    },
-    {
-      "page": "reference/datasets.load_victoria_electricity.qmd",
-      "seconds": 0.465,
-      "frozen": false
-    },
-    {
-      "page": "reference/exceptions.BacktestWindowError.qmd",
-      "seconds": 0.465,
-      "frozen": false
-    },
-    {
-      "page": "reference/metrics.eval_pinball.qmd",
-      "seconds": 0.465,
-      "frozen": false
-    },
-    {
-      "page": "reference/models.innovations.qmd",
-      "seconds": 0.464,
-      "frozen": false
-    },
-    {
-      "page": "reference/metrics.crps_empirical.qmd",
-      "seconds": 0.463,
-      "frozen": false
-    },
-    {
-      "page": "reference/var.companion_matrix.qmd",
-      "seconds": 0.462,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.LogPredictiveDensity.qmd",
-      "seconds": 0.461,
+      "page": "reference/contrib.dynestyx.StateSpaceResult.qmd",
+      "seconds": 0.494,
       "frozen": false
     },
     {
       "page": "reference/datasets.load_us_inflation.qmd",
-      "seconds": 0.46,
+      "seconds": 0.492,
       "frozen": false
     },
     {
-      "page": "reference/datasets.M5Data.qmd",
-      "seconds": 0.459,
+      "page": "reference/var.var_mean.qmd",
+      "seconds": 0.492,
       "frozen": false
     },
     {
-      "page": "reference/datasets.load_m5.qmd",
-      "seconds": 0.458,
+      "page": "reference/models.innovations.qmd",
+      "seconds": 0.491,
       "frozen": false
     },
     {
-      "page": "reference/evaluate.results_to_dataframe.qmd",
-      "seconds": 0.458,
+      "page": "license.qmd",
+      "seconds": 0.489,
+      "frozen": false
+    },
+    {
+      "page": "reference/evaluate.eval_coverage.qmd",
+      "seconds": 0.488,
+      "frozen": false
+    },
+    {
+      "page": "reference/metrics.crps_empirical.qmd",
+      "seconds": 0.488,
+      "frozen": false
+    },
+    {
+      "page": "reference/evaluate.evaluate_forecast.qmd",
+      "seconds": 0.487,
+      "frozen": false
+    },
+    {
+      "page": "reference/evaluate.eval_crps.qmd",
+      "seconds": 0.482,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.swapaxes.qmd",
+      "seconds": 0.482,
+      "frozen": false
+    },
+    {
+      "page": "reference/stacking.log_score.qmd",
+      "seconds": 0.481,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.ptp.qmd",
+      "seconds": 0.48,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.std.qmd",
+      "seconds": 0.48,
+      "frozen": false
+    },
+    {
+      "page": "contributing.qmd",
+      "seconds": 0.479,
+      "frozen": false
+    },
+    {
+      "page": "reference/datasets.load_state_employment.qmd",
+      "seconds": 0.476,
+      "frozen": false
+    },
+    {
+      "page": "reference/metrics.eval_interval_score.qmd",
+      "seconds": 0.476,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.future_site.qmd",
+      "seconds": 0.476,
+      "frozen": false
+    },
+    {
+      "page": "reference/predictive.log_predictive_density.qmd",
+      "seconds": 0.476,
+      "frozen": false
+    },
+    {
+      "page": "reference/datasets.load_victoria_electricity.qmd",
+      "seconds": 0.475,
+      "frozen": false
+    },
+    {
+      "page": "reference/evaluate.posterior_forecast.qmd",
+      "seconds": 0.473,
+      "frozen": false
+    },
+    {
+      "page": "reference/metrics.eval_pinball.qmd",
+      "seconds": 0.473,
+      "frozen": false
+    },
+    {
+      "page": "reference/surgery.prefix_condition.qmd",
+      "seconds": 0.472,
+      "frozen": false
+    },
+    {
+      "page": "reference/datasets.load_bart_hierarchical.qmd",
+      "seconds": 0.468,
+      "frozen": false
+    },
+    {
+      "page": "reference/evaluate.eval_mae.qmd",
+      "seconds": 0.468,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.__invert__.qmd",
+      "seconds": 0.468,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.view.qmd",
+      "seconds": 0.468,
+      "frozen": false
+    },
+    {
+      "page": "reference/exceptions.BacktestWindowError.qmd",
+      "seconds": 0.467,
       "frozen": false
     },
     {
       "page": "reference/features.fourier_features.qmd",
+      "seconds": 0.467,
+      "frozen": false
+    },
+    {
+      "page": "reference/models.SSOEUpdate.qmd",
+      "seconds": 0.467,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.ForecastModel.qmd",
+      "seconds": 0.467,
+      "frozen": false
+    },
+    {
+      "page": "reference/surgery.cell_log_prob.qmd",
+      "seconds": 0.466,
+      "frozen": false
+    },
+    {
+      "page": "reference/evaluate.eval_rmse.qmd",
+      "seconds": 0.465,
+      "frozen": false
+    },
+    {
+      "page": "reference/models.SSOEMean.qmd",
+      "seconds": 0.464,
+      "frozen": false
+    },
+    {
+      "page": "reference/datasets.load_m5.qmd",
+      "seconds": 0.463,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.ForecastFn.qmd",
+      "seconds": 0.461,
+      "frozen": false
+    },
+    {
+      "page": "reference/var.companion_matrix.qmd",
+      "seconds": 0.459,
+      "frozen": false
+    },
+    {
+      "page": "reference/features.periodic_repeat.qmd",
+      "seconds": 0.458,
+      "frozen": false
+    },
+    {
+      "page": "reference/models.SSOEResult.qmd",
       "seconds": 0.458,
       "frozen": false
     },
@@ -508,168 +558,208 @@
       "frozen": false
     },
     {
-      "page": "reference/evaluate.eval_mae.qmd",
-      "seconds": 0.457,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.ForecastFn.qmd",
-      "seconds": 0.457,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.IntScalar.qmd",
-      "seconds": 0.457,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.FitInSampleFn.qmd",
-      "seconds": 0.456,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.InSampleFn.qmd",
-      "seconds": 0.456,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.__invert__.qmd",
-      "seconds": 0.455,
-      "frozen": false
-    },
-    {
-      "page": "reference/surgery.slice_time.qmd",
-      "seconds": 0.455,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.PsisRecord.qmd",
-      "seconds": 0.455,
+      "page": "reference/numpyro_forecast.typing.Array.__pos__.qmd",
+      "seconds": 0.458,
       "frozen": false
     },
     {
       "page": "reference/numpyro_forecast.typing.Array.byteswap.qmd",
-      "seconds": 0.454,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.ForecastModel.qmd",
-      "seconds": 0.454,
-      "frozen": false
-    },
-    {
-      "page": "reference/arrays.pad_future.qmd",
-      "seconds": 0.453,
-      "frozen": false
-    },
-    {
-      "page": "reference/names.future_site.qmd",
-      "seconds": 0.453,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.Guide.qmd",
-      "seconds": 0.453,
-      "frozen": false
-    },
-    {
-      "page": "reference/evaluate.DEFAULT_METRICS.qmd",
-      "seconds": 0.452,
-      "frozen": false
-    },
-    {
-      "page": "reference/names.Site.qmd",
-      "seconds": 0.452,
+      "seconds": 0.458,
       "frozen": false
     },
     {
       "page": "reference/typing.FitFn.qmd",
-      "seconds": 0.451,
+      "seconds": 0.457,
       "frozen": false
     },
     {
-      "page": "reference/typing.FitForecastFn.qmd",
-      "seconds": 0.451,
+      "page": "reference/evaluate.results_to_dataframe.qmd",
+      "seconds": 0.456,
       "frozen": false
     },
     {
-      "page": "reference/models.SSOEResult.qmd",
-      "seconds": 0.45,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.__array_namespace__.qmd",
-      "seconds": 0.45,
+      "page": "reference/datasets.M5Data.qmd",
+      "seconds": 0.455,
       "frozen": false
     },
     {
       "page": "reference/exceptions.MissingPosteriorSiteWarning.qmd",
-      "seconds": 0.449,
+      "seconds": 0.455,
       "frozen": false
     },
     {
-      "page": "reference/typing.MixtureCrpsTerms.qmd",
-      "seconds": 0.449,
+      "page": "reference/names.DataLocation.qmd",
+      "seconds": 0.455,
       "frozen": false
     },
     {
-      "page": "reference/optional.require.qmd",
-      "seconds": 0.447,
+      "page": "reference/typing.Guide.qmd",
+      "seconds": 0.454,
       "frozen": false
     },
     {
-      "page": "reference/datasets.StateEmployment.qmd",
-      "seconds": 0.446,
+      "page": "reference/evaluate.DEFAULT_METRICS.qmd",
+      "seconds": 0.453,
       "frozen": false
     },
     {
-      "page": "reference/names.Var.qmd",
-      "seconds": 0.446,
+      "page": "reference/models.Transition.qmd",
+      "seconds": 0.453,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.prod.qmd",
-      "seconds": 0.446,
+      "page": "reference/numpyro_forecast.typing.Array.argsort.qmd",
+      "seconds": 0.453,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.nonzero.qmd",
-      "seconds": 0.445,
+      "page": "reference/numpyro_forecast.typing.Array.conjugate.qmd",
+      "seconds": 0.453,
       "frozen": false
     },
     {
-      "page": "reference/models.Advance.qmd",
-      "seconds": 0.444,
+      "page": "reference/arrays.concat_future.qmd",
+      "seconds": 0.452,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.flatten.qmd",
-      "seconds": 0.444,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.reshape.qmd",
-      "seconds": 0.444,
+      "page": "reference/numpyro_forecast.typing.Array.copy_to_host_async.qmd",
+      "seconds": 0.452,
       "frozen": false
     },
     {
       "page": "reference/stacking.StackingSolution.qmd",
-      "seconds": 0.444,
+      "seconds": 0.452,
       "frozen": false
     },
     {
-      "page": "reference/exceptions.DeviceMemoryError.qmd",
-      "seconds": 0.443,
+      "page": "reference/numpyro_forecast.typing.Array.take.qmd",
+      "seconds": 0.451,
       "frozen": false
     },
     {
-      "page": "reference/names.Group.qmd",
-      "seconds": 0.443,
+      "page": "reference/exceptions.VectorizedMetricError.qmd",
+      "seconds": 0.45,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.any.qmd",
+      "seconds": 0.45,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.astype.qmd",
+      "seconds": 0.45,
+      "frozen": false
+    },
+    {
+      "page": "reference/surgery.slice_time.qmd",
+      "seconds": 0.45,
+      "frozen": false
+    },
+    {
+      "page": "reference/exceptions.CovariateDimsError.qmd",
+      "seconds": 0.449,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.__array_namespace__.qmd",
+      "seconds": 0.448,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.FitInSampleFn.qmd",
+      "seconds": 0.448,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.mean.qmd",
+      "seconds": 0.447,
       "frozen": false
     },
     {
       "page": "reference/numpyro_forecast.typing.Array.to_device.qmd",
+      "seconds": 0.447,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.RealScalar.qmd",
+      "seconds": 0.447,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.Site.qmd",
+      "seconds": 0.446,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.InSampleFn.qmd",
+      "seconds": 0.446,
+      "frozen": false
+    },
+    {
+      "page": "reference/datasets.StateEmployment.qmd",
+      "seconds": 0.445,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.clip.qmd",
+      "seconds": 0.445,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.copy.qmd",
+      "seconds": 0.445,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.Var.qmd",
+      "seconds": 0.444,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.__abs__.qmd",
+      "seconds": 0.444,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.round.qmd",
+      "seconds": 0.444,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.trace.qmd",
+      "seconds": 0.444,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.LogPredictiveDensity.qmd",
+      "seconds": 0.444,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.Dim.qmd",
       "seconds": 0.443,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.FitForecastFn.qmd",
+      "seconds": 0.443,
+      "frozen": false
+    },
+    {
+      "page": "reference/exceptions.MVNLayoutError.qmd",
+      "seconds": 0.442,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.dot.qmd",
+      "seconds": 0.442,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.max.qmd",
+      "seconds": 0.442,
       "frozen": false
     },
     {
@@ -678,107 +768,97 @@
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.ptp.qmd",
+      "page": "reference/typing.MixtureCrpsTerms.qmd",
+      "seconds": 0.442,
+      "frozen": false
+    },
+    {
+      "page": "reference/exceptions.DeviceMemoryError.qmd",
       "seconds": 0.441,
       "frozen": false
     },
     {
-      "page": "reference/arrays.zero_data_like.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.all.qmd",
+      "seconds": 0.441,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.searchsorted.qmd",
+      "seconds": 0.441,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.Group.qmd",
       "seconds": 0.44,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.__abs__.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.choose.qmd",
       "seconds": 0.44,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.any.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.conj.qmd",
       "seconds": 0.44,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.argpartition.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.repeat.qmd",
       "seconds": 0.44,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.trace.qmd",
+      "page": "reference/surgery.register_elementwise.qmd",
       "seconds": 0.44,
       "frozen": false
     },
     {
-      "page": "reference/typing.RealScalar.qmd",
-      "seconds": 0.44,
+      "page": "reference/exceptions.NumpyroForecastError.qmd",
+      "seconds": 0.439,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.DEFAULT_COVARIATE_DIMS.qmd",
+      "seconds": 0.439,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.item.qmd",
+      "seconds": 0.439,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.var.qmd",
+      "seconds": 0.439,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.prod.qmd",
+      "seconds": 0.438,
+      "frozen": false
+    },
+    {
+      "page": "reference/models.Advance.qmd",
+      "seconds": 0.437,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.DEFAULT_OBS_DIMS.qmd",
+      "seconds": 0.437,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.addressable_data.qmd",
+      "seconds": 0.437,
       "frozen": false
     },
     {
       "page": "reference/numpyro_forecast.typing.Array.argmax.qmd",
-      "seconds": 0.439,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.argmin.qmd",
-      "seconds": 0.439,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.conjugate.qmd",
-      "seconds": 0.439,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.copy_to_host_async.qmd",
-      "seconds": 0.439,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.mean.qmd",
-      "seconds": 0.439,
-      "frozen": false
-    },
-    {
-      "page": "reference/datasets.USInflation.qmd",
-      "seconds": 0.438,
-      "frozen": false
-    },
-    {
-      "page": "reference/exceptions.CovariateDimsError.qmd",
-      "seconds": 0.438,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.__init__.qmd",
-      "seconds": 0.438,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.compress.qmd",
-      "seconds": 0.438,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.std.qmd",
-      "seconds": 0.438,
-      "frozen": false
-    },
-    {
-      "page": "reference/reparam.TimeTransform.qmd",
-      "seconds": 0.438,
-      "frozen": false
-    },
-    {
-      "page": "reference/models.Transition.qmd",
       "seconds": 0.437,
       "frozen": false
     },
     {
-      "page": "reference/names.DataLocation.qmd",
-      "seconds": 0.437,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.argsort.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.reshape.qmd",
       "seconds": 0.437,
       "frozen": false
     },
@@ -793,17 +873,27 @@
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.clip.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.cumsum.qmd",
       "seconds": 0.436,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.dot.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.diagonal.qmd",
       "seconds": 0.436,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.squeeze.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.transpose.qmd",
+      "seconds": 0.436,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.IntScalar.qmd",
+      "seconds": 0.436,
+      "frozen": false
+    },
+    {
+      "page": "reference/typing.PsisRecord.qmd",
       "seconds": 0.436,
       "frozen": false
     },
@@ -813,178 +903,88 @@
       "frozen": false
     },
     {
-      "page": "reference/exceptions.NumpyroForecastError.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.argpartition.qmd",
       "seconds": 0.435,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.choose.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.nonzero.qmd",
       "seconds": 0.435,
       "frozen": false
     },
     {
-      "page": "reference/datasets.load_bart_weekly.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.__init__.qmd",
       "seconds": 0.434,
       "frozen": false
     },
     {
-      "page": "reference/exceptions.VectorizedMetricError.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.argmin.qmd",
       "seconds": 0.434,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.addressable_data.qmd",
+      "page": "reference/numpyro_forecast.typing.Array.cumprod.qmd",
       "seconds": 0.434,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.conj.qmd",
-      "seconds": 0.434,
-      "frozen": false
-    },
-    {
-      "page": "reference/surgery.register_elementwise.qmd",
-      "seconds": 0.434,
-      "frozen": false
-    },
-    {
-      "page": "reference/datasets.bart_available.qmd",
-      "seconds": 0.433,
-      "frozen": false
-    },
-    {
-      "page": "reference/names.DEFAULT_OBS_DIMS.qmd",
-      "seconds": 0.433,
-      "frozen": false
-    },
-    {
-      "page": "reference/names.Dim.qmd",
-      "seconds": 0.433,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.all.qmd",
-      "seconds": 0.433,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.repeat.qmd",
-      "seconds": 0.433,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.round.qmd",
-      "seconds": 0.433,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.swapaxes.qmd",
-      "seconds": 0.433,
-      "frozen": false
-    },
-    {
-      "page": "reference/typing.ModelFactory.qmd",
-      "seconds": 0.433,
-      "frozen": false
-    },
-    {
-      "page": "reference/exceptions.MVNLayoutError.qmd",
-      "seconds": 0.432,
-      "frozen": false
-    },
-    {
-      "page": "reference/arrays.concat_future.qmd",
-      "seconds": 0.431,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.astype.qmd",
-      "seconds": 0.431,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.diagonal.qmd",
-      "seconds": 0.431,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.var.qmd",
-      "seconds": 0.431,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.searchsorted.qmd",
-      "seconds": 0.43,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.transpose.qmd",
-      "seconds": 0.43,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.take.qmd",
-      "seconds": 0.429,
-      "frozen": false
-    },
-    {
-      "page": "reference/names.SAMPLE_DIMS.qmd",
-      "seconds": 0.428,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.item.qmd",
-      "seconds": 0.428,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.max.qmd",
-      "seconds": 0.428,
       "frozen": false
     },
     {
       "page": "reference/numpyro_forecast.typing.Array.sort.qmd",
+      "seconds": 0.434,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.squeeze.qmd",
+      "seconds": 0.434,
+      "frozen": false
+    },
+    {
+      "page": "reference/datasets.load_bart_weekly.qmd",
+      "seconds": 0.432,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.SAMPLE_DIMS.qmd",
+      "seconds": 0.432,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.ravel.qmd",
+      "seconds": 0.432,
+      "frozen": false
+    },
+    {
+      "page": "reference/names.RESERVED_PREDICTION_GROUPS.qmd",
+      "seconds": 0.43,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.compress.qmd",
+      "seconds": 0.43,
+      "frozen": false
+    },
+    {
+      "page": "reference/reparam.TimeTransform.qmd",
       "seconds": 0.428,
       "frozen": false
     },
     {
       "page": "reference/evaluate.WindowType.qmd",
-      "seconds": 0.427,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.copy.qmd",
-      "seconds": 0.427,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.cumprod.qmd",
-      "seconds": 0.427,
-      "frozen": false
-    },
-    {
-      "page": "reference/names.DEFAULT_COVARIATE_DIMS.qmd",
-      "seconds": 0.426,
-      "frozen": false
-    },
-    {
-      "page": "reference/names.RESERVED_PREDICTION_GROUPS.qmd",
-      "seconds": 0.423,
-      "frozen": false
-    },
-    {
-      "page": "reference/numpyro_forecast.typing.Array.ravel.qmd",
-      "seconds": 0.423,
+      "seconds": 0.425,
       "frozen": false
     },
     {
       "page": "reference/names.FUTURE_SUFFIX.qmd",
-      "seconds": 0.422,
+      "seconds": 0.425,
       "frozen": false
     },
     {
-      "page": "reference/numpyro_forecast.typing.Array.cumsum.qmd",
-      "seconds": 0.421,
+      "page": "reference/typing.ModelFactory.qmd",
+      "seconds": 0.425,
+      "frozen": false
+    },
+    {
+      "page": "reference/numpyro_forecast.typing.Array.flatten.qmd",
+      "seconds": 0.423,
       "frozen": false
     }
   ]
