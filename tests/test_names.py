@@ -40,6 +40,17 @@ The value is not the DataTree variable ``Var.COVARIATES``, which only
 string); extend this docstring with the reason for every entry.
 """
 
+STACKING_FILES: frozenset[str] = frozenset(
+    {"numpyro_forecast/stacking.py", "numpyro_forecast/labeled.py"}
+)
+"""The only files where the values of ``names.Stacking`` are checked.
+
+These values are everyday words (``"a"``, ``"model"``, ``"sample"``, ``"step"``), and only
+these two files create and read the stacking Datasets. In every other file such a
+literal means something else: the NumPyro message type ``"sample"``, the file mode
+``"a"``, a column ``"t1"``.
+"""
+
 
 def test_future_site_appends_the_suffix() -> None:
     assert future_site("drift") == "drift_future"
@@ -63,10 +74,10 @@ def test_data_location_url_is_the_raw_file_url_of_the_repository() -> None:
     )
 
 
-def _library_names() -> set[str]:
+def _library_names(*, stacking: bool = True) -> set[str]:
     values: set[str] = {names.future_site(names.Site.OBS)}
     for key, value in vars(names).items():
-        if key.startswith("_"):
+        if key.startswith("_") or (value is names.Stacking and not stacking):
             continue
         if isinstance(value, str):
             values.add(value)
@@ -148,7 +159,8 @@ def test_package_code_spells_no_library_name_literal() -> None:
     the README keep the literals on purpose: they pin the values (see
     "Conventions" in ``AGENTS.md``).
     """
-    values = _library_names()
+    values, outside_stacking = _library_names(), _library_names(stacking=False)
+    assert names.Stacking.MODEL in values - outside_stacking
     module = Path(names.__file__).resolve()
     paths = sorted(
         p
@@ -156,7 +168,14 @@ def test_package_code_spells_no_library_name_literal() -> None:
         if p.resolve() != module
     )
     assert paths
-    found = [hit for path in paths for hit in _name_literals(path, values)]
+    found = [
+        hit
+        for path in paths
+        for hit in _name_literals(
+            path,
+            values if path.relative_to(ROOT).as_posix() in STACKING_FILES else outside_stacking,
+        )
+    ]
     assert not found, "library names spelled as literals (import them from names):\n" + "\n".join(
         found
     )

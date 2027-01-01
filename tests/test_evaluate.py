@@ -1,5 +1,6 @@
 """Tests for backtesting and evaluation metrics."""
 
+import math
 from collections.abc import Callable
 from functools import partial
 from time import sleep
@@ -8,37 +9,60 @@ from typing import Any, TypedDict, cast
 import jax
 import jax.numpy as jnp
 import numpy as np
+import numpyro
+import numpyro.distributions as dist
 import pytest
+from arviz_stats.base import array_stats
 from conftest import (
+    assert_host_resident,
     commit_host,
+    normal_log_pdf,
     poisson_counts,
     poisson_model,
+    rw_model,
     rw_model_factory,
     svi_forecast_fn,
     svi_in_sample_fn,
 )
 from jax import Array, random
+from numpyro.infer import Predictive
+from numpyro.infer.autoguide import AutoNormal
 
 from numpyro_forecast.evaluate import (
     DEFAULT_METRICS,
     BacktestResult,
+    _compile_log_joint_terms,
     _expanding_windows,
     _iter_windows,
+    _psis_weights,
+    _PsisFit,
     _resolve_window_type,
     _rolling_windows,
     _run_window,
     _slice_window,
+    _systematic_resample,
+    _window_log_joint,
     backtest,
+    backtest_vectorized,
     eval_coverage,
     eval_crps,
     eval_mae,
     eval_rmse,
     evaluate_forecast,
+    make_psis_fit,
+    posterior_forecast,
 )
 from numpyro_forecast.exceptions import BacktestWindowError, DeviceMemoryError
 from numpyro_forecast.metrics import crps_empirical, eval_pinball, make_mase
-from numpyro_forecast.predictive import forecast, predict_in_sample
-from numpyro_forecast.typing import ForecastFn, ForecastModel, Metric
+from numpyro_forecast.models import Horizon, predict, ssoe
+from numpyro_forecast.names import Site
+from numpyro_forecast.predictive import (
+    forecast,
+    forecast_log_density,
+    log_predictive_density,
+    predict_in_sample,
+)
+from numpyro_forecast.typing import FitFn, ForecastFn, ForecastModel, Metric, PsisRecord
 from numpyro_forecast.validation import scalar_metric_value
 
 FLOAT6 = getattr(jnp, "float6_e2m3fn", None)
@@ -876,6 +900,9 @@ def test_backtest_result_to_dict() -> None:
         "metrics",
         "train_metrics",
         "prediction",
+        "truth",
+        "log_density",
+        "log_density_ess",
     }
 
 
@@ -2119,3 +2146,1123 @@ def test_backtest_scores_a_metric_that_binds_by_none(rng_key: Array) -> None:
     )
     assert len(results) == 3
     assert all(np.isfinite(r.metrics["crps"]) for r in results)
+
+
+_DENSITY_DURATION, _DENSITY_TRAIN, _DENSITY_TEST, _DENSITY_SAMPLES = 26, 20, 3, 16
+_DENSITY_WINDOWS = 2
+_DENSITY_SERIES = 2
+_DENSITY_FIELDS = ("log_density", "log_density_ess")
+_DENSITY_SEED = 42
+_DENSITY_CASES = pytest.mark.parametrize(
+    ("fixture", "data_shape"),
+    [
+        ("scored", (_DENSITY_DURATION, 1)),
+        ("scored_panel", (_DENSITY_SERIES, _DENSITY_DURATION, 2)),
+    ],
+    ids=["univariate", "panel"],
+)
+
+
+def panel_model(covariates: Array, data: Array | None = None) -> None:
+    """Constant-mean series under a series plate at ``dim=-3``, with two columns each."""
+    h = Horizon.from_data(covariates, data)
+    with numpyro.plate("series", _DENSITY_SERIES, dim=-3):
+        bias = numpyro.sample("bias", dist.Normal(0.0, 10.0))
+    predict(h, dist.Normal(0.0, 1.0), jnp.broadcast_to(bias, (_DENSITY_SERIES, h.duration, 2)))
+
+
+def no_site_model(covariates: Array, data: Array | None = None) -> None:
+    """A model whose ``forecast`` site has no ``obs_future`` sample site behind it."""
+    h = Horizon.from_data(covariates, data)
+    bias = jnp.asarray(numpyro.sample("bias", dist.Normal(0.0, 10.0)))
+    with numpyro.plate("time", h.t_obs, dim=-2):
+        numpyro.sample("obs", dist.Normal(bias, 1.0), obs=data)
+    if h.future:
+        numpyro.deterministic("forecast", jnp.broadcast_to(bias, (h.future, 1)))
+
+
+def covariate_model(covariates: Array, data: Array | None = None) -> None:
+    """A regression on one covariate with unit noise: the mean of a step is its covariate."""
+    h = Horizon.from_data(covariates, data)
+    beta = jnp.asarray(numpyro.sample("beta", dist.Normal(0.0, 1.0)))
+    predict(h, dist.Normal(0.0, 1.0), beta * covariates)
+
+
+def _covariate_delta_guide(covariates: Array, data: Array | None = None) -> None:
+    """A point mass of ``beta`` at two, so the forecast density of ``covariate_model`` is known."""
+    numpyro.sample("beta", dist.Delta(jnp.asarray(numpyro.param("loc", 2.0))))
+
+
+def _rw_delta_guide(covariates: Array, data: Array | None = None) -> None:
+    """A point mass for every latent site of ``rw_model``: only the future path is random."""
+    duration = covariates.shape[-2]
+    numpyro.sample("drift_scale", dist.Delta(jnp.asarray(numpyro.param("drift_scale_loc", 1.0))))
+    numpyro.sample("sigma", dist.Delta(jnp.asarray(numpyro.param("sigma_loc", 1.0))))
+    with numpyro.plate("time", duration, dim=-2):
+        numpyro.sample("drift", dist.Delta(jnp.zeros((duration, 1))))
+
+
+def _density_series(shape: tuple[int, ...] = (_DENSITY_DURATION, 1)) -> tuple[Array, Array]:
+    data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), shape), axis=-2)
+    return data, jnp.zeros((_DENSITY_DURATION, 0))
+
+
+def _density_fit(calls: list[int]) -> FitFn:
+    """Build a ``fit_fn`` that returns prior draws: no test here checks the quality of a fit."""
+
+    def fit_fn(
+        rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+    ) -> dict[str, Array]:
+        calls.append(train_data.shape[-2])
+        draws = Predictive(model, num_samples=_DENSITY_SAMPLES, parallel=True)(
+            rng_key, train_covariates
+        )
+        return {name: value for name, value in draws.items() if name != Site.OBS}
+
+    return fit_fn
+
+
+def _density_forecast_fn(
+    rng_key: Array,
+    model: ForecastModel,
+    train_data: Array,
+    train_covariates: Array,
+    full_covariates: Array,
+    num_samples: int,
+    *,
+    fit: dict[str, Array],
+    batch_size: int | None = None,
+) -> Array | np.ndarray:
+    return forecast(rng_key, model, fit, train_data, full_covariates, batch_size=batch_size)
+
+
+def _density_backtest(
+    rng_key: Array,
+    model: ForecastModel = rw_model,
+    data_shape: tuple[int, ...] = (_DENSITY_DURATION, 1),
+    *,
+    calls: list[int] | None = None,
+    **kwargs: Any,
+) -> list[BacktestResult]:
+    data, covariates = _density_series(data_shape)
+    return backtest(
+        rng_key,
+        lambda: model,
+        data,
+        covariates,
+        fit_fn=_density_fit([] if calls is None else calls),
+        forecast_fn=_density_forecast_fn,
+        train_window=_DENSITY_TRAIN,
+        test_window=_DENSITY_TEST,
+        stride=_DENSITY_TEST,
+        num_samples=_DENSITY_SAMPLES,
+        **kwargs,
+    )
+
+
+def _density_vectorized(
+    rng_key: Array,
+    model: ForecastModel = rw_model,
+    data_shape: tuple[int, ...] = (_DENSITY_DURATION, 1),
+    **kwargs: Any,
+) -> Any:
+    data, covariates = _density_series(data_shape)
+    return backtest_vectorized(
+        rng_key,
+        lambda: model,
+        data,
+        covariates,
+        train_window=_DENSITY_TRAIN,
+        test_window=_DENSITY_TEST,
+        stride=_DENSITY_TEST,
+        guide=kwargs.pop("guide", None) or AutoNormal(model),
+        num_steps=20,
+        num_samples=_DENSITY_SAMPLES,
+        **kwargs,
+    )
+
+
+def _density_fields(result: Any) -> tuple[np.ndarray, np.ndarray]:
+    assert result.log_density is not None
+    assert result.log_density_ess is not None
+    return np.asarray(result.log_density), np.asarray(result.log_density_ess)
+
+
+def _assert_same_fields(got: Any, expected: Any, skip: tuple[str, ...]) -> None:
+    got_fields, expected_fields = got.to_dict(), expected.to_dict()
+    assert got_fields.keys() == expected_fields.keys()
+    for name in got_fields.keys() - set(skip):
+        jax.tree.map(np.testing.assert_array_equal, got_fields[name], expected_fields[name])
+
+
+_PSIS_PRIOR_SCALE = 10.0
+_PSIS_CENTER_SCALE = 0.1
+_PSIS_BLOCK = 8
+_PSIS_ALWAYS_KEEP: dict[str, Any] = {"k_threshold": math.inf, "min_ess_fraction": 0.0}
+
+
+def _psis_series(duration: int, seed: int = 0) -> Array:
+    """Return an AR(1) series with coefficient 0.8 and unit noise, shaped ``(duration, 1)``."""
+    noise = np.random.default_rng(seed).normal(size=duration)
+    values = np.zeros(duration)
+    for t in range(1, duration):
+        values[t] = 0.8 * values[t - 1] + noise[t]
+    return jnp.asarray(values[:, None], jnp.float32)
+
+
+def _psis_noise(duration: int, seed: int = 0) -> Array:
+    """Return independent standard normal values, shaped ``(duration, 1)``."""
+    return jnp.asarray(np.random.default_rng(seed).normal(size=(duration, 1)), jnp.float32)
+
+
+def mean_model(covariates: Array, data: Array | None = None) -> None:
+    """A normal mean with unit noise and a deterministic site; its posterior is conjugate."""
+    h = Horizon.from_data(covariates, data)
+    mu = jnp.asarray(numpyro.sample("mu", dist.Normal(0.0, _PSIS_PRIOR_SCALE)))
+    level = numpyro.deterministic("level", mu + jnp.zeros((h.duration, 1)))
+    predict(h, dist.Normal(0.0, 1.0), jnp.asarray(level))
+
+
+def shifted_mean_model(covariates: Array, data: Array | None = None) -> None:
+    """The latent site of `mean_model` with another likelihood: the mean is ``mu + 3``."""
+    h = Horizon.from_data(covariates, data)
+    mu = jnp.asarray(numpyro.sample("mu", dist.Normal(0.0, _PSIS_PRIOR_SCALE)))
+    predict(h, dist.Normal(0.0, 1.0), mu + 3.0 + jnp.zeros((h.duration, 1)))
+
+
+def improper_prior_model(covariates: Array, data: Array | None = None) -> None:
+    """A normal mean with unit noise and an improper flat prior."""
+    h = Horizon.from_data(covariates, data)
+    mu = jnp.asarray(numpyro.sample("mu", dist.ImproperUniform(dist.constraints.real, (), ())))
+    predict(h, dist.Normal(0.0, 1.0), mu + jnp.zeros((h.duration, 1)))
+
+
+def ar1_model(covariates: Array, data: Array | None = None) -> None:
+    """An AR(1) through `ssoe()` that reads the series from the covariates."""
+    h = Horizon.from_data(covariates, data)
+    phi = jnp.asarray(numpyro.sample("phi", dist.Uniform(-1.0, 1.0)))
+    sigma = jnp.asarray(numpyro.sample("sigma", dist.HalfNormal(1.0)))
+    r = ssoe(
+        h,
+        "eps",
+        covariates[: h.t_obs],
+        jnp.zeros((1,)),
+        lambda carry, _: phi * carry,
+        lambda carry, y_t, eps_t, _: y_t,
+        dist.Normal(0.0, sigma),
+    )
+    numpyro.sample("obs", dist.Normal(r.mu, sigma), obs=h.data)
+
+
+def centered_prior_model(covariates: Array, data: Array | None = None) -> None:
+    """A normal mean whose prior is centered on the mean of the training window."""
+    mu = numpyro.sample("mu", dist.Normal(covariates.mean(), _PSIS_CENTER_SCALE))
+    numpyro.sample("obs", dist.Normal(mu, 1.0), obs=data)
+
+
+def masked_model(covariates: Array, data: Array | None = None) -> None:
+    """A normal mean; an observation counts only where the covariate is positive."""
+    mu = numpyro.sample("mu", dist.Normal(0.0, _PSIS_PRIOR_SCALE))
+    numpyro.sample("obs", dist.Normal(mu, 1.0).mask(covariates > 0), obs=data)
+
+
+def block_model(covariates: Array, data: Array | None = None) -> None:
+    """One effect per block of ``_PSIS_BLOCK`` steps, so the latent grows with the window."""
+    duration = covariates.shape[-2]
+    prior = dist.Normal(0.0, 1.0).expand([-(-duration // _PSIS_BLOCK)]).to_event(1)
+    effect = jnp.asarray(numpyro.sample("effect", prior))
+    numpyro.sample(
+        "obs", dist.Normal(jnp.repeat(effect, _PSIS_BLOCK)[:duration, None], 1.0), obs=data
+    )
+
+
+def _psis_mean_fit(
+    num_draws: int, calls: list[int] | None = None, prior_scale: float = _PSIS_PRIOR_SCALE
+) -> FitFn:
+    """Build a ``fit_fn`` that draws the exact posterior of ``mu`` under a zero-mean prior."""
+
+    def fit(
+        rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+    ) -> dict[str, Array]:
+        if calls is not None:
+            calls.append(train_data.shape[-2])
+        precision = 1.0 / prior_scale**2 + train_data.shape[-2]
+        loc = train_data.sum() / precision
+        return {"mu": loc + random.normal(rng_key, (num_draws,)) / jnp.sqrt(precision)}
+
+    return fit
+
+
+def _ar1_new_terms(
+    series: Array, phi: np.ndarray, sigma: np.ndarray, t1: int, t2: int
+) -> np.ndarray:
+    """Chain-rule sum of ``log p(y_t | y_{t-1})`` over ``t1 <= t < t2``, per draw, in float64."""
+    y = np.asarray(series, np.float64)[:, 0]
+    loc = phi[:, None] * y[None, t1 - 1 : t2 - 1]
+    return normal_log_pdf(y[None, t1:t2], loc, sigma[:, None] ** 2).sum(-1)
+
+
+class TestBacktestTruth:
+    """The ``truth`` field of `backtest()`."""
+
+    @pytest.mark.parametrize("with_transform", [False, True], ids=["plain", "transform"])
+    def test_is_the_scored_truth_of_each_window(
+        self, rng_key: Array, with_transform: bool
+    ) -> None:
+        """``truth`` holds the window's truth after ``transform``, only with kept predictions."""
+        data = jnp.cumsum(0.1 * random.normal(rng_key, (24, 1)), axis=-2)
+
+        def transform(pred: Array, truth: Array) -> tuple[Array, Array]:
+            return jnp.exp(pred), jnp.exp(truth)
+
+        def run(keep_predictions: bool) -> list[BacktestResult]:
+            return backtest(
+                rng_key,
+                rw_model_factory,
+                data,
+                jnp.zeros((24, 0)),
+                forecast_fn=_canned_forecast_fn,
+                transform=transform if with_transform else None,
+                test_window=4,
+                min_train_window=12,
+                stride=4,
+                num_samples=20,
+                keep_predictions=keep_predictions,
+            )
+
+        kept = run(keep_predictions=True)
+        assert len(kept) == 3
+        for r in kept:
+            expected = data[r.t1 : r.t2]
+            assert r.truth is not None
+            np.testing.assert_array_equal(
+                r.truth, jnp.exp(expected) if with_transform else expected
+            )
+            assert r.to_dict()["truth"] is r.truth
+        assert all(r.truth is None and r.prediction is None for r in run(keep_predictions=False))
+
+
+class TestBacktestLogDensity:
+    """`backtest()` with ``log_density=True``."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def scored(cls) -> list[BacktestResult]:
+        return _density_backtest(
+            random.PRNGKey(_DENSITY_SEED), keep_predictions=True, log_density=True
+        )
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def scored_panel(cls) -> list[BacktestResult]:
+        return _density_backtest(
+            random.PRNGKey(_DENSITY_SEED),
+            panel_model,
+            (_DENSITY_SERIES, _DENSITY_DURATION, 2),
+            log_density=True,
+        )
+
+    def test_without_fit_fn_raises_before_any_forecast(self, rng_key: Array) -> None:
+        data, covariates = _density_series()
+        calls: list[int] = []
+
+        def forecast_fn(*args: object, batch_size: int | None = None) -> Array:
+            calls.append(1)
+            return jnp.zeros((_DENSITY_SAMPLES, _DENSITY_TEST, 1))
+
+        with pytest.raises(ValueError, match="log_density=True requires fit_fn"):
+            backtest(
+                rng_key,
+                lambda: rw_model,
+                data,
+                covariates,
+                forecast_fn=forecast_fn,
+                train_window=_DENSITY_TRAIN,
+                test_window=_DENSITY_TEST,
+                num_samples=_DENSITY_SAMPLES,
+                log_density=True,
+            )
+        assert calls == []
+
+    def test_fit_that_is_not_a_mapping_raises_before_the_forecast(
+        self,
+        rng_key: Array,
+    ) -> None:
+        data, covariates = _density_series()
+        calls: list[int] = []
+
+        def forecast_fn(*args: object, fit: object, batch_size: int | None = None) -> Array:
+            calls.append(1)
+            return jnp.zeros((_DENSITY_SAMPLES, _DENSITY_TEST, 1))
+
+        with pytest.raises(TypeError, match=r"fit_fn must return a mapping.*it returned a list"):
+            backtest(
+                rng_key,
+                lambda: rw_model,
+                data,
+                covariates,
+                fit_fn=lambda *args: [jnp.zeros(_DENSITY_SAMPLES)],
+                forecast_fn=forecast_fn,
+                train_window=_DENSITY_TRAIN,
+                test_window=_DENSITY_TEST,
+                num_samples=_DENSITY_SAMPLES,
+                log_density=True,
+            )
+        assert calls == []
+
+    def test_changes_no_other_field(self, scored: list[BacktestResult]) -> None:
+        """The draws, the metrics and the truth do not depend on ``log_density``."""
+        plain = _density_backtest(random.PRNGKey(_DENSITY_SEED), keep_predictions=True)
+        assert len(plain) == len(scored) == _DENSITY_WINDOWS
+        for plain_window, scored_window in zip(plain, scored, strict=True):
+            _assert_same_fields(scored_window, plain_window, skip=("walltime", *_DENSITY_FIELDS))
+            assert plain_window.log_density is None
+            assert plain_window.log_density_ess is None
+            assert scored_window.log_density is not None
+
+    def test_key_is_the_third_fold_of_the_base_key(self, scored: list[BacktestResult]) -> None:
+        """The stored fields equal the reduction of a hand-made pass with ``fold_in(key, 3)``."""
+        rng_key = random.PRNGKey(_DENSITY_SEED)
+        data, covariates = _density_series()
+        result = scored[0]
+        train_data, truth = (
+            data[:_DENSITY_TRAIN],
+            data[_DENSITY_TRAIN : _DENSITY_TRAIN + _DENSITY_TEST],
+        )
+        posterior = _density_fit([])(
+            random.fold_in(rng_key, 2), rw_model, train_data, covariates[:_DENSITY_TRAIN]
+        )
+        expected, expected_ess = log_predictive_density(
+            jnp.asarray(
+                forecast_log_density(
+                    random.fold_in(rng_key, 3),
+                    rw_model,
+                    posterior,
+                    train_data,
+                    covariates[: _DENSITY_TRAIN + _DENSITY_TEST],
+                    truth,
+                )
+            )
+        )
+        density, ess = _density_fields(result)
+        np.testing.assert_allclose(density, expected, rtol=1e-6)
+        np.testing.assert_allclose(ess, expected_ess, rtol=1e-6)
+        other, _ = log_predictive_density(
+            jnp.asarray(
+                forecast_log_density(
+                    random.fold_in(rng_key, 2),
+                    rw_model,
+                    posterior,
+                    train_data,
+                    covariates[: _DENSITY_TRAIN + _DENSITY_TEST],
+                    truth,
+                )
+            )
+        )
+        assert not np.allclose(density, other, rtol=1e-6)
+
+    def test_unscorable_model_fails_before_the_first_fit(self, rng_key: Array) -> None:
+        calls: list[int] = []
+        with pytest.raises(ValueError, match=r"no sample site 'obs_future'"):
+            _density_backtest(rng_key, no_site_model, calls=calls, log_density=True)
+        assert calls == []
+        assert len(_density_backtest(rng_key, no_site_model, calls=calls)) == _DENSITY_WINDOWS
+        assert calls == [_DENSITY_TRAIN] * _DENSITY_WINDOWS
+
+    @_DENSITY_CASES
+    def test_fields_have_the_shape_of_the_test_window(
+        self, request: pytest.FixtureRequest, fixture: str, data_shape: tuple[int, ...]
+    ) -> None:
+        cell_shape = (*data_shape[:-2], _DENSITY_TEST, data_shape[-1])
+        results = request.getfixturevalue(fixture)
+        assert len(results) == _DENSITY_WINDOWS
+        for result in results:
+            assert result.truth is not None
+            density, ess = _density_fields(result)
+            assert density.shape == ess.shape == result.truth.shape == cell_shape
+            assert np.all(np.isfinite(density))
+            assert np.all((ess > 0) & (ess <= _DENSITY_SAMPLES))
+
+    def test_transform_changes_the_truth_and_not_the_density(
+        self, scored: list[BacktestResult]
+    ) -> None:
+        data, _ = _density_series()
+        doubled = _density_backtest(
+            random.PRNGKey(_DENSITY_SEED), log_density=True, transform=lambda p, t: (2 * p, 2 * t)
+        )
+        for plain_window, doubled_window in zip(scored, doubled, strict=True):
+            truth = data[plain_window.t1 : plain_window.t2]
+            assert doubled_window.prediction is None
+            np.testing.assert_array_equal(plain_window.truth, truth)
+            np.testing.assert_array_equal(doubled_window.truth, 2 * truth)
+            np.testing.assert_array_equal(doubled_window.log_density, plain_window.log_density)
+            np.testing.assert_array_equal(
+                doubled_window.log_density_ess, plain_window.log_density_ess
+            )
+
+
+class TestBacktestVectorizedLogDensity:
+    """`backtest_vectorized()` with ``log_density=True``."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def scored(cls) -> Any:
+        return _density_vectorized(
+            random.PRNGKey(_DENSITY_SEED), keep_predictions=True, log_density=True
+        )
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def scored_panel(cls) -> Any:
+        return _density_vectorized(
+            random.PRNGKey(_DENSITY_SEED),
+            panel_model,
+            (_DENSITY_SERIES, _DENSITY_DURATION, 2),
+            log_density=True,
+        )
+
+    @_DENSITY_CASES
+    def test_fields_have_the_shape_of_the_test_window(
+        self, request: pytest.FixtureRequest, fixture: str, data_shape: tuple[int, ...]
+    ) -> None:
+        cell_shape = (*data_shape[:-2], _DENSITY_TEST, data_shape[-1])
+        data, _ = _density_series(data_shape)
+        vectorized = request.getfixturevalue(fixture)
+        starts = [_DENSITY_TRAIN + w * _DENSITY_TEST for w in range(_DENSITY_WINDOWS)]
+        np.testing.assert_array_equal(
+            vectorized.truth, np.stack([data[..., t1 : t1 + _DENSITY_TEST, :] for t1 in starts])
+        )
+        for value in (vectorized.log_density, vectorized.log_density_ess):
+            assert value.shape == (_DENSITY_WINDOWS, *cell_shape)
+        assert np.all(np.isfinite(vectorized.log_density))
+        assert np.all(
+            (vectorized.log_density_ess > 0) & (vectorized.log_density_ess <= _DENSITY_SAMPLES)
+        )
+
+    def test_changes_no_other_field(self, scored: Any) -> None:
+        plain = _density_vectorized(random.PRNGKey(_DENSITY_SEED), keep_predictions=True)
+        _assert_same_fields(scored, plain, skip=_DENSITY_FIELDS)
+        assert plain.log_density is None
+        assert plain.log_density_ess is None
+
+    def test_density_is_the_closed_form_of_each_window(self) -> None:
+        """Overlapping windows: each one is scored on its own truth and covariates."""
+        num_samples = 8
+        data = random.normal(random.PRNGKey(0), (_DENSITY_DURATION, 1))
+        covariates = random.normal(random.PRNGKey(1), (_DENSITY_DURATION, 1))
+        result = backtest_vectorized(
+            random.PRNGKey(0),
+            lambda: covariate_model,
+            data,
+            covariates,
+            train_window=_DENSITY_TRAIN,
+            test_window=_DENSITY_TEST,
+            stride=2,
+            guide=_covariate_delta_guide,
+            num_steps=0,
+            num_samples=num_samples,
+            log_density=True,
+        )
+        assert result.predictions is None
+        assert result.truth is not None
+        assert result.t1.tolist() == [_DENSITY_TRAIN, _DENSITY_TRAIN + 2]
+        density, ess = _density_fields(result)
+        for window, t1 in enumerate(result.t1.tolist()):
+            test = slice(t1, t1 + _DENSITY_TEST)
+            np.testing.assert_array_equal(result.truth[window], data[test])
+            expected = dist.Normal(2.0 * covariates[test], 1.0).log_prob(data[test])
+            np.testing.assert_allclose(density[window], expected, rtol=1e-5)
+        np.testing.assert_allclose(ess, num_samples, rtol=1e-5)
+
+    def test_each_window_draws_its_own_future_path(self) -> None:
+        """On constant data with fixed latents, only its key tells one window from the next."""
+        result = backtest_vectorized(
+            random.PRNGKey(0),
+            lambda: rw_model,
+            jnp.zeros((_DENSITY_DURATION, 1)),
+            jnp.zeros((_DENSITY_DURATION, 0)),
+            train_window=_DENSITY_TRAIN,
+            test_window=_DENSITY_TEST,
+            stride=_DENSITY_TEST,
+            guide=_rw_delta_guide,
+            num_steps=0,
+            num_samples=8,
+            log_density=True,
+        )
+        density, _ = _density_fields(result)
+        assert density.shape == (_DENSITY_WINDOWS, _DENSITY_TEST, 1)
+        assert not np.allclose(density[0], density[1])
+
+    def test_unscorable_model_fails_before_the_fit(self, rng_key: Array) -> None:
+        """The same model runs without ``log_density``, and then stores no density and no truth."""
+        calls: list[int] = []
+
+        def guide(covariates: Array, data: Array | None = None) -> None:
+            calls.append(1)
+            numpyro.sample("bias", dist.Normal(jnp.asarray(numpyro.param("loc", 0.0)), 1.0))
+
+        with pytest.raises(ValueError, match=r"no sample site 'obs_future'"):
+            _density_vectorized(rng_key, no_site_model, guide=guide, log_density=True)
+        assert calls == []
+        plain = _density_vectorized(rng_key, no_site_model, guide=guide)
+        assert plain.log_density is None
+        assert plain.truth is None
+        assert calls
+
+
+class TestWindowLogJoint:
+    """`_window_log_joint()`: the log joint density of a training window per draw."""
+
+    def test_difference_is_the_chain_rule_sum_of_an_ar1(self) -> None:
+        series = _psis_series(60)
+        phi = np.linspace(-0.5, 0.95, 30)
+        sigma = np.linspace(0.6, 1.6, 30)
+        draws = {"phi": jnp.asarray(phi, jnp.float32), "sigma": jnp.asarray(sigma, jnp.float32)}
+        log_joint_terms = _compile_log_joint_terms(ar1_model)
+
+        before = _window_log_joint(log_joint_terms, draws, series[:40], series[:40])
+        after = _window_log_joint(log_joint_terms, draws, series[:60], series[:60])
+
+        assert before.dtype == np.float64
+        assert before.shape == (30,)
+        expected = _ar1_new_terms(series, phi.astype(np.float32), sigma.astype(np.float32), 40, 60)
+        np.testing.assert_allclose(after - before, expected, rtol=1e-4, atol=1e-3)
+
+    def test_one_new_row_keeps_its_digits_on_a_large_window(self) -> None:
+        """A float32 sum over 100,000 rows loses the term of the new row (error 0.02)."""
+        series = _psis_noise(100_001)
+        mu = np.linspace(-0.01, 0.01, 50)
+        draws = {"mu": jnp.asarray(mu, jnp.float32)}
+        log_joint_terms = _compile_log_joint_terms(mean_model)
+
+        before = _window_log_joint(log_joint_terms, draws, jnp.zeros((100_000, 0)), series[:-1])
+        after = _window_log_joint(log_joint_terms, draws, jnp.zeros((100_001, 0)), series)
+
+        new_row = np.asarray(series[-1], np.float64)
+        expected = normal_log_pdf(new_row, mu.astype(np.float32), np.ones(50))
+        np.testing.assert_allclose(after - before, expected, atol=1e-4)
+
+
+class TestPsisWeights:
+    """`_psis_weights()`: Pareto smoothed importance weights."""
+
+    def test_short_tail_gives_normalized_weights_and_a_small_k(self) -> None:
+        log_ratio = np.random.default_rng(0).normal(0.0, 0.1, 400)
+        weights, pareto_k, ess = _psis_weights(log_ratio)
+        assert weights.shape == (400,)
+        np.testing.assert_allclose(weights.sum(), 1.0, rtol=1e-12)
+        np.testing.assert_allclose(ess, 1.0 / np.sum(weights**2), rtol=1e-12)
+        assert math.isfinite(pareto_k)
+        assert pareto_k < 0.7
+        assert 300 < ess <= 400
+
+    def test_weights_grow_with_the_log_ratio(self) -> None:
+        log_ratio = np.random.default_rng(1).normal(0.0, 1.0, 400)
+        weights = _psis_weights(log_ratio).weights
+        assert np.all(np.diff(weights[np.argsort(log_ratio)]) >= 0)
+        assert weights[np.argmax(log_ratio)] > 10 * weights[np.argmin(log_ratio)]
+
+    @pytest.mark.filterwarnings("error::RuntimeWarning", "ignore::UserWarning")
+    @pytest.mark.parametrize(
+        "log_ratio",
+        [np.full(400, 1.5), np.random.default_rng(0).normal(0.0, 0.1, 20)],
+        ids=["constant", "20_draws"],
+    )
+    def test_k_is_nan_where_the_tail_has_no_fit(self, log_ratio: np.ndarray) -> None:
+        """The floating-point warnings of ``psislw`` do not reach the caller."""
+        assert math.isnan(_psis_weights(log_ratio).pareto_k)
+
+
+class TestSystematicResample:
+    """`_systematic_resample()`: sorted indices with the share of each draw."""
+
+    @pytest.mark.parametrize("seed", [0, 1, 2])
+    def test_takes_each_draw_floor_or_ceil_times(self, seed: int) -> None:
+        num_draws = 50
+        weights = np.random.default_rng(seed).dirichlet(np.full(num_draws, 0.5))
+        index = _systematic_resample(random.PRNGKey(seed), weights)
+        assert index.shape == (num_draws,)
+        assert np.all(np.diff(index) >= 0)
+        counts = np.bincount(index, minlength=num_draws)
+        assert counts.max() > 1
+        assert np.all(counts >= np.floor(num_draws * weights))
+        assert np.all(counts <= np.ceil(num_draws * weights))
+
+    @pytest.mark.parametrize("num_draws", [7, 400])
+    def test_equal_weights_keep_every_draw_once(self, num_draws: int) -> None:
+        index = _systematic_resample(random.PRNGKey(0), np.full(num_draws, 1.0 / num_draws))
+        np.testing.assert_array_equal(index, np.arange(num_draws))
+
+    def test_two_keys_give_different_indices(self) -> None:
+        weights = np.random.default_rng(0).dirichlet(np.full(50, 0.5))
+        first, second = (_systematic_resample(random.PRNGKey(seed), weights) for seed in (0, 1))
+        assert np.any(first != second)
+
+
+class TestPsisFit:
+    """`make_psis_fit()` and the `_PsisFit` that it returns."""
+
+    def test_resampled_draws_follow_the_new_likelihood(self) -> None:
+        """The weights grow with the log ratio: this pins the sign passed to ``psislw``.
+
+        The window of 60 rows follows a kept window of 50 rows, and its weights still
+        compare with the window of the fit (40 rows), not with the last window.
+        """
+        series = _psis_series(60)
+        phi = np.linspace(0.0, 0.95, 200).astype(np.float32)
+        sigma = np.ones(200, np.float32)
+        history: list[PsisRecord] = []
+
+        def fixed_fit(*args: object) -> dict[str, Array]:
+            return {"phi": jnp.asarray(phi), "sigma": jnp.asarray(sigma)}
+
+        fit = make_psis_fit(fixed_fit, history=history, **_PSIS_ALWAYS_KEEP)
+        key = random.PRNGKey(0)
+        first = fit(key, ar1_model, series[:40], series[:40])
+        fit(key, ar1_model, series[:50], series[:50])
+        second = fit(key, ar1_model, series[:60], series[:60])
+
+        np.testing.assert_array_equal(first["phi"], phi)
+        assert [refit for _, _, refit in history] == [True, False, False]
+        log_ratio = _ar1_new_terms(series, phi, sigma, 40, 60)
+        weights = np.exp(log_ratio - log_ratio.max())
+        wrong = np.exp(log_ratio.min() - log_ratio)
+        last_window = _ar1_new_terms(series, phi, sigma, 50, 60)
+        from_last_window = np.exp(last_window - last_window.max())
+        expected = float(np.sum(weights * phi) / weights.sum())
+        wrong_sign = float(np.sum(wrong * phi) / wrong.sum())
+        wrong_reference = float(np.sum(from_last_window * phi) / from_last_window.sum())
+        assert abs(expected - wrong_sign) > 0.3
+        assert abs(expected - wrong_reference) > 0.1
+        assert float(second["phi"].mean()) == pytest.approx(expected, abs=0.02)
+        assert np.all(np.diff(np.asarray(second["phi"])) >= 0)
+        np.testing.assert_array_equal(second["sigma"], sigma)
+
+    def test_k_threshold_minus_inf_equals_the_plain_backtest(self) -> None:
+        data = _psis_noise(52) + 2.0
+        covariates = jnp.zeros((52, 0))
+        calls: list[int] = []
+        history: list[PsisRecord] = []
+        common: dict[str, Any] = {
+            "forecast_fn": _density_forecast_fn,
+            "min_train_window": 40,
+            "test_window": 4,
+            "stride": 4,
+            "num_samples": 100,
+            "keep_predictions": True,
+        }
+        plain = backtest(
+            random.PRNGKey(1),
+            lambda: mean_model,
+            data,
+            covariates,
+            fit_fn=_psis_mean_fit(100),
+            **common,
+        )
+        wrapped = backtest(
+            random.PRNGKey(1),
+            lambda: mean_model,
+            data,
+            covariates,
+            fit_fn=make_psis_fit(
+                _psis_mean_fit(100, calls), k_threshold=-math.inf, history=history
+            ),
+            **common,
+        )
+
+        assert calls == [40, 44, 48]
+        assert len(history) == len(plain) == len(wrapped) == 3
+        assert all(refit for _, _, refit in history)
+        assert math.isnan(history[0][0])
+        assert math.isnan(history[0][1])
+        assert all(math.isfinite(ess) for _, ess, _ in history[1:])
+        for got, expected in zip(wrapped, plain, strict=True):
+            np.testing.assert_array_equal(got.prediction, expected.prediction)
+            assert got.metrics == expected.metrics
+
+    def test_improper_prior_gives_a_finite_k(self) -> None:
+        data = _psis_noise(48) + 2.0
+        history: list[PsisRecord] = []
+        results = backtest(
+            random.PRNGKey(1),
+            lambda: improper_prior_model,
+            data,
+            jnp.zeros((48, 0)),
+            fit_fn=make_psis_fit(_psis_mean_fit(400, prior_scale=math.inf), history=history),
+            forecast_fn=_density_forecast_fn,
+            min_train_window=40,
+            test_window=4,
+            stride=4,
+            num_samples=100,
+        )
+
+        assert len(results) == len(history) == 2
+        assert math.isfinite(history[1][0])
+        assert math.isfinite(history[1][1])
+
+    def test_history_has_one_entry_per_window(self) -> None:
+        """A posterior with a deterministic site runs through ``backtest`` and ``forecast``."""
+        data = _psis_noise(52) + 2.0
+        calls: list[int] = []
+        history: list[PsisRecord] = []
+        exact = _psis_mean_fit(400, calls)
+
+        def fit_with_deterministic(
+            rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+        ) -> dict[str, Array]:
+            posterior = exact(rng_key, model, train_data, train_covariates)
+            level = posterior["mu"][:, None, None] + jnp.zeros((train_data.shape[-2], 1))
+            return {**posterior, "level": level}
+
+        results = backtest(
+            random.PRNGKey(1),
+            lambda: mean_model,
+            data,
+            jnp.zeros((52, 0)),
+            fit_fn=make_psis_fit(fit_with_deterministic, history=history),
+            forecast_fn=_density_forecast_fn,
+            min_train_window=40,
+            test_window=4,
+            stride=4,
+            num_samples=400,
+            keep_predictions=True,
+        )
+
+        assert len(history) == len(results) == 3
+        assert [refit for _, _, refit in history] == [size in calls for size in (40, 44, 48)]
+        assert 1 <= len(calls) < 3
+        for (k, ess, refit), result in zip(history, results, strict=True):
+            assert refit or (k <= 0.7 and ess >= 200)
+            assert result.prediction is not None
+            assert result.prediction.shape == (400, 4, 1)
+            assert np.all(np.isfinite(result.prediction))
+            posterior_loc = float(
+                data[: result.t1].sum() / (1.0 / _PSIS_PRIOR_SCALE**2 + result.t1)
+            )
+            assert float(result.prediction.mean()) == pytest.approx(posterior_loc, abs=0.1)
+
+    def test_closure_used_for_another_model_fits_again(self) -> None:
+        """The weights compare with the model of the fit, not with the model of the call."""
+        history: list[PsisRecord] = []
+        fit = make_psis_fit(_psis_mean_fit(400), history=history)
+        data, covariates, key = _psis_noise(41), jnp.zeros((41, 0)), random.PRNGKey(0)
+        fit(key, mean_model, data[:40], covariates[:40])
+        fit(key, shifted_mean_model, data[1:], covariates[1:])
+        assert [refit for _, _, refit in history] == [True, True]
+
+    @pytest.mark.parametrize(
+        ("to_leaf", "kind"),
+        [(jnp.asarray, Array), (np.asarray, np.ndarray)],
+        ids=["jax", "numpy"],
+    )
+    def test_returns_the_latent_sites_only(
+        self, to_leaf: Callable[[Array], Array | np.ndarray], kind: type
+    ) -> None:
+        """A kept window returns leaves of the kind that ``fit_fn`` returned, without a history."""
+        series = _psis_noise(44)
+        calls: list[int] = []
+        exact = _psis_mean_fit(100, calls)
+
+        def fit_with_deterministic(
+            rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+        ) -> dict[str, Array | np.ndarray]:
+            mu = exact(rng_key, model, train_data, train_covariates)["mu"]
+            level = jnp.zeros((100, train_data.shape[-2], 1))
+            return {"mu": to_leaf(mu), "level": to_leaf(level)}
+
+        fit = make_psis_fit(fit_with_deterministic, **_PSIS_ALWAYS_KEEP)
+        key = random.PRNGKey(0)
+        fitted = fit(key, mean_model, series[:40], jnp.zeros((40, 0)))
+        kept = fit(key, mean_model, series[:44], jnp.zeros((44, 0)))
+
+        assert calls == [40]
+        assert set(fitted) == set(kept) == {"mu"}
+        assert isinstance(fitted["mu"], kind)
+        assert isinstance(kept["mu"], kind)
+        assert kept["mu"].shape == (100,)
+
+    @pytest.mark.filterwarnings("error::RuntimeWarning")
+    @pytest.mark.parametrize("failure", ["nan", "raises"])
+    def test_refits_when_k_is_nan(self, monkeypatch: pytest.MonkeyPatch, failure: str) -> None:
+        """A NaN ``k`` fails the test also at ``k_threshold=inf`` with uniform weights.
+
+        The floating-point warnings of ``psislw`` do not reach the caller.
+        """
+
+        def psislw(ary: np.ndarray, r_eff: float = 1, axis: int = -1) -> tuple[np.ndarray, float]:
+            if failure == "raises":
+                raise ValueError("flat tail")
+            return np.full_like(ary, -math.log(ary.shape[0])), float(np.log(np.zeros(1))[0] * 0)
+
+        monkeypatch.setattr(array_stats, "psislw", psislw)
+        series = _psis_noise(44)
+        calls: list[int] = []
+        history: list[PsisRecord] = []
+        fit = make_psis_fit(_psis_mean_fit(100, calls), history=history, **_PSIS_ALWAYS_KEEP)
+        key = random.PRNGKey(0)
+        fit(key, mean_model, series[:40], jnp.zeros((40, 0)))
+        fit(key, mean_model, series[:44], jnp.zeros((44, 0)))
+
+        assert calls == [40, 44]
+        k, ess, refit = history[1]
+        assert refit
+        assert math.isnan(k)
+        assert math.isnan(ess) if failure == "raises" else ess == pytest.approx(100.0)
+
+    def test_ess_floor_refits_where_k_keeps_the_fit(self) -> None:
+        series = _psis_noise(48)
+        windows = [(series[:t], jnp.zeros((t, 0))) for t in (40, 48)]
+        key = random.PRNGKey(0)
+        outcomes = {}
+        for floor in (0.0, 0.999):
+            calls: list[int] = []
+            history: list[PsisRecord] = []
+            fit = make_psis_fit(
+                _psis_mean_fit(400, calls), min_ess_fraction=floor, history=history
+            )
+            assert isinstance(fit, _PsisFit)
+            for train_data, train_covariates in windows:
+                fit(key, mean_model, train_data, train_covariates)
+            outcomes[floor] = (calls, history[1])
+
+        assert outcomes[0.0][0] == [40]
+        assert outcomes[0.999][0] == [40, 48]
+        record = outcomes[0.999][1]
+        k, ess, refit = record
+        assert refit
+        assert k <= 0.7
+        assert 1.0 < ess < 0.999 * 400
+        assert outcomes[0.0][1] == (k, ess, False)
+        assert isinstance(record, PsisRecord)
+        assert (record.pareto_k, record.ess, record.refit) == (k, ess, True)
+
+    @pytest.mark.parametrize("window_type", ["expanding", "rolling"])
+    def test_refits_an_innovations_model_at_every_window(self, window_type: str) -> None:
+        """One latent per time step: the shapes change, or the weights collapse."""
+        data = jnp.cumsum(0.1 * random.normal(random.PRNGKey(0), (28, 1)), axis=-2)
+        calls: list[int] = []
+        history: list[PsisRecord] = []
+
+        def increments_fit(
+            rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+        ) -> dict[str, Array]:
+            """Draws of the drift around the increments of the window, as its posterior has them."""
+            calls.append(train_data.shape[-2])
+            increments = jnp.diff(train_data, axis=-2, prepend=0.0)
+            noise = random.normal(rng_key, (100, *train_data.shape))
+            return {
+                "drift_scale": jnp.full(100, 0.1),
+                "sigma": jnp.full(100, 0.1),
+                "drift": increments + 0.05 * noise,
+            }
+
+        fit = make_psis_fit(increments_fit, history=history)
+        for t1 in (20, 24, 28):
+            t0 = t1 - 20 if window_type == "rolling" else 0
+            fit(random.PRNGKey(1), rw_model, data[t0:t1], jnp.zeros((t1 - t0, 0)))
+
+        assert len(calls) == 3
+        assert [refit for _, _, refit in history] == [True, True, True]
+        if window_type == "expanding":
+            assert all(math.isnan(k) and math.isnan(ess) for k, ess, _ in history)
+        else:
+            assert all(not (k <= 0.7 and ess >= 50) for k, ess, _ in history[1:])
+
+    def test_refits_where_a_latent_changes_shape(self) -> None:
+        series = _psis_series(18)
+        calls: list[int] = []
+        history: list[PsisRecord] = []
+
+        def exact_fit(
+            rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+        ) -> dict[str, Array]:
+            duration = train_data.shape[-2]
+            calls.append(duration)
+            blocks = jnp.arange(duration) // _PSIS_BLOCK
+            count = jnp.zeros(-(-duration // _PSIS_BLOCK)).at[blocks].add(1.0)
+            total = jnp.zeros_like(count).at[blocks].add(train_data[:, 0])
+            noise = random.normal(rng_key, (200, count.shape[0]))
+            return {"effect": total / (1.0 + count) + noise / jnp.sqrt(1.0 + count)}
+
+        fit = make_psis_fit(exact_fit, history=history, **_PSIS_ALWAYS_KEEP)
+        key = random.PRNGKey(0)
+        shapes = [
+            fit(key, block_model, series[:t], jnp.zeros((t, 0)))["effect"].shape
+            for t in (12, 14, 18)
+        ]
+
+        assert shapes == [(200, 2), (200, 2), (200, 3)]
+        assert calls == [12, 18]
+        assert [refit for _, _, refit in history] == [True, False, True]
+        assert math.isnan(history[2][0])
+        assert math.isnan(history[2][1])
+
+    @pytest.mark.filterwarnings("ignore::UserWarning")
+    def test_refits_when_the_new_observations_are_masked(self) -> None:
+        series = _psis_noise(30)
+        keep = jnp.concatenate([jnp.ones((20, 1)), jnp.zeros((10, 1))])
+        calls: list[int] = []
+        history: list[PsisRecord] = []
+        fit = make_psis_fit(_psis_mean_fit(100, calls), history=history, **_PSIS_ALWAYS_KEEP)
+        key = random.PRNGKey(0)
+        for t in (20, 25, 30):
+            fit(key, masked_model, series[:t], keep[:t])
+
+        assert calls == [20, 25, 30]
+        assert all(math.isnan(k) for k, _, _ in history)
+
+    def test_weights_start_from_the_window_of_the_last_fit(self) -> None:
+        """After the fit at 48 rows, the window of 49 rows is one step away, not nine."""
+        series = _psis_noise(52)
+        history: list[PsisRecord] = []
+        fit = make_psis_fit(_psis_mean_fit(400), min_ess_fraction=0.8, history=history)
+        for t in (40, 41, 48, 49):
+            fit(random.PRNGKey(t), mean_model, series[:t], jnp.zeros((t, 0)))
+
+        assert [refit for _, _, refit in history] == [True, False, True, False]
+
+    @pytest.mark.filterwarnings("ignore::UserWarning")
+    def test_refits_a_posterior_of_20_draws_at_every_window(self) -> None:
+        series = _psis_noise(48)
+        calls: list[int] = []
+        history: list[PsisRecord] = []
+        fit = make_psis_fit(_psis_mean_fit(20, calls), history=history, **_PSIS_ALWAYS_KEEP)
+        key = random.PRNGKey(0)
+        for t in (40, 44, 48):
+            assert fit(key, mean_model, series[:t], jnp.zeros((t, 0)))["mu"].shape == (20,)
+
+        assert calls == [40, 44, 48]
+        assert all(math.isnan(k) for k, _, _ in history)
+
+    def test_counts_a_prior_centered_on_the_training_mean(self) -> None:
+        """The exact posterior mean is the window mean; the kept draws must move to it."""
+        series = _psis_noise(44, seed=2)
+        num_draws = 2_000
+        history: list[PsisRecord] = []
+
+        def exact_fit(
+            rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
+        ) -> dict[str, Array]:
+            scale = 1.0 / jnp.sqrt(1.0 / _PSIS_CENTER_SCALE**2 + train_data.shape[-2])
+            return {"mu": train_data.mean() + scale * random.normal(rng_key, (num_draws,))}
+
+        fit = make_psis_fit(exact_fit, min_ess_fraction=0.1, history=history)
+        key = random.PRNGKey(0)
+        fit(key, centered_prior_model, series[:40], series[:40])
+        kept = fit(key, centered_prior_model, series[4:], series[4:])
+
+        k, ess, refit = history[1]
+        assert not refit
+        assert k <= 0.7
+        scale = 1.0 / math.sqrt(1.0 / _PSIS_CENTER_SCALE**2 + 40)
+        tolerance = 4.0 * scale / math.sqrt(ess)
+        shift = abs(float(series[4:].mean() - series[:40].mean()))
+        assert shift > 5.0 * tolerance
+        assert float(kept["mu"].mean()) == pytest.approx(float(series[4:].mean()), abs=tolerance)
+        assert float(kept["mu"].std()) == pytest.approx(scale, rel=0.15)
+
+
+class TestPosteriorForecast:
+    """`posterior_forecast()`, the default ``forecast_fn`` of `backtest()` with a ``fit_fn``."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def runs(cls) -> list[list[BacktestResult]]:
+        """One backtest without ``forecast_fn`` and one with an explicit `forecast()` call."""
+        data = _psis_noise(48) + 2.0
+        return [
+            backtest(
+                random.PRNGKey(1),
+                lambda: mean_model,
+                data,
+                jnp.zeros((48, 0)),
+                fit_fn=_psis_mean_fit(20),
+                forecast_fn=forecast_fn,
+                min_train_window=40,
+                test_window=4,
+                stride=4,
+                num_samples=20,
+                batch_size=8,
+                keep_predictions=True,
+            )
+            for forecast_fn in (None, _density_forecast_fn)
+        ]
+
+    def test_default_equals_an_explicit_forecast_call(
+        self, runs: list[list[BacktestResult]]
+    ) -> None:
+        default, explicit = runs
+        assert len(default) == len(explicit) == 2
+        for got, expected in zip(default, explicit, strict=True):
+            assert got.prediction is not None
+            assert got.prediction.shape == (20, 4, 1)
+            np.testing.assert_array_equal(got.prediction, expected.prediction)
+            assert got.metrics == expected.metrics
+
+    def test_kept_draws_move_to_host_memory_after_the_scores(self) -> None:
+        """The ``transform`` and the metric get draws that are not committed to the host."""
+        committed: list[bool] = []
+
+        def transform(pred: Array, truth: Array) -> tuple[Array, Array]:
+            committed.append(pred.committed)
+            return pred, truth
+
+        def mae(pred: Array, truth: Array) -> Array:
+            committed.append(pred.committed)
+            return jnp.abs(pred.mean(0) - truth).mean()
+
+        results = backtest(
+            random.PRNGKey(1),
+            lambda: mean_model,
+            _psis_noise(48),
+            jnp.zeros((48, 0)),
+            fit_fn=_psis_mean_fit(20),
+            transform=transform,
+            metrics={"mae": mae},
+            min_train_window=40,
+            test_window=4,
+            stride=4,
+            num_samples=20,
+            keep_predictions=True,
+        )
+        assert committed == [False] * 4
+        for result in results:
+            assert_host_resident(result.prediction)
+
+    def test_no_forecast_fn_and_no_fit_fn_raises_before_any_fit(self, rng_key: Array) -> None:
+        with pytest.raises(ValueError, match="backtest needs forecast_fn, or a fit_fn"):
+            backtest(
+                rng_key,
+                _never_model_fn,
+                jnp.zeros((24, 1)),
+                jnp.zeros((24, 0)),
+                min_train_window=12,
+                test_window=4,
+                num_samples=20,
+            )
+
+    @pytest.mark.parametrize(
+        ("fit", "error", "match"),
+        [
+            ([jnp.zeros(20)], TypeError, r"fit_fn must return a mapping.*it returned a list"),
+            (
+                {"mu": jnp.zeros(10)},
+                ValueError,
+                r"num_samples=20 draws of every site, but it holds \[10\]",
+            ),
+        ],
+        ids=["not_a_mapping", "other_number_of_draws"],
+    )
+    def test_fit_without_num_samples_draws_raises(
+        self, fit: object, error: type[Exception], match: str
+    ) -> None:
+        with pytest.raises(error, match=match):
+            posterior_forecast(
+                random.PRNGKey(0),
+                mean_model,
+                _psis_noise(40),
+                jnp.zeros((40, 0)),
+                jnp.zeros((44, 0)),
+                20,
+                fit=fit,
+            )

@@ -981,7 +981,18 @@ def test_vectorized_result_to_dict_does_not_copy_predictions() -> None:
         predictions=predictions,
     )
     flat = result.to_dict()
-    assert set(flat) == {"t0", "t1", "t2", "num_samples", "losses", "metrics", "predictions"}
+    assert set(flat) == {
+        "t0",
+        "t1",
+        "t2",
+        "num_samples",
+        "losses",
+        "metrics",
+        "predictions",
+        "truth",
+        "log_density",
+        "log_density_ess",
+    }
     assert flat["predictions"] is predictions
     assert flat["losses"] is result.losses
     flat["metrics"]["rmse"] = jnp.zeros(2)

@@ -792,6 +792,17 @@ def ssoe[Carry](
     computed in the model, never from ``h.data``;
     `~~numpyro_forecast.predictive.forecast()` reads ``"forecast"``.
 
+    **Log densities.** To score the model with
+    `~~numpyro_forecast.predictive.forecast_log_density()` and
+    ``backtest(..., log_density=True)``, an additive model also registers the
+    forecast distribution given the simulated path, as a sample site
+    ``"obs_future"`` that is observed at ``r.y_future`` (the ``"obs_future"``
+    line of the first example). The line counts the future errors a
+    second time in the joint density of a call with a horizon, so a fit must
+    run without a horizon, which the package already assumes. The site is a
+    horizon marginal: at step $j$ it is conditioned on simulated predecessors,
+    so never use it as a leave-future-out log likelihood.
+
     **Frozen gates.** Route an update gate (Croston's demand indicator, an
     availability mask) through an ``xs`` leaf frozen over the horizon with
     `~~numpyro_forecast.arrays.pad_future()`, and read it from ``x_t``, never
@@ -909,6 +920,7 @@ def ssoe[Carry](
     >>> r = ssoe(h, "eps", y, (mu[None], jnp.zeros((1,))), mean, update, dist.Normal(0.0, sigma))
     >>> numpyro.sample("obs", dist.Normal(r.mu, sigma), obs=h.data)
     >>> if h.future > 0:
+    ...     numpyro.sample("obs_future", dist.Normal(r.mu_future, sigma), obs=r.y_future)
     ...     numpyro.deterministic("forecast", r.y_future)
 
     A gated level (Croston, TSB) with the gate frozen over the horizon:

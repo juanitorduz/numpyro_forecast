@@ -698,6 +698,78 @@ def _(noise_dist: _MVNWithObsAxis, data: Array) -> dist.Distribution:
     return _MVNWithObsAxis(_mvn_prefix_condition(base_loc, cov, data))
 
 
+def cell_log_prob(fn: dist.Distribution, value: Array) -> Array:
+    """Return the log density of each cell of ``value`` under the family of ``fn``.
+
+    The per-cell reader of
+    `~~numpyro_forecast.predictive.forecast_log_density()`: ``fn`` is the
+    distribution of the ``"obs_future"`` site of one model call and ``value``
+    the realized values. ``dist.Independent``, ``dist.ExpandedDistribution`` and
+    ``dist.MaskedDistribution`` wrappers are removed first, so
+    ``Normal(...).to_event(1)``, a site inside a plate and a masked site give
+    the values of the family they wrap. A mask is a wrapper like the others:
+    the forecast is a draw of the unmasked family, so the density of a realized
+    value does not depend on the mask.
+
+    - A family with an empty event shape returns its ``log_prob(value)``.
+    - A ``MultivariateNormal`` or ``LowRankMultivariateNormal`` (an event over
+      the series) and the time-correlated normal of
+      `~~numpyro_forecast.models.predict()` (an event over time)
+      return the log density of the normal marginal of each cell, a normal with
+      the mean and the variance of the cell. The correlation between the cells
+      is not scored.
+    - Any other family with an event raises, because it has no per-cell
+      density that this function knows.
+
+    Models with different observation families therefore return the same
+    shape. A value outside the support of the family gives ``-inf``, also
+    after ``numpyro.enable_validation(False)``, where ``log_prob`` alone
+    returns a finite value or NaN there.
+
+    Parameters
+    ----------
+    fn
+        The distribution of a site with shape ``(*batch, future, obs)``.
+    value
+        The values to score, shape ``(*batch, future, obs)``, with the dtype
+        that the family expects (integers for a count family).
+
+    Returns
+    -------
+    Array
+        The log density of each cell, with the shape of ``value``.
+
+    Raises
+    ------
+    ValueError
+        If the family of ``fn`` has an event and is not a normal family
+        (``MultivariateNormal`` or ``LowRankMultivariateNormal``).
+    """
+    family = fn
+    while isinstance(
+        family, dist.Independent | dist.ExpandedDistribution | dist.MaskedDistribution
+    ):
+        family = family.base_dist
+    if isinstance(
+        family, dist.MultivariateNormal | dist.LowRankMultivariateNormal | _MVNWithObsAxis
+    ):
+        family = dist.Normal(family.mean, jnp.sqrt(family.variance))
+    elif family.event_shape:
+        msg = (
+            f"cell_log_prob() has no log density per cell for {type(family).__name__} with "
+            f"event shape {tuple(family.event_shape)}. It supports a family with an empty "
+            "event shape (also inside Independent, ExpandedDistribution and "
+            "MaskedDistribution wrappers) and a MultivariateNormal or "
+            "LowRankMultivariateNormal, whose cells have normal marginals. Use an "
+            "elementwise observation family, or stack from the forecast draws."
+        )
+        raise ValueError(msg)
+    # numpyro's annotation reaches ty as ``Constraint | None``; no distribution sets None.
+    support = family.support
+    inside = True if support is None else support(value)
+    return jnp.broadcast_to(jnp.where(inside, family.log_prob(value), -jnp.inf), jnp.shape(value))
+
+
 register_elementwise(dist.Normal)
 register_elementwise(dist.StudentT)
 register_elementwise(dist.Laplace)

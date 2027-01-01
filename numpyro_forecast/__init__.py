@@ -30,6 +30,7 @@ with install_import_hook("numpyro_forecast", "numpyro_forecast.typecheck.typeche
         predictive,
         priors,
         reparam,
+        stacking,
         surgery,
         var,
     )
@@ -46,6 +47,7 @@ from numpyro_forecast.evaluate import (
     eval_mae,
     eval_rmse,
     evaluate_forecast,
+    make_psis_fit,
     results_to_dataframe,
 )
 from numpyro_forecast.exceptions import (
@@ -71,7 +73,13 @@ from numpyro_forecast.models import (
     predict,
     ssoe,
 )
-from numpyro_forecast.predictive import draw_posterior, forecast, predict_in_sample
+from numpyro_forecast.predictive import (
+    draw_posterior,
+    forecast,
+    forecast_log_density,
+    log_predictive_density,
+    predict_in_sample,
+)
 from numpyro_forecast.reparam import time_reparam
 from numpyro_forecast.surgery import register_elementwise
 
@@ -110,7 +118,10 @@ __all__ = [
     "eval_rmse",
     "evaluate_forecast",
     "forecast",
+    "forecast_log_density",
     "innovations",
+    "log_predictive_density",
+    "make_psis_fit",
     "markov_series",
     "predict",
     "predict_in_sample",

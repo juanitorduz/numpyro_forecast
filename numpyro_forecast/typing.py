@@ -5,10 +5,11 @@ Keeping these in a dependency-free module avoids import cycles between
 """
 
 from collections.abc import Callable
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, NamedTuple, Protocol, runtime_checkable
 
 import jax
 import numpy as np
+from jaxtyping import Float
 
 Array = jax.Array
 """A JAX array (alias of `jax.Array`)."""
@@ -230,7 +231,9 @@ class FitFn(Protocol):
     ``fit_fn`` argument is set. The returned object is passed unchanged as the
     keyword-only ``fit`` argument of `FitForecastFn` and, when
     ``eval_train=True``, `FitInSampleFn`. It may be any fitted state, such as a
-    posterior sample dictionary, an SVI result, or an MCMC object. The
+    posterior sample dictionary, an SVI result, or an MCMC object. With
+    ``backtest(..., log_density=True)`` it must be the posterior sample
+    dictionary, because ``backtest`` scores it. The
     parameters are positional-only so a closure keeps its own parameter names.
     At runtime the beartype hook only checks that the value is callable
     (Python protocols never inspect signatures); ``ty`` checks the signature
@@ -324,3 +327,63 @@ class FitInSampleFn(Protocol):
         batch_size: int | None = None,
     ) -> Array | np.ndarray:
         """Return in-sample predictive draws from ``fit``."""
+
+
+class MixtureCrpsTerms(NamedTuple):
+    r"""The two terms of the CRPS of a mixture of forecasts, per cell.
+
+    The result of `~~numpyro_forecast.stacking.mixture_crps_terms()` for array
+    inputs. It unpacks as ``a, b``.
+
+    Attributes
+    ----------
+    a
+        $a_k = \mathbb{E}|X_k - y|$ with shape ``(*cells, models)``.
+    b
+        $B_{kl} = \mathbb{E}|X_k - X_l|$ with shape ``(*cells, models, models)``,
+        exactly symmetric.
+    """
+
+    a: Float[Array, " *cells models"]
+    b: Float[Array, " *cells models models"]
+
+
+class LogPredictiveDensity(NamedTuple):
+    """Estimate of the log predictive density of each cell and how many draws carry it.
+
+    The result of `~~numpyro_forecast.predictive.log_predictive_density()`. It
+    unpacks as ``log_density, ess``.
+
+    Attributes
+    ----------
+    log_density
+        Log of the mean density over the draws, with shape ``(*cells)``.
+    ess
+        Effective sample size of that mean, with the same shape: between zero
+        and the number of draws.
+    """
+
+    log_density: Float[Array, " *cells"]
+    ess: Float[Array, " *cells"]
+
+
+class PsisRecord(NamedTuple):
+    """What `~~numpyro_forecast.evaluate.make_psis_fit()` records for one window.
+
+    One entry of its ``history`` list. It unpacks as ``pareto_k, ess, refit``.
+
+    Attributes
+    ----------
+    pareto_k
+        Pareto $k$ of the importance weights of the window, or NaN for a
+        window with no weights.
+    ess
+        Effective sample size of the weights, or NaN for a window with no
+        weights.
+    refit
+        Whether the window was fitted again.
+    """
+
+    pareto_k: float
+    ess: float
+    refit: bool

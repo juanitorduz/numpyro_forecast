@@ -3,17 +3,22 @@
 import operator
 import warnings
 from collections.abc import Mapping, Sequence
+from functools import partial
+from itertools import pairwise
 from typing import Any, Literal, no_type_check
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 import numpyro
+from jax.core import Tracer
 from jax.typing import ArrayLike
+from numpyro.infer import init_to_uniform
 
 from numpyro_forecast.exceptions import MissingPosteriorSiteWarning
-from numpyro_forecast.names import FUTURE_SUFFIX, Site
+from numpyro_forecast.names import FUTURE_SUFFIX, Site, future_site
 from numpyro_forecast.offload import WARNING_SKIP_PREFIXES
+from numpyro_forecast.surgery import cell_log_prob
 from numpyro_forecast.typing import Array, ForecastModel, IntScalar
 
 
@@ -242,7 +247,9 @@ def trace_model_sites(
         (the abstract draw is one leaf without that axis).
     *model_args
         The model arguments the caller passes: ``(covariates, data)`` for
-        `~~numpyro_forecast.predictive.forecast()` and ``(covariates,)`` for
+        `~~numpyro_forecast.predictive.forecast()` and
+        `~~numpyro_forecast.predictive.forecast_log_density()`, and
+        ``(covariates,)`` for
         `~~numpyro_forecast.predictive.predict_in_sample()`.
 
     Returns
@@ -335,7 +342,9 @@ def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
     (``skip_file_prefixes``), which is what makes Python's default filter
     report one `~~numpyro_forecast.convert.to_datatree()` call once although
     it runs two drivers, and one `~~numpyro_forecast.evaluate.backtest()` call
-    once over its windows.
+    once per calling line over its windows (the line of the driver call in a
+    closure, and the ``backtest`` line itself for the density pass of
+    ``log_density=True``).
 
     Parameters
     ----------
@@ -372,6 +381,432 @@ def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
     if strict:
         raise ValueError(msg)
     warnings.warn(msg, MissingPosteriorSiteWarning, skip_file_prefixes=WARNING_SKIP_PREFIXES)
+
+
+def require_density_site(
+    model_trace: Mapping[str, Mapping[str, Any]], truth_shape: tuple[int, ...]
+) -> None:
+    """Raise ``ValueError`` unless the trace of a horizon call can be scored per cell.
+
+    The contract of `~~numpyro_forecast.predictive.forecast_log_density()`:
+    the trace has a sample site ``"obs_future"``, the ``"forecast"`` site is
+    registered with the value of that site (the same array, not a function of
+    it), and the value has the shape of the truth. The checks read names,
+    object identity and static shapes only, so they also run on tracers under
+    ``jit``, ``vmap`` and ``jax.eval_shape``. A posterior that lacks a latent
+    site is the job of `report_missing_posterior_sites()`.
+
+    Parameters
+    ----------
+    model_trace
+        The NumPyro trace of one model call with a horizon: site name to
+        message.
+    truth_shape
+        The shape ``(*batch, future, obs)`` of the realized values.
+
+    Raises
+    ------
+    ValueError
+        If the trace has no ``"obs_future"`` sample site, if the ``"forecast"``
+        site is missing or holds another array than that site, or if the value
+        does not have the shape ``truth_shape``. Each message names the fix.
+    """
+    name = future_site(Site.OBS)
+    site = model_trace.get(name)
+    if site is None or site["type"] != "sample":
+        msg = (
+            f"the model has no sample site {name!r} over the horizon, so it has no forecast "
+            f'log density. predict() registers it; an ssoe() model adds numpyro.sample("{name}", '
+            f"..., obs=r.y_future) next to its {Site.FORECAST!r} site, with the distribution "
+            "of the forecast given the simulated path (for example dist.Normal(r.mu_future, "
+            "sigma))."
+        )
+        raise ValueError(msg)
+    forecast = model_trace.get(Site.FORECAST)
+    if forecast is None or forecast["value"] is not site["value"]:
+        msg = (
+            f"the {Site.FORECAST!r} site must be registered with the value of the {name!r} "
+            f"site (the same array), but the model registers another array or no "
+            f"{Site.FORECAST!r} site. The density of {name!r} then describes another "
+            f"distribution than the one forecast() samples. Register the distribution of the "
+            f"transformed forecast at {name!r}, or stack from the forecast draws."
+        )
+        raise ValueError(msg)
+    shape = np.shape(site["value"])
+    if shape != truth_shape:
+        msg = (
+            f"the {name!r} site has shape {shape} per draw, but the truth has shape "
+            f"{truth_shape}: the site must carry every axis of data. A predictor shared by "
+            "the n series of data needs a size-n plate at dim=-1 or shape (duration, n), as "
+            "forecast() also requires."
+        )
+        raise ValueError(msg)
+
+
+def _trace_model_at_init(
+    model: ForecastModel, covariates: Array, data: Array
+) -> Mapping[str, Mapping[str, Any]]:
+    """Trace ``model`` on one window with ``init_to_uniform`` values at its sample sites.
+
+    For a function that runs under ``jax.eval_shape``: the model then does no
+    computation, and a model with improper priors works.
+    """
+    # This handler order: under seed(substitute(...)) init_to_uniform gets no key.
+    seeded = numpyro.handlers.seed(model, rng_seed=0)
+    initialized = numpyro.handlers.substitute(seeded, substitute_fn=init_to_uniform)
+    return numpyro.handlers.trace(initialized).get_trace(covariates, data)
+
+
+def _density_at_init(model: ForecastModel, covariates: Array, data: Array, truth: Array) -> Array:
+    """Score ``truth`` under the forecast distribution of ``model`` at its initial values.
+
+    The body of `require_scorable_density()`: every check that needs no
+    posterior fails here.
+    """
+    model_trace = _trace_model_at_init(model, covariates, data)
+    require_density_site(model_trace, truth.shape)
+    return cell_log_prob(model_trace[future_site(Site.OBS)]["fn"], truth)
+
+
+def require_scorable_density(
+    model: ForecastModel, data: Array, covariates: Array, truth: Array
+) -> None:
+    """Trace ``model`` on the shapes of one window and check that it can be scored.
+
+    The checks of `~~numpyro_forecast.predictive.forecast_log_density()` that
+    need no posterior run on abstract values (``jax.eval_shape``), so a model
+    without a usable ``"obs_future"`` site raises the same ``ValueError``
+    here, before any fit, and nothing is computed. An error of the model
+    itself propagates.
+
+    Parameters
+    ----------
+    model
+        The forecasting model.
+    data
+        Data of one training window.
+    covariates
+        Covariates over that window and its horizon.
+    truth
+        Realized values over the horizon.
+
+    Raises
+    ------
+    ValueError
+        If the model fails a check of `require_density_site()` or of
+        `~~numpyro_forecast.surgery.cell_log_prob()`.
+    """
+    jax.eval_shape(partial(_density_at_init, model), covariates, data, truth)
+
+
+def _latent_site_values(model: ForecastModel, covariates: Array, data: Array) -> dict[str, Array]:
+    """Return the value of each latent sample site of ``model`` at its initial values.
+
+    The body of `latent_site_shapes()`: a latent site is a sample site that is
+    not observed.
+    """
+    return {
+        name: site["value"]
+        for name, site in _trace_model_at_init(model, covariates, data).items()
+        if site["type"] == "sample" and not site["is_observed"]
+    }
+
+
+def latent_site_shapes(
+    model: ForecastModel, covariates: Array, data: Array
+) -> dict[str, tuple[int, ...]]:
+    """Map each latent sample site of ``model`` on one training window to its shape.
+
+    The model is traced on abstract values (``jax.eval_shape``), so nothing
+    is computed. A latent site is a sample site that is not observed.
+
+    Parameters
+    ----------
+    model
+        The forecasting model.
+    covariates
+        Covariates of one training window.
+    data
+        Data of that window.
+
+    Returns
+    -------
+    dict[str, tuple[int, ...]]
+        Site name to the shape of one draw of the site.
+    """
+    values = jax.eval_shape(partial(_latent_site_values, model), covariates, data)
+    return {name: value.shape for name, value in values.items()}
+
+
+def require_latent_draws(
+    posterior: object, shapes: Mapping[str, tuple[int, ...]]
+) -> dict[str, Array | np.ndarray]:
+    """Return the latent sample sites of a fit, or raise when the fit does not hold them.
+
+    The check of `~~numpyro_forecast.evaluate.make_psis_fit()` on what its
+    ``fit_fn`` returns.
+
+    Parameters
+    ----------
+    posterior
+        The return value of a ``fit_fn``.
+    shapes
+        Shape of one draw of each latent sample site of the model
+        (`latent_site_shapes()`).
+
+    Returns
+    -------
+    dict[str, Array | np.ndarray]
+        The draws of the sites of ``shapes``, in that order. A deterministic
+        site of the fit is left out, because it holds the values of the window
+        of the fit.
+
+    Raises
+    ------
+    TypeError
+        If ``posterior`` is not a mapping.
+    ValueError
+        If ``posterior`` lacks a site of ``shapes`` or holds it with a shape
+        that is not the sample axis followed by the shape of the site.
+    """
+    if not isinstance(posterior, Mapping):
+        msg = (
+            "make_psis_fit needs a fit_fn that returns the posterior mapping of an MCMC "
+            "run (site name to array, sample axis first), for example mcmc.get_samples(), "
+            f"but fit_fn returned a {type(posterior).__name__}"
+        )
+        raise TypeError(msg)
+    wrong = [
+        name
+        for name, shape in shapes.items()
+        # a 0-d value has no sample axis, and its shape without the first axis is also ()
+        if name not in posterior
+        or np.ndim(posterior[name]) == 0
+        or np.shape(posterior[name])[1:] != shape
+    ]
+    if wrong:
+        msg = (
+            f"the fit lacks the latent sample sites {wrong} of the model, or holds them "
+            "with a shape that is not (sample, *site shape); fit_fn must return the "
+            "posterior mapping of an MCMC run, for example mcmc.get_samples()"
+        )
+        raise ValueError(msg)
+    return {name: posterior[name] for name in shapes}
+
+
+def require_posterior_draws(fit: object, num_samples: int) -> Mapping[str, Array | np.ndarray]:
+    """Return ``fit`` as posterior draws, or raise unless it holds ``num_samples`` of them.
+
+    The check of `~~numpyro_forecast.evaluate.posterior_forecast()`, the
+    default ``forecast_fn`` of `~~numpyro_forecast.evaluate.backtest()` with a
+    ``fit_fn``: the forecast has one draw per posterior draw, so the number of
+    posterior draws must be the ``num_samples`` that the results report.
+
+    Parameters
+    ----------
+    fit
+        The return value of a ``fit_fn``.
+    num_samples
+        The ``num_samples`` argument of the backtest.
+
+    Returns
+    -------
+    Mapping[str, Array | np.ndarray]
+        ``fit`` itself.
+
+    Raises
+    ------
+    TypeError
+        If ``fit`` is not a mapping.
+    ValueError
+        If ``fit`` is empty or a leaf does not have ``num_samples`` along its
+        first axis.
+    """
+    if not isinstance(fit, Mapping):
+        msg = (
+            "backtest without forecast_fn forecasts from the posterior that fit_fn returns, "
+            "so fit_fn must return a mapping of site name to draws (sample axis first), for "
+            f"example mcmc.get_samples() or draw_posterior(...), but it returned a "
+            f"{type(fit).__name__}; return the draws or pass forecast_fn"
+        )
+        raise TypeError(msg)
+    counts = {name: np.shape(value)[:1] for name, value in fit.items()}
+    if not counts or any(count != (num_samples,) for count in counts.values()):
+        found = sorted({count[0] if count else None for count in counts.values()}, key=str)
+        msg = (
+            f"backtest without forecast_fn draws one forecast per posterior draw, so the "
+            f"fit must hold num_samples={num_samples} draws of every site, but it holds "
+            f"{found}; pass num_samples as the number of posterior draws, or pass forecast_fn"
+        )
+        raise ValueError(msg)
+    return fit
+
+
+def _require_weights_broadcast(
+    weights_shape: tuple[int, ...], cells_shape: tuple[int, ...]
+) -> None:
+    """Raise ``ValueError`` when weights of ``weights_shape`` would enlarge the cells.
+
+    The check reads shapes only, so it also runs under ``jax.jit`` and
+    ``jax.vmap``.
+    """
+    try:
+        fits = jnp.broadcast_shapes(weights_shape, cells_shape) == cells_shape
+    except ValueError:
+        fits = False
+    if not fits:
+        msg = (
+            f"weights of shape {weights_shape} do not broadcast to the cells and models "
+            f"of shape {cells_shape} without enlarging them; write per-step weights "
+            "with every axis to their right, for example (future, 1, models)"
+        )
+        raise ValueError(msg)
+
+
+def require_simplex_weights(weights: ArrayLike) -> None:
+    r"""Raise ``ValueError`` when concrete ``weights`` are not on the simplex.
+
+    Weights are on the simplex when they are finite, not negative, and sum to
+    one along the last axis. The sum is taken on the host in float64 and may
+    differ from one by $\sqrt{\epsilon}$, with $\epsilon$ the machine epsilon
+    of the float dtype that the weights are computed in (about
+    $3.4 \cdot 10^{-4}$ for ``float32`` and $1.5 \cdot 10^{-8}$ for
+    ``float64``). This is the usual tolerance for a value that is exact up to
+    rounding: it accepts weights that a solver normalized and weights that
+    were rounded to six decimals in ``float32``, and it rejects weights that
+    were never normalized.
+
+    The check reads values, so it does nothing for traced weights (under
+    ``jax.jit`` or ``jax.vmap``).
+
+    Parameters
+    ----------
+    weights
+        Weights with the model axis last.
+
+    Raises
+    ------
+    ValueError
+        If concrete weights are not on the simplex.
+    """
+    if isinstance(weights, Tracer):
+        return
+    # NumPy, because a jax operation on a constant is traced inside jax.jit
+    host = np.asarray(weights)
+    floating = np.issubdtype(host.dtype, np.floating)
+    dtype = jax.dtypes.canonicalize_dtype(host.dtype if floating else float)
+    tolerance = float(np.sqrt(jnp.finfo(dtype).eps))
+    total = host.sum(axis=-1, dtype=np.float64)
+    if not (
+        np.isfinite(host).all() and (host >= 0).all() and (np.abs(total - 1.0) <= tolerance).all()
+    ):
+        msg = (
+            "weights must be finite, not negative, and sum to one along the model axis "
+            f"within {tolerance:.1e} (the square root of the machine epsilon of {dtype}); "
+            "divide them by their sum"
+        )
+        raise ValueError(msg)
+
+
+def require_mixture_weights(weights: ArrayLike, cells_shape: tuple[int, ...]) -> None:
+    """Raise ``ValueError`` unless ``weights`` are mixture weights for ``cells_shape``.
+
+    The shapes must broadcast to ``cells_shape`` (this check also runs under
+    ``jax.jit`` and ``jax.vmap``), and the values must pass
+    `require_simplex_weights()`.
+
+    Parameters
+    ----------
+    weights
+        Weights with the model axis last.
+    cells_shape
+        Shape ``(*cells, models)`` of the array that the weights apply to.
+
+    Raises
+    ------
+    ValueError
+        If the weights would enlarge the cells, or if concrete weights are not
+        on the simplex.
+    """
+    _require_weights_broadcast(jnp.shape(weights), cells_shape)
+    require_simplex_weights(weights)
+
+
+def _require_same_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) -> None:
+    """Raise ``ValueError`` unless every model scored the test blocks of the first model."""
+    if not blocks:
+        msg = "results is empty: pass the backtest results of at least one model"
+        raise ValueError(msg)
+    first_name, first = next(iter(blocks.items()))
+    for name, model_blocks in blocks.items():
+        if not model_blocks:
+            msg = f"model {name!r} has no window"
+            raise ValueError(msg)
+        if len(model_blocks) != len(first):
+            msg = (
+                f"model {name!r} has {len(model_blocks)} windows, but model {first_name!r} has "
+                f"{len(first)}: the models must score the same (t1, t2) test blocks"
+            )
+            raise ValueError(msg)
+        for window, (block, first_block) in enumerate(zip(model_blocks, first, strict=True)):
+            if block != first_block:
+                msg = (
+                    f"model {name!r}, window {window}: the test block (t1, t2) is {block}, but "
+                    f"model {first_name!r} scored {first_block}; the models must score the "
+                    "same test blocks"
+                )
+                raise ValueError(msg)
+
+
+def _require_equal_block_lengths(name: str, blocks: Sequence[tuple[int, int]]) -> None:
+    """Raise ``ValueError`` unless the test blocks of one model have one length."""
+    length = blocks[0][1] - blocks[0][0]
+    for window, (t1, t2) in enumerate(blocks):
+        if t2 - t1 != length:
+            msg = (
+                f"model {name!r}, window {window}: the test block (t1, t2) = ({t1}, {t2}) "
+                f"has {t2 - t1} steps, but window 0 has {length}; pass test_window to the "
+                "backtest so that every block has the same length"
+            )
+            raise ValueError(msg)
+
+
+def _require_disjoint_blocks(name: str, blocks: Sequence[tuple[int, int]]) -> None:
+    """Raise ``ValueError`` when two test blocks of one model overlap, in any order."""
+    order = sorted(range(len(blocks)), key=blocks.__getitem__)
+    for before, after in pairwise(order):
+        if blocks[after][0] < blocks[before][1]:
+            msg = (
+                f"model {name!r}: the test blocks of windows {before} and {after} "
+                f"overlap, (t1, t2) = {blocks[before]} and {blocks[after]}; run the backtest "
+                "with stride >= test_window, or keep every thin-th window with thin"
+            )
+            raise ValueError(msg)
+
+
+def require_stackable_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) -> None:
+    """Raise ``ValueError`` unless the test blocks of several backtests can be stacked.
+
+    Every model must have the blocks of the first one, and those blocks must
+    have one length and must not overlap, so that each cell counts once. The
+    training start ``t0`` is not part of a block, so a rolling and an
+    expanding backtest pass.
+
+    Parameters
+    ----------
+    blocks
+        Model name to the ``(t1, t2)`` test blocks of its windows, in window
+        order.
+
+    Raises
+    ------
+    ValueError
+        If one of the three checks fails.
+    """
+    _require_same_blocks(blocks)
+    first_name, first = next(iter(blocks.items()))
+    _require_equal_block_lengths(first_name, first)
+    _require_disjoint_blocks(first_name, first)
 
 
 def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:

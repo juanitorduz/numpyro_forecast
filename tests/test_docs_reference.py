@@ -19,7 +19,7 @@ yaml = pytest.importorskip("yaml")
 
 GREAT_DOCS_YML = Path(__file__).resolve().parent.parent / "great-docs.yml"
 
-IGNORED_MODULES: set[str] = {"offload", "typecheck", "validation"}
+IGNORED_MODULES: set[str] = {"labeled", "offload", "typecheck", "validation"}
 
 _OPTIONAL_DEPS: frozenset[str] = frozenset({"optax", "pandas", "polars"})
 

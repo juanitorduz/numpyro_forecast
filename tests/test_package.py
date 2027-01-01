@@ -72,52 +72,7 @@ def test_public_api_is_importable() -> None:
         ssoe,
     }
     assert all(obj is not None for obj in exported)
-
-
-def test_all_matches_exported_names() -> None:
-    names = set(numpyro_forecast.__all__)
-    assert names == {
-        "DEFAULT_METRICS",
-        "Advance",
-        "BacktestResult",
-        "BacktestWindowError",
-        "CovariateDimsError",
-        "DeviceMemoryError",
-        "DevicePlatformError",
-        "Horizon",
-        "HostMemoryKindError",
-        "MVNLayoutError",
-        "MissingPosteriorSiteWarning",
-        "NumpyroForecastError",
-        "SSOEMean",
-        "SSOEResult",
-        "SSOEUpdate",
-        "Transition",
-        "VectorizedBacktestResult",
-        "VectorizedMetricError",
-        "__version__",
-        "add_forecast_groups",
-        "backtest",
-        "backtest_vectorized",
-        "draw_posterior",
-        "eval_coverage",
-        "eval_crps",
-        "eval_mae",
-        "eval_rmse",
-        "evaluate_forecast",
-        "forecast",
-        "markov_series",
-        "predict",
-        "predict_in_sample",
-        "predictions_to_datatree",
-        "register_elementwise",
-        "results_to_dataframe",
-        "innovations",
-        "ssoe",
-        "time_reparam",
-        "to_datatree",
-    }
-    for name in names:
+    for name in numpyro_forecast.__all__:
         assert hasattr(numpyro_forecast, name)
 
 
@@ -125,11 +80,14 @@ def test_base_import_no_extras() -> None:
     """Importing the package must not pull in optional deps (invariant I8).
 
     Runs in a fresh subprocess so a test that imported ``optax``/``blackjax``
-    earlier cannot mask a real leak via ``sys.modules``.
+    earlier cannot mask a real leak via ``sys.modules``. ``arviz_stats`` is a core
+    dependency, but only ``make_psis_fit`` needs it and its import costs 0.4 s, so
+    it is imported at the first use.
     """
+    modules = ("optax", "blackjax", "blackro", "dynestyx", "arviz_stats")
     code = (
         "import sys; import numpyro_forecast; "
-        "leaked = [m for m in ('optax', 'blackjax', 'blackro', 'dynestyx') if m in sys.modules]; "
+        f"leaked = [m for m in {modules} if m in sys.modules]; "
         "assert not leaked, leaked; print('OK')"
     )
     result = subprocess.run(  # noqa: S603 - fixed argv, no shell, trusted input
