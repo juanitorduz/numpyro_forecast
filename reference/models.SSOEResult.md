@@ -4,7 +4,7 @@ The means and sampled future values produced by [ssoe()](../reference/models.sso
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L580-L603)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L593-L616)
 
 ``` python
 models.SSOEResult()

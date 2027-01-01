@@ -4,7 +4,7 @@ What [make_psis_fit()](../reference/evaluate.make_psis_fit.md#numpyro_forecast.e
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L370-L389)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L383-L402)
 
 ``` python
 typing.PsisRecord()

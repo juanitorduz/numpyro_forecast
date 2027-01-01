@@ -4,7 +4,7 @@ DataTree groups that [to_datatree()](../reference/convert.to_datatree.md#numpyro
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L123-L151)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L136-L164)
 
 ``` python
 names.Group()

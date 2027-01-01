@@ -4,7 +4,7 @@ Condition, forecast or predict in-sample a dynestyx model over the horizon.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/dynestyx.py#L296-L509)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/contrib/dynestyx.py#L309-L522)
 
 ``` python
 contrib.dynestyx.state_space(

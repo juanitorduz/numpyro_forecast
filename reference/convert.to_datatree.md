@@ -4,7 +4,7 @@ Convert an already-drawn posterior into an ArviZ-schema `xarray.DataTree`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L775-L1250)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L788-L1263)
 
 ``` python
 convert.to_datatree(

@@ -4,7 +4,7 @@ NumPyro site names the building blocks register and the drivers read.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L32-L52)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L45-L65)
 
 ``` python
 names.Site()

@@ -4,7 +4,7 @@ Build the [ssoe()](../reference/models.ssoe.md) mean and update of a VAR.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/var.py#L85-L189)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/var.py#L98-L202)
 
 ``` python
 var.var_step(

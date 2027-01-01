@@ -4,7 +4,7 @@ Sample conditionally iid per-step innovations over the full horizon.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L218-L274)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L231-L287)
 
 ``` python
 models.innovations(

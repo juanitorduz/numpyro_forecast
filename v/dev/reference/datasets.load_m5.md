@@ -4,7 +4,7 @@ Load the M5 competition data (download and cache once, then read the files).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L586-L655)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L599-L668)
 
 ``` python
 datasets.load_m5(cache_dir=None)

@@ -4,7 +4,7 @@ Condition a `(t+f)`-length distribution on a `t`-length data prefix.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L425-L472)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L438-L485)
 
 ``` python
 surgery.prefix_condition(

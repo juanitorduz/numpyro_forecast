@@ -4,7 +4,7 @@ Mean absolute error using the forecast sample median as point estimate.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L91-L134)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L104-L147)
 
 ``` python
 evaluate.eval_mae(

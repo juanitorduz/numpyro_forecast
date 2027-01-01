@@ -4,7 +4,7 @@ Return the log density of `truth` under the forecast distribution of each draw.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L890-L1092)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L903-L1105)
 
 ``` python
 predictive.forecast_log_density(

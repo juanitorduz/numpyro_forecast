@@ -4,7 +4,7 @@ A latent site of the model has no posterior key.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L142-L159)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L155-L172)
 
 ``` python
 exceptions.MissingPosteriorSiteWarning()

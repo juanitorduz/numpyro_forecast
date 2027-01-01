@@ -4,7 +4,7 @@ Run a single-source-of-error recursion over the full horizon.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L758-L983)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/models.py#L771-L996)
 
 ``` python
 models.ssoe(
