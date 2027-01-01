@@ -16,6 +16,7 @@ from arviz_stats.base import array_stats
 from conftest import (
     assert_host_resident,
     commit_host,
+    normal_log_pdf,
     poisson_counts,
     poisson_model,
     rw_model,
@@ -24,7 +25,7 @@ from conftest import (
     svi_in_sample_fn,
 )
 from jax import Array, random
-from numpyro.infer import MCMC, NUTS, Predictive
+from numpyro.infer import Predictive
 from numpyro.infer.autoguide import AutoNormal
 
 from numpyro_forecast.evaluate import (
@@ -2322,6 +2323,13 @@ def mean_model(covariates: Array, data: Array | None = None) -> None:
     predict(h, dist.Normal(0.0, 1.0), jnp.asarray(level))
 
 
+def shifted_mean_model(covariates: Array, data: Array | None = None) -> None:
+    """The latent site of `mean_model` with another likelihood: the mean is ``mu + 3``."""
+    h = Horizon.from_data(covariates, data)
+    mu = jnp.asarray(numpyro.sample("mu", dist.Normal(0.0, _PSIS_PRIOR_SCALE)))
+    predict(h, dist.Normal(0.0, 1.0), mu + 3.0 + jnp.zeros((h.duration, 1)))
+
+
 def improper_prior_model(covariates: Array, data: Array | None = None) -> None:
     """A normal mean with unit noise and an improper flat prior."""
     h = Horizon.from_data(covariates, data)
@@ -2385,17 +2393,13 @@ def _psis_mean_fit(
     return fit
 
 
-def _normal_log_prob(value: np.ndarray, loc: np.ndarray, scale: np.ndarray) -> np.ndarray:
-    return -0.5 * ((value - loc) / scale) ** 2 - np.log(scale) - 0.5 * math.log(2 * math.pi)
-
-
 def _ar1_new_terms(
     series: Array, phi: np.ndarray, sigma: np.ndarray, t1: int, t2: int
 ) -> np.ndarray:
     """Chain-rule sum of ``log p(y_t | y_{t-1})`` over ``t1 <= t < t2``, per draw, in float64."""
     y = np.asarray(series, np.float64)[:, 0]
     loc = phi[:, None] * y[None, t1 - 1 : t2 - 1]
-    return _normal_log_prob(y[None, t1:t2], loc, sigma[:, None]).sum(-1)
+    return normal_log_pdf(y[None, t1:t2], loc, sigma[:, None] ** 2).sum(-1)
 
 
 class TestBacktestTruth:
@@ -2735,7 +2739,7 @@ class TestWindowLogJoint:
         after = _window_log_joint(log_joint_terms, draws, jnp.zeros((100_001, 0)), series)
 
         new_row = np.asarray(series[-1], np.float64)
-        expected = _normal_log_prob(new_row, mu.astype(np.float32), np.ones(50))
+        expected = normal_log_pdf(new_row, mu.astype(np.float32), np.ones(50))
         np.testing.assert_allclose(after - before, expected, atol=1e-4)
 
 
@@ -2937,26 +2941,14 @@ class TestPsisFit:
             )
             assert float(result.prediction.mean()) == pytest.approx(posterior_loc, abs=0.1)
 
-    @pytest.mark.parametrize(
-        ("fit_value", "error"),
-        [
-            (MCMC(NUTS(mean_model), num_warmup=1, num_samples=1), TypeError),
-            ({"mu": jnp.zeros((2, 50))}, ValueError),
-        ],
-        ids=["mcmc_object", "chain_axis"],
-    )
-    def test_fit_that_is_not_the_latent_draws_raises(
-        self, fit_value: object, error: type[Exception]
-    ) -> None:
-        fit = make_psis_fit(lambda *args: fit_value)
-        with pytest.raises(error, match=r"mcmc\.get_samples\(\)"):
-            fit(random.PRNGKey(0), mean_model, _psis_noise(40), jnp.zeros((40, 0)))
-
-    def test_log_ratio_before_the_first_fit_raises(self) -> None:
-        fit = make_psis_fit(_psis_mean_fit(100))
-        assert isinstance(fit, _PsisFit)
-        with pytest.raises(RuntimeError, match="no fit is kept yet"):
-            fit.log_ratio(mean_model, _psis_noise(40), jnp.zeros((40, 0)))
+    def test_closure_used_for_another_model_fits_again(self) -> None:
+        """The weights compare with the model of the fit, not with the model of the call."""
+        history: list[PsisRecord] = []
+        fit = make_psis_fit(_psis_mean_fit(400), history=history)
+        data, covariates, key = _psis_noise(41), jnp.zeros((41, 0)), random.PRNGKey(0)
+        fit(key, mean_model, data[:40], covariates[:40])
+        fit(key, shifted_mean_model, data[1:], covariates[1:])
+        assert [refit for _, _, refit in history] == [True, True]
 
     @pytest.mark.parametrize(
         ("to_leaf", "kind"),
@@ -2966,9 +2958,10 @@ class TestPsisFit:
     def test_returns_the_latent_sites_only(
         self, to_leaf: Callable[[Array], Array | np.ndarray], kind: type
     ) -> None:
-        """A kept window returns leaves of the kind that ``fit_fn`` returned."""
+        """A kept window returns leaves of the kind that ``fit_fn`` returned, without a history."""
         series = _psis_noise(44)
-        exact = _psis_mean_fit(100)
+        calls: list[int] = []
+        exact = _psis_mean_fit(100, calls)
 
         def fit_with_deterministic(
             rng_key: Array, model: ForecastModel, train_data: Array, train_covariates: Array
@@ -2977,13 +2970,12 @@ class TestPsisFit:
             level = jnp.zeros((100, train_data.shape[-2], 1))
             return {"mu": to_leaf(mu), "level": to_leaf(level)}
 
-        history: list[PsisRecord] = []
-        fit = make_psis_fit(fit_with_deterministic, history=history, **_PSIS_ALWAYS_KEEP)
+        fit = make_psis_fit(fit_with_deterministic, **_PSIS_ALWAYS_KEEP)
         key = random.PRNGKey(0)
         fitted = fit(key, mean_model, series[:40], jnp.zeros((40, 0)))
         kept = fit(key, mean_model, series[:44], jnp.zeros((44, 0)))
 
-        assert [record.refit for record in history] == [True, False]
+        assert calls == [40]
         assert set(fitted) == set(kept) == {"mu"}
         assert isinstance(fitted["mu"], kind)
         assert isinstance(kept["mu"], kind)

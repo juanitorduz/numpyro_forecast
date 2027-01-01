@@ -31,7 +31,6 @@ from conftest import (
     svi_guide_params,
 )
 from jax import random
-from jax.scipy.special import logsumexp
 from jax.typing import ArrayLike
 from numpyro.distributions.transforms import HaarTransform
 from numpyro.infer import MCMC, NUTS, SVI, Predictive, Trace_ELBO
@@ -2181,11 +2180,6 @@ def horizon_arrays() -> tuple[Array, Array, Array]:
     )
 
 
-def cell_estimate(log_density: Array | np.ndarray) -> Array:
-    """The estimate per cell from the docstring of `forecast_log_density()`."""
-    return logsumexp(jnp.asarray(log_density), axis=0) - jnp.log(log_density.shape[0])
-
-
 def markov_rw_model(covariates: Array, data: Array | None = None) -> None:
     """The random walk of ``rw_model`` with its level as a `markov_series()` latent."""
     h = Horizon.from_data(covariates, data)
@@ -2281,7 +2275,7 @@ class TestForecastLogDensity:
         expected = dist.Normal(level, jnp.sqrt(steps * _RW_DRIFT_SCALE**2 + sigma**2)).log_prob(
             truth
         )
-        np.testing.assert_allclose(cell_estimate(got), expected, atol=0.04)
+        np.testing.assert_allclose(log_predictive_density(got).log_density, expected, atol=0.04)
 
     def test_ar1_ssoe_matches_the_density_at_each_step(self) -> None:
         """An AR(1) with the ``obs_future`` line recovers its ``h``-step normal density.
@@ -2305,7 +2299,7 @@ class TestForecastLogDensity:
         steps = jnp.arange(1, _DENSITY_FUTURE + 1)[:, None]
         scale = sigma * jnp.sqrt((1 - phi ** (2 * steps)) / (1 - phi**2))
         expected = dist.Normal(phi**steps * last, scale).log_prob(truth)
-        estimate = cell_estimate(got)
+        estimate = log_predictive_density(got).log_density
         np.testing.assert_allclose(estimate[0], expected[0], rtol=1e-5)
         np.testing.assert_allclose(estimate, expected, atol=0.02)
 
@@ -2335,7 +2329,7 @@ class TestForecastLogDensity:
             mean, total = phi @ mean, total + power @ cov @ power.T
             power = phi @ power
             expected[step] = normal_log_pdf(np.asarray(truth[step]), mean, np.diag(total))
-        estimate = cell_estimate(got)
+        estimate = log_predictive_density(got).log_density
         assert estimate.shape == (_DENSITY_FUTURE, 2)
         np.testing.assert_allclose(estimate[0], expected[0], rtol=1e-5)
         np.testing.assert_allclose(estimate, expected, atol=0.01)
@@ -2406,6 +2400,22 @@ class TestForecastLogDensity:
         )
         expected = dist.Normal(0.3, 1.7).log_prob(truth)
         np.testing.assert_allclose(got, jnp.broadcast_to(expected, got.shape), rtol=1e-6)
+
+    def test_horizon_site_with_values_raises_and_an_empty_one_changes_nothing(self) -> None:
+        """A future path in the posterior would pin every draw: the rule of `forecast()`."""
+        covariates, data, truth = horizon_arrays()
+        posterior = tiled(
+            _DENSITY_SAMPLES, drift_scale=_RW_DRIFT_SCALE, sigma=0.3, drift=_RW_DRIFT
+        )
+        key = random.PRNGKey(0)
+        pinned = {**posterior, "drift_future": jnp.zeros((_DENSITY_SAMPLES, _DENSITY_FUTURE, 1))}
+        with pytest.raises(ValueError, match="forecast-horizon sites"):
+            forecast_log_density(key, rw_model, pinned, data, covariates, truth)
+        empty = {**posterior, "drift_future": jnp.zeros((_DENSITY_SAMPLES, 0, 1))}
+        np.testing.assert_array_equal(
+            forecast_log_density(key, rw_model, empty, data, covariates, truth),
+            forecast_log_density(key, rw_model, posterior, data, covariates, truth),
+        )
 
     @pytest.mark.parametrize(
         ("model", "match"),
@@ -2557,6 +2567,13 @@ class TestLogPredictiveDensity:
             estimate, [np.log(4 / 3), -np.inf, np.log(0.5), np.log(4 / 3)], rtol=1e-6
         )
         np.testing.assert_allclose(ess, [1.6, 0.0, 3.0, 1.0], rtol=1e-6)
+
+    def test_ess_of_equal_draws_does_not_pass_the_number_of_draws(self) -> None:
+        """Rounding would give 4000.002 for some cells, and ``1 / ess - 1 / S`` below zero."""
+        cell = random.normal(random.PRNGKey(0), (50,)) * 2 - 1
+        ess = log_predictive_density(jnp.broadcast_to(cell, (4_000, 50))).ess
+        assert float(ess.max()) <= 4_000
+        np.testing.assert_allclose(ess, 4_000, rtol=1e-5)
 
     def test_missing_cell_is_nan(self) -> None:
         estimate, ess = log_predictive_density(jnp.array([[jnp.nan, -1.0], [jnp.nan, -1.0]]))

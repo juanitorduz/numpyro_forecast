@@ -59,8 +59,8 @@ compute one entry at a time.
 
 A labeled result is a NumPy array in host memory. The two functions that read
 the draws, `mixture_crps_terms()` and `stack_forecasts()`, move the draws to
-the default device in chunks of windows of at most ``2**24`` values, so an
-accelerator holds the draws of one chunk and not of the whole backtest.
+the default device in chunks of windows, so an accelerator holds the draws of
+one chunk and not of the whole backtest.
 
 **Array inputs.** The same six functions take plain arrays and then return
 jax arrays. They work under ``jax.jit`` and ``jax.vmap``, and a NumPyro model
@@ -104,7 +104,6 @@ from numpyro_forecast.names import Dim, Stacking
 from numpyro_forecast.offload import float_view, host_array
 from numpyro_forecast.typing import Array, MixtureCrpsTerms
 from numpyro_forecast.validation import (
-    require_all_or_none,
     require_mixture_weights,
     require_simplex_weights,
     require_stackable_blocks,
@@ -262,9 +261,8 @@ def mixture_crps_terms(
     time. The working memory is about 3.5 times the size of ``draws`` (measured
     on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and
     0.5 s). Labeled draws with a dimension ``window`` go to the device in
-    chunks of windows of at most ``2**24`` values (one window when a window is
-    larger), so the working memory is about 3.5 times the size of one chunk.
-    For a panel as a plain array, map over the window axis with
+    chunks of windows, so the working memory is about 3.5 times the size of
+    one chunk. For a panel as a plain array, map over the window axis with
     ``jax.lax.map(..., batch_size=n)``.
 
     The draws of one MCMC chain still bias the terms toward mixtures, because
@@ -292,9 +290,10 @@ def mixture_crps_terms(
     MixtureCrpsTerms or xarray.Dataset
         The terms ``(a, b)`` per cell. ``b`` is exactly symmetric. The
         objective is linear in both, so their mean over cells is all that
-        `crps_stacking_weights()` needs. A cell whose realized value is NaN is
-        NaN in ``a`` and in ``b``, so ``jax.numpy.nanmean`` and the ``mean`` of
-        xarray leave it out of both terms. For labeled inputs the result is a
+        `crps_stacking_weights()` needs. A cell whose realized value is NaN,
+        or where a draw of any model is NaN, is NaN in ``a`` and in ``b`` for
+        every model, so ``jax.numpy.nanmean`` and the ``mean`` of xarray leave
+        it out for all the models alike. For labeled inputs the result is a
         Dataset with the variables ``a`` and ``b`` in host memory; ``b`` has
         the second model dimension ``model_other``. Draws without a
         coordinate ``model`` get the positions ``0, 1, ...`` as the coordinate
@@ -317,10 +316,12 @@ def mixture_crps_terms(
     if draws_arr.shape[0] < 4:
         msg = f"mixture_crps_terms needs at least 4 draws, got {draws_arr.shape[0]}"
         raise ValueError(msg)
-    b = _model_distance_term(draws_arr)
+    a, b = _absolute_error_term(draws_arr, truth_arr), _model_distance_term(draws_arr)
+    # a NaN truth or a NaN draw of one model: the cell is missing for every model
+    missing = jnp.isnan(a).any(axis=-1)
     return MixtureCrpsTerms(
-        _absolute_error_term(draws_arr, truth_arr),
-        jnp.where(jnp.isnan(truth_arr)[..., None, None], jnp.nan, b),
+        jnp.where(missing[..., None], jnp.nan, a),
+        jnp.where(missing[..., None, None], jnp.nan, b),
     )
 
 
@@ -342,12 +343,11 @@ def _labeled_crps_terms(draws: object, truth: object) -> xr.Dataset:
         truth.transpose(*cells),
     )
     xr.align(draws, truth, join="exact")
-    # np.concatenate copies the chunks: without a window, the one part is copied to be writable
-    one = Stacking.WINDOW not in cells
-    parts = map_dim(
-        lambda d, t: to_host(mixture_crps_terms(d, t), copy=one), Stacking.WINDOW, draws, truth
+    parts = map_dim(lambda d, t: to_host(mixture_crps_terms(d, t)), Stacking.WINDOW, draws, truth)
+    a, b = (
+        parts[0][i] if len(parts) == 1 else np.concatenate([part[i] for part in parts])
+        for i in (0, 1)
     )
-    a, b = (parts[0][i] if one else np.concatenate([part[i] for part in parts]) for i in (0, 1))
     template = draws.isel({Stacking.SAMPLE: 0}, drop=True)
     if Stacking.MODEL not in template.coords:
         # positions as labels: a later selection along model must reach model_other too
@@ -714,16 +714,10 @@ def stack_forecasts(
         ``sample`` and ``model``, such as the variable ``draws`` of
         `stacking_cells()`.
     weights
-        Model weights with shape ``(models,)`` or any shape that broadcasts to
-        ``(*cells, models)`` without making it larger. Write weights per
-        horizon step as ``(future, 1, models)`` for cells
-        ``(window, future, obs)``, because ``(future, models)`` is read along
-        the last cell axis. Concrete weights must be finite, not negative, and
-        sum to one along the model axis
-        (`~~numpyro_forecast.validation.require_simplex_weights()` gives the
-        tolerance). Traced weights (under ``jax.jit`` or ``jax.vmap``) are not
-        checked. With labeled ``draws``, an ``xarray.DataArray`` with the
-        dimension ``model`` and any of the cell dimensions of ``draws``.
+        Model weights, with the array layout and the simplex check of the
+        ``weights`` of `mixture_crps()`. With labeled ``draws``, an
+        ``xarray.DataArray`` with the dimension ``model`` and any of the cell
+        dimensions of ``draws``, and no other dimension.
 
     Returns
     -------
@@ -731,18 +725,17 @@ def stack_forecasts(
         One draw of the mixture per sample path and cell, with the dtype of
         ``draws``. For labeled inputs, a NumPy-backed array in host memory
         with the dimension ``window`` right after ``sample``; the draws go to
-        the default device in chunks of windows of at most ``2**24`` values,
-        and every chunk uses the same numbers $u$, so the result is the one of
-        the array mode.
+        the default device in chunks of windows, and every chunk uses the same
+        numbers $u$, so the result is the one of the array mode.
 
     Raises
     ------
     ValueError
         If ``weights`` would enlarge the cells, or if concrete weights are not
         on the simplex. With labeled inputs, if ``draws`` lacks the dimension
-        ``sample`` or ``model``, if ``weights`` has a dimension that ``draws``
-        does not have, or if the two arguments differ on the coordinates of a
-        shared dimension.
+        ``sample`` or ``model``, if ``weights`` lacks the dimension ``model``
+        or has a dimension that ``draws`` does not have, or if the two
+        arguments differ on the coordinates of a shared dimension.
     TypeError
         If one of ``draws`` and ``weights`` is labeled and the other is not.
 
@@ -784,6 +777,7 @@ def _labeled_stack_forecasts(rng_key: Array, draws: object, weights: object) -> 
     cells = cell_dims(draws, Stacking.SAMPLE, Stacking.MODEL, first=Stacking.WINDOW)
     draws = draws.transpose(Stacking.SAMPLE, *cells, Stacking.MODEL)
     template = draws.isel({Stacking.SAMPLE: 0}, drop=True)
+    cell_dims(weights, Stacking.MODEL, first=Stacking.WINDOW)  # the weights need the model
     extra = [str(dim) for dim in weights.dims if dim not in template.dims]
     if extra:
         msg = (
@@ -794,15 +788,10 @@ def _labeled_stack_forecasts(rng_key: Array, draws: object, weights: object) -> 
     xr.align(template, weights, join="exact")
     # full size on the cells, so the weights of some windows are the slice of those windows
     weights = weights.broadcast_like(template).transpose(*cells, Stacking.MODEL)
-    # np.concatenate copies the chunks: without a window, the one part is copied to be writable
-    one = Stacking.WINDOW not in cells
     parts = map_dim(
-        lambda d, w: to_host(stack_forecasts(rng_key, d, w), copy=one),
-        Stacking.WINDOW,
-        draws,
-        weights,
+        lambda d, w: to_host(stack_forecasts(rng_key, d, w)), Stacking.WINDOW, draws, weights
     )
-    paths = parts[0] if one else np.concatenate(parts, axis=1)
+    paths = parts[0] if len(parts) == 1 else np.concatenate(parts, axis=1)
     return draws.isel({Stacking.MODEL: 0}, drop=True).copy(data=paths)
 
 
@@ -836,25 +825,17 @@ def log_score(
         ``xarray.DataArray`` with the dimension ``model``, such as the
         variable ``log_density`` of `stacking_cells()`.
     weights
-        Model weights with shape ``(models,)`` or any shape that broadcasts to
-        ``(*cells, models)`` without making it larger. Write weights per
-        horizon step as ``(future, 1, models)`` for cells
-        ``(window, future, obs)``, because ``(future, models)`` is read along
-        the last cell axis. Concrete weights must be finite, not negative, and
-        sum to one along the model axis
-        (`~~numpyro_forecast.validation.require_simplex_weights()` gives the
-        tolerance). Traced weights (under ``jax.jit`` or ``jax.vmap``) are not
-        checked. Labeled weights are an ``xarray.DataArray`` with the dimension
-        ``model``. Their other dimensions are matched by name: a cell
-        dimension applies the weights per cell, and a new dimension, such as
-        the draws of a posterior of the weights, becomes a dimension of the
-        result.
+        Model weights, with the array layout, the simplex check and the
+        labeled form of the ``weights`` of `mixture_crps()`.
 
     Returns
     -------
     Float[Array, "*cells"] or xarray.DataArray
         The log score of the mixture per cell, in nats. Higher is better. For
-        labeled inputs, a NumPy-backed array in host memory.
+        labeled inputs, a NumPy-backed array in host memory. The gradient of
+        the result with respect to a weight that is exactly zero is zero
+        (``jax.scipy.special.logsumexp`` leaves such an entry out), so start a
+        gradient method inside the simplex.
 
     Raises
     ------
@@ -957,7 +938,8 @@ def _solve_log_score_weights(
     """
     pi = jnp.where(cell_weights >= 0, cell_weights, jnp.nan)[..., None]
     log_p = jnp.where(pi > 0, log_density - log_density.max(axis=-1, keepdims=True), 0.0)
-    pi = (pi / pi.sum())[..., 0]
+    total = pi.sum()
+    pi = (pi / total)[..., 0]
     num = log_p.shape[-1]
     equal = jnp.full((num,), 1.0 / num, log_p.dtype)
     score, gradient = _log_score_and_gradient(log_p, pi, equal)
@@ -966,8 +948,10 @@ def _solve_log_score_weights(
         lambda state: _squarem_step(state, log_p, pi),
         _SquaremState(equal, score, gradient, gradient.max() - 1.0, jnp.asarray(0)),
     )
+    # no cell at all has a total of zero and a gap of zero: it has no answer either
+    gap = jnp.where(total > 0, state.gap, jnp.nan)
     weights = state.weights / state.weights.sum()
-    return StackingSolution(jnp.where(jnp.isfinite(state.gap), weights, jnp.nan), state.gap)
+    return StackingSolution(jnp.where(jnp.isfinite(gap), weights, jnp.nan), gap)
 
 
 @overload
@@ -1080,8 +1064,8 @@ def stacking_weights(
         The weights and the gap that the loop tested. The weights are NaN when
         a cell with positive weight has a NaN or has a density of zero under
         every model, when a cell weight is negative or NaN, and when the cell
-        weights are all zero. The function works under ``jax.jit`` and
-        ``jax.vmap``. For a labeled ``log_density``, a Dataset with the
+        weights are all zero or there is no cell. The function works under
+        ``jax.jit`` and ``jax.vmap``. For a labeled ``log_density``, a Dataset with the
         variables ``weights`` (with the dimension ``model``) and ``gap`` in
         host memory.
 
@@ -1139,8 +1123,7 @@ def _labeled_stacking_weights(
         xr.align(template, cell_weights, join="exact")
         pi = cell_weights.broadcast_like(template).transpose(*cells).values
     weights, gap = to_host(
-        stacking_weights(log_density.values, cell_weights=pi, tol=tol, max_iter=max_iter),
-        copy=True,
+        stacking_weights(log_density.values, cell_weights=pi, tol=tol, max_iter=max_iter)
     )
     coords = (
         {Stacking.MODEL: log_density[Stacking.MODEL].values}
@@ -1211,8 +1194,17 @@ def _require_complete_fields(windows: Mapping[str, Sequence[BacktestResult]]) ->
         for name, rows in windows.items()
         if any(r.log_density is None or r.log_density_ess is None for r in rows)
     ]
-    require_all_or_none(no_draws, len(windows), "forecast draws", "keep_predictions=True")
-    require_all_or_none(no_density, len(windows), "forecast log densities", "log_density=True")
+    fields = (
+        (no_draws, "forecast draws", "keep_predictions=True"),
+        (no_density, "forecast log densities", "log_density=True"),
+    )
+    for without, what, flag in fields:
+        if without and len(without) < len(windows):
+            msg = (
+                f"model {without[0]!r} holds no {what}, but another model does: run "
+                f"its backtest with {flag}"
+            )
+            raise ValueError(msg)
 
 
 def _window_truths(windows: Mapping[str, Sequence[BacktestResult]]) -> dict[str, list[np.ndarray]]:

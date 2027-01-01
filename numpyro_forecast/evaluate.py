@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, Any, Literal, NamedTuple, cast, no_type_check
 import jax
 import jax.numpy as jnp
 import numpy as np
-from arviz_stats.base import array_stats
 from jax import lax, random
 from jax.typing import ArrayLike
 from jaxtyping import Float, Int, Real
@@ -1718,16 +1717,19 @@ def _window_log_joint(
 def _psis_weights(log_ratio: Float[np.ndarray, " sample"]) -> _PsisWeights:
     """Turn the log importance ratios of posterior draws into Pareto smoothed weights.
 
-    All results are NaN when the smoothing has no answer (very wide log
-    ratios, a constant ratio, fewer than 25 draws).
+    Pareto $k$ is NaN when the smoothing has no answer (very wide log ratios,
+    a constant ratio, too few draws for a tail fit).
     """
+    # Here and not at the top of the module: the import costs 0.4 s, and only this function pays.
+    from arviz_stats.base import array_stats
+
     pareto_k = float("nan")
     try:
         # arviz-stats warns on the weights of a window that is fitted again anyway.
         with np.errstate(all="ignore"):
             log_weights, pareto_k = array_stats.psislw(-log_ratio, r_eff=1, axis=-1)
     except ValueError:
-        # Older arviz-stats raises for a flat tail and for fewer than 25 draws,
+        # Older arviz-stats raises for a flat tail and for too few draws,
         # where newer versions return a NaN k: both lead to a new fit.
         log_weights = np.full_like(log_ratio, np.nan)
     weights = np.exp(log_weights)
@@ -1754,9 +1756,9 @@ class _PsisFit:
     """The ``fit_fn`` that `make_psis_fit()` returns: it keeps the last fit between windows.
 
     `make_psis_fit()` documents the method and the arguments. The object holds
-    the draws of the last fit, its latent shapes and its window, the log joint
-    density of the draws on that window (``reference``, ``None`` until a later
-    window needs it), and the compiled pass of the last model object.
+    the draws of the last fit, its latent shapes, the log joint density of the
+    draws on the window of that fit (``reference``, taken at the fit with the
+    model of the fit), and the compiled pass of the last model object.
     """
 
     fit_fn: FitFn
@@ -1765,8 +1767,7 @@ class _PsisFit:
     history: list[PsisRecord] | None = None
     draws: dict[str, Array | np.ndarray] = field(default_factory=dict, init=False, repr=False)
     shapes: dict[str, tuple[int, ...]] | None = field(default=None, init=False, repr=False)
-    fit_window: tuple[Array, Array] | None = field(default=None, init=False, repr=False)
-    reference: np.ndarray | None = field(default=None, init=False, repr=False)
+    reference: np.ndarray = field(default_factory=lambda: np.empty(0), init=False, repr=False)
     model: ForecastModel | None = field(default=None, init=False, repr=False)
     log_joint_terms: _LogJointTerms | None = field(default=None, init=False, repr=False)
 
@@ -1793,10 +1794,19 @@ class _PsisFit:
                 index = _systematic_resample(rng_key, psis.weights)
                 return {name: value[index] for name, value in self.draws.items()}
         posterior = self.fit_fn(rng_key, model, train_data, train_covariates)
-        self.draws = require_latent_draws(posterior, shapes)
-        self.shapes, self.fit_window, self.reference = shapes, (train_covariates, train_data), None
+        draws = require_latent_draws(posterior, shapes)
+        # At the fit, with the model of the fit: the draws are a sample of this density, so a
+        # later call with another model must not move it.
+        reference = _window_log_joint(self.compiled(model), draws, train_covariates, train_data)
+        self.draws, self.shapes, self.reference = draws, shapes, reference
         self.record(record)
         return self.draws
+
+    def compiled(self, model: ForecastModel) -> _LogJointTerms:
+        """Return the compiled pass of ``model``, built once per model object."""
+        if model is not self.model or self.log_joint_terms is None:
+            self.model, self.log_joint_terms = model, _compile_log_joint_terms(model)
+        return self.log_joint_terms
 
     def log_ratio(
         self, model: ForecastModel, train_data: Array, train_covariates: Array
@@ -1804,17 +1814,10 @@ class _PsisFit:
         """Return the log importance ratio of each draw of the last fit for a new window.
 
         The log joint density of the draws on the new training window minus
-        the one on the window of the last fit, in float64.
+        the one on the window of the last fit, in float64. `__call__` asks
+        for it only after a fit.
         """
-        if self.fit_window is None:
-            msg = "no fit is kept yet: the log ratio needs the window of a fit"
-            raise RuntimeError(msg)
-        if model is not self.model or self.log_joint_terms is None:
-            self.model, self.log_joint_terms = model, _compile_log_joint_terms(model)
-        if self.reference is None:
-            # Not at the fit: a window with other latent shapes never needs this pass.
-            self.reference = _window_log_joint(self.log_joint_terms, self.draws, *self.fit_window)
-        new = _window_log_joint(self.log_joint_terms, self.draws, train_covariates, train_data)
+        new = _window_log_joint(self.compiled(model), self.draws, train_covariates, train_data)
         return new - self.reference
 
     def record(self, record: PsisRecord) -> None:
@@ -1865,8 +1868,8 @@ def make_psis_fit(
 
     - $k$ is at most ``k_threshold``. A $k$ that is not a number (very wide
       log ratios, a window that adds no term such as a block of masked
-      observations, fewer than 25 draws) fails this test, so the window is
-      fitted again.
+      observations, too few draws for a tail fit) fails this test, so the
+      window is fitted again.
     - The effective sample size of the weights, $1 / \sum_s w_s^2$, is at
       least ``min_ess_fraction`` times the number of draws. $k$ measures the
       tail of the weights and not how few draws carry them, so $k$ alone
@@ -1892,13 +1895,13 @@ def make_psis_fit(
       gain: an additive `~~numpyro_forecast.models.ssoe()` model or a
       regression through `~~numpyro_forecast.models.predict()`. A window
       that keeps the last fit costs one pass and one trace of the model, and
-      the first window after a fit costs one pass more.
+      a fit costs one pass more.
     - When every window needs a new fit, the closure costs more than the
       plain fit: each such window adds up to two passes. A model with one
       latent per time step (`~~numpyro_forecast.models.innovations()`,
       `~~numpyro_forecast.models.markov_series()`) is fitted again at every
       window. On expanding windows its shapes change, and a window then adds
-      only the trace of the model.
+      the trace of the model and one pass.
     - It is not for an SVI posterior. The weights correct for the new data and
       not for the error of the guide, and an SVI fit costs about as much as a
       pass. Use `backtest_vectorized()`.

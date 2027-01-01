@@ -77,6 +77,7 @@ from numpyro_forecast.predictive import (
     draw_posterior,
     forecast,
     forecast_log_density,
+    log_predictive_density,
     predict_in_sample,
 )
 from numpyro_forecast.reparam import time_reparam
@@ -119,6 +120,7 @@ __all__ = [
     "forecast",
     "forecast_log_density",
     "innovations",
+    "log_predictive_density",
     "make_psis_fit",
     "markov_series",
     "predict",

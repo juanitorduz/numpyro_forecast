@@ -50,11 +50,15 @@ class TestApplyLabeled:
             )
 
     def test_differing_coordinates_raise(self) -> None:
+        """Also on a dimension that is no core dimension: the arrays are never joined."""
         values, weights = _values_and_weights()
         with pytest.raises(ValueError, match="model"):
             apply_labeled(
                 _weighted_sum, (values, weights.isel(model=[1, 0])), (("model",), ("model",))
             )
+        other_cells = (weights * xr.ones_like(values)).assign_coords(cell=[10, 20, 40])
+        with pytest.raises(ValueError, match="cell"):
+            apply_labeled(_weighted_sum, (values, other_cells), (("model",), ("model",)))
 
 
 class TestApplyLabeledMapLast:
@@ -199,10 +203,10 @@ class TestToHost:
         assert type(single) is np.ndarray
         np.testing.assert_array_equal(single, first)
 
-    def test_copy_gives_arrays_that_can_be_written(self) -> None:
+    def test_result_is_a_copy_that_can_be_written(self) -> None:
         first, second = jnp.arange(3.0), jnp.ones((2, 2))
-        pair = to_host((first, second), copy=True)
-        single = to_host(first, copy=True)
+        pair = to_host((first, second))
+        single = to_host(first)
         assert isinstance(pair, tuple)
         assert isinstance(single, np.ndarray)
         assert all(value.flags.writeable for value in (*pair, single))

@@ -1156,7 +1156,8 @@ def log_predictive_density(
 
     both computed in log space. The effective sample size is the number of
     draws that carry the mean: near $S$ when every draw counts, near one when
-    one draw dominates.
+    one draw dominates. It is clipped at $S$, which rounding would otherwise
+    pass when the draws are almost equal.
 
     For $S$ independent draws, the first-order (delta method) estimate of the
     squared Monte Carlo standard error of the log density of a cell is
@@ -1192,6 +1193,8 @@ def log_predictive_density(
     log_p = float_view(log_density)
     total = logsumexp(log_p, axis=0)
     ess = jnp.exp(2 * total - logsumexp(2 * log_p, axis=0))
+    num_draws = log_p.shape[0]
     return LogPredictiveDensity(
-        total - jnp.log(log_p.shape[0]), jnp.where(jnp.isneginf(total), 0.0, ess)
+        total - jnp.log(num_draws),
+        jnp.where(jnp.isneginf(total), 0.0, jnp.minimum(ess, num_draws)),
     )

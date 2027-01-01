@@ -809,34 +809,6 @@ def require_stackable_blocks(blocks: Mapping[str, Sequence[tuple[int, int]]]) ->
     _require_disjoint_blocks(first_name, first)
 
 
-def require_all_or_none(without: Sequence[str], num_models: int, what: str, flag: str) -> None:
-    """Raise ``ValueError`` when some models hold a field of their backtest and others do not.
-
-    Parameters
-    ----------
-    without
-        Names of the models that do not hold the field.
-    num_models
-        Number of models.
-    what
-        The field in words, for the message.
-    flag
-        The `~~numpyro_forecast.evaluate.backtest()` argument that stores the
-        field, for the message.
-
-    Raises
-    ------
-    ValueError
-        If ``without`` names at least one model and not all of them.
-    """
-    if without and len(without) < num_models:
-        msg = (
-            f"model {without[0]!r} holds no {what}, but another model does: run "
-            f"its backtest with {flag}"
-        )
-        raise ValueError(msg)
-
-
 def require_pred_truth_shapes(pred: ArrayLike, truth: ArrayLike) -> None:
     """Raise when ``pred`` has no samples or ``truth.shape`` is not ``pred.shape[1:]``.
 

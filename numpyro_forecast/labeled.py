@@ -9,8 +9,8 @@ dimension name, call the array function, and label its result.
 pageable host memory, never a jax array (xarray would copy an accelerator
 array to the host on every access). So every result goes through
 `to_host()`, and `map_dim()` sends the inputs to the default device in chunks
-of windows of at most ``2**24`` values, which bounds the accelerator memory
-of a function that reads forecast draws.
+of windows, which bounds the accelerator memory of a function that reads
+forecast draws.
 """
 
 from collections.abc import Callable, Sequence
@@ -109,7 +109,7 @@ def apply_labeled(
     mapped = [str(dim) for dim in last.dims if dim not in core | shared] if map_last else []
     if not mapped:
         return xr.apply_ufunc(
-            lambda *values: to_host(function(*values), copy=True),
+            lambda *values: to_host(function(*values)),
             *xr.broadcast(*first, last, exclude=core),
             input_core_dims=input_core_dims,
             output_core_dims=output_core_dims,
@@ -136,36 +136,27 @@ def _map_last_axes(function: Callable[..., Any], num_axes: int, *values: np.ndar
     result = lax.map(lambda entry: function(*others, entry), jnp.asarray(entries))
     # the entries go last again and get their axes back
     shaped = jnp.moveaxis(result, 0, -1).reshape(*result.shape[1:], *sizes)
-    return _writable(host_array(shaped), copy=True)
+    return np.array(host_array(shaped))
 
 
-def to_host(
-    result: Array | tuple[Array, ...], *, copy: bool = False
-) -> np.ndarray | tuple[np.ndarray, ...]:
-    """Return the result of an array function as NumPy arrays in host memory.
+def to_host(result: Array | tuple[Array, ...]) -> np.ndarray | tuple[np.ndarray, ...]:
+    """Return the result of an array function as writable NumPy arrays in host memory.
 
     Parameters
     ----------
     result
         One jax array or a tuple of them.
-    copy
-        Whether to copy a result that is a read-only view of a jax array, so
-        that the caller gets an array it can write to. Leave it off for a
-        result that is copied anyway, such as one chunk of a concatenation.
 
     Returns
     -------
     np.ndarray or tuple of np.ndarray
-        The same values on the host (`~~numpyro_forecast.offload.host_array()`).
+        A copy of the values on the host
+        (`~~numpyro_forecast.offload.host_array()` gives a view that may be
+        read-only), so the caller gets arrays that it can write to.
     """
     if isinstance(result, tuple):
-        return tuple(_writable(host_array(value), copy) for value in result)
-    return _writable(host_array(result), copy)
-
-
-def _writable(value: np.ndarray, copy: bool) -> np.ndarray:
-    """Return ``value``, or a copy of it when ``copy`` is set and it is read-only."""
-    return value.copy() if copy and not value.flags.writeable else value
+        return tuple(np.array(host_array(value)) for value in result)
+    return np.array(host_array(result))
 
 
 def map_dim(function: Callable[..., Any], dim: str, *arrays: xr.DataArray) -> list[Any]:

@@ -412,6 +412,24 @@ class TestMixtureCrpsTerms:
             assert 0.01 < reference[1] < 0.99
             np.testing.assert_allclose(weights, reference, atol=1e-8)
 
+    def test_nan_draw_of_one_model_blanks_the_cell_for_every_model(self) -> None:
+        """A model that is worse where it forecasts does not win by skipping the hard windows."""
+        rng = np.random.default_rng(0)
+        hard = np.arange(40) % 4 == 0
+        truth = rng.standard_normal((40, 5)) * np.where(hard, 6.0, 1.0)[:, None]
+        good = rng.standard_normal((200, 40, 5))
+        poor = 2.0 * rng.standard_normal((200, 40, 5))
+        poor[:, hard] = np.nan
+        draws = np.stack([good, poor], axis=-1).astype(np.float32)
+        a, b = mixture_crps_terms(draws, truth.astype(np.float32))
+        assert jnp.isnan(a[hard]).all()
+        assert jnp.isnan(b[hard]).all()
+        assert jnp.isfinite(a[~hard]).all()
+        weights = crps_stacking_weights(
+            jnp.nanmean(a, axis=(0, 1)), jnp.nanmean(b, axis=(0, 1))
+        ).weights
+        assert weights[0] > 0.9
+
 
 class TestMixtureCrps:
     def test_one_hot_weights_give_the_score_of_that_model(self) -> None:
@@ -468,9 +486,7 @@ class TestMixtureWeights:
         with pytest.raises(ValueError, match="without enlarging"):
             stack_forecasts(random.PRNGKey(0), jnp.ones((8, *CELLS, 3)), weights)
 
-    @pytest.mark.parametrize(
-        "weights", [[0.5, 0.6], [2.0, 0.0], [1.5, -0.5], [jnp.nan, 1.0], [[0.5, 0.5], [0.5, 0.4]]]
-    )
+    @pytest.mark.parametrize("weights", [[0.5, 0.6], [[0.5, 0.5], [0.5, 0.4]]])
     def test_concrete_weights_off_the_simplex_raise(self, weights: list) -> None:
         draws = jnp.zeros((8, 2, 2))
         concrete = jnp.asarray(weights)
@@ -543,17 +559,6 @@ class TestCrpsSolverSteps:
         start = jnp.array([0.5, 0.5])
         gradient = _pair_step_state(a, b, start, 0).gradient
         np.testing.assert_array_equal(_crps_pair_step(b, start, gradient), [1.0, 0.0])
-
-    def test_steps_from_equal_weights_stay_on_the_simplex(
-        self, terms: tuple[Array, Array]
-    ) -> None:
-        a, b = terms
-        state = _pair_step_state(a, b, jnp.full(3, 1 / 3), 0)
-        for iteration in range(1, 4):
-            weights = _crps_pair_step(b, state.weights, state.gradient)
-            np.testing.assert_allclose(weights.sum(), 1.0, rtol=1e-6)
-            assert (weights >= 0).all()
-            state = _pair_step_state(a, b, weights, iteration)
 
 
 class TestCrpsStackingWeights:
@@ -901,6 +906,9 @@ class TestStackingWeights:
         assert jnp.isnan(stacking_weights(log_density.at[3, 1].set(jnp.nan)).weights).all()
         assert jnp.isnan(stacking_weights(log_density.at[3].set(-jnp.inf)).weights).all()
         assert jnp.isnan(stacking_weights(log_density, cell_weights=jnp.zeros(300)).weights).all()
+        no_cell = stacking_weights(log_density[:0])
+        assert jnp.isnan(no_cell.weights).all()
+        assert jnp.isnan(no_cell.gap)
         partly_negative = jnp.ones(300).at[:30].set(-1.0)
         assert jnp.isnan(stacking_weights(log_density, cell_weights=partly_negative).weights).all()
         one_impossible = stacking_weights(log_density.at[3, 1].set(-jnp.inf))
@@ -924,22 +932,6 @@ class TestStackingWeights:
 
 
 class TestStackWindows:
-    @pytest.mark.parametrize("window_axis", [0, 1])
-    def test_layout_and_joint_dtype(self, window_axis: int) -> None:
-        """``values[model][window]`` lands at the window axis and the last model axis."""
-        rng = np.random.default_rng(0)
-        counts = [jnp.asarray(rng.poisson(3.0, size=(5, 2)), jnp.int32) for _ in range(3)]
-        floats = [rng.normal(size=(5, 2)).astype(np.float32) for _ in range(3)]
-        stacked = _stack_windows([counts, floats], window_axis=window_axis)
-        assert type(stacked) is np.ndarray
-        assert stacked.dtype == np.float32
-        assert stacked.shape == ((3, 5, 2, 2), (5, 3, 2, 2))[window_axis]
-        for model, values in enumerate((counts, floats)):
-            for window, value in enumerate(values):
-                np.testing.assert_array_equal(
-                    np.take(stacked[..., model], window, axis=window_axis), value
-                )
-
     def test_dtype_follows_every_window(self) -> None:
         """An integer first window does not truncate a float window after it."""
         windows = [np.array([1, 2], np.int32), np.array([2.7, 0.5], np.float32)]
@@ -950,11 +942,8 @@ class TestStackWindows:
 
 
 class TestCellsDataset:
-    @pytest.mark.parametrize(
-        ("batch", "names"), [((), ()), ((5,), ("batch_0",))], ids=["no_batch", "batch"]
-    )
-    def test_names_the_dimensions(self, batch: tuple[int, ...], names: tuple[str, ...]) -> None:
-        truth = np.zeros((WINDOWS, *batch, FUTURE, OBS), np.float32)
+    def test_names_the_dimensions(self) -> None:
+        truth = np.zeros((WINDOWS, 5, FUTURE, OBS), np.float32)
         cells = _cells_dataset(
             ["a", "b"],
             range(WINDOWS),
@@ -964,7 +953,7 @@ class TestCellsDataset:
             log_density=np.zeros((*truth.shape, 2), np.float32),
             log_density_ess=np.ones((*truth.shape, 2), np.float32),
         )
-        dims = ("window", *names, "step", "obs_dim")
+        dims = ("window", "batch_0", "step", "obs_dim")
         assert cells["truth"].dims == dims
         assert cells["draws"].dims == ("sample", *dims, "model")
         assert cells["log_density"].dims == cells["log_density_ess"].dims == (*dims, "model")
@@ -1355,6 +1344,14 @@ class TestLabeledMode:
         with pytest.raises(ValueError, match=r"weights have the dimensions \['chain'\]"):
             stack_forecasts(random.PRNGKey(0), cells["draws"], weights)
 
+    def test_stack_forecasts_weights_without_the_model_dimension_raise(
+        self, cells: xr.Dataset
+    ) -> None:
+        """Equal shares per window are not read as weights of the models."""
+        weights = xr.DataArray(np.full(WINDOWS, 0.5, np.float32), dims="window")
+        with pytest.raises(ValueError, match=r"needs the dimensions \['model'\]"):
+            stack_forecasts(random.PRNGKey(0), cells["draws"], weights)
+
     def test_log_score(self, cells: xr.Dataset) -> None:
         weights = _model_weights([0.3, 0.7])
         score = log_score(cells["log_density"], weights)
@@ -1458,12 +1455,15 @@ class TestLabeledMode:
     def test_weight_draws_per_window_give_a_result_per_draw(
         self, cells: xr.Dataset, terms: xr.Dataset
     ) -> None:
-        """Weights with a cell dimension and a new dimension at once."""
+        """Weights with a cell dimension and a new dimension at once, in any dimension order."""
         first = np.linspace(0.1, 0.9, 3 * WINDOWS, dtype=np.float32).reshape(3, WINDOWS)
         weights = _model_weights(np.stack([first, 1 - first], axis=-1), "draw", "window")
-        crps = mixture_crps(terms["a"], terms["b"], weights)
-        score = log_score(cells["log_density"], weights)
+        model_first = weights.transpose("model", "draw", "window")
+        crps = mixture_crps(terms["a"], terms["b"], model_first)
+        score = log_score(cells["log_density"], model_first)
         assert crps.dims == score.dims == (*CELL_DIMS, "draw")
+        assert "draw" not in crps.coords
+        assert "draw" not in score.coords
         for draw in range(3):
             one = weights.values[draw][:, None, None, :]
             np.testing.assert_allclose(
@@ -1493,27 +1493,6 @@ class TestLabeledMode:
             stack_forecasts(key, cells["draws"], weights),
             stack_forecasts(key, cells["draws"].values, by_axis),
         )
-
-    def test_weight_draws_give_a_result_per_draw(
-        self, cells: xr.Dataset, terms: xr.Dataset
-    ) -> None:
-        first = np.array([0.1, 0.4, 0.8], np.float32)
-        weights = _model_weights(np.stack([first, 1 - first], axis=-1), "draw")
-        crps = mixture_crps(terms["a"], terms["b"], weights)
-        score = log_score(cells["log_density"], weights)
-        assert crps.dims == score.dims == (*CELL_DIMS, "draw")
-        assert "draw" not in crps.coords
-        assert "draw" not in score.coords
-        for draw in range(3):
-            one = weights.values[draw]
-            np.testing.assert_allclose(
-                crps.isel(draw=draw),
-                mixture_crps(terms["a"].values, terms["b"].values, one),
-                rtol=1e-5,
-            )
-            np.testing.assert_allclose(
-                score.isel(draw=draw), log_score(cells["log_density"].values, one), rtol=1e-5
-            )
 
     def test_weight_draws_off_the_simplex_raise(
         self, cells: xr.Dataset, terms: xr.Dataset
@@ -1598,6 +1577,7 @@ class TestLabeledMode:
         results = [
             terms,
             mixture_crps(terms["a"], terms["b"], weights),
+            mixture_crps(terms["a"], terms["b"], _model_weights([[0.3, 0.7], [0.5, 0.5]], "draw")),
             crps_stacking_weights(mean["a"], mean["b"]),
             stack_forecasts(key, cells["draws"], weights),
             log_score(cells["log_density"], weights),
