@@ -1,3 +1,16 @@
+#   Copyright 2026 - 2027 Juan Camilo Orduz (juanitorduz)
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
 """Names the package creates in one module and reads back in another.
 
 Each name is a ``Final`` string attribute of a plain class, never a
@@ -149,6 +162,87 @@ class Group:
     CONSTANT_DATA: Final = "constant_data"
     PREDICTIONS: Final = "predictions"
     PREDICTIONS_CONSTANT_DATA: Final = "predictions_constant_data"
+
+
+class Stacking:
+    """Names of the labeled inputs and results of `numpyro_forecast.stacking`.
+
+    `~~numpyro_forecast.stacking.stacking_cells()` writes the dimensions, the
+    coordinates and the first four variables, and the labeled mode of the other
+    functions of that module finds the dimensions by these names. One module
+    creates and reads them, but the class is here because users type these
+    names: they are the dimensions, coordinates and variables of the stacking
+    Datasets.
+
+    Attributes
+    ----------
+    SAMPLE
+        ``"sample"``, the dimension of the forecast draws. `stacking_cells()`
+        writes it, and `~~numpyro_forecast.stacking.stack_forecasts()` keeps it.
+    WINDOW
+        ``"window"``, the dimension of the test windows of a backtest, written
+        by `stacking_cells()`.
+    STEP
+        ``"step"``, the dimension of the forecast steps of a test window, from
+        zero, written by `stacking_cells()`.
+    MODEL
+        ``"model"``, the dimension of the models, with their names as
+        coordinate, written by `stacking_cells()`.
+    MODEL_OTHER
+        ``"model_other"``, the second model dimension of the variable ``b``
+        that `~~numpyro_forecast.stacking.mixture_crps_terms()` writes.
+    BATCH_PREFIX
+        ``"batch_"``, the prefix of the batch dimensions of the cells
+        (``batch_0``, ``batch_1``, ...), written by `stacking_cells()`.
+    T1
+        ``"t1"``, the coordinate with the first time index of each test
+        window, written by `stacking_cells()`.
+    T2
+        ``"t2"``, the coordinate with the time index after the end of each
+        test window, written by `stacking_cells()`.
+    TRUTH
+        ``"truth"``, the variable of `stacking_cells()` with the realized
+        values.
+    DRAWS
+        ``"draws"``, the variable of `stacking_cells()` with the forecast
+        draws.
+    LOG_DENSITY
+        ``"log_density"``, the variable of `stacking_cells()` with the
+        forecast log densities.
+    LOG_DENSITY_ESS
+        ``"log_density_ess"``, the variable of `stacking_cells()` with the
+        effective sample size of the log densities.
+    A
+        ``"a"``, the variable of the labeled `mixture_crps_terms()` with the
+        first term.
+    B
+        ``"b"``, the variable of the labeled `mixture_crps_terms()` with the
+        second term.
+    WEIGHTS
+        ``"weights"``, the variable with the weights that the labeled
+        `~~numpyro_forecast.stacking.crps_stacking_weights()` and
+        `~~numpyro_forecast.stacking.stacking_weights()` write.
+    GAP
+        ``"gap"``, the variable with the stopping quantity that the same two
+        solvers write.
+    """
+
+    SAMPLE: Final = "sample"
+    WINDOW: Final = "window"
+    STEP: Final = "step"
+    MODEL: Final = "model"
+    MODEL_OTHER: Final = "model_other"
+    BATCH_PREFIX: Final = "batch_"
+    T1: Final = "t1"
+    T2: Final = "t2"
+    TRUTH: Final = "truth"
+    DRAWS: Final = "draws"
+    LOG_DENSITY: Final = "log_density"
+    LOG_DENSITY_ESS: Final = "log_density_ess"
+    A: Final = "a"
+    B: Final = "b"
+    WEIGHTS: Final = "weights"
+    GAP: Final = "gap"
 
 
 class DataLocation:

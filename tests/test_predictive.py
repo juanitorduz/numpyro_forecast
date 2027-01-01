@@ -1,3 +1,16 @@
+#   Copyright 2026 - 2027 Juan Camilo Orduz (juanitorduz)
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
 """Tests for producing draws (``numpyro_forecast.predictive``) and the offload helpers."""
 
 import os
@@ -24,12 +37,15 @@ from conftest import (
     fail_devices_for,
     identity_mean,
     keep_carry,
+    normal_log_pdf,
     nuts_samples,
+    poisson_model,
     rw_model,
     svi_guide_params,
 )
 from jax import random
 from jax.typing import ArrayLike
+from numpyro.distributions.transforms import HaarTransform
 from numpyro.infer import MCMC, NUTS, SVI, Predictive, Trace_ELBO
 from numpyro.infer.autoguide import AutoDelta, AutoNormal
 from numpyro.infer.reparam import LocScaleReparam
@@ -64,10 +80,13 @@ from numpyro_forecast.predictive import (
     _sample_axis_size,
     draw_posterior,
     forecast,
+    forecast_log_density,
+    log_predictive_density,
     predict_in_sample,
 )
 from numpyro_forecast.reparam import time_reparam
 from numpyro_forecast.typing import Array, ForecastModel
+from numpyro_forecast.var import var_step
 
 
 def _fit_data(
@@ -2055,3 +2074,529 @@ def test_missing_site_strict_raises_at_trace_time_under_the_callers_jit() -> Non
     )
     with pytest.raises(ValueError, match="have no posterior key"):
         jitted(random.PRNGKey(3), {"sigma": jnp.full(4, 0.1)})
+
+
+_DENSITY_T_OBS, _DENSITY_FUTURE, _DENSITY_SAMPLES, _DENSITY_PATHS = 12, 4, 64, 20_000
+_VAR_PHI = jnp.array([[0.5, 0.2], [-0.1, 0.4]])
+_VAR_SCALE_TRIL = jnp.array([[0.8, 0.0], [0.3, 0.6]])
+_RW_DRIFT_SCALE = 0.5
+_RW_DRIFT = jnp.full((_DENSITY_T_OBS, 1), 0.1)
+
+
+def mean_model(covariates: Array, data: Array | None = None) -> None:
+    """Constant mean with normal noise: no future latents, so every cell is closed form."""
+    h = Horizon.from_data(covariates, data)
+    bias = numpyro.sample("bias", dist.Normal(0.0, 10.0))
+    sigma = numpyro.sample("sigma", dist.LogNormal(0.0, 1.0))
+    predict(h, dist.Normal(0.0, sigma), jnp.broadcast_to(bias, (h.duration, 1)))
+
+
+def deterministic_mean_model(covariates: Array, data: Array | None = None) -> None:
+    """`mean_model` that reads its predictor back from a full-horizon deterministic site."""
+    h = Horizon.from_data(covariates, data)
+    bias = numpyro.sample("bias", dist.Normal(0.0, 10.0))
+    sigma = numpyro.sample("sigma", dist.LogNormal(0.0, 1.0))
+    mean = numpyro.deterministic("mean", jnp.broadcast_to(bias, (h.duration, 1)))
+    predict(h, dist.Normal(0.0, sigma), jnp.asarray(mean))
+
+
+def series_model(covariates: Array, data: Array | None = None) -> None:
+    """Three constant-mean series under a series plate at ``dim=-3``."""
+    h = Horizon.from_data(covariates, data)
+    with numpyro.plate("series", 3, dim=-3):
+        bias = numpyro.sample("bias", dist.Normal(0.0, 10.0))
+    predict(h, dist.Normal(0.0, 1.0), jnp.broadcast_to(bias, (3, h.duration, 1)))
+
+
+def shared_level_model(covariates: Array, data: Array | None = None) -> None:
+    """A ``(duration, 1)`` predictor shared by every series, with no series plate."""
+    h = Horizon.from_data(covariates, data)
+    level = numpyro.sample("level", dist.Normal(0.0, 1.0))
+    predict(h, dist.Normal(0.0, 1.0), jnp.broadcast_to(level, (h.duration, 1)))
+
+
+def bernoulli_model(covariates: Array, data: Array | None = None) -> None:
+    """Constant logit with a Bernoulli link, which accepts bool data."""
+    h = Horizon.from_data(covariates, data)
+    logit = numpyro.sample("logit", dist.Normal(0.0, 1.0))
+    predict(h, lambda eta: dist.Bernoulli(logits=eta), jnp.broadcast_to(logit, (h.duration, 1)))
+
+
+def mvn_model(covariates: Array, data: Array | None = None) -> None:
+    """Zero mean with normal noise correlated over time."""
+    h = Horizon.from_data(covariates, data)
+    rho = numpyro.sample("rho", dist.Uniform(0.0, 0.9))
+    idx = jnp.arange(h.duration)
+    cov = rho ** jnp.abs(idx[:, None] - idx[None, :])
+    predict(h, dist.MultivariateNormal(jnp.zeros(h.duration), cov), jnp.zeros((h.duration, 1)))
+
+
+def ar1_model(
+    covariates: Array,
+    data: Array | None = None,
+    *,
+    density_site: bool = True,
+    clip: bool = False,
+) -> None:
+    """AR(1) on `ssoe()` with the ``obs_future`` line; the flags break the contract."""
+    h = Horizon.from_data(covariates, data)
+    phi = jnp.asarray(numpyro.sample("phi", dist.Uniform(-1.0, 1.0)))
+    sigma = numpyro.sample("sigma", dist.LogNormal(-1.0, 1.0))
+    r = ssoe(
+        h,
+        "eps",
+        covariates[..., : h.t_obs, :1],
+        jnp.zeros((1,)),
+        lambda carry, _: phi * carry,
+        lambda carry, y_t, eps_t, _: y_t,
+        dist.Normal(0.0, sigma),
+    )
+    numpyro.sample("obs", dist.Normal(r.mu, sigma), obs=h.data)
+    if h.future > 0:
+        if density_site:
+            numpyro.sample("obs_future", dist.Normal(r.mu_future, sigma), obs=r.y_future)
+        numpyro.deterministic("forecast", jnp.clip(r.y_future, 0.0) if clip else r.y_future)
+
+
+def var1_model(covariates: Array, data: Array | None = None) -> None:
+    """VAR(1) on `ssoe()` with correlated shocks and the ``obs_future`` line."""
+    h = Horizon.from_data(covariates, data)
+    phi = jnp.asarray(numpyro.sample("phi", dist.Normal(0.0, 1.0).expand([1, 2, 2]).to_event(3)))
+    mean, update = var_step(phi)
+    noise = dist.MultivariateNormal(jnp.zeros(2), scale_tril=_VAR_SCALE_TRIL)
+    r = ssoe(h, "eps", covariates[..., : h.t_obs, :], jnp.zeros((1, 2)), mean, update, noise)
+    numpyro.sample("obs", dist.MultivariateNormal(r.mu, scale_tril=_VAR_SCALE_TRIL), obs=h.data)
+    if h.future > 0:
+        numpyro.sample(
+            "obs_future",
+            dist.MultivariateNormal(r.mu_future, scale_tril=_VAR_SCALE_TRIL),
+            obs=r.y_future,
+        )
+        numpyro.deterministic("forecast", r.y_future)
+
+
+def tiled(num_samples: int, **values: float | Array) -> dict[str, Array]:
+    """A posterior of fixed values repeated over a leading sample axis."""
+    return {
+        name: jnp.broadcast_to(jnp.asarray(value), (num_samples, *jnp.shape(value)))
+        for name, value in values.items()
+    }
+
+
+def horizon_arrays() -> tuple[Array, Array, Array]:
+    """``(covariates, data, truth)`` of a univariate window without covariates."""
+    truth = jnp.linspace(-1.0, 1.0, _DENSITY_FUTURE)[:, None]
+    return (
+        empty_covariates(_DENSITY_T_OBS + _DENSITY_FUTURE),
+        jnp.zeros((_DENSITY_T_OBS, 1)),
+        truth,
+    )
+
+
+def markov_rw_model(covariates: Array, data: Array | None = None) -> None:
+    """The random walk of ``rw_model`` with its level as a `markov_series()` latent."""
+    h = Horizon.from_data(covariates, data)
+    drift_scale = numpyro.sample("drift_scale", dist.LogNormal(-1.0, 1.0))
+    sigma = numpyro.sample("sigma", dist.LogNormal(-1.0, 1.0))
+    level = markov_series(
+        h, "level", jnp.zeros((1,)), lambda carry, _: dist.Normal(carry, drift_scale)
+    )
+    predict(h, dist.Normal(0.0, sigma), level)
+
+
+class TestForecastLogDensity:
+    """`forecast_log_density()`."""
+
+    def test_constant_normal_mean_matches_the_closed_form(self) -> None:
+        covariates, data, truth = horizon_arrays()
+        got = forecast_log_density(
+            random.PRNGKey(0),
+            mean_model,
+            tiled(_DENSITY_SAMPLES, bias=0.3, sigma=1.7),
+            data,
+            covariates,
+            truth,
+        )
+        expected = dist.Normal(0.3, 1.7).log_prob(truth)
+        assert got.shape == (_DENSITY_SAMPLES, _DENSITY_FUTURE, 1)
+        np.testing.assert_allclose(got, jnp.broadcast_to(expected, got.shape), rtol=1e-6)
+
+    def test_missing_truth_scores_nan_and_keeps_the_other_cells(self) -> None:
+        covariates, data, truth = horizon_arrays()
+        posterior = tiled(_DENSITY_SAMPLES, bias=0.3, sigma=1.7)
+        full = forecast_log_density(
+            random.PRNGKey(0), mean_model, posterior, data, covariates, truth
+        )
+        got = forecast_log_density(
+            random.PRNGKey(0), mean_model, posterior, data, covariates, truth.at[1, 0].set(jnp.nan)
+        )
+        assert jnp.isnan(got[:, 1, 0]).all()
+        np.testing.assert_array_equal(jnp.delete(got, 1, axis=1), jnp.delete(full, 1, axis=1))
+
+    def test_poisson_rate_matches_the_closed_form(self) -> None:
+        counts = jnp.ones((_DENSITY_T_OBS, 1), dtype=jnp.int32)
+        truth = jnp.array([[0], [1], [2], [5]], dtype=jnp.int32)
+        got = forecast_log_density(
+            random.PRNGKey(0),
+            poisson_model,
+            tiled(_DENSITY_SAMPLES, log_rate=jnp.log(1.5)),
+            counts,
+            empty_covariates(_DENSITY_T_OBS + _DENSITY_FUTURE),
+            truth,
+        )
+        expected = dist.Poisson(1.5).log_prob(truth)
+        np.testing.assert_allclose(got, jnp.broadcast_to(expected, got.shape), rtol=1e-6)
+
+    @pytest.mark.parametrize(
+        ("model", "in_sample"),
+        [
+            (rw_model, {"drift": _RW_DRIFT}),
+            (time_reparam(rw_model, "haar"), {"drift_haar": HaarTransform(dim=-2)(_RW_DRIFT)}),
+            (
+                numpyro.handlers.reparam(rw_model, config={"drift": LocScaleReparam(0)}),
+                {"drift_decentered": _RW_DRIFT / _RW_DRIFT_SCALE},
+            ),
+            (markov_rw_model, {"level": jnp.cumsum(_RW_DRIFT, axis=-2)}),
+        ],
+        ids=["innovations", "time_reparam", "loc_scale_reparam", "markov_series"],
+    )
+    def test_random_walk_matches_the_density_at_each_step(
+        self, model: ForecastModel, in_sample: dict[str, Array]
+    ) -> None:
+        """The mean over the future paths recovers the normal density at ``h`` steps.
+
+        The four models are one random walk: its drift as an `innovations()` site, that
+        site under `time_reparam()` and under ``LocScaleReparam``, and its level as a
+        `markov_series()` site. With the in-sample latent fixed, the level at the last
+        observation is known and step ``h`` is normal with variance
+        ``h * drift_scale**2 + sigma**2``. The standard error of the estimate is largest
+        at the last step, 0.008 nats for 20,000 paths (from the second moment of the
+        density, which is also normal); the tolerance is five times that.
+        """
+        sigma = 0.5
+        level = float(_RW_DRIFT.sum())
+        truth = level + jnp.array([[0.3], [-0.4], [0.8], [-1.0]])
+        got = forecast_log_density(
+            random.PRNGKey(0),
+            model,
+            tiled(_DENSITY_PATHS, drift_scale=_RW_DRIFT_SCALE, sigma=sigma, **in_sample),
+            jnp.zeros((_DENSITY_T_OBS, 1)),
+            empty_covariates(_DENSITY_T_OBS + _DENSITY_FUTURE),
+            truth,
+        )
+        steps = jnp.arange(1, _DENSITY_FUTURE + 1)[:, None]
+        expected = dist.Normal(level, jnp.sqrt(steps * _RW_DRIFT_SCALE**2 + sigma**2)).log_prob(
+            truth
+        )
+        np.testing.assert_allclose(log_predictive_density(got).log_density, expected, atol=0.04)
+
+    def test_ar1_ssoe_matches_the_density_at_each_step(self) -> None:
+        """An AR(1) with the ``obs_future`` line recovers its ``h``-step normal density.
+
+        Step ``h`` is normal with mean ``phi**h * y_t`` and variance
+        ``sigma**2 * (1 - phi ** (2 * h)) / (1 - phi**2)``. The first step has no
+        simulated predecessor and is exact; the standard error of the others is at most
+        0.004 nats for 20,000 paths, and the tolerance is five times that.
+        """
+        phi, sigma, last = 0.7, 0.8, 2.0
+        y_obs = jnp.full((_DENSITY_T_OBS, 1), last)
+        truth = jnp.array([[1.9], [1.2], [0.4], [-0.3]])
+        got = forecast_log_density(
+            random.PRNGKey(0),
+            ar1_model,
+            tiled(_DENSITY_PATHS, phi=phi, sigma=sigma),
+            y_obs,
+            jnp.concatenate([y_obs, jnp.zeros((_DENSITY_FUTURE, 1))], axis=-2),
+            truth,
+        )
+        steps = jnp.arange(1, _DENSITY_FUTURE + 1)[:, None]
+        scale = sigma * jnp.sqrt((1 - phi ** (2 * steps)) / (1 - phi**2))
+        expected = dist.Normal(phi**steps * last, scale).log_prob(truth)
+        estimate = log_predictive_density(got).log_density
+        np.testing.assert_allclose(estimate[0], expected[0], rtol=1e-5)
+        np.testing.assert_allclose(estimate, expected, atol=0.02)
+
+    def test_var1_ssoe_matches_the_marginal_of_each_cell(self) -> None:
+        """A VAR(1) with a multivariate ``obs_future`` line recovers the marginal of each cell.
+
+        Step ``h`` is normal with mean ``phi**h @ y_t`` and covariance the sum of
+        ``phi**k @ cov @ phi**k.T`` over ``k < h``; a cell is scored with its diagonal
+        entry. The first step is exact; the standard error of the others is at most
+        0.002 nats for 20,000 paths, and the tolerance is five times that.
+        """
+        last = jnp.array([1.0, -0.5])
+        y_obs = jnp.broadcast_to(last, (_DENSITY_T_OBS, 2))
+        truth = jnp.array([[0.4, 0.1], [0.5, -0.6], [-0.3, 0.2], [0.1, 0.4]])
+        got = forecast_log_density(
+            random.PRNGKey(0),
+            var1_model,
+            tiled(_DENSITY_PATHS, phi=_VAR_PHI[None]),
+            y_obs,
+            jnp.concatenate([y_obs, jnp.zeros((_DENSITY_FUTURE, 2))], axis=-2),
+            truth,
+        )
+        phi, cov = np.asarray(_VAR_PHI), np.asarray(_VAR_SCALE_TRIL @ _VAR_SCALE_TRIL.T)
+        mean, power, total = np.asarray(last), np.eye(2), np.zeros((2, 2))
+        expected = np.empty((_DENSITY_FUTURE, 2))
+        for step in range(_DENSITY_FUTURE):
+            mean, total = phi @ mean, total + power @ cov @ power.T
+            power = phi @ power
+            expected[step] = normal_log_pdf(np.asarray(truth[step]), mean, np.diag(total))
+        estimate = log_predictive_density(got).log_density
+        assert estimate.shape == (_DENSITY_FUTURE, 2)
+        np.testing.assert_allclose(estimate[0], expected[0], rtol=1e-5)
+        np.testing.assert_allclose(estimate, expected, atol=0.01)
+
+    def test_time_correlated_normal_matches_the_conditional_normal(self) -> None:
+        rho = 0.6
+        with jax.enable_x64(True):
+            data = jnp.sin(jnp.arange(_DENSITY_T_OBS, dtype=float))[:, None]
+            truth = jnp.linspace(-1.0, 1.0, _DENSITY_FUTURE)[:, None]
+            got = forecast_log_density(
+                random.PRNGKey(0),
+                mvn_model,
+                tiled(_DENSITY_SAMPLES, rho=rho),
+                data,
+                jnp.zeros((_DENSITY_T_OBS + _DENSITY_FUTURE, 0)),
+                truth,
+            )
+        idx = np.arange(_DENSITY_T_OBS + _DENSITY_FUTURE)
+        cov = rho ** np.abs(idx[:, None] - idx[None, :])
+        gain = np.linalg.solve(
+            cov[:_DENSITY_T_OBS, :_DENSITY_T_OBS], cov[:_DENSITY_T_OBS, _DENSITY_T_OBS:]
+        ).T
+        mean = gain @ np.asarray(data)
+        variance = np.diag(
+            cov[_DENSITY_T_OBS:, _DENSITY_T_OBS:] - gain @ cov[:_DENSITY_T_OBS, _DENSITY_T_OBS:]
+        )[:, None]
+        expected = normal_log_pdf(np.asarray(truth), mean, variance)
+        assert got.shape == (_DENSITY_SAMPLES, _DENSITY_FUTURE, 1)
+        np.testing.assert_allclose(got, np.broadcast_to(expected, got.shape), rtol=1e-6)
+
+    def test_series_plate_keeps_the_batch_axes(self) -> None:
+        bias = jnp.array([-1.0, 0.0, 1.0])[:, None, None]
+        truth = random.normal(random.PRNGKey(1), (3, _DENSITY_FUTURE, 1))
+        got = forecast_log_density(
+            random.PRNGKey(0),
+            series_model,
+            tiled(_DENSITY_SAMPLES, bias=bias),
+            jnp.zeros((3, _DENSITY_T_OBS, 1)),
+            jnp.zeros((3, _DENSITY_T_OBS + _DENSITY_FUTURE, 0)),
+            truth,
+        )
+        assert got.shape == (_DENSITY_SAMPLES, 3, _DENSITY_FUTURE, 1)
+        expected = dist.Normal(bias, 1.0).log_prob(truth)
+        np.testing.assert_allclose(got, jnp.broadcast_to(expected, got.shape), rtol=1e-6)
+
+    def test_bernoulli_scores_bool_truth_for_bool_data(self) -> None:
+        truth = jnp.array([[True], [False], [False], [True]])
+        got = forecast_log_density(
+            random.PRNGKey(0),
+            bernoulli_model,
+            tiled(_DENSITY_SAMPLES, logit=0.4),
+            jnp.ones((_DENSITY_T_OBS, 1), dtype=bool),
+            empty_covariates(_DENSITY_T_OBS + _DENSITY_FUTURE),
+            truth,
+        )
+        expected = dist.Bernoulli(logits=0.4).log_prob(truth.astype(jnp.int32))
+        np.testing.assert_allclose(got, jnp.broadcast_to(expected, got.shape), rtol=1e-6)
+
+    def test_ignores_deterministic_and_empty_horizon_sites(self) -> None:
+        """A posterior as ``mcmc.get_samples()`` returns it: only its sample sites are substituted."""
+        covariates, data, truth = horizon_arrays()
+        posterior = tiled(
+            _DENSITY_SAMPLES, bias=0.3, sigma=1.7, mean=jnp.full((_DENSITY_T_OBS, 1), 50.0)
+        )
+        posterior["forecast"] = jnp.zeros((_DENSITY_SAMPLES, 0, 1))
+        got = forecast_log_density(
+            random.PRNGKey(0), deterministic_mean_model, posterior, data, covariates, truth
+        )
+        expected = dist.Normal(0.3, 1.7).log_prob(truth)
+        np.testing.assert_allclose(got, jnp.broadcast_to(expected, got.shape), rtol=1e-6)
+
+    def test_horizon_site_with_values_raises_and_an_empty_one_changes_nothing(self) -> None:
+        """A future path in the posterior would pin every draw: the rule of `forecast()`."""
+        covariates, data, truth = horizon_arrays()
+        posterior = tiled(
+            _DENSITY_SAMPLES, drift_scale=_RW_DRIFT_SCALE, sigma=0.3, drift=_RW_DRIFT
+        )
+        key = random.PRNGKey(0)
+        pinned = {**posterior, "drift_future": jnp.zeros((_DENSITY_SAMPLES, _DENSITY_FUTURE, 1))}
+        with pytest.raises(ValueError, match="forecast-horizon sites"):
+            forecast_log_density(key, rw_model, pinned, data, covariates, truth)
+        empty = {**posterior, "drift_future": jnp.zeros((_DENSITY_SAMPLES, 0, 1))}
+        np.testing.assert_array_equal(
+            forecast_log_density(key, rw_model, empty, data, covariates, truth),
+            forecast_log_density(key, rw_model, posterior, data, covariates, truth),
+        )
+
+    @pytest.mark.parametrize(
+        ("model", "match"),
+        [
+            (partial(ar1_model, clip=True), "same array.*transformed forecast at 'obs_future'"),
+            (partial(ar1_model, density_site=False), r'numpyro.sample\("obs_future"'),
+        ],
+        ids=["transformed-forecast", "missing-site"],
+    )
+    def test_ssoe_model_outside_the_contract_raises(
+        self, model: ForecastModel, match: str
+    ) -> None:
+        y_obs = jnp.ones((_DENSITY_T_OBS, 1))
+        with pytest.raises(ValueError, match=match):
+            forecast_log_density(
+                random.PRNGKey(0),
+                model,
+                tiled(8, phi=0.5, sigma=1.0),
+                y_obs,
+                jnp.concatenate([y_obs, jnp.zeros((_DENSITY_FUTURE, 1))], axis=-2),
+                jnp.zeros((_DENSITY_FUTURE, 1)),
+            )
+
+    def test_shared_predictor_without_a_plate_raises(self) -> None:
+        with pytest.raises(ValueError, match=r"shape \(4, 1\) per draw.*shape \(4, 3\).*plate"):
+            forecast_log_density(
+                random.PRNGKey(0),
+                shared_level_model,
+                tiled(8, level=0.0),
+                jnp.zeros((_DENSITY_T_OBS, 3)),
+                empty_covariates(_DENSITY_T_OBS + _DENSITY_FUTURE),
+                jnp.zeros((_DENSITY_FUTURE, 3)),
+            )
+
+    @pytest.mark.parametrize("strict", [False, True])
+    def test_latent_site_without_a_posterior_key_is_reported(self, strict: bool) -> None:
+        """A posterior without ``bias`` would score the prior of ``bias`` (issue #382)."""
+        covariates, data, truth = horizon_arrays()
+        args = (random.PRNGKey(0), mean_model, tiled(8, sigma=1.7), data, covariates, truth)
+        if strict:
+            with pytest.raises(ValueError, match=r"\['bias'\] of the model have no posterior key"):
+                forecast_log_density(*args, strict=True)
+        else:
+            with pytest.warns(MissingPosteriorSiteWarning, match=r"\['bias'\] of the model"):
+                forecast_log_density(*args)
+
+    @pytest.mark.parametrize(
+        ("truth", "match"),
+        [
+            (
+                jnp.zeros((_DENSITY_FUTURE, 1), dtype=jnp.int32),
+                "dtype int32 and data has dtype float32",
+            ),
+            (jnp.zeros((_DENSITY_FUTURE + 1, 1)), r"truth must have shape \(4, 1\).*got \(5, 1\)"),
+            (jnp.zeros((_DENSITY_FUTURE, 2)), r"truth must have shape \(4, 1\).*got \(4, 2\)"),
+        ],
+        ids=["dtype", "steps", "obs"],
+    )
+    def test_truth_with_another_dtype_or_shape_raises(self, truth: Array, match: str) -> None:
+        covariates, data, _ = horizon_arrays()
+        with pytest.raises(ValueError, match=match):
+            forecast_log_density(
+                random.PRNGKey(0),
+                mean_model,
+                tiled(8, bias=0.0, sigma=1.0),
+                data,
+                covariates,
+                truth,
+            )
+
+    def test_chunked_equals_unchunked_and_compiles_once(self, count_compilations) -> None:
+        """Without future randomness the chunks change no value, and they share one program.
+
+        The first chunked call also compiles the eager gather, split and stitch helpers,
+        so the count is taken on the second one.
+        """
+        covariates, data, truth = horizon_arrays()
+        posterior = {
+            "bias": random.normal(random.PRNGKey(1), (_DENSITY_SAMPLES,)),
+            "sigma": jnp.linspace(0.5, 2.0, _DENSITY_SAMPLES),
+        }
+        args = (random.PRNGKey(0), mean_model, posterior, data, covariates, truth)
+        whole = forecast_log_density(*args)
+        jax.block_until_ready(forecast_log_density(*args, batch_size=20))
+        with count_compilations() as tally:
+            chunked = jax.block_until_ready(forecast_log_density(*args, batch_size=20))
+        np.testing.assert_allclose(chunked, whole, rtol=1e-6)
+        assert not np.allclose(whole[0], whole[1])
+        assert tally.count == 1
+
+    def test_runs_inside_jit_and_vmap_over_windows(self) -> None:
+        windows = 3
+        posterior = {
+            "bias": random.normal(random.PRNGKey(1), (windows, _DENSITY_SAMPLES)),
+            "sigma": jnp.full((windows, _DENSITY_SAMPLES), 1.3),
+        }
+        truth = random.normal(random.PRNGKey(2), (windows, _DENSITY_FUTURE, 1))
+        score = jax.jit(
+            jax.vmap(
+                lambda key, post, data, covariates, truth: forecast_log_density(
+                    key, mean_model, post, data, covariates, truth
+                )
+            )
+        )
+        got = score(
+            random.split(random.PRNGKey(0), windows),
+            posterior,
+            jnp.zeros((windows, _DENSITY_T_OBS, 1)),
+            jnp.zeros((windows, _DENSITY_T_OBS + _DENSITY_FUTURE, 0)),
+            truth,
+        )
+        assert got.shape == (windows, _DENSITY_SAMPLES, _DENSITY_FUTURE, 1)
+        expected = dist.Normal(posterior["bias"][..., None, None], 1.3).log_prob(truth[:, None])
+        np.testing.assert_allclose(got, expected, rtol=1e-5)
+
+    @pytest.mark.parametrize("device", ["host", "numpy"])
+    def test_host_placement_with_a_numpy_posterior(self, device: str) -> None:
+        covariates, data, truth = horizon_arrays()
+        posterior = {
+            name: np.asarray(leaf) for name, leaf in tiled(8, bias=0.3, sigma=1.7).items()
+        }
+        got = forecast_log_density(
+            random.PRNGKey(0),
+            mean_model,
+            posterior,
+            data,
+            covariates,
+            truth,
+            batch_size=3,
+            device=device,
+        )
+        if device == "host":
+            assert_host_resident(got)
+        else:
+            assert_numpy_host(got)
+        expected = np.asarray(dist.Normal(0.3, 1.7).log_prob(truth))
+        np.testing.assert_allclose(
+            np.asarray(got), np.broadcast_to(expected, got.shape), rtol=1e-6
+        )
+
+
+class TestLogPredictiveDensity:
+    """`log_predictive_density()`: the estimate per cell and its effective sample size."""
+
+    def test_gives_the_estimate_and_the_effective_sample_size(self) -> None:
+        densities = jnp.array([[1.0, 0.0, 0.5, 0.0], [3.0, 0.0, 0.5, 0.0], [0.0, 0.0, 0.5, 4.0]])
+        estimate, ess = log_predictive_density(jnp.log(densities))
+        np.testing.assert_allclose(
+            estimate, [np.log(4 / 3), -np.inf, np.log(0.5), np.log(4 / 3)], rtol=1e-6
+        )
+        np.testing.assert_allclose(ess, [1.6, 0.0, 3.0, 1.0], rtol=1e-6)
+
+    def test_ess_of_equal_draws_does_not_pass_the_number_of_draws(self) -> None:
+        """Rounding would give 4000.002 for some cells, and ``1 / ess - 1 / S`` below zero."""
+        cell = random.normal(random.PRNGKey(0), (50,)) * 2 - 1
+        ess = log_predictive_density(jnp.broadcast_to(cell, (4_000, 50))).ess
+        assert float(ess.max()) <= 4_000
+        np.testing.assert_allclose(ess, 4_000, rtol=1e-5)
+
+    def test_missing_cell_is_nan(self) -> None:
+        estimate, ess = log_predictive_density(jnp.array([[jnp.nan, -1.0], [jnp.nan, -1.0]]))
+        np.testing.assert_array_equal(np.isnan(estimate), [True, False])
+        np.testing.assert_array_equal(np.isnan(ess), [True, False])
+
+    def test_numpy_input_gives_the_values_of_a_jax_input(self) -> None:
+        log_density = np.random.default_rng(0).normal(size=(8, 3, 2)).astype(np.float32)
+        got = log_predictive_density(log_density)
+        expected = log_predictive_density(jnp.asarray(log_density))
+        assert got.log_density.shape == got.ess.shape == (3, 2)
+        np.testing.assert_array_equal(got.log_density, expected.log_density)
+        np.testing.assert_array_equal(got.ess, expected.ess)

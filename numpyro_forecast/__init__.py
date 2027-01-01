@@ -1,3 +1,16 @@
+#   Copyright 2026 - 2027 Juan Camilo Orduz (juanitorduz)
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
 """numpyro_forecast: a JAX/NumPyro port of the ideas in Pyro's forecasting module."""
 
 from importlib.metadata import PackageNotFoundError, version
@@ -30,6 +43,7 @@ with install_import_hook("numpyro_forecast", "numpyro_forecast.typecheck.typeche
         predictive,
         priors,
         reparam,
+        stacking,
         surgery,
         var,
     )
@@ -46,6 +60,7 @@ from numpyro_forecast.evaluate import (
     eval_mae,
     eval_rmse,
     evaluate_forecast,
+    make_psis_fit,
     results_to_dataframe,
 )
 from numpyro_forecast.exceptions import (
@@ -71,7 +86,13 @@ from numpyro_forecast.models import (
     predict,
     ssoe,
 )
-from numpyro_forecast.predictive import draw_posterior, forecast, predict_in_sample
+from numpyro_forecast.predictive import (
+    draw_posterior,
+    forecast,
+    forecast_log_density,
+    log_predictive_density,
+    predict_in_sample,
+)
 from numpyro_forecast.reparam import time_reparam
 from numpyro_forecast.surgery import register_elementwise
 
@@ -110,7 +131,10 @@ __all__ = [
     "eval_rmse",
     "evaluate_forecast",
     "forecast",
+    "forecast_log_density",
     "innovations",
+    "log_predictive_density",
+    "make_psis_fit",
     "markov_series",
     "predict",
     "predict_in_sample",

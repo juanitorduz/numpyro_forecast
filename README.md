@@ -139,11 +139,42 @@ Every driver (`forecast`, `predict_in_sample`, `to_datatree`, `backtest`) takes 
 
 ## Backtesting and evaluation
 
-`backtest(rng_key, model_fn, data, covariates, forecast_fn=...)` runs the rolling or expanding window loop and scores every window. Fitting and forecasting are closures you write, so `backtest` does not depend on how a model is fit; `backtest_vectorized` fits every rolling window in one vmapped SVI run. The metrics are `eval_crps`, `eval_mae`, `eval_rmse` and `eval_coverage`, plus `eval_pinball`, `eval_interval_score` and `make_mase` in `numpyro_forecast.metrics`; `evaluate_forecast` bundles them. Each metric returns one 0-d value; `crps_empirical` returns the per-cell CRPS that `eval_crps` averages, so it is not a metric itself. For direct calls, the metric functions and `make_mase` also take `by`, the axes of `truth` to keep, and then return one value per slice: `eval_crps(pred, truth, by=-2)` gives one score per forecast step. The drivers do not take `by` and reject a metric called with it. `to_datatree` exports a posterior with its in-sample predictive, forecasts and observed data as an ArviZ-schema `xarray.DataTree` for diagnostics and plotting.
+A backtest fits the model on a training window, forecasts the block after it, scores the forecast against the held-out data and repeats this for the next window. Two functions run it:
+
+- `backtest(rng_key, model_fn, data, covariates, forecast_fn=...)` loops over rolling or expanding windows. You write `forecast_fn`, which fits the model and draws the forecast, so any inference method works.
+- `backtest_vectorized` fits all rolling windows in one vmapped SVI run. It is the faster option for many windows of a small model.
+
+To save refits in a `backtest` with MCMC and many windows, write the fit as a separate `fit_fn` and wrap it with `make_psis_fit`. The backtest then reuses a fit for the next windows while its importance weights are reliable.
 
 ![Rolling-origin backtest forecasts on weekly BART ridership](https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/backtest_univariate.png)
 
 Rolling-origin backtest from the [univariate example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html): every window refits the model and forecasts the next block, shown with its $50\%$ and $94\%$ HDI bands.
+
+Both functions compute one value per metric and window. Choose the metrics with the `metrics` argument:
+
+- **Default metrics:** `eval_mae`, `eval_rmse`, `eval_crps` and `eval_coverage`.
+- **More metrics** in `numpyro_forecast.metrics`: `eval_pinball`, `eval_interval_score` and `make_mase`, which builds a MASE metric from the training data.
+
+You can also score forecast draws without a backtest:
+
+- **All metrics at once:** `evaluate_forecast(pred, truth)` returns a dict with the default metrics, or with the ones you pass as `metrics`.
+- **One score per step or series:** call a metric with `by`, the axes of `truth` to keep. For example, `eval_crps(pred, truth, by=-2)` returns one score per forecast step. `by` works in direct calls only: to use it on a backtest, run the backtest with `keep_predictions=True` and score the stored predictions against the stored `truth`.
+- **One score per data point:** `crps_empirical` returns the individual CRPS values that `eval_crps` averages.
+
+For diagnostics and plots, `to_datatree` exports the posterior, the in-sample predictions, the forecasts and the observed data as an ArviZ-schema `xarray.DataTree`.
+
+## Model stacking
+
+When several models are candidates, stacking combines their forecasts into one mixture, with weights learned from backtests, so you do not have to pick one model. The functions are in `numpyro_forecast.stacking`:
+
+- `stacking_cells` collects the backtests of the models in one `xarray.Dataset`.
+- `crps_stacking_weights` (from the forecast draws) and `stacking_weights` (from the log densities that `backtest(..., log_density=True)` stores) return the weights of the mixture with the best mean score.
+- `mixture_crps` and `log_score` score any weights on windows that the weights have not seen.
+- `stack_forecasts` draws sample paths from the stacked forecast.
+
+![Backtest CRPS of four models, equal weights and CRPS stacking on weekly BART ridership](https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/stacking_backtest_crps.png)
+
+Backtest CRPS from the [model stacking example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html): four models of weekly BART ridership, a mixture with equal weights and the stacked forecast, on 20 test windows of 13 weeks. Each window is scored with weights that were learned from the windows before it. The stacked forecast has the lowest mean CRPS: 0.0251, against 0.0262 for the best single model and 0.0297 for equal weights. It stays close to the best model of each period, although the best model changes. The gain over the best single model is small next to the differences between windows.
 
 ## Scaling to GPU
 
@@ -161,7 +192,7 @@ On an accelerator the posterior draws are usually the largest allocation, so `dr
 
 All notebooks are on the [examples page](https://juanitorduz.github.io/numpyro_forecast/docs/examples/):
 
-- **Introductory examples:** [univariate forecasting](https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html), [comparing inference methods](https://juanitorduz.github.io/numpyro_forecast/docs/examples/inference_methods_comparison.html) (NUTS, SVI, Pathfinder, MCLMC), [hierarchical forecasting I](https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_1.html) and [II](https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_2.html).
+- **Introductory examples:** [univariate forecasting](https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html), [comparing inference methods](https://juanitorduz.github.io/numpyro_forecast/docs/examples/inference_methods_comparison.html) (NUTS, SVI, Pathfinder, MCLMC), [model stacking](https://juanitorduz.github.io/numpyro_forecast/docs/examples/model_stacking.html) (weights for several models, learned from backtests), [hierarchical forecasting I](https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_1.html) and [II](https://juanitorduz.github.io/numpyro_forecast/docs/examples/hierarchical_forecasting_2.html).
 - **Classical time series models:** [exponential smoothing](https://juanitorduz.github.io/numpyro_forecast/docs/examples/exponential_smoothing_state_space.html), [ARMA](https://juanitorduz.github.io/numpyro_forecast/docs/examples/arma.html), [VAR](https://juanitorduz.github.io/numpyro_forecast/docs/examples/var.html).
 - **Retail and intermittent demand:** [Croston](https://juanitorduz.github.io/numpyro_forecast/docs/examples/croston.html), [TSB](https://juanitorduz.github.io/numpyro_forecast/docs/examples/tsb.html), [TSB with availability constraints](https://juanitorduz.github.io/numpyro_forecast/docs/examples/availability_tsb.html), [censored demand](https://juanitorduz.github.io/numpyro_forecast/docs/examples/censored_demand.html), [retail demand under stockouts](https://juanitorduz.github.io/numpyro_forecast/docs/examples/fresh_retail_stockout.html), [M5 top-down, bottom-up and middle-out](https://juanitorduz.github.io/numpyro_forecast/docs/examples/m5_forecasting.html) (the Pyro M5 starter kit on the full competition data) and a [hierarchical count state space model](https://juanitorduz.github.io/numpyro_forecast/docs/examples/m5_hierarchical_state_space.html) of all 30,490 M5 series with minibatch SVI.
 - **Macroeconomics:** [trend inflation with stochastic volatility](https://juanitorduz.github.io/numpyro_forecast/docs/examples/trend_inflation.html), [related time series](https://juanitorduz.github.io/numpyro_forecast/docs/examples/related_time_series.html) (the Müller and Watson AR(12) ladder on employment growth in the 50 US states and DC: hierarchical priors, Student-t innovations, additive outliers and stochastic volatility).

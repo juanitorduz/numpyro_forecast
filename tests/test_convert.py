@@ -1,3 +1,16 @@
+#   Copyright 2026 - 2027 Juan Camilo Orduz (juanitorduz)
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
 """Tests for the ArviZ DataTree export (roadmap §5)."""
 
 import re
@@ -5,6 +18,7 @@ import types
 import warnings
 from collections.abc import Callable, Collection, Hashable, Mapping
 from contextlib import AbstractContextManager
+from datetime import date, datetime
 from enum import Enum
 from typing import Any, cast
 
@@ -607,6 +621,12 @@ def _in_sample_and_forecast_times(case: str) -> tuple[Collection[Any] | None, Co
         return None, np.datetime64("2024-01-04") + np.arange(2)
     if case == "strings-of-other-lengths":
         return ["d1", "d2", "d3"], ["d10", "d11"]
+    if case == "datetime64-then-datetimes":
+        return _DATES, [datetime(2024, 1, 4), datetime(2024, 1, 5)]
+    if case == "datetime64-then-dates":
+        return _DATES, [date(2024, 1, 4), date(2024, 1, 5)]
+    if case == "strings-then-datetimes":
+        return _DATES.astype(str), [datetime(2024, 1, 4), datetime(2024, 1, 5)]
     pd = pytest.importorskip("pandas")
     local = pd.date_range("2020-01-10 22:00", periods=5, freq="h", tz="America/Los_Angeles")
     if case == "aware-then-naive":
@@ -623,7 +643,9 @@ def _add_forecast_times(case: str) -> xarray.DataTree:
     )
 
 
-@pytest.mark.parametrize("case", ["integer-then-float", "strings-of-other-lengths"])
+@pytest.mark.parametrize(
+    "case", ["integer-then-float", "strings-of-other-lengths", "datetime64-then-datetimes"]
+)
 def test_add_forecast_groups_accepts_time_labels_of_the_same_type(case: str) -> None:
     """The type check compares kinds of time, not dtypes: ``<U2`` and ``<U3`` labels match."""
     _, future_time = _in_sample_and_forecast_times(case)
@@ -635,6 +657,8 @@ def test_add_forecast_groups_accepts_time_labels_of_the_same_type(case: str) -> 
     ("case", "match"),
     [
         ("integer-then-datetime64", r"holds datetime64 times .* holds numeric times"),
+        ("datetime64-then-dates", r"holds other times .* holds datetime64 times"),
+        ("strings-then-datetimes", r"holds datetime64 times .* holds other times"),
         ("aware-then-naive", r"holds datetime64 times .* holds aware \(America/Los_Angeles\)"),
         (
             "aware-then-other-zone",

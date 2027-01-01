@@ -1,3 +1,16 @@
+#   Copyright 2026 - 2027 Juan Camilo Orduz (juanitorduz)
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
 """Convert fits into ArviZ-schema `xarray.DataTree` objects.
 
 ArviZ (>= 1.0, the DataTree line) is a hard dependency of this package, so
@@ -586,8 +599,9 @@ def _coordinate_values(name: str, values: Collection[Any]) -> "np.ndarray":
 def _time_label_type(name: str, times: "np.ndarray") -> str:
     """Classify time labels as ``numeric``, ``datetime64``, ``aware (<zone>)`` or ``other``.
 
-    Object labels are aware when every label carries the same ``tzinfo``;
-    labels without a ``tzinfo`` (strings, Python dates) are ``other``. Raises
+    Object labels are aware when every label carries the same ``tzinfo``.
+    Naive datetimes are ``datetime64``, as xarray stores them; other labels
+    without a ``tzinfo`` (strings, Python dates) are ``other``. Raises
     ``ValueError``, naming ``name``, when object labels mix time zones, or
     aware and naive times: xarray would store one object coordinate whose
     labels do not share a clock.
@@ -610,7 +624,9 @@ def _time_label_type(name: str, times: "np.ndarray") -> str:
         )
         raise ValueError(msg)
     zone = zones.pop() if zones else "naive"
-    return "other" if zone == "naive" else f"aware ({zone})"
+    if zone != "naive":
+        return f"aware ({zone})"
+    return "datetime64" if xarray.Variable((Dim.TIME,), times).dtype.kind == "M" else "other"
 
 
 def _continue_time(name: str, times: "np.ndarray", steps: int, remedy: str) -> "np.ndarray":

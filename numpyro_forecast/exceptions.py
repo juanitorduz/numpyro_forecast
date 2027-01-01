@@ -1,3 +1,16 @@
+#   Copyright 2026 - 2027 Juan Camilo Orduz (juanitorduz)
+#
+#   Licensed under the Apache License, Version 2.0 (the "License");
+#   you may not use this file except in compliance with the License.
+#   You may obtain a copy of the License at
+#
+#       http://www.apache.org/licenses/LICENSE-2.0
+#
+#   Unless required by applicable law or agreed to in writing, software
+#   distributed under the License is distributed on an "AS IS" BASIS,
+#   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#   See the License for the specific language governing permissions and
+#   limitations under the License.
 """Package exception hierarchy and warning categories."""
 
 from typing import ClassVar
@@ -143,7 +156,8 @@ class MissingPosteriorSiteWarning(UserWarning):
     """A latent site of the model has no posterior key.
 
     Issued by `~~numpyro_forecast.predictive.forecast()`,
-    `~~numpyro_forecast.predictive.predict_in_sample()` and
+    `~~numpyro_forecast.predictive.predict_in_sample()`,
+    `~~numpyro_forecast.predictive.forecast_log_density()` and
     `~~numpyro_forecast.convert.to_datatree()` with the default
     ``strict=False``: the drivers substitute posterior sites by name, so the
     site is drawn from its prior instead of from the fit. Filter this warning
