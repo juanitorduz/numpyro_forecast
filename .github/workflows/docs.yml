@@ -22,8 +22,11 @@ permissions:
 
 # Scope concurrency per PR (and per branch for pushes) so the production deploy
 # on a merge's push event is never cancelled by the same PR's "closed" run.
-# Both deploy actions retry on a rejected push, so this won't cause gh-pages
-# races. cancel-in-progress stays false so an in-flight publish always finishes.
+# cancel-in-progress stays false so an in-flight publish always finishes.
+# The three jobs that push to gh-pages also share the "gh-pages" group, which
+# runs them one at a time: deploy-main force-pushes, so a preview removal pushed
+# while it runs would be lost. "queue: max" keeps every waiting job (the default
+# keeps only the newest one and cancels the others).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
@@ -65,6 +68,9 @@ jobs:
       (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages
+      queue: max
     permissions:
       contents: write # push the built site to the gh-pages branch
     steps:
@@ -93,6 +99,9 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages
+      queue: max
     permissions:
       contents: write # push the preview to the gh-pages branch
       pull-requests: write # post the sticky preview comment
@@ -110,6 +119,9 @@ jobs:
   preview-cleanup:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
     runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages
+      queue: max
     permissions:
       contents: write # remove the preview folder from the gh-pages branch
       pull-requests: write # update the sticky comment to note removal
