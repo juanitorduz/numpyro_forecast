@@ -5,6 +5,7 @@ import types
 import warnings
 from collections.abc import Callable, Collection, Hashable, Mapping
 from contextlib import AbstractContextManager
+from datetime import datetime
 from enum import Enum
 from typing import Any, cast
 
@@ -607,6 +608,10 @@ def _in_sample_and_forecast_times(case: str) -> tuple[Collection[Any] | None, Co
         return None, np.datetime64("2024-01-04") + np.arange(2)
     if case == "strings-of-other-lengths":
         return ["d1", "d2", "d3"], ["d10", "d11"]
+    if case == "datetime64-then-dates":
+        return _DATES, (np.datetime64("2024-01-04") + np.arange(2)).tolist()
+    if case == "datetime64-then-strings":
+        return _DATES, ["2024-01-04", "2024-01-05"]
     pd = pytest.importorskip("pandas")
     local = pd.date_range("2020-01-10 22:00", periods=5, freq="h", tz="America/Los_Angeles")
     if case == "aware-then-naive":
@@ -632,9 +637,39 @@ def test_add_forecast_groups_accepts_time_labels_of_the_same_type(case: str) -> 
 
 
 @pytest.mark.parametrize(
+    "case", ["datetime-list", "timestamp-list", "array-then-list", "list-then-array"]
+)
+def test_add_forecast_groups_matches_automatic_export_for_naive_datetimes(case: str) -> None:
+    labels = ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05T00:00:00.000001"]
+    if case == "timestamp-list":
+        pd = pytest.importorskip("pandas")
+        times = [pd.Timestamp(label) for label in labels]
+    else:
+        times = [datetime.fromisoformat(label) for label in labels]
+    in_time = (
+        np.asarray(times[:3], dtype="datetime64[us]") if case == "array-then-list" else times[:3]
+    )
+    future_time = (
+        np.asarray(times[3:], dtype="datetime64[us]") if case == "list-then-array" else times[3:]
+    )
+    automatic = _two_series_tree(time_coord=times)
+    manual = add_forecast_groups(
+        _two_series_tree(duration=3, time_coord=in_time),
+        jnp.zeros((4, 2, 2)),
+        empty_covariates(2),
+        time_coord=future_time,
+    )
+    actual = manual["predictions"].coords["time"]
+    assert actual.dtype.kind == "M"
+    xarray_testing.assert_identical(actual, automatic["predictions"].coords["time"])
+
+
+@pytest.mark.parametrize(
     ("case", "match"),
     [
         ("integer-then-datetime64", r"holds datetime64 times .* holds numeric times"),
+        ("datetime64-then-dates", r"holds other times .* holds datetime64 times"),
+        ("datetime64-then-strings", r"holds other times .* holds datetime64 times"),
         ("aware-then-naive", r"holds datetime64 times .* holds aware \(America/Los_Angeles\)"),
         (
             "aware-then-other-zone",

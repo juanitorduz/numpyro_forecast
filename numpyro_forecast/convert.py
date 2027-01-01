@@ -1403,6 +1403,10 @@ def add_forecast_groups(
             raise ValueError(msg)
         future_type = _time_label_type("time_coord", future_time)
         in_type = _time_label_type("the in-sample time coordinate", in_time)
+        if in_type == "datetime64" and future_type == "other":
+            # xarray stores naive datetime objects as datetime64, dates and strings unchanged.
+            if xarray.Variable((Dim.TIME,), future_time).dtype.kind == "M":
+                future_type = in_type
         if future_type != in_type:
             msg = (
                 f"time_coord holds {future_type} times (dtype {future_time.dtype}) but the "
