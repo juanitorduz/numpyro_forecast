@@ -3124,6 +3124,10 @@ covariance. The copy of each window sets up on that window's training
 data, so all of this state comes from the window, as with a fresh guide
 per window in `backtest()`.
 
+The forecasts and the log densities use the values of the model's
+``numpyro.param`` and mutable sites fitted on their window, so the shape of
+a parameter must not depend on the forecast horizon.
+
 PRNG: ``fold_in(rng_key, i)`` is the window-``i`` parent, split into
 SVI-init, posterior-draw, and forecast subkeys (the parent itself is
 never consumed; see `_window_key_streams()`). With ``log_density=True``

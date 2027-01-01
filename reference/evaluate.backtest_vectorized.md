@@ -4,7 +4,7 @@ Rolling-window backtest with all windows fitted in one vmapped SVI run.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2240-L2589)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2241-L2616)
 
 ``` python
 evaluate.backtest_vectorized(
@@ -29,6 +29,8 @@ evaluate.backtest_vectorized(
 Estimator-equivalent to [backtest()](../reference/evaluate.backtest.md) with rolling windows and a fresh guide fitted on each window; it differs only in PRNG stream layout and float reduction order, so the equivalence is statistical, not bitwise. Model, guide, and SVI compile once regardless of the number of windows, giving order-of-magnitude wall-clock wins for tens of windows on small models.
 
 Each window fits its own copy of `guide`. An autoguide sets itself up at its first init and keeps state that depends on the data of that init: the support transform of every latent site, the deterministic sites, and for `AutoLaplaceApproximation` the loss whose Hessian gives the covariance. The copy of each window sets up on that window's training data, so all of this state comes from the window, as with a fresh guide per window in [backtest()](../reference/evaluate.backtest.md).
+
+The forecasts and the log densities use the values of the model's `numpyro.param` and mutable sites fitted on their window, so the shape of a parameter must not depend on the forecast horizon.
 
 PRNG: `fold_in(rng_key, i)` is the window-`i` parent, split into SVI-init, posterior-draw, and forecast subkeys (the parent itself is never consumed; see `_window_key_streams()`). With `log_density=True` the density pass of window `i` gets key `i` of a split of `fold_in(rng_key, num_windows)`, a parent that no window uses, so it changes none of the other keys. The SVI-init subkey keys the setup of the window's guide copy, so a random `init_loc_fn` (such as the default `init_to_uniform`) starts each window from its own point, and so does a callable initializer in a hand-written guide, such as `numpyro.param("loc", lambda key: random.normal(key))`. It also seeds the Monte Carlo ELBO estimate of every SVI step of the window (`svi.init` keeps a key split from it in the SVI state).
 
