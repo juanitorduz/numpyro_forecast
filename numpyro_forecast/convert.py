@@ -836,6 +836,10 @@ def to_datatree(
         to ``posterior`` the output of ``numpyro.infer.Predictive(model,
         posterior, return_sites=[...])`` called with the arguments of the fit
         (the in-sample covariates and ``data``).
+        The draws of a deterministic site are exported as they are, also when
+        ``model`` has the fitted values of its ``numpyro.param`` sites: for a
+        deterministic site that reads such a parameter, see the Notes of
+        `~~numpyro_forecast.predictive.draw_posterior()`.
         Forecast-horizon keys follow the rule of
         `~~numpyro_forecast.predictive.forecast()`: one with values (a key
         that ends in ``"_future"`` or contains ``"_future_"``, or

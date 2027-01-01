@@ -245,17 +245,16 @@ def _has_site_per_weight(
     divider ``"/"`` and the ``"_"`` that
     `~~numpyro_forecast.convert.to_datatree()` needs. The flax wrappers remove
     the replaced weights from ``value``, so there an empty tree has the same
-    meaning. A site that only records a weight of the param
-    (``numpyro.deterministic("net_weight", net.weight)``) holds the same array
-    object, so it does not count.
+    meaning. Only a ``sample`` site counts: a site that records a weight of the
+    param (``numpyro.deterministic("net_weight", net.weight[0, 0])``) does not
+    replace it.
     """
     network = name.removesuffix("$params")
-    weights = [(keystr(path)[1:], leaf) for path, leaf in tree_leaves_with_path(value)]
+    weights = [keystr(path)[1:] for path, _ in tree_leaves_with_path(value)]
     return name != network and any(
         all(
-            (site := model_trace.get(f"{network}{divider}{weight}")) is not None
-            and site["value"] is not leaf
-            for weight, leaf in weights
+            model_trace.get(f"{network}{divider}{weight}", {}).get("type") == "sample"
+            for weight in weights
         )
         for divider in "/_"
     )
@@ -443,16 +442,17 @@ def report_missing_posterior_sites(
         )
     if params := missing_posterior_sites(sites, posterior, site_type="param"):
         problems.append(
-            f"the numpyro.param sites {params} of the model keep their initial value, which is "
-            "not the value that SVI fitted: posterior draws do not hold the parameters of the "
-            "model. Put the fitted values into the model itself, not around the driver call: "
-            "numpyro.handlers.substitute(model, data={name: fit.params[name] for name in "
-            f"{params}}}), where fit is the result of SVI.run. MCMC does not fit parameters: "
-            "after MCMC, put the same initial values into the model."
+            f"the numpyro.param sites {params} of the model keep their initial value, because "
+            "posterior draws do not hold the parameters of the model. After an SVI fit this is "
+            "not the fitted value: put the fitted values into the model itself, not around the "
+            "driver call, with numpyro.handlers.substitute(model, data={name: fit.params[name] "
+            f"for name in {params}}}), where fit is the result of SVI.run. MCMC does not fit "
+            "parameters, so after MCMC the initial value is the correct one: put the same "
+            "initial values into the model, which clears this report."
         )
     if not problems:
         return
-    msg = " ".join(problems)
+    msg = " Also, ".join(problems)
     if strict:
         raise ValueError(msg)
     warnings.warn(msg, MissingPosteriorSiteWarning, skip_file_prefixes=WARNING_SKIP_PREFIXES)

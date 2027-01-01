@@ -2108,8 +2108,8 @@ def _network_model(covariates: Array, data: Array | None = None) -> None:
     """
     h = Horizon.from_data(covariates, data)
     network = eqx_module("net", _ZERO_NETWORK)
-    numpyro.deterministic("net_weight", network.weight)
-    numpyro.deterministic("net_bias", network.bias)
+    numpyro.deterministic("net_weight", network.weight[0, 0])
+    numpyro.deterministic("net_bias", network.bias[0])
     _predict_with_scale(h, jax.vmap(network)(covariates))
 
 
