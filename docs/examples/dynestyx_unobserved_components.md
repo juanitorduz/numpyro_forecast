@@ -196,7 +196,7 @@ ax.set(ylabel="growth since 1948Q1 (percent, log scale)")
 ax.set_title("Output, prices and money", **TITLE);
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-5-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-5-output-1.png)
 
 The three series grow over the $`60`$ years, at different speeds and not along straight lines. Output grows by $`0.84`$ percent per quarter on average, prices by $`0.83`$ and money by $`1.35`$. Output falls or stops in every shaded span, and it recovers after it. So the growth rate of a series changes over the decades, which a trend with a moving slope can describe. The falls of output in the recessions are short next to these changes, which a cycle can describe.
 
@@ -344,7 +344,7 @@ fig.legend([line], ["elicited bounds"], loc="outside lower center")
 fig.suptitle("Priors", **TITLE);
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-7-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-7-output-1.png)
 
 In each of the first seven panels, the mass between the two dashed lines is $`94\%`$. With the Uniform prior of the period, the priors are:
 
@@ -643,7 +643,7 @@ pc.viz["figure"].item().suptitle(
 );
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-12-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-12-output-1.png)
 
 The priors are weak on purpose, and the check shows what they permit:
 
@@ -740,7 +740,7 @@ for numbers in diagnostics.values():
     assert numbers["ess_bulk"] > 400
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-14-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-14-output-1.png)
 
 The five fits pass the checks. A fit takes about $`40`$ seconds. The largest $`\hat{R}`$ is $`1.005`$, the smallest bulk ESS is $`1{,}014`$ and the smallest tail ESS is $`536`$, of $`4{,}000`$ draws.
 
@@ -791,7 +791,7 @@ fig.legend(
 fig.suptitle("Output, local linear trend: the draws of MCLMC", **TITLE);
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-15-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-15-output-1.png)
 
 The four chains have the same densities, and the traces have no trend:
 
@@ -911,7 +911,7 @@ fig = plot_forest(
 fig.suptitle("Standard deviations (percent) and damping", **TITLE);
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-16-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-16-output-1.png)
 
 The figure compares the posterior with the estimates of statsmodels:
 
@@ -925,7 +925,7 @@ fig = plot_forest(["cycle_period"], (12.0, 4.5))
 fig.suptitle("Period of the cycle (quarters)", **TITLE);
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-17-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-17-output-1.png)
 
 The data leave a wide range for the period:
 
@@ -1005,7 +1005,7 @@ pc.viz["figure"].item().suptitle(
 );
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-18-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-18-output-1.png)
 
 The model splits the trend of output into a level and a slope:
 
@@ -1039,7 +1039,7 @@ ax.set_title(
 );
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-19-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-19-output-1.png)
 
 The cycle is the business cycle of the example:
 
@@ -1120,7 +1120,7 @@ ax.set(xlabel="in-sample CRPS (percent)", xlim=(0, 3 * bars.datavalues.max()))
 ax.set_title("In-sample CRPS and coverage of the five fits", **TITLE);
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-21-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-21-output-1.png)
 
 All five fits reproduce their series almost exactly:
 
@@ -1188,7 +1188,7 @@ ax.set_title(
 );
 ```
 
-![](unobserved_components_files/figure-html/_src-unobserved_components-cell-22-output-1.png)
+![](dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-22-output-1.png)
 
 The model does not expect the recession:
 

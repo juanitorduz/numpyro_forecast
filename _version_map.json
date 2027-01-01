@@ -54,6 +54,10 @@
       "dev",
       "0.6.0"
     ],
+    "docs/examples/dynestyx_unobserved_components.html": [
+      "dev",
+      "0.6.0"
+    ],
     "docs/examples/electricity_forecast.html": [
       "dev",
       "0.6.0"
@@ -111,10 +115,6 @@
       "0.6.0"
     ],
     "docs/examples/tsb.html": [
-      "dev",
-      "0.6.0"
-    ],
-    "docs/examples/unobserved_components.html": [
       "dev",
       "0.6.0"
     ],

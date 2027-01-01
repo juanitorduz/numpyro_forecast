@@ -75,8 +75,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../../">
-<link href="../../docs/examples/croston.html" rel="next">
-<link href="../../docs/examples/var.html" rel="prev">
+<link href="../../docs/examples/dynestyx_integration.html" rel="prev">
 <script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -87,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-fdadf7b48734f0b19d9821772af1bfab.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-c15a1fcf344c03266a64c7c512905311.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -130,9 +129,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
 <meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.6.0&quot;,&quot;label&quot;:&quot;0.6.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
-<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/unobserved_components.html">
-<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/unobserved_components.html">
-<link rel="alternate" type="text/markdown" href="unobserved_components.md">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_unobserved_components.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_unobserved_components.html">
+<link rel="alternate" type="text/markdown" href="dynestyx_unobserved_components.md">
 
   <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
   <script>document.addEventListener("DOMContentLoaded", function () {
@@ -180,13 +179,13 @@ window.Quarto = {
 
 <meta property="og:title" content="Unobserved components and the business cycle | numpyro_forecast">
 <meta property="og:description" content="Port the statsmodels example on detrending and the business cycle of Harvey and Jaeger to NumPyro. A local linear trend, a damped stochastic cycle and an irregular component in state space form, with the Kalman filter of dynestyx through the state_space building block. Priors from PreliZ, MCLMC sampling with BlackRo, the maximum likelihood estimates of statsmodels on every posterior plot, and a forecast of the 12 quarters after the sample.">
-<meta property="og:image" content="https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/thumbnails/unobserved_components.png">
+<meta property="og:image" content="https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/thumbnails/dynestyx_unobserved_components.png">
 <meta property="og:site_name" content="numpyro_forecast (dev)">
 <meta property="og:image:height" content="1324">
 <meta property="og:image:width" content="2423">
 <meta name="twitter:title" content="Unobserved components and the business cycle | numpyro_forecast">
 <meta name="twitter:description" content="Port the statsmodels example on detrending and the business cycle of Harvey and Jaeger to NumPyro. A local linear trend, a damped stochastic cycle and an irregular component in state space form, with the Kalman filter of dynestyx through the state_space building block. Priors from PreliZ, MCLMC sampling with BlackRo, the maximum likelihood estimates of statsmodels on every posterior plot, and a forecast of the 12 quarters after the sample.">
-<meta name="twitter:image" content="https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/thumbnails/unobserved_components.png">
+<meta name="twitter:image" content="https://juanitorduz.github.io/numpyro_forecast/v/dev/docs/examples/thumbnails/dynestyx_unobserved_components.png">
 <meta name="twitter:card" content="summary_large_image">
 </head>
 
@@ -310,12 +309,6 @@ window.Quarto = {
  <span class="menu-text">Vector Autoregression (VAR)</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../../docs/examples/unobserved_components.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">Unobserved components and the business cycle</span></a>
-  </div>
-</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -412,6 +405,14 @@ window.Quarto = {
  <span class="menu-text">Kernel-based time-varying regression (KTR)</span></a>
   </div>
 </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Dynestyx integration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../../docs/examples/dynestyx_getting_started.html" class="sidebar-item-text sidebar-link">
@@ -422,6 +423,12 @@ window.Quarto = {
   <div class="sidebar-item-container"> 
   <a href="../../docs/examples/dynestyx_integration.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">State Space Models with <code>dynestyx</code> and <code>numpyro_forecast</code></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../docs/examples/dynestyx_unobserved_components.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Unobserved components and the business cycle</span></a>
   </div>
 </li>
       </ul>
@@ -461,7 +468,7 @@ window.Quarto = {
 </header>
 
 
-<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs-dev/docs/examples/_src/unobserved_components.ipynb" data-notebook-title="Unobserved components and the business cycle with `numpyro_forecast`" data-notebook-cellid="75f68f94">
+<div class="quarto-embed-nb-cell" data-notebook="/home/runner/work/numpyro_forecast/numpyro_forecast/great-docs-dev/docs/examples/_src/dynestyx_unobserved_components.ipynb" data-notebook-title="Unobserved components and the business cycle with `numpyro_forecast`" data-notebook-cellid="75f68f94">
 <p>Unobserved components and the business cycle with <code>numpyro_forecast</code></p>
 <p>The output of an economy grows over decades, and it rises and falls around this growth in booms and recessions. An <strong>unobserved components model</strong> splits a series into a <strong>trend</strong>, a <strong>cycle</strong> and noise, and it gives each part its own equation. <a href="https://doi.org/10.1002/jae.3950080302">Harvey and Jaeger (1993)</a> use this model to describe the business cycle of the United States.</p>
 <p>In this notebook we port the <a href="https://www.statsmodels.org/stable/index.html">statsmodels</a> example <a href="https://www.statsmodels.org/devel/examples/notebooks/generated/statespace_structural_harvey_jaeger.html">Detrending, Stylized Facts and the Business Cycle</a>, which fits the model of Harvey and Jaeger by maximum likelihood, to NumPyro and <code>numpyro_forecast</code>. We use the data, the two trends and the five fits of the example. We first fit the models with statsmodels, as the example does. Then we write the model as one function per component, and the Kalman filter of <a href="https://github.com/BasisResearch/dynestyx"><code>dynestyx</code></a> computes its likelihood through the <a href="../../reference/contrib.dynestyx.state_space.html"><code>state_space</code></a> building block of the package. We sample the posterior, and we show the estimates of statsmodels on every posterior plot. At the end, we forecast output for the quarters after the sample of the example.</p>
@@ -649,7 +656,7 @@ y_t = 100 \, (\log x_t - \log x_1),
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-5-output-1.png" width="1227" height="606" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-5-output-1.png" width="1227" height="606" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -789,7 +796,7 @@ y_t &amp;= Z \alpha_t + \varepsilon_t \\
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-7-output-1.png" width="1611" height="706" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-7-output-1.png" width="1611" height="706" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1073,7 +1080,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-12-output-1.png" width="1211" height="962" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-12-output-1.png" width="1211" height="962" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1170,7 +1177,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-14-output-1.png" width="1211" height="411" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-14-output-1.png" width="1211" height="411" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1223,7 +1230,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-15-output-1.png" width="1211" height="1706" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-15-output-1.png" width="1211" height="1706" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1347,7 +1354,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-16-output-1.png" width="1211" height="1006" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-16-output-1.png" width="1211" height="1006" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1364,7 +1371,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-17-output-1.png" width="1211" height="456" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-17-output-1.png" width="1211" height="456" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1447,7 +1454,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-18-output-1.png" width="1211" height="862" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-18-output-1.png" width="1211" height="862" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1483,7 +1490,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-19-output-1.png" width="1211" height="662" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-19-output-1.png" width="1211" height="662" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1565,7 +1572,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-21-output-1.png" width="1211" height="411" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-21-output-1.png" width="1211" height="411" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1635,7 +1642,7 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="unobserved_components_files/figure-html/_src-unobserved_components-cell-22-output-1.png" width="1211" height="660" class="figure-img"></p>
+<p><img src="dynestyx_unobserved_components_files/figure-html/_src-dynestyx_unobserved_components-cell-22-output-1.png" width="1211" height="660" class="figure-img"></p>
 </figure>
 </div>
 </div>
@@ -2096,14 +2103,11 @@ s_c^2 = \frac{\sigma_\kappa^2}{1 - \rho^2}.
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../../docs/examples/var.html" class="pagination-link" aria-label="Vector Autoregression (VAR)">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Vector Autoregression (VAR)</span>
+      <a href="../../docs/examples/dynestyx_integration.html" class="pagination-link" aria-label="State Space Models with `dynestyx` and `numpyro_forecast`">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">State Space Models with <code>dynestyx</code> and <code>numpyro_forecast</code></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../../docs/examples/croston.html" class="pagination-link" aria-label="Croston's Method for Intermittent Demand">
-        <span class="nav-page-text">Croston’s Method for Intermittent Demand</span> <i class="bi bi-arrow-right-short"></i>
-      </a>
   </div>
 </nav>
 </div> <!-- /content -->

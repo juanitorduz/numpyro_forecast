@@ -46,12 +46,6 @@ Vector Autoregression (VAR)
 
 Fit a Bayesian VAR(2) to US macroeconomic growth rates with NUTS, forecast 30 quarters ahead, compute impulse response functions, and compare a weakly informative prior with Minnesota shrinkage.
 
-![](thumbnails/unobserved_components.png)
-
-Unobserved components and the business cycle
-
-Port the statsmodels example on detrending and the business cycle of Harvey and Jaeger to NumPyro. A local linear trend, a damped stochastic cycle and an irregular component in state space form, with the Kalman filter of dynestyx through the state_space building block. Priors from PreliZ, MCLMC sampling with BlackRo, the maximum likelihood estimates of statsmodels on every posterior plot, and a forecast of the 12 quarters after the sample.
-
 ## Retail and intermittent demand
 
 ![](thumbnails/croston.png)
@@ -130,6 +124,8 @@ Kernel-based time-varying regression (KTR)
 
 Port the kernel-based time-varying regression (KTR) model of Uber Orbit to a modular NumPyro model, elicit its priors with PreliZ, fit it with NUTS, reproduce the coefficient curves of the Orbit tutorial and score the forecast with CRPS and coverage.
 
+## Dynestyx integration
+
 ![](thumbnails/dynestyx_getting_started.png)
 
 Getting Started with `dynestyx` State Space Models
@@ -141,3 +137,9 @@ Write dynestyx state space models with the state_space building block, integrate
 State Space Models with `dynestyx` and `numpyro_forecast`
 
 Write a dynestyx state space model as a plain numpyro_forecast model, choose the inference strategy with a dynestyx handler (Kalman smoother or explicit latent path), and reuse the forecasting, in-sample and backtesting workflow of the package unchanged.
+
+![](thumbnails/dynestyx_unobserved_components.png)
+
+Unobserved components and the business cycle
+
+Port the statsmodels example on detrending and the business cycle of Harvey and Jaeger to NumPyro. A local linear trend, a damped stochastic cycle and an irregular component in state space form, with the Kalman filter of dynestyx through the state_space building block. Priors from PreliZ, MCLMC sampling with BlackRo, the maximum likelihood estimates of statsmodels on every posterior plot, and a forecast of the 12 quarters after the sample.
