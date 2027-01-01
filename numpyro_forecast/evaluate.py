@@ -35,6 +35,7 @@ import numpy as np
 from jax import lax, random
 from jax.typing import ArrayLike
 from jaxtyping import Float, Int, Real
+from numpyro.handlers import substitute
 from numpyro.infer import SVI, Predictive, Trace_ELBO
 from numpyro.infer.autoguide import AutoGuide
 from numpyro.infer.util import compute_log_probs
@@ -2271,6 +2272,10 @@ def backtest_vectorized(
     data, so all of this state comes from the window, as with a fresh guide
     per window in `backtest()`.
 
+    The forecasts and the log densities use the values of the model's
+    ``numpyro.param`` and mutable sites fitted on their window, so the shape of
+    a parameter must not depend on the forecast horizon.
+
     PRNG: ``fold_in(rng_key, i)`` is the window-``i`` parent, split into
     SVI-init, posterior-draw, and forecast subkeys (the parent itself is
     never consumed; see `_window_key_streams()`). With ``log_density=True``
@@ -2499,7 +2504,7 @@ def backtest_vectorized(
     @no_type_check
     def fit_and_draw_one(
         init_key: Array, post_key: Array, d: Array, c: Array
-    ) -> tuple[dict[str, Array], Array]:
+    ) -> tuple[dict[str, Array], dict[str, Any], Array]:
         svi = window_svi()
         state = svi.init(init_key, c, d)
 
@@ -2508,7 +2513,9 @@ def backtest_vectorized(
             return carry, loss
 
         state, losses = lax.scan(step, state, length=num_steps)
-        params = svi.get_params(state)
+        fitted = {**svi.get_params(state), **(state.mutable_state or {})}
+        # The draws can update nested mutable state in place, so they get their own containers.
+        params = jax.tree.map(lambda leaf: leaf, fitted)
         # An autoguide samples its own posterior; any other guide is a plain
         # NumPyro program, sampled by replaying it under its learned params on
         # the window's training data (the same args it was fitted with).
@@ -2520,7 +2527,7 @@ def backtest_vectorized(
             posterior = Predictive(svi.guide, params=params, num_samples=num_samples)(
                 post_key, c, d
             )
-        return posterior, losses
+        return posterior, fitted, losses
 
     init_keys, post_keys, fc_keys = _window_key_streams(rng_key, int(starts.shape[0]))
     # NumPyro raises its errors for a bad model or start (no valid initial point,
@@ -2528,7 +2535,9 @@ def backtest_vectorized(
     # silently. So one eager init of a throwaway copy on window 0, with the key of
     # window 0, runs first, and fails fast.
     window_svi().init(init_keys[0], train_c[0], train_d[0])
-    posterior, losses = jax.jit(jax.vmap(fit_and_draw_one))(init_keys, post_keys, train_d, train_c)
+    posterior, fitted, losses = jax.jit(jax.vmap(fit_and_draw_one))(
+        init_keys, post_keys, train_d, train_c
+    )
     # A start can be valid on window 0 and not on a later window (init_loc_fn and
     # the supports use each window's data). Such a window has a non-finite loss
     # from the first step on, so its fit and forecasts are NaN.
@@ -2545,11 +2554,15 @@ def backtest_vectorized(
         raise RuntimeError(msg)
 
     @no_type_check
-    def forecast_one(key: Array, post_w: dict[str, Array], d: Array, hc: Array) -> Array:
-        pred = Predictive(model, posterior_samples=post_w, return_sites=[Site.FORECAST])
+    def forecast_one(
+        key: Array, post_w: dict[str, Array], fitted_w: dict[str, Any], d: Array, hc: Array
+    ) -> Array:
+        pred = Predictive(
+            model, posterior_samples=post_w, params=fitted_w, return_sites=[Site.FORECAST]
+        )
         return pred(key, hc, d)[Site.FORECAST]
 
-    predictions = jax.jit(jax.vmap(forecast_one))(fc_keys, posterior, train_d, hor_c)
+    predictions = jax.jit(jax.vmap(forecast_one))(fc_keys, posterior, fitted, train_d, hor_c)
 
     # Every window shares the forecast and truth shapes, so one comparison covers all of
     # them. A custom metric would otherwise broadcast a mismatched forecast silently.
@@ -2562,18 +2575,32 @@ def backtest_vectorized(
         raise ValueError(msg)
     metric_values = _vmapped_metrics(resolved_metrics, predictions, truth)
 
+    @no_type_check
+    def density_one(
+        key: Array,
+        post_w: dict[str, Array],
+        fitted_w: dict[str, Any],
+        d: Array,
+        hc: Array,
+        truth_w: Array,
+    ) -> tuple[Array, Array]:
+        def fitted_model(covariates: Array, data: Array | None = None) -> None:
+            # forecast_log_density() runs the model twice, so each run gets its own containers.
+            own = jax.tree.map(lambda leaf: leaf, fitted_w)
+            substitute(model, data=own)(covariates, data)
+
+        return log_predictive_density(
+            forecast_log_density(key, fitted_model, post_w, d, hc, truth_w)
+        )
+
     density = density_ess = None
     if log_density:
         # A parent that no window uses: the window parents are fold_in(rng_key, i < num_windows).
         num_windows = int(starts.shape[0])
         density_keys = random.split(random.fold_in(rng_key, num_windows), num_windows)
-        density, density_ess = jax.jit(
-            jax.vmap(
-                lambda key, post, d, hc, truth_w: log_predictive_density(
-                    forecast_log_density(key, model, post, d, hc, truth_w)
-                )
-            )
-        )(density_keys, posterior, train_d, hor_c, truth)
+        density, density_ess = jax.jit(jax.vmap(density_one))(
+            density_keys, posterior, fitted, train_d, hor_c, truth
+        )
 
     return VectorizedBacktestResult(
         t0=starts,

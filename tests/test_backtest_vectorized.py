@@ -47,6 +47,7 @@ from numpyro.infer.autoguide import (
     AutoNormal,
 )
 from numpyro.infer.initialization import init_to_value
+from numpyro.primitives import mutable
 
 from numpyro_forecast import Horizon, predict
 from numpyro_forecast.evaluate import (
@@ -255,6 +256,94 @@ def _rw_mean_field_guide(covariates: Array, data: Array | None = None) -> None:
     )
     with numpyro.plate("time", TRAIN, dim=-2):
         numpyro.sample("drift", dist.Normal(drift_loc, drift_sd))
+
+
+def _forecast_level(h: Horizon, level: Array) -> None:
+    """Forecast ``level`` without noise and score it with a unit normal."""
+    if h.future:
+        path = jnp.full((h.future, 1), level)
+        numpyro.sample("obs_future", dist.Normal(path, 1.0), obs=path)
+        numpyro.deterministic("forecast", path)
+
+
+def _param_level_model(covariates: Array, data: Array | None = None) -> None:
+    """A level that SVI fits as a model parameter; the forecast is the level."""
+    h = Horizon.from_data(covariates, data)
+    level = jnp.asarray(numpyro.param("level", 0.0))
+    sigma = numpyro.sample("sigma", dist.LogNormal(0.0, 0.1))
+    with numpyro.plate("time", h.t_obs, dim=-2):
+        numpyro.sample("obs", dist.Normal(level, sigma), obs=data)
+    _forecast_level(h, level)
+
+
+def _running_total(name: str, covariates: Array) -> Array:
+    """Add the mean covariate to the mutable site ``name`` and return the total.
+
+    The total is nested because NumPyro copies only the top level of a mutable
+    dict, so a draw that updates it in place can change the fitted state.
+    """
+    init = {"stats": {"total": jnp.zeros(())}}
+    state: dict[str, dict[str, Array]] = mutable(name, init)  # ty: ignore[invalid-argument-type, invalid-assignment]
+    stats = state["stats"]
+    stats["total"] = stats["total"] + covariates.mean()
+    return stats["total"]
+
+
+def _mutable_model(covariates: Array, data: Array | None = None) -> None:
+    """The forecast is the running total of the model plus the one of ``_mutable_guide``."""
+    h = Horizon.from_data(covariates, data)
+    mu = jnp.asarray(numpyro.sample("mu", dist.Normal(0.0, 1.0)))
+    total = _running_total("model_state", covariates)
+    with numpyro.plate("time", h.t_obs, dim=-2):
+        numpyro.sample("obs", dist.Normal(mu, 1.0), obs=data)
+    _forecast_level(h, total + mu)
+
+
+def _mutable_guide(covariates: Array, data: Array | None = None) -> None:
+    """A guide that puts all mass of ``mu`` at its own running total."""
+    numpyro.sample("mu", dist.Normal(_running_total("guide_state", covariates), 1e-6))
+
+
+@pytest.mark.parametrize(
+    ("model", "guide", "num_steps", "expected"),
+    [
+        pytest.param(
+            _param_level_model, AutoNormal(_param_level_model), 2_000, [3.0, 7.0], id="param"
+        ),
+        pytest.param(_mutable_model, _mutable_guide, 3, [30.0, 70.0], id="mutable"),
+    ],
+)
+def test_forecasts_use_the_fitted_state_of_their_window(
+    model: ForecastModel, guide: Guide, num_steps: int, expected: list[float]
+) -> None:
+    """Forecasts and log densities use the values fitted on their window (#397).
+
+    Each mutable total adds the window's level (3 or 7) 5 times: in the SVI init, in
+    3 steps and in the draw. The forecast is the sum of the two totals.
+    """
+    data = jnp.repeat(jnp.array([3.0, 7.0]), 6)[:, None]
+    result = backtest_vectorized(
+        random.key(0),
+        lambda: model,
+        data,
+        data,
+        train_window=4,
+        test_window=2,
+        stride=6,
+        guide=guide,
+        optim=numpyro.optim.Adam(0.1),
+        num_steps=num_steps,
+        num_samples=2,
+        keep_predictions=True,
+        log_density=True,
+    )
+    assert result.predictions is not None
+    assert result.log_density is not None
+    level = np.reshape(expected, (2, 1, 1))
+    per_draw = np.broadcast_to(level[:, None], (2, 2, 2, 1))
+    np.testing.assert_allclose(result.predictions, per_draw, atol=0.01)
+    density = dist.Normal(level, 1.0).log_prob(result.truth)
+    np.testing.assert_allclose(result.log_density, density, rtol=1e-3)
 
 
 def test_handwritten_guide_runs_and_matches_autoguide_shapes() -> None:
