@@ -17,7 +17,6 @@ package-layout data shaped ``(*batch, time, obs)``, pass
 ``(*batch, obs, max_lag + 1)``.
 """
 
-from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -26,7 +25,7 @@ from jax.typing import ArrayLike
 from jaxtyping import Float, Real
 from numpyro.diagnostics import _fft_next_fast_len
 
-from numpyro_forecast.offload import float_view_resident
+from numpyro_forecast.offload import float_view_resident, working_dtype
 from numpyro_forecast.typing import Array
 
 
@@ -88,16 +87,6 @@ def _validate_max_lag(name: str, time: int, max_lag: int) -> None:
         raise ValueError(msg)
 
 
-def _run_diagnostic(
-    kernel: Callable[..., Array], y: Float[Array, " *batch time"], *, max_lag: int
-) -> Float[Array, " *batch lags"]:
-    """Promote low-precision series for the kernel and restore their dtype."""
-    dtype = y.dtype
-    if dtype in (jnp.float16, jnp.bfloat16):
-        return kernel(y.astype(jnp.float32), max_lag=max_lag).astype(dtype)
-    return kernel(y, max_lag=max_lag)
-
-
 def acf(
     y: Real[ArrayLike, " *batch time"],
     max_lag: int,
@@ -124,8 +113,8 @@ def acf(
         Time series with time on the last axis, shape ``(*batch, time)``.
         NumPy arrays are accepted directly; integer counts are cast to the
         default float dtype (`~~numpyro_forecast.offload.float_view_resident()`).
-        For ``float16`` and ``bfloat16`` series, computation runs in ``float32``
-        and the result is cast back to the series dtype.
+        A series in a float narrower than ``float32`` (``float16``, ``bfloat16``)
+        is computed in ``float32`` and the result is cast back to its dtype.
         A CPU-committed series (``device="host"`` draws with the CPU backend
         initialized, see `~~numpyro_forecast.predictive.draw_posterior()`)
         stays on the CPU; a pinned series, floating or integer, is copied
@@ -162,7 +151,7 @@ def acf(
     """
     y = float_view_resident(y)
     _validate_max_lag("acf", y.shape[-1], max_lag)
-    return _run_diagnostic(_acf, y, max_lag=max_lag)
+    return _acf(y.astype(working_dtype(y.dtype)), max_lag=max_lag).astype(y.dtype)
 
 
 def pacf(
@@ -193,8 +182,8 @@ def pacf(
         Time series with time on the last axis, shape ``(*batch, time)``.
         NumPy arrays are accepted directly; integer counts are cast to the
         default float dtype (`~~numpyro_forecast.offload.float_view_resident()`).
-        For ``float16`` and ``bfloat16`` series, computation runs in ``float32``
-        and the result is cast back to the series dtype.
+        A series in a float narrower than ``float32`` (``float16``, ``bfloat16``)
+        is computed in ``float32`` and the result is cast back to its dtype.
         A CPU-committed series (``device="host"`` draws with the CPU backend
         initialized, see `~~numpyro_forecast.predictive.draw_posterior()`)
         stays on the CPU; a pinned series, floating or integer, is copied
@@ -227,4 +216,4 @@ def pacf(
     """
     y = float_view_resident(y)
     _validate_max_lag("pacf", y.shape[-1], max_lag)
-    return _run_diagnostic(_pacf, y, max_lag=max_lag)
+    return _pacf(y.astype(working_dtype(y.dtype)), max_lag=max_lag).astype(y.dtype)
