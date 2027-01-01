@@ -4,7 +4,7 @@ Empirical coverage of the central `alpha` prediction interval.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L355-L434)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L368-L447)
 
 ``` python
 evaluate.eval_coverage(

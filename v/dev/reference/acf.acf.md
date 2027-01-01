@@ -4,7 +4,7 @@ Compute the empirical autocorrelation function up to `max_lag`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/acf.py#L90-L152)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/acf.py#L90-L154)
 
 ``` python
 acf.acf(
@@ -26,7 +26,7 @@ computed for all lags at once via the FFT of the centered series (the Wiener-Khi
 ## Parameters
 
 `y: Real[ArrayLike, " *batch time"]`  
-Time series with time on the last axis, shape `(*batch, time)`. NumPy arrays are accepted directly; integer counts are cast to the default float dtype (`float_view_resident()`). A CPU-committed series (`device="host"` draws with the CPU backend initialized, see [draw_posterior()](../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior)) stays on the CPU; a pinned series, floating or integer, is copied back onto its own device first.
+Time series with time on the last axis, shape `(*batch, time)`. NumPy arrays are accepted directly; integer counts are cast to the default float dtype (`float_view_resident()`). A series in a float narrower than `float32` (`float16`, `bfloat16`) is computed in `float32` and the result is cast back to its dtype. A CPU-committed series (`device="host"` draws with the CPU backend initialized, see [draw_posterior()](../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior)) stays on the CPU; a pinned series, floating or integer, is copied back onto its own device first.
 
 `max_lag: int`  
 Largest lag to evaluate; must satisfy `1 <= max_lag < time`.

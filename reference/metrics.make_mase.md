@@ -4,7 +4,7 @@ Build a Mean Absolute Scaled Error metric scaled by `train_data`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L279-L426)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/metrics.py#L287-L434)
 
 ``` python
 metrics.make_mase(

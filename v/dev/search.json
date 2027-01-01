@@ -1656,7 +1656,7 @@
     "href": "reference/acf.acf.html#parameters",
     "title": "acf.acf()",
     "section": "Parameters",
-    "text": "Parameters\n\n\ny: Real[ArrayLike, \" *batch time\"]\n\nTime series with time on the last axis, shape (*batch, time). NumPy arrays are accepted directly; integer counts are cast to the default float dtype (float_view_resident()). A CPU-committed series (device=\"host\" draws with the CPU backend initialized, see draw_posterior()) stays on the CPU; a pinned series, floating or integer, is copied back onto its own device first.\n\nmax_lag: int\n\nLargest lag to evaluate; must satisfy 1 &lt;= max_lag &lt; time.",
+    "text": "Parameters\n\n\ny: Real[ArrayLike, \" *batch time\"]\n\nTime series with time on the last axis, shape (*batch, time). NumPy arrays are accepted directly; integer counts are cast to the default float dtype (float_view_resident()). A series in a float narrower than float32 (float16, bfloat16) is computed in float32 and the result is cast back to its dtype. A CPU-committed series (device=\"host\" draws with the CPU backend initialized, see draw_posterior()) stays on the CPU; a pinned series, floating or integer, is copied back onto its own device first.\n\nmax_lag: int\n\nLargest lag to evaluate; must satisfy 1 &lt;= max_lag &lt; time.",
     "crumbs": [
       "Reference",
       "Autocorrelation",
@@ -3931,7 +3931,7 @@
     "href": "reference/acf.pacf.html#parameters",
     "title": "acf.pacf()",
     "section": "Parameters",
-    "text": "Parameters\n\n\ny: Real[ArrayLike, \" *batch time\"]\n\nTime series with time on the last axis, shape (*batch, time). NumPy arrays are accepted directly; integer counts are cast to the default float dtype (float_view_resident()). A CPU-committed series (device=\"host\" draws with the CPU backend initialized, see draw_posterior()) stays on the CPU; a pinned series, floating or integer, is copied back onto its own device first.\n\nmax_lag: int\n\nLargest lag to evaluate; must satisfy 1 &lt;= max_lag &lt; time.",
+    "text": "Parameters\n\n\ny: Real[ArrayLike, \" *batch time\"]\n\nTime series with time on the last axis, shape (*batch, time). NumPy arrays are accepted directly; integer counts are cast to the default float dtype (float_view_resident()). A series in a float narrower than float32 (float16, bfloat16) is computed in float32 and the result is cast back to its dtype. A CPU-committed series (device=\"host\" draws with the CPU backend initialized, see draw_posterior()) stays on the CPU; a pinned series, floating or integer, is copied back onto its own device first.\n\nmax_lag: int\n\nLargest lag to evaluate; must satisfy 1 &lt;= max_lag &lt; time.",
     "crumbs": [
       "Reference",
       "Autocorrelation",

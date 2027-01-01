@@ -5598,6 +5598,8 @@ broadcasts over any leading batch axes.
 :   Time series with time on the last axis, shape ``(*batch, time)``.
     NumPy arrays are accepted directly; integer counts are cast to the
     default float dtype (`~~numpyro_forecast.offload.float_view_resident()`).
+    A series in a float narrower than ``float32`` (``float16``, ``bfloat16``)
+    is computed in ``float32`` and the result is cast back to its dtype.
     A CPU-committed series (``device="host"`` draws with the CPU backend
     initialized, see `~~numpyro_forecast.predictive.draw_posterior()`)
     stays on the CPU; a pinned series, floating or integer, is copied
@@ -5672,6 +5674,8 @@ batch axes.
 :   Time series with time on the last axis, shape ``(*batch, time)``.
     NumPy arrays are accepted directly; integer counts are cast to the
     default float dtype (`~~numpyro_forecast.offload.float_view_resident()`).
+    A series in a float narrower than ``float32`` (``float16``, ``bfloat16``)
+    is computed in ``float32`` and the result is cast back to its dtype.
     A CPU-committed series (``device="host"`` draws with the CPU backend
     initialized, see `~~numpyro_forecast.predictive.draw_posterior()`)
     stays on the CPU; a pinned series, floating or integer, is copied
