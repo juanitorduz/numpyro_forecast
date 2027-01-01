@@ -153,15 +153,18 @@ class DevicePlatformError(NumpyroForecastError, ValueError):
 
 
 class MissingPosteriorSiteWarning(UserWarning):
-    """A latent site of the model has no posterior key.
+    """A latent site or a parameter of the model has no value from the fit.
 
     Issued by `~~numpyro_forecast.predictive.forecast()`,
     `~~numpyro_forecast.predictive.predict_in_sample()`,
     `~~numpyro_forecast.predictive.forecast_log_density()` and
     `~~numpyro_forecast.convert.to_datatree()` with the default
-    ``strict=False``: the drivers substitute posterior sites by name, so the
-    site is drawn from its prior instead of from the fit. Filter this warning
-    by its category, because its text can change. A partial posterior that is
+    ``strict=False``: the drivers substitute posterior sites by name, so a
+    latent site with no posterior key is drawn from its prior instead of from
+    the fit, and a ``numpyro.param`` site keeps its initial value (see
+    `~~numpyro_forecast.predictive.forecast()`). Filter this warning
+    by its category, because its text can change. A filter hides both cases, so
+    first put the fitted parameters into the model. A partial posterior that is
     passed on purpose silences only this warning:
 
     ```python

@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from functools import partial
 from unittest import mock
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -45,7 +46,9 @@ from conftest import (
 )
 from jax import random
 from jax.typing import ArrayLike
+from numpyro.contrib.module import eqx_module, random_eqx_module
 from numpyro.distributions.transforms import HaarTransform
+from numpyro.handlers import substitute
 from numpyro.infer import MCMC, NUTS, SVI, Predictive, Trace_ELBO
 from numpyro.infer.autoguide import AutoDelta, AutoNormal
 from numpyro.infer.reparam import LocScaleReparam
@@ -2074,6 +2077,171 @@ def test_missing_site_strict_raises_at_trace_time_under_the_callers_jit() -> Non
     )
     with pytest.raises(ValueError, match="have no posterior key"):
         jitted(random.PRNGKey(3), {"sigma": jnp.full(4, 0.1)})
+
+
+_PARAM_LEVEL, _PARAM_SCALE, _PARAM_T_OBS, _PARAM_DRAWS = 5.0, 0.01, 4, 8
+_PARAM_POSTERIOR = {"scale": jnp.full(_PARAM_DRAWS, _PARAM_SCALE)}
+_ZERO_NETWORK = jax.tree.map(jnp.zeros_like, eqx.nn.Linear(1, 1, key=random.key(0)))
+_FITTED_NETWORK = eqx.tree_at(
+    lambda net: (net.weight, net.bias), _ZERO_NETWORK, (jnp.full((1, 1), 2.0), jnp.full(1, 3.0))
+)
+
+
+def _predict_with_scale(h: Horizon, prediction: Array) -> None:
+    """Add noise with the latent ``scale``, the one sample site of a `TestModelParams` model."""
+    scale = jnp.asarray(numpyro.sample("scale", dist.LogNormal(0.0, 1.0)))
+    predict(h, dist.Normal(0.0, scale), prediction)
+
+
+def _level_param_model(covariates: Array, data: Array | None = None) -> None:
+    """The issue #404 model: SVI fits the level as a parameter that starts at zero."""
+    h = Horizon.from_data(covariates, data)
+    level = jnp.asarray(numpyro.param("level", 0.0))
+    _predict_with_scale(h, jnp.full((h.duration, 1), level))
+
+
+def _network_model(covariates: Array, data: Array | None = None) -> None:
+    """A regression through an equinox layer whose weights SVI fits as one pytree parameter.
+
+    The model records its weights under the names that `_random_network_model`
+    gives to weights with a prior, and the check must tell the two apart.
+    """
+    h = Horizon.from_data(covariates, data)
+    network = eqx_module("net", _ZERO_NETWORK)
+    numpyro.deterministic("net_weight", network.weight[0, 0])
+    numpyro.deterministic("net_bias", network.bias[0])
+    _predict_with_scale(h, jax.vmap(network)(covariates))
+
+
+def _random_network_model(
+    covariates: Array,
+    data: Array | None = None,
+    *,
+    prior: dist.Distribution | Mapping[str, dist.Distribution],
+    divider: str = "/",
+) -> None:
+    """`_network_model` with a prior on the weights."""
+    h = Horizon.from_data(covariates, data)
+    network = random_eqx_module("net", _ZERO_NETWORK, prior, scope_divider=divider)
+    _predict_with_scale(h, jax.vmap(network)(covariates))
+
+
+def _learned_centering_model(covariates: Array, data: Array | None = None) -> None:
+    """Innovations under ``LocScaleReparam()``, which adds one parameter per site it meets."""
+    h = Horizon.from_data(covariates, data)
+    drift = innovations(h, "drift", dist.Normal(0.0, 1.0), reparam=LocScaleReparam())
+    _predict_with_scale(h, drift)
+
+
+class TestModelParams:
+    """The drivers and the ``numpyro.param`` sites of a model (issue #404).
+
+    Every fitted model predicts `_PARAM_LEVEL` with almost no noise, and every
+    unfitted one predicts zero.
+    """
+
+    @staticmethod
+    def _run(
+        driver: str,
+        model: ForecastModel,
+        posterior: Mapping[str, ArrayLike] = _PARAM_POSTERIOR,
+        *,
+        strict: bool = True,
+    ) -> Array | np.ndarray:
+        key, data = random.key(0), jnp.full((_PARAM_T_OBS, 1), _PARAM_LEVEL)
+        covariates = jnp.ones((_PARAM_T_OBS + 2, 1))
+        if driver == "forecast":
+            return forecast(key, model, posterior, data, covariates, strict=strict)
+        if driver == "predict_in_sample":
+            return predict_in_sample(
+                key, model, posterior, covariates[:_PARAM_T_OBS], strict=strict
+            )
+        return forecast_log_density(
+            key, model, posterior, data, covariates, data[:2], strict=strict
+        )
+
+    @pytest.mark.parametrize(
+        ("model", "site"),
+        [(_level_param_model, "level"), (_network_model, "net$params")],
+        ids=["array", "network"],
+    )
+    @pytest.mark.parametrize("driver", ["forecast", "predict_in_sample", "forecast_log_density"])
+    def test_initial_value_is_reported(self, driver: str, model: ForecastModel, site: str) -> None:
+        """The draws come from the initial value, so the warning is the only sign of the error."""
+        with pytest.warns(MissingPosteriorSiteWarning) as records:
+            self._run(driver, model, strict=False)
+        with pytest.raises(ValueError) as excinfo:
+            self._run(driver, model)
+        assert [str(record.message) for record in records] == [str(excinfo.value)]
+        assert f"numpyro.param sites ['{site}']" in str(excinfo.value)
+
+    @pytest.mark.parametrize(
+        ("model", "posterior"),
+        [
+            (
+                substitute(_level_param_model, data={"level": jnp.array(_PARAM_LEVEL)}),
+                _PARAM_POSTERIOR,
+            ),
+            (
+                _level_param_model,
+                {**_PARAM_POSTERIOR, "level": jnp.full(_PARAM_DRAWS, _PARAM_LEVEL)},
+            ),
+            (substitute(_network_model, data={"net$params": _FITTED_NETWORK}), _PARAM_POSTERIOR),
+        ],
+        ids=["substitute-array", "posterior-key", "substitute-network"],
+    )
+    @pytest.mark.parametrize(
+        ("driver", "expected"),
+        [
+            ("forecast", _PARAM_LEVEL),
+            ("predict_in_sample", _PARAM_LEVEL),
+            (
+                "forecast_log_density",
+                float(dist.Normal(_PARAM_LEVEL, _PARAM_SCALE).log_prob(_PARAM_LEVEL)),
+            ),
+        ],
+    )
+    def test_fitted_value_is_used(
+        self,
+        driver: str,
+        expected: float,
+        model: ForecastModel,
+        posterior: Mapping[str, ArrayLike],
+    ) -> None:
+        """Both ways to pass the fitted value reach the draws, and ``strict=True`` accepts them."""
+        np.testing.assert_allclose(self._run(driver, model, posterior), expected, atol=0.1)
+
+    def test_one_report_names_latent_sites_and_params(self) -> None:
+        with pytest.raises(ValueError, match=r"\['scale'\] of the model.*param sites \['level'\]"):
+            self._run("forecast", _level_param_model, {"other": jnp.zeros(_PARAM_DRAWS)})
+
+    @pytest.mark.parametrize("divider", ["/", "_"])
+    def test_network_with_a_prior_on_every_weight_is_not_reported(self, divider: str) -> None:
+        """The priors replace the initial weights, so ``net$params`` has no effect."""
+        model = partial(_random_network_model, prior=dist.Normal(0.0, 1.0), divider=divider)
+        posterior = {
+            **_PARAM_POSTERIOR,
+            f"net{divider}weight": jnp.full((_PARAM_DRAWS, 1, 1), 2.0),
+            f"net{divider}bias": jnp.full((_PARAM_DRAWS, 1), 3.0),
+        }
+        draws = self._run("forecast", model, posterior)
+        np.testing.assert_allclose(draws, _PARAM_LEVEL, atol=0.1)
+
+    def test_network_with_a_prior_on_some_weights_is_reported(self) -> None:
+        """Without a prior, the bias keeps its initial value."""
+        model = partial(_random_network_model, prior={"weight": dist.Normal(0.0, 1.0)})
+        posterior = {**_PARAM_POSTERIOR, "net/weight": jnp.full((_PARAM_DRAWS, 1, 1), 2.0)}
+        with pytest.raises(ValueError, match=r"param sites \['net\$params'\]"):
+            self._run("forecast", model, posterior)
+
+    def test_param_of_a_horizon_site_is_not_reported(self) -> None:
+        """``drift_future_centered`` exists in a forecast only, so no fit has a value for it."""
+        posterior = {
+            **_PARAM_POSTERIOR,
+            "drift_decentered": jnp.zeros((_PARAM_DRAWS, _PARAM_T_OBS, 1)),
+        }
+        with pytest.raises(ValueError, match=r"param sites \['drift_centered'\]"):
+            self._run("forecast", _learned_centering_model, posterior)
 
 
 _DENSITY_T_OBS, _DENSITY_FUTURE, _DENSITY_SAMPLES, _DENSITY_PATHS = 12, 4, 64, 20_000

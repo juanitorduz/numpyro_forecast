@@ -819,7 +819,9 @@ def to_datatree(
         PRNG key for the in-sample predictive draws and, when a horizon is
         present, the forecast draws.
     model
-        The forecasting model that produced ``posterior``.
+        The forecasting model that produced ``posterior``, with the fitted
+        values of its ``numpyro.param`` sites (see
+        `~~numpyro_forecast.predictive.forecast()`).
     posterior
         Posterior samples of the latent sites of the training run, with a
         single flattened sample axis leading (NumPyro's ``mcmc.get_samples()``
@@ -834,6 +836,10 @@ def to_datatree(
         to ``posterior`` the output of ``numpyro.infer.Predictive(model,
         posterior, return_sites=[...])`` called with the arguments of the fit
         (the in-sample covariates and ``data``).
+        The draws of a deterministic site are exported as they are, also when
+        ``model`` has the fitted values of its ``numpyro.param`` sites: for a
+        deterministic site that reads such a parameter, see the Notes of
+        `~~numpyro_forecast.predictive.draw_posterior()`.
         Forecast-horizon keys follow the rule of
         `~~numpyro_forecast.predictive.forecast()`: one with values (a key
         that ends in ``"_future"`` or contains ``"_future_"``, or
@@ -1050,7 +1056,8 @@ def to_datatree(
         the forecast draws one per ``covariates`` row past ``data`` (see
         `~~numpyro_forecast.predictive.predict_in_sample()` and
         `~~numpyro_forecast.predictive.forecast()`), or, with ``strict=True``,
-        if a latent ``sample`` site of the model has no ``posterior`` key (the
+        if a latent ``sample`` site of the model has no ``posterior`` key or a
+        ``numpyro.param`` site keeps its initial value (the
         text of the ``UserWarning`` below). Also if ``obs_dims`` does
         not name every ``data`` axis, does not name axis ``-2`` ``"time"``,
         repeats a name or uses ``"chain"`` or ``"draw"``, if the in-sample
@@ -1080,7 +1087,8 @@ def to_datatree(
     MissingPosteriorSiteWarning
         If a latent ``sample`` site of the model has no ``posterior`` key
         (``strict=True`` raises ``ValueError`` with the same text instead), so
-        the site is drawn from its prior instead of from the fit. A partial
+        the site is drawn from its prior instead of from the fit. Also if a
+        ``numpyro.param`` site of the model keeps its initial value. A partial
         posterior warns on purpose: the in-sample draws of a posterior with
         only the global sites take the latent path from the prior, and a
         filter on this category silences the warning around the export (see
