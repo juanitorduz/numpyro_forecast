@@ -4,7 +4,7 @@ Attach out-of-sample forecast groups to a copy of `tree`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L1266-L1449)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/convert.py#L1269-L1452)
 
 ``` python
 convert.add_forecast_groups(

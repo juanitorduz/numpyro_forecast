@@ -141,13 +141,31 @@ ELBO loss of AutoNormal with and without the DCT time_reparam
 
 ### Backtesting and evaluation
 
-`backtest(rng_key, model_fn, data, covariates, forecast_fn=...)` runs the rolling or expanding window loop and scores every window. Fitting and forecasting are closures you write, so [backtest](./reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) does not depend on how a model is fit; [backtest_vectorized](./reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized) fits every rolling window in one vmapped SVI run. The metrics are [eval_crps](./reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps), [eval_mae](./reference/evaluate.eval_mae.md#numpyro_forecast.evaluate.eval_mae), [eval_rmse](./reference/evaluate.eval_rmse.md#numpyro_forecast.evaluate.eval_rmse) and [eval_coverage](./reference/evaluate.eval_coverage.md#numpyro_forecast.evaluate.eval_coverage), plus [eval_pinball](./reference/metrics.eval_pinball.md#numpyro_forecast.metrics.eval_pinball), [eval_interval_score](./reference/metrics.eval_interval_score.md#numpyro_forecast.metrics.eval_interval_score) and [make_mase](./reference/metrics.make_mase.md#numpyro_forecast.metrics.make_mase) in `numpyro_forecast.metrics`; [evaluate_forecast](./reference/evaluate.evaluate_forecast.md#numpyro_forecast.evaluate.evaluate_forecast) bundles them. Each metric returns one 0-d value; [crps_empirical](./reference/metrics.crps_empirical.md#numpyro_forecast.metrics.crps_empirical) returns the per-cell CRPS that [eval_crps](./reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) averages, so it is not a metric itself. For direct calls, the metric functions and [make_mase](./reference/metrics.make_mase.md#numpyro_forecast.metrics.make_mase) also take `by`, the axes of `truth` to keep, and then return one value per slice: `eval_crps(pred, truth, by=-2)` gives one score per forecast step. The drivers do not take `by` and reject a metric called with it. [to_datatree](./reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) exports a posterior with its in-sample predictive, forecasts and observed data as an ArviZ-schema `xarray.DataTree` for diagnostics and plotting.
+A backtest fits the model on a training window, forecasts the block after it, scores the forecast against the held-out data and repeats this for the next window. Two functions run it:
+
+- `backtest(rng_key, model_fn, data, covariates, forecast_fn=...)` loops over rolling or expanding windows. You write `forecast_fn`, which fits the model and draws the forecast, so any inference method works.
+- [backtest_vectorized](./reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized) fits all rolling windows in one vmapped SVI run. It is the faster option for many windows of a small model.
+
+To save refits in a [backtest](./reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) with MCMC and many windows, write the fit as a separate `fit_fn` and wrap it with [make_psis_fit](./reference/evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit). The backtest then reuses a fit for the next windows while its importance weights are reliable.
 
 ![Rolling-origin backtest forecasts on weekly BART ridership](https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/backtest_univariate.png)
 
 Rolling-origin backtest forecasts on weekly BART ridership
 
-Rolling-origin backtest from the [univariate example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html): every window refits the model and forecasts the next block, shown with its $`50\%`$ and $`94\%`$ HDI bands. For a backtest with many windows of a model that is fitted with MCMC, [make_psis_fit](./reference/evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit) wraps a `fit_fn` so that the backtest keeps a fit for the next windows while its importance weights are reliable.
+Rolling-origin backtest from the [univariate example](https://juanitorduz.github.io/numpyro_forecast/docs/examples/forecasting_univariate.html): every window refits the model and forecasts the next block, shown with its $`50\%`$ and $`94\%`$ HDI bands.
+
+Both functions compute one value per metric and window. Choose the metrics with the `metrics` argument:
+
+- **Default metrics:** [eval_mae](./reference/evaluate.eval_mae.md#numpyro_forecast.evaluate.eval_mae), [eval_rmse](./reference/evaluate.eval_rmse.md#numpyro_forecast.evaluate.eval_rmse), [eval_crps](./reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) and [eval_coverage](./reference/evaluate.eval_coverage.md#numpyro_forecast.evaluate.eval_coverage).
+- **More metrics** in `numpyro_forecast.metrics`: [eval_pinball](./reference/metrics.eval_pinball.md#numpyro_forecast.metrics.eval_pinball), [eval_interval_score](./reference/metrics.eval_interval_score.md#numpyro_forecast.metrics.eval_interval_score) and [make_mase](./reference/metrics.make_mase.md#numpyro_forecast.metrics.make_mase), which builds a MASE metric from the training data.
+
+You can also score forecast draws without a backtest:
+
+- **All metrics at once:** `evaluate_forecast(pred, truth)` returns a dict with the default metrics, or with the ones you pass as `metrics`.
+- **One score per step or series:** call a metric with `by`, the axes of `truth` to keep. For example, `eval_crps(pred, truth, by=-2)` returns one score per forecast step. `by` works in direct calls only: to use it on a backtest, run the backtest with `keep_predictions=True` and score the stored predictions against the stored `truth`.
+- **One score per data point:** [crps_empirical](./reference/metrics.crps_empirical.md#numpyro_forecast.metrics.crps_empirical) returns the individual CRPS values that [eval_crps](./reference/evaluate.eval_crps.md#numpyro_forecast.evaluate.eval_crps) averages.
+
+For diagnostics and plots, [to_datatree](./reference/convert.to_datatree.md#numpyro_forecast.convert.to_datatree) exports the posterior, the in-sample predictions, the forecasts and the observed data as an ArviZ-schema `xarray.DataTree`.
 
 ### Model stacking
 
