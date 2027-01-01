@@ -1,4 +1,4 @@
-#   Copyright 2027 - 2027 Juan Camilo Orduz (juanitorduz)
+#   Copyright 2026 - 2027 Juan Camilo Orduz (juanitorduz)
 #
 #   Licensed under the Apache License, Version 2.0 (the "License");
 #   you may not use this file except in compliance with the License.
