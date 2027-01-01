@@ -239,6 +239,24 @@ def test_dtype_preserved(rng_key: Array) -> None:
     assert pacf(y, max_lag=5).dtype == jnp.float32
 
 
+@pytest.mark.parametrize("fn", [acf, pacf], ids=["acf", "pacf"])
+@pytest.mark.parametrize("jitted", [False, True], ids=["direct", "jit"])
+@pytest.mark.parametrize(
+    ("asarray", "dtype"),
+    [(jnp.asarray, "float16"), (jnp.asarray, "bfloat16"), (np.asarray, "float16")],
+    ids=["float16", "bfloat16", "numpy-float16"],
+)
+def test_low_precision_series(
+    fn: Callable[..., Array], jitted: bool, asarray: Callable[..., Array | np.ndarray], dtype: str
+) -> None:
+    y = asarray([1.1, 2.2, 1.7, 4.3, 3.4, 2.7, 0.6, 1.3], dtype=dtype)
+    expected = fn(jnp.asarray(y, dtype=jnp.float32), max_lag=4).astype(y.dtype)
+    call = jax.jit(fn, static_argnames=("max_lag",)) if jitted else fn
+    got = call(y, max_lag=4)
+    assert got.dtype == y.dtype
+    np.testing.assert_array_equal(got, expected)
+
+
 @pytest.mark.parametrize("kind", ["pinned", "cpu"])
 def test_host_committed_series_stays_committed_and_matches_device_series(
     monkeypatch: pytest.MonkeyPatch, rng_key: Array, kind: str
