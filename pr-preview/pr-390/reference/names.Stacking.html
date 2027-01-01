@@ -8,10 +8,10 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Move weight between one pair of models by the exact minimizer along that direction.">
+<meta name="description" content="Names of the labeled inputs and results of numpyro_forecast.stacking.">
 
-<title>stacking.crps_pair_step() | numpyro_forecast</title>
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "stacking.crps_pair_step - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/stacking.crps_pair_step.html"}]</script>
+<title>names.Stacking | numpyro_forecast</title>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "numpyro_forecast", "description": "A JAX/NumPyro port of the ideas in Pyro's forecasting module.", "codeRepository": "https://github.com/juanitorduz/numpyro_forecast", "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://juanitorduz.github.io/numpyro_forecast", "documentation": "https://juanitorduz.github.io/numpyro_forecast", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "names.Stacking - numpyro_forecast", "isPartOf": {"@type": "WebSite", "name": "numpyro_forecast"}, "url": "https://juanitorduz.github.io/numpyro_forecast/reference/names.Stacking.html"}]</script>
 <meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b8e68d4586fb39b636a9406a424cddd8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-c15a1fcf344c03266a64c7c512905311.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -128,59 +128,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/stacking.crps_pair_step.html">
-<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/stacking.crps_pair_step.html">
-<link rel="alternate" type="text/markdown" href="stacking.crps_pair_step.md">
+<link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/names.Stacking.html">
+<meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/names.Stacking.html">
+<link rel="alternate" type="text/markdown" href="names.Stacking.md">
 
-  <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
-  <script>document.addEventListener("DOMContentLoaded", function () {
- var mathElements = document.getElementsByClassName("math");
- var macros = [];
- for (var i = 0; i < mathElements.length; i++) {
-  var texText = mathElements[i].firstChild;
-  if (mathElements[i].tagName == "SPAN") {
-   katex.render(texText.data, mathElements[i], {
-    displayMode: mathElements[i].classList.contains('display'),
-    throwOnError: false,
-    macros: macros,
-    fleqn: false
-   });
-}}});
-  </script>
-  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.css">
 
-<script type="text/javascript">
-const typesetMath = (el) => {
-  if (window.MathJax) {
-    // MathJax Typeset
-    window.MathJax.typeset([el]);
-  } else if (window.katex) {
-    // KaTeX Render
-    var mathElements = el.getElementsByClassName("math");
-    var macros = [];
-    for (var i = 0; i < mathElements.length; i++) {
-      var texText = mathElements[i].firstChild;
-      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
-        window.katex.render(texText.data, mathElements[i], {
-          displayMode: mathElements[i].classList.contains('display'),
-          throwOnError: false,
-          macros: macros,
-          fleqn: false
-        });
-      }
-    }
-  }
-}
-window.Quarto = {
-  typesetMath
-};
-</script>
-
-<meta property="og:title" content="stacking.crps_pair_step() | numpyro_forecast">
-<meta property="og:description" content="Move weight between one pair of models by the exact minimizer along that direction.">
+<meta property="og:title" content="names.Stacking | numpyro_forecast">
+<meta property="og:description" content="Names of the labeled inputs and results of numpyro_forecast.stacking.">
 <meta property="og:site_name" content="numpyro_forecast">
-<meta name="twitter:title" content="stacking.crps_pair_step() | numpyro_forecast">
-<meta name="twitter:description" content="Move weight between one pair of models by the exact minimizer along that direction.">
+<meta name="twitter:title" content="names.Stacking | numpyro_forecast">
+<meta name="twitter:description" content="Names of the labeled inputs and results of numpyro_forecast.stacking.">
 <meta name="twitter:card" content="summary">
 </head>
 
@@ -230,7 +187,7 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <h1 class="quarto-secondary-nav-title no-breadcrumbs"><span class="doc-object-name doc-function doc-label doc-label-function">stacking.crps_pair_step()</span></h1>
+        <h1 class="quarto-secondary-nav-title no-breadcrumbs"><span class="doc-object-name doc-class doc-label doc-label-class">names.Stacking</span></h1>
         <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -250,7 +207,7 @@ window.Quarto = {
 </li>
     </ul>
     </div>
-<script src="gd-sidebar-reference.js" data-page="reference/stacking.crps_pair_step.html"></script>
+<script src="gd-sidebar-reference.js" data-page="reference/names.Stacking.html"></script>
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
@@ -259,8 +216,7 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#parameters" id="toc-parameters" class="nav-link active" data-scroll-target="#parameters">Parameters</a></li>
-  <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  <li><a href="#attributes" id="toc-attributes" class="nav-link active" data-scroll-target="#attributes">Attributes</a></li>
   </ul>
 </nav>
     </div>
@@ -269,7 +225,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title d-none d-lg-block"><span class="doc-object-name doc-function doc-label doc-label-function">stacking.crps_pair_step()</span></h1>
+<h1 class="title d-none d-lg-block"><span class="doc-object-name doc-class doc-label doc-label-class">names.Stacking</span></h1>
 </div>
 
 
@@ -286,56 +242,89 @@ window.Quarto = {
 </header>
 
 
-<div id="numpyro_forecast.stacking.crps_pair_step">
+<div id="numpyro_forecast.names.Stacking">
 
 </div>
 <div class="doc-subject">
-<p>Move weight between one pair of models by the exact minimizer along that direction.</p>
+<p>Names of the labeled inputs and results of <code>numpyro_forecast.stacking</code>.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L638-L677" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L154-L232" target="_blank" rel="noopener">Source</a></p>
 </div>
-<div class="doc-signature doc-function">
-<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">crps_pair_step</span>(</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">b</span>,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">weights</span>,</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">gradient</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<div class="doc-signature doc-class">
+<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">names</span><span class="op">.</span><span class="fu">Stacking</span>()</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>The step takes weight from the model <span class="math inline">o</span> with the largest gradient among the models that have weight and gives it to the model <span class="math inline">j</span> with the smallest gradient. The amount is the minimizer of the mixture CRPS along that direction,</p>
-<p><span class="math display">
-\frac{\nabla f(w)_o - \nabla f(w)_j}{2 B_{oj} - B_{oo} - B_{jj}} ,
-</span></p>
-<p>and at most <span class="math inline">w_o</span> (all of <span class="math inline">w_o</span> when the denominator is not positive). The step does not depend on the scale of a third model.</p>
+<p><a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a> writes the dimensions, the coordinates and the first four variables, and the labeled mode of the other functions of that module finds the dimensions by these names. One module creates and reads them, but the class is here because users type these names: they are the dimensions, coordinates and variables of the stacking Datasets.</p>
 </div>
-<section id="parameters" class="level2 doc-parameters">
-<h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
+<section id="attributes" class="level2 doc-attributes">
+<h2 class="doc-attributes anchored" data-anchor-id="attributes">Attributes</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code><span class="doc-parameter-name">b</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[Array, <span class="st">" models models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">SAMPLE</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
 <dd>
-<p>Second term, averaged over the cells.</p>
+<p><code>"sample"</code>, the dimension of the forecast draws. <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a> writes it, and <a href="../reference/stacking.stack_forecasts.html#numpyro_forecast.stacking.stack_forecasts" class="gdls-link gdls-code">stack_forecasts()</a> keeps it.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">weights</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[Array, <span class="st">" models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">WINDOW</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
 <dd>
-<p>Weights on the simplex.</p>
+<p><code>"window"</code>, the dimension of the test windows of a backtest, written by <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">gradient</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[Array, <span class="st">" models"</span>]</span></code></dt>
+<dt><code><span class="doc-parameter-name">STEP</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
 <dd>
-Gradient of the mixture CRPS at <code>weights</code>.
+<p><code>"step"</code>, the dimension of the forecast steps of a test window, from zero, written by <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>.</p>
 </dd>
-</dl>
-</div>
-</section>
-<section id="returns" class="level2 doc-returns">
-<h2 class="doc-returns anchored" data-anchor-id="returns">Returns</h2>
-<div class="doc-definition-items">
-<dl>
-<dt><code> <span class="doc-parameter-annotation">Float[Array, models]</span></code></dt>
+<dt><code><span class="doc-parameter-name">MODEL</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
 <dd>
-The new weights, on the simplex up to rounding.
+<p><code>"model"</code>, the dimension of the models, with their names as coordinate, written by <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">MODEL_OTHER</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"model_other"</code>, the second model dimension of the variable <code>b</code> that <a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms()</a> writes.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">BATCH_PREFIX</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"batch_"</code>, the prefix of the batch dimensions of the cells (<code>batch_0</code>, <code>batch_1</code>, …), written by <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">T1</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"t1"</code>, the coordinate with the first time index of each test window, written by <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">T2</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"t2"</code>, the coordinate with the time index after the end of each test window, written by <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a>.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">TRUTH</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"truth"</code>, the variable of <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a> with the realized values.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">DRAWS</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"draws"</code>, the variable of <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a> with the forecast draws.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">LOG_DENSITY</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"log_density"</code>, the variable of <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a> with the forecast log densities.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">LOG_DENSITY_ESS</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"log_density_ess"</code>, the variable of <a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="gdls-link gdls-code">stacking_cells()</a> with the effective sample size of the log densities.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">A</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"a"</code>, the variable of the labeled <a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms()</a> with the first term.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">B</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"b"</code>, the variable of the labeled <a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="gdls-link gdls-code">mixture_crps_terms()</a> with the second term.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">WEIGHTS</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<p><code>"weights"</code>, the variable with the weights that the labeled <a href="../reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights()</a> and <a href="../reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights()</a> write.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">GAP</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Final</span></code></dt>
+<dd>
+<code>"gap"</code>, the variable with the stopping quantity that the same two solvers write.
 </dd>
 </dl>
 </div>

@@ -157,12 +157,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.PsisFit.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.VectorizedBacktestResult.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
@@ -182,12 +176,6 @@
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest_vectorized.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.compile_log_joint_terms.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -235,37 +223,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.psis_weights.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.results_to_dataframe.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.run_window.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.site_log_probs.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.systematic_resample.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.window_log_joint.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -476,6 +434,12 @@
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/names.Site.html</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/names.Stacking.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -799,19 +763,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/predictive.draw_log_density.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/predictive.draw_posterior.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/predictive.draws_log_density.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -830,12 +782,6 @@
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/predictive.log_predictive_density.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/predictive.posterior_site_value.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -871,49 +817,13 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.absolute_error_term.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.cells_dataset.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.cross_mean_distance.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.crps_pair_step.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.crps_stacking_weights.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.half_mean_difference.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.log_score.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.log_score_and_gradient.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -931,61 +841,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.model_distance_term.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.pair_step_state.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.require_cell_shapes.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.require_same_truth.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.solve_crps_weights.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.solve_log_score_weights.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.squarem_jump.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.squarem_step.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stack_forecasts.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stack_windows.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -998,24 +854,6 @@
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stacking_weights.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.unstack_windows.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.window_results.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/stacking.window_truths.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -1105,12 +943,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.LogJointTerms.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.LogPredictiveDensity.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
@@ -1135,49 +967,13 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.ModelTrace.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.PairStepState.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.PosteriorDraws.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.PsisRecord.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.PsisWeights.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.RealScalar.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.ScoreGradient.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/reference/typing.SquaremState.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -1256,6 +1052,12 @@
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_integration.html</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://juanitorduz.github.io/numpyro_forecast/docs/examples/dynestyx_unobserved_components.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
@@ -1346,12 +1148,6 @@
   </url>
   <url>
     <loc>https://juanitorduz.github.io/numpyro_forecast/docs/examples/tsb.html</loc>
-    <lastmod>2027-01-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>https://juanitorduz.github.io/numpyro_forecast/docs/examples/unobserved_components.html</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b8e68d4586fb39b636a9406a424cddd8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-c15a1fcf344c03266a64c7c512905311.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -295,7 +295,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L521-L595" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L412-L487" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">mixture_crps</span>(</span>
@@ -352,7 +352,7 @@ The CRPS of the mixture per cell. Lower is better. For labeled inputs, a NumPy-b
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-<p>If <code>weights</code> would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if two arguments differ on the coordinates of a shared dimension.</p>
+<p>If <code>weights</code> would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if <code>a</code> or <code>weights</code> lacks the dimension <code>model</code>, if <code>b</code> lacks <code>model</code> or <code>model_other</code>, or if two arguments differ on the coordinates of a shared dimension.</p>
 </dd>
 <dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
 <dd>

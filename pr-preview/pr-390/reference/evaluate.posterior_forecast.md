@@ -4,7 +4,7 @@ Forecast a test window from the posterior draws that a `fit_fn` returned.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1183-L1237)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1107-L1161)
 
 ``` python
 evaluate.posterior_forecast(

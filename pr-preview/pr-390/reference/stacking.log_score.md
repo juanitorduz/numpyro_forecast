@@ -4,7 +4,7 @@ Evaluate the log density of a mixture of forecasts per cell.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1035-L1094)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L816-L879)
 
 ``` python
 stacking.log_score(
@@ -41,7 +41,7 @@ The log score of the mixture per cell, in nats. Higher is better. For labeled in
 ## Raises
 
 `ValueError`  
-If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if the two arguments differ on the coordinates of a shared dimension.
+If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if an argument lacks the dimension `model`, or if the two arguments differ on the coordinates of a shared dimension.
 
 `TypeError`  
 If one of `log_density` and `weights` is labeled and the other is not.

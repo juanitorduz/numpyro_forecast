@@ -4,7 +4,7 @@ Evaluate the CRPS of a mixture of forecasts per cell.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L521-L595)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L412-L487)
 
 ``` python
 stacking.mixture_crps(
@@ -46,7 +46,7 @@ The CRPS of the mixture per cell. Lower is better. For labeled inputs, a NumPy-b
 ## Raises
 
 `ValueError`  
-If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if two arguments differ on the coordinates of a shared dimension.
+If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if `a` or `weights` lacks the dimension `model`, if `b` lacks `model` or `model_other`, or if two arguments differ on the coordinates of a shared dimension.
 
 `TypeError`  
 If one argument is labeled and another is not.

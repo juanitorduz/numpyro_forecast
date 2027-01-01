@@ -4,7 +4,7 @@ Find the weights that minimize the CRPS of a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L738-L818)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L561-L641)
 
 ``` python
 stacking.crps_stacking_weights(
@@ -29,7 +29,7 @@ f(w) = \sum_k w_k a_k - \tfrac{1}{2} \sum_{k,l} w_k w_l B_{kl} ,
 
 with exact steps along pairs of models. The objective is linear in the terms, so the solver takes their mean over the cells, and the caller chooses the mean: the plain mean for equal cell weights, a weighted mean over the window axis for recency weights, `jax.numpy.nanmean` to leave out a cell with a missing realized value. For a window bootstrap, take the per-window means once and map the solver over the resampled means with `jax.vmap`.
 
-The terms are divided by the CRPS of the best single model, so `tol` is a fraction of that CRPS and does not depend on the unit of the data. A step moves weight from the model $`o`$ with the largest gradient among the models that have weight to the model $`j`$ with the smallest gradient ([crps_pair_step()](../reference/stacking.crps_pair_step.md#numpyro_forecast.stacking.crps_pair_step)). A step between two models does not depend on the scale of a third model, so one candidate with a very large CRPS does not slow the solver down. The loop ([solve_crps_weights()](../reference/stacking.solve_crps_weights.md#numpyro_forecast.stacking.solve_crps_weights)) stops when
+The terms are divided by the CRPS of the best single model, so `tol` is a fraction of that CRPS and does not depend on the unit of the data. A step moves weight from the model $`o`$ with the largest gradient among the models that have weight to the model $`j`$ with the smallest gradient. A step between two models does not depend on the scale of a third model, so one candidate with a very large CRPS does not slow the solver down. The loop stops when
 
 ``` math
 \text{gap}(w) = \nabla f(w)^\top w - \min_k \nabla f(w)_k

@@ -4,7 +4,7 @@ Find the weights that maximize the log score of a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1292-L1418)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L989-L1115)
 
 ``` python
 stacking.stacking_weights(
@@ -34,7 +34,7 @@ g_k(w) = \frac{1}{\sum_c \pi_c} \sum_c \pi_c \frac{p_{ck}}{\sum_l w_l p_{cl}},
 \qquad w_k \leftarrow w_k g_k(w) .
 ```
 
-This update keeps the weights on the simplex and never lowers the score, but it needs thousands of steps when one model takes almost all the weight. So each iteration ([squarem_step()](../reference/stacking.squarem_step.md#numpyro_forecast.stacking.squarem_step)) extrapolates from two updates with the squared iterative method SQUAREM (Varadhan and Roland 2008). The loop keeps the extrapolated point only when it is on the simplex and its score is not below the score of the current point, and takes plain updates otherwise. The weights stay on the simplex and the score never decreases. $`g`$ is the gradient of $`f`$ ([log_score_and_gradient()](../reference/stacking.log_score_and_gradient.md#numpyro_forecast.stacking.log_score_and_gradient)) and $`f`$ is concave, so
+This update keeps the weights on the simplex and never lowers the score, but it needs thousands of steps when one model takes almost all the weight. So each iteration extrapolates from two updates with the squared iterative method SQUAREM (Varadhan and Roland 2008). The loop keeps the extrapolated point only when it is on the simplex and its score is not below the score of the current point, and takes plain updates otherwise. The weights stay on the simplex and the score never decreases. $`g`$ is the gradient of $`f`$ and $`f`$ is concave, so
 
 ``` math
 \max_w f - f(w) \le \text{gap}(w) = \max_k g_k(w) - 1 ,

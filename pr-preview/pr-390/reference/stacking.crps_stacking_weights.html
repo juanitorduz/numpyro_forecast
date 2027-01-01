@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b8e68d4586fb39b636a9406a424cddd8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-c15a1fcf344c03266a64c7c512905311.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -295,7 +295,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L738-L818" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L561-L641" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">crps_stacking_weights</span>(</span>
@@ -317,7 +317,7 @@ window.Quarto = {
 f(w) = \sum_k w_k a_k - \tfrac{1}{2} \sum_{k,l} w_k w_l B_{kl} ,
 </span></p>
 <p>with exact steps along pairs of models. The objective is linear in the terms, so the solver takes their mean over the cells, and the caller chooses the mean: the plain mean for equal cell weights, a weighted mean over the window axis for recency weights, <code>jax.numpy.nanmean</code> to leave out a cell with a missing realized value. For a window bootstrap, take the per-window means once and map the solver over the resampled means with <code>jax.vmap</code>.</p>
-<p>The terms are divided by the CRPS of the best single model, so <code>tol</code> is a fraction of that CRPS and does not depend on the unit of the data. A step moves weight from the model <span class="math inline">o</span> with the largest gradient among the models that have weight to the model <span class="math inline">j</span> with the smallest gradient (<a href="../reference/stacking.crps_pair_step.html#numpyro_forecast.stacking.crps_pair_step" class="gdls-link gdls-code">crps_pair_step()</a>). A step between two models does not depend on the scale of a third model, so one candidate with a very large CRPS does not slow the solver down. The loop (<a href="../reference/stacking.solve_crps_weights.html#numpyro_forecast.stacking.solve_crps_weights" class="gdls-link gdls-code">solve_crps_weights()</a>) stops when</p>
+<p>The terms are divided by the CRPS of the best single model, so <code>tol</code> is a fraction of that CRPS and does not depend on the unit of the data. A step moves weight from the model <span class="math inline">o</span> with the largest gradient among the models that have weight to the model <span class="math inline">j</span> with the smallest gradient. A step between two models does not depend on the scale of a third model, so one candidate with a very large CRPS does not slow the solver down. The loop stops when</p>
 <p><span class="math display">
 \text{gap}(w) = \nabla f(w)^\top w - \min_k \nabla f(w)_k
 </span></p>

@@ -22,7 +22,7 @@ pip install numpyro_forecast
 | Need | Use |
 |------|-----|
 | Derive the train/forecast split inside a model | `Horizon.from_data(covariates, data)` |
-| Per-step iid latent innovations (random-walk level, local trend) | `innovations(h, name, prior); build the series with jnp.cumsum(drift, axis=-2)` |
+| Per-step iid latent innovations (random-walk level, local trend) | `innovations(h, name, prior); build the series with jnp.cumsum(drift, axis=-2) for a scalar prior, or jnp.cumsum(drift, axis=-3)[..., 0, :] for a vector prior such as MultivariateNormal` |
 | Latent whose per-step distribution depends on the previous state | `markov_series(h, name, init_carry, transition, advance=...)` |
 | Single-source-of-error recursion (ARMA, exponential smoothing, Croston, TSB) | `ssoe(h, name, y, init_carry, mean, update, noise_dist)` |
 | Register the likelihood over the training window and the forecast site | `predict(h, obs_dist, prediction)` |
@@ -66,6 +66,7 @@ The site, plate, dimension, variable and group names the package creates in one 
 - `names.Dim`
 - `names.Var`
 - `names.Group`
+- `names.Stacking`
 - `names.DataLocation`
 - `names.future_site`
 - `names.FUTURE_SUFFIX`
@@ -116,14 +117,6 @@ Drawing posterior samples and generating forecasts and in-sample predictions.
 - `predictive.forecast_log_density`
 - `predictive.log_predictive_density`
 
-### Steps of the forecast log density
-
-The functions that `forecast_log_density` is made of: one draw, one chunk of draws, and the rule that substitutes the posterior.
-
-- `predictive.draws_log_density`
-- `predictive.draw_log_density`
-- `predictive.posterior_site_value`
-
 ### Backtesting & evaluation
 
 Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
@@ -131,7 +124,6 @@ Rolling-window backtesting, a backtest that reuses MCMC fits between windows, an
 - `evaluate.backtest`
 - `evaluate.backtest_vectorized`
 - `evaluate.posterior_forecast`
-- `evaluate.run_window`
 - `evaluate.make_psis_fit`
 - `evaluate.BacktestResult`
 - `evaluate.VectorizedBacktestResult`
@@ -148,17 +140,6 @@ Rolling-window backtesting, a backtest that reuses MCMC fits between windows, an
 - `metrics.eval_interval_score`
 - `metrics.make_mase`
 
-### Steps of the reuse of fits
-
-The functions that `make_psis_fit` is made of: the log joint density of a training window, Pareto smoothed importance weights, and the resampling of the draws.
-
-- `evaluate.PsisFit`
-- `evaluate.psis_weights`
-- `evaluate.systematic_resample`
-- `evaluate.window_log_joint`
-- `evaluate.compile_log_joint_terms`
-- `evaluate.site_log_probs`
-
 ### Model stacking
 
 Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
@@ -171,29 +152,6 @@ Combine the forecasts of several models into one mixture: the cells of their bac
 - `stacking.log_score`
 - `stacking.StackingSolution`
 - `stacking.stack_forecasts`
-
-### Steps of model stacking
-
-The functions that the stacking functions are made of: the two terms of the CRPS of a mixture, the steps of the two solvers, the labeled mode, and the checks and the assembly of the cells.
-
-- `stacking.absolute_error_term`
-- `stacking.model_distance_term`
-- `stacking.cross_mean_distance`
-- `stacking.half_mean_difference`
-- `stacking.solve_crps_weights`
-- `stacking.pair_step_state`
-- `stacking.crps_pair_step`
-- `stacking.solve_log_score_weights`
-- `stacking.log_score_and_gradient`
-- `stacking.squarem_step`
-- `stacking.squarem_jump`
-- `stacking.window_results`
-- `stacking.unstack_windows`
-- `stacking.window_truths`
-- `stacking.require_cell_shapes`
-- `stacking.require_same_truth`
-- `stacking.stack_windows`
-- `stacking.cells_dataset`
 
 ### ArviZ export
 
@@ -228,15 +186,8 @@ Public type contracts.
 - `typing.Array`
 - `typing.IntScalar`
 - `typing.RealScalar`
-- `typing.PosteriorDraws`
-- `typing.ModelTrace`
-- `typing.LogJointTerms`
 - `typing.LogPredictiveDensity`
 - `typing.MixtureCrpsTerms`
-- `typing.PairStepState`
-- `typing.ScoreGradient`
-- `typing.SquaremState`
-- `typing.PsisWeights`
 - `typing.PsisRecord`
 
 ### Autocorrelation

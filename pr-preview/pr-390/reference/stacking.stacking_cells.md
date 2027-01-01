@@ -4,7 +4,7 @@ Stack the results of several backtests into one labeled Dataset.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1787-L1922)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1361-L1490)
 
 ``` python
 stacking.stacking_cells(
@@ -49,13 +49,13 @@ Keep every `thin`-th window of every result (`[::thin]`), before any check. A ba
 ## Returns
 
 `xarray.Dataset`  
-The cells, named by [cells_dataset()](../reference/stacking.cells_dataset.md#numpyro_forecast.stacking.cells_dataset):
+The cells:
 
-- `truth` with the dimensions `(window, *batch, step, obs_dim)`.
-- `draws` with `(sample, window, *batch, step, obs_dim, model)`, when every result kept its predictions.
+- `truth` with the dimensions `(window, *batch, step, obs_dim)`. An axis of the truth between `window` and `step` is named `batch_0`, `batch_1`, … (rename it with `Dataset.rename`), and a truth with fewer than three axes drops names from the right.
+- `draws` with `(sample, window, *batch, step, obs_dim, model)`, when every result kept its predictions. The draws of all models have their joint dtype under the promotion rules of JAX: integer draws of a count model next to a float model become float.
 - `log_density` and `log_density_ess` with `(window, *batch, step, obs_dim, model)`, when every result holds them with the shape of its truth (a `transform` that changes the shape of the truth leaves the densities, which are on the scale of the data, without a matching truth).
 
-The coordinate `model` holds the keys of `results`, and `t1` and `t2` hold the test block of each window. `step` counts the forecast steps of a window from zero, so the time index of a cell is `t1 + step` when no `transform` changed the time axis.
+The coordinate `model` holds the keys of `results`, and `t1` and `t2` hold the test block of each window. `step` counts the forecast steps of a window from zero, so the time index of a cell is `t1 + step` when no `transform` changed the time axis. Every cell dimension has the positions `0, 1, ...` as its coordinate, so two arrays that were sliced in different ways do not combine: the labeled functions raise.
 
 ## Raises
 

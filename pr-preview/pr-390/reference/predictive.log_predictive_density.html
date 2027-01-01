@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b8e68d4586fb39b636a9406a424cddd8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-c15a1fcf344c03266a64c7c512905311.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -261,6 +261,7 @@ window.Quarto = {
   <ul>
   <li><a href="#parameters" id="toc-parameters" class="nav-link active" data-scroll-target="#parameters">Parameters</a></li>
   <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
 </nav>
     </div>
@@ -294,7 +295,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L1210-L1248" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L1144-L1197" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">log_predictive_density</span>(<span class="va">log_density</span>)</span></code></pre></div>
@@ -306,6 +307,7 @@ window.Quarto = {
 \frac{\left( \sum_s \exp L_s \right)^2}{\sum_s \exp 2 L_s} ,
 </span></p>
 <p>both computed in log space. The effective sample size is the number of draws that carry the mean: near <span class="math inline">S</span> when every draw counts, near one when one draw dominates.</p>
+<p>For <span class="math inline">S</span> independent draws, the first-order (delta method) estimate of the squared Monte Carlo standard error of the log density of a cell is <span class="math inline">1 / \text{ESS} - 1 / S</span>, with <span class="math inline">\text{ESS}</span> the effective sample size that this function returns. The estimate of the bias of the log density is minus half of that value, so the log density is low on average (equations 3 and 5 of Vehtari and Bockting 2026). The estimate of the squared standard error understates the error when few draws carry a cell (it is always below 1), and the paper uses a tail model there.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
@@ -328,6 +330,10 @@ The estimate per cell and its effective sample size. The effective sample size i
 </dd>
 </dl>
 </div>
+</section>
+<section id="references" class="level2 doc-references">
+<h2 class="doc-references anchored" data-anchor-id="references">References</h2>
+<p>Aki Vehtari, Florence Bockting (2026). “When can we trust Bayesian cross-validation computation? Diagnostics and new methods”. arXiv:2611.41286.</p>
 
 
 </section>

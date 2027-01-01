@@ -28,6 +28,7 @@
 - [names.Dim](https://juanitorduz.github.io/numpyro_forecast/reference/names.Dim.html): xarray dimension names of the trees `~~numpyro_forecast.convert.to_datatree()` writes
 - [names.Var](https://juanitorduz.github.io/numpyro_forecast/reference/names.Var.html): Variables of the trees `~~numpyro_forecast.convert.to_datatree()` writes
 - [names.Group](https://juanitorduz.github.io/numpyro_forecast/reference/names.Group.html): DataTree groups that `~~numpyro_forecast.convert.to_datatree()` writes
+- [names.Stacking](https://juanitorduz.github.io/numpyro_forecast/reference/names.Stacking.html): Names of the labeled inputs and results of `numpyro_forecast.stacking`
 - [names.DataLocation](https://juanitorduz.github.io/numpyro_forecast/reference/names.DataLocation.html): Where the dataset files of `numpyro_forecast.datasets` live in the repository
 - [names.future_site](https://juanitorduz.github.io/numpyro_forecast/reference/names.future_site.html): Return the name of the forecast-horizon site of the in-sample site ``name``
 - [names.FUTURE_SUFFIX](https://juanitorduz.github.io/numpyro_forecast/reference/names.FUTURE_SUFFIX.html): Suffix of a forecast-horizon site, see `future_site()`
@@ -73,20 +74,12 @@
 - [predictive.forecast_log_density](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.forecast_log_density.html): Return the log density of ``truth`` under the forecast distribution of each draw
 - [predictive.log_predictive_density](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.log_predictive_density.html): Reduce the per-draw log densities of `forecast_log_density()` over the draws
 
-#### Steps of the forecast log density
-> The functions that `forecast_log_density` is made of: one draw, one chunk of draws, and the rule that substitutes the posterior.
-
-- [predictive.draws_log_density](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.draws_log_density.html): Return the log density of ``truth`` under the forecast distribution of each draw
-- [predictive.draw_log_density](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.draw_log_density.html): Return the log density of ``truth`` under the forecast distribution of one draw
-- [predictive.posterior_site_value](https://juanitorduz.github.io/numpyro_forecast/reference/predictive.posterior_site_value.html): Return the posterior value of the site of a NumPyro message, or ``None``
-
 #### Backtesting & evaluation
 > Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
 
 - [evaluate.backtest](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest.html): Backtest a forecasting model on a moving window of ``(train, test)`` data
 - [evaluate.backtest_vectorized](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest_vectorized.html): Rolling-window backtest with all windows fitted in one vmapped SVI run
 - [evaluate.posterior_forecast](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.posterior_forecast.html): Forecast a test window from the posterior draws that a ``fit_fn`` returned
-- [evaluate.run_window](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.run_window.html): Fit, forecast and score one window of a backtest
 - [evaluate.make_psis_fit](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.make_psis_fit.html): Wrap the ``fit_fn`` of a `backtest()` so that it fits only the windows that need a fit
 - [evaluate.BacktestResult](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.BacktestResult.html): Per-window result of a `backtest()` run
 - [evaluate.VectorizedBacktestResult](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.VectorizedBacktestResult.html): Result of a `backtest_vectorized()` run (all windows at once)
@@ -103,16 +96,6 @@
 - [metrics.eval_interval_score](https://juanitorduz.github.io/numpyro_forecast/reference/metrics.eval_interval_score.html): Mean Winkler interval score for the central ``alpha`` prediction interval
 - [metrics.make_mase](https://juanitorduz.github.io/numpyro_forecast/reference/metrics.make_mase.html): Build a Mean Absolute Scaled Error metric scaled by ``train_data``
 
-#### Steps of the reuse of fits
-> The functions that `make_psis_fit` is made of: the log joint density of a training window, Pareto smoothed importance weights, and the resampling of the draws.
-
-- [evaluate.PsisFit](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.PsisFit.html): The ``fit_fn`` that `make_psis_fit()` returns: it keeps the last fit between windows
-- [evaluate.psis_weights](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.psis_weights.html): Turn the log importance ratios of posterior draws into Pareto smoothed weights
-- [evaluate.systematic_resample](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.systematic_resample.html): Draw the indices of a systematic resample of weighted draws
-- [evaluate.window_log_joint](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.window_log_joint.html): Return the log joint density of one training window for each draw
-- [evaluate.compile_log_joint_terms](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.compile_log_joint_terms.html): Build the compiled pass of ``model`` over the sample axis of posterior draws
-- [evaluate.site_log_probs](https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.site_log_probs.html): Return the log density of every sample site of ``model`` at one posterior draw
-
 #### Model stacking
 > Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
 
@@ -124,28 +107,6 @@
 - [stacking.log_score](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.log_score.html): Evaluate the log density of a mixture of forecasts per cell
 - [stacking.StackingSolution](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.StackingSolution.html): Weights of a stacking solver and the number that says how far it is from done
 - [stacking.stack_forecasts](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stack_forecasts.html): Draw sample paths from a mixture of forecasts
-
-#### Steps of model stacking
-> The functions that the stacking functions are made of: the two terms of the CRPS of a mixture, the steps of the two solvers, the labeled mode, and the checks and the assembly of the cells.
-
-- [stacking.absolute_error_term](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.absolute_error_term.html): Return the first term of the CRPS of a mixture, $a_k = \mathbb{E}|X_k - y|$
-- [stacking.model_distance_term](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.model_distance_term.html): Return the second term of the CRPS of a mixture, $B_{kl} = \mathbb{E}|X_k - X_l|$
-- [stacking.cross_mean_distance](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.cross_mean_distance.html): Return the mean of ``|first[k, i] - second[l, j]|`` over all pairs of draws
-- [stacking.half_mean_difference](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.half_mean_difference.html): Return half the mean of ``|z[i] - z[j]|`` over all pairs of draws, from one sort
-- [stacking.solve_crps_weights](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.solve_crps_weights.html): Run the solver of `crps_stacking_weights()` on device arrays
-- [stacking.pair_step_state](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.pair_step_state.html): Return the state of the CRPS solver at ``weights``
-- [stacking.crps_pair_step](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.crps_pair_step.html): Move weight between one pair of models by the exact minimizer along that direction
-- [stacking.solve_log_score_weights](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.solve_log_score_weights.html): Run the solver of `stacking_weights()` on device arrays
-- [stacking.log_score_and_gradient](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.log_score_and_gradient.html): Return the weighted mean log score of a mixture and its gradient in the weights
-- [stacking.squarem_step](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.squarem_step.html): Take one iteration of the solver of `stacking_weights()`
-- [stacking.squarem_jump](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.squarem_jump.html): Extrapolate from two fixed-point updates with the squared iterative method
-- [stacking.window_results](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.window_results.html): List every ``thin``-th window of a backtest as a `BacktestResult`
-- [stacking.unstack_windows](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.unstack_windows.html): List every ``thin``-th window of a vectorized backtest as a `BacktestResult`
-- [stacking.window_truths](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.window_truths.html): Return the truth of every window of every model as NumPy arrays
-- [stacking.require_cell_shapes](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.require_cell_shapes.html): Raise ``ValueError`` unless the truth and the draws of every window have one shape
-- [stacking.require_same_truth](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.require_same_truth.html): Raise ``ValueError`` unless every model was scored on the truth of the first model
-- [stacking.stack_windows](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.stack_windows.html): Stack the arrays ``values[model][window]`` along a window axis and a last model axis
-- [stacking.cells_dataset](https://juanitorduz.github.io/numpyro_forecast/reference/stacking.cells_dataset.html): Name the dimensions of the stacked cells of several backtests
 
 #### ArviZ export
 > Convert posteriors into ArviZ-schema xarray DataTrees for diagnostics and plotting.
@@ -177,15 +138,8 @@
 - [typing.Array](https://juanitorduz.github.io/numpyro_forecast/reference/typing.Array.html): A JAX array (alias of `jax.Array`)
 - [typing.IntScalar](https://juanitorduz.github.io/numpyro_forecast/reference/typing.IntScalar.html): A concrete integer scalar: a Python ``int`` or a NumPy integer scalar (``np.int64``, ...)
 - [typing.RealScalar](https://juanitorduz.github.io/numpyro_forecast/reference/typing.RealScalar.html): A concrete real scalar: a Python ``float`` or ``int``, or a NumPy integer or floating scalar
-- [typing.PosteriorDraws](https://juanitorduz.github.io/numpyro_forecast/reference/typing.PosteriorDraws.html): Posterior draws by site name, with the sample axis first
-- [typing.ModelTrace](https://juanitorduz.github.io/numpyro_forecast/reference/typing.ModelTrace.html): A NumPyro model trace: site name to the message of the site
-- [typing.LogJointTerms](https://juanitorduz.github.io/numpyro_forecast/reference/typing.LogJointTerms.html): A compiled pass of a model over posterior draws: ``(draws, covariates, data)`` to site terms
 - [typing.LogPredictiveDensity](https://juanitorduz.github.io/numpyro_forecast/reference/typing.LogPredictiveDensity.html): Estimate of the log predictive density of each cell and how many draws carry it
 - [typing.MixtureCrpsTerms](https://juanitorduz.github.io/numpyro_forecast/reference/typing.MixtureCrpsTerms.html): The two terms of the CRPS of a mixture of forecasts, per cell
-- [typing.PairStepState](https://juanitorduz.github.io/numpyro_forecast/reference/typing.PairStepState.html): State of the solver of `~~numpyro_forecast.stacking.crps_stacking_weights()`
-- [typing.ScoreGradient](https://juanitorduz.github.io/numpyro_forecast/reference/typing.ScoreGradient.html): The mean log score of a mixture and its gradient in the weights
-- [typing.SquaremState](https://juanitorduz.github.io/numpyro_forecast/reference/typing.SquaremState.html): State of the solver of `~~numpyro_forecast.stacking.stacking_weights()`
-- [typing.PsisWeights](https://juanitorduz.github.io/numpyro_forecast/reference/typing.PsisWeights.html): Pareto smoothed importance weights of posterior draws and their two diagnostics
 - [typing.PsisRecord](https://juanitorduz.github.io/numpyro_forecast/reference/typing.PsisRecord.html): What `~~numpyro_forecast.evaluate.make_psis_fit()` records for one window
 
 #### Autocorrelation

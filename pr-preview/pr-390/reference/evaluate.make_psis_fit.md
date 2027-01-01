@@ -4,7 +4,7 @@ Wrap the `fit_fn` of a [backtest()](../reference/evaluate.backtest.md#numpyro_fo
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2030-L2181)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1818-L1970)
 
 ``` python
 evaluate.make_psis_fit(
@@ -25,16 +25,16 @@ p(\theta \mid D_w) \propto p(\theta \mid D_\star) \,
 \frac{p(\theta, D_w)}{p(\theta, D_\star)} .
 ```
 
-The draws of the fit at $`\star`$, with weights from this ratio, therefore stand in for a fit at $`w`$. Each joint density is one pass over the draws with the model on the training window ([window_log_joint()](../reference/evaluate.window_log_joint.md#numpyro_forecast.evaluate.window_log_joint)). It sums the terms of `numpyro.infer.util.log_density`: the log density of every sample site, latent and observed, times its `scale`. A prior that depends on the training data and a site under `numpyro.handlers.scale` are thus counted. The same ratio is valid for expanding windows and for rolling windows, where old observations also leave.
+The draws of the fit at $`\star`$, with weights from this ratio, therefore stand in for a fit at $`w`$. Each joint density is one pass over the draws with the model on the training window. It sums the terms of `numpyro.infer.util.log_density`: the log density of every sample site, latent and observed, times its `scale`. A prior that depends on the training data and a site under `numpyro.handlers.scale` are thus counted. The same ratio is valid for expanding windows and for rolling windows, where old observations also leave.
 
-The weights come from [psis_weights()](../reference/evaluate.psis_weights.md#numpyro_forecast.evaluate.psis_weights), which smooths their tail and returns the Pareto shape estimate $`k`$. The closure keeps the last fit only when both guards pass:
+The weights come from `arviz_stats.base.array_stats.psislw`, which smooths their tail and returns the Pareto shape estimate $`k`$. The closure keeps the last fit only when both guards pass:
 
 - $`k`$ is at most `k_threshold`. A $`k`$ that is not a number (very wide log ratios, a window that adds no term such as a block of masked observations, fewer than 25 draws) fails this test, so the window is fitted again.
 - The effective sample size of the weights, $`1 / \sum_s w_s^2`$, is at least `min_ess_fraction` times the number of draws. $`k`$ measures the tail of the weights and not how few draws carry them, so $`k`$ alone keeps a fit for too many windows.
 
 A window whose latent sample sites have other names or shapes than those of the last fit is fitted again without a look at the weights.
 
-The closure returns a mapping of the latent sample sites at every window: those of a new fit, or the draws of the last fit resampled with the weights ([systematic_resample()](../reference/evaluate.systematic_resample.md#numpyro_forecast.evaluate.systematic_resample)). It drops the deterministic sites of the fit, because they hold the values of the window of that fit; [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) and [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) compute them again from the returned draws.
+The closure returns a mapping of the latent sample sites at every window: those of a new fit, or the draws of the last fit resampled with the weights (a systematic resample, which keeps the order of the draws). It drops the deterministic sites of the fit, because they hold the values of the window of that fit; [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) and [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) compute them again from the returned draws.
 
 The option can pay when a fit costs much more than a pass over the training window. Check `history` on a short run first: it shows how many windows keep the last fit.
 
@@ -80,13 +80,13 @@ Largest Pareto $`k`$ at which the last fit is kept. `-inf` fits every window aga
 `min_ess_fraction: float = 0.5`  
 Smallest effective sample size of the weights, as a fraction of the number of draws, at which the last fit is kept. The default is the safe end; a lower value keeps a fit for more windows at a larger error.
 
-`history: list[tuple[float, float, bool]] | None = None`  
+`history: list[PsisRecord] | None = None`  
 Optional list that receives one [PsisRecord](../reference/typing.PsisRecord.md#numpyro_forecast.typing.PsisRecord) per window, in window order: a tuple `(pareto_k, ess, refit)`. A window with no weights (the first fit, and a new fit after a change of the latent sites) gets `(nan, nan, True)`.
 
 ## Returns
 
 `FitFn`  
-A [PsisFit](../reference/evaluate.PsisFit.md#numpyro_forecast.evaluate.PsisFit) for the `fit_fn` argument of [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest). The pass over the draws compiles once per model object and window shape: once for the rolling windows of `reuse_model=True`, and once per window for expanding windows.
+A callable for the `fit_fn` argument of [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) that holds the last fit. The pass over the draws compiles once per model object and window shape: once for the rolling windows of `reuse_model=True`, and once per window for expanding windows.
 
 ## Raises
 

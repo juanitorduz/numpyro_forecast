@@ -4,7 +4,7 @@ Draw sample paths from a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L885-L971)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L681-L769)
 
 ``` python
 stacking.stack_forecasts(
@@ -42,12 +42,12 @@ Model weights with shape `(models,)` or any shape that broadcasts to `(*cells, m
 ## Returns
 
 `Num[Array, sample * cells] or xarray.DataArray`  
-One draw of the mixture per sample path and cell, with the dtype of `draws`. For labeled inputs, a NumPy-backed array in host memory with the dimension `window` right after `sample`; the draws go to the default device one window at a time, and every window uses the same numbers $`u`$, so the result is the one of the array mode.
+One draw of the mixture per sample path and cell, with the dtype of `draws`. For labeled inputs, a NumPy-backed array in host memory with the dimension `window` right after `sample`; the draws go to the default device in chunks of windows of at most `2**24` values, and every chunk uses the same numbers $`u`$, so the result is the one of the array mode.
 
 ## Raises
 
 `ValueError`  
-If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if `draws` lacks the dimension `sample` or `model`, or if the two arguments differ on the coordinates of a shared dimension.
+If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if `draws` lacks the dimension `sample` or `model`, if `weights` has a dimension that `draws` does not have, or if the two arguments differ on the coordinates of a shared dimension.
 
 `TypeError`  
 If one of `draws` and `weights` is labeled and the other is not.

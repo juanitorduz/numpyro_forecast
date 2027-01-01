@@ -86,7 +86,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b8e68d4586fb39b636a9406a424cddd8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-c15a1fcf344c03266a64c7c512905311.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -252,7 +252,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1787-L1922" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1361-L1490" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">stacking_cells</span>(</span>
@@ -303,13 +303,13 @@ Keep every <code>thin</code>-th window of every result (<code>[::thin]</code>), 
 <dl>
 <dt><code> <span class="doc-parameter-annotation">xarray.Dataset</span></code></dt>
 <dd>
-<p>The cells, named by <a href="../reference/stacking.cells_dataset.html#numpyro_forecast.stacking.cells_dataset" class="gdls-link gdls-code">cells_dataset()</a>:</p>
+<p>The cells:</p>
 <ul>
-<li><code>truth</code> with the dimensions <code>(window, *batch, step, obs_dim)</code>.</li>
-<li><code>draws</code> with <code>(sample, window, *batch, step, obs_dim, model)</code>, when every result kept its predictions.</li>
+<li><code>truth</code> with the dimensions <code>(window, *batch, step, obs_dim)</code>. An axis of the truth between <code>window</code> and <code>step</code> is named <code>batch_0</code>, <code>batch_1</code>, … (rename it with <code>Dataset.rename</code>), and a truth with fewer than three axes drops names from the right.</li>
+<li><code>draws</code> with <code>(sample, window, *batch, step, obs_dim, model)</code>, when every result kept its predictions. The draws of all models have their joint dtype under the promotion rules of JAX: integer draws of a count model next to a float model become float.</li>
 <li><code>log_density</code> and <code>log_density_ess</code> with <code>(window, *batch, step, obs_dim, model)</code>, when every result holds them with the shape of its truth (a <code>transform</code> that changes the shape of the truth leaves the densities, which are on the scale of the data, without a matching truth).</li>
 </ul>
-The coordinate <code>model</code> holds the keys of <code>results</code>, and <code>t1</code> and <code>t2</code> hold the test block of each window. <code>step</code> counts the forecast steps of a window from zero, so the time index of a cell is <code>t1 + step</code> when no <code>transform</code> changed the time axis.
+The coordinate <code>model</code> holds the keys of <code>results</code>, and <code>t1</code> and <code>t2</code> hold the test block of each window. <code>step</code> counts the forecast steps of a window from zero, so the time index of a cell is <code>t1 + step</code> when no <code>transform</code> changed the time axis. Every cell dimension has the positions <code>0, 1, ...</code> as its coordinate, so two arrays that were sliced in different ways do not combine: the labeled functions raise.
 </dd>
 </dl>
 </div>

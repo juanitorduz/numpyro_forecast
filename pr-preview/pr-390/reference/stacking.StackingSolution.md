@@ -4,7 +4,7 @@ Weights of a stacking solver and the number that says how far it is from done.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L168-L187)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L114-L133)
 
 ``` python
 stacking.StackingSolution()

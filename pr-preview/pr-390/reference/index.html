@@ -51,7 +51,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b8e68d4586fb39b636a9406a424cddd8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-c15a1fcf344c03266a64c7c512905311.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -97,49 +97,6 @@ ul.task-list li input[type="checkbox"] {
 <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/">
 <link rel="alternate" type="text/markdown" href="index.md">
 
-  <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
-  <script>document.addEventListener("DOMContentLoaded", function () {
- var mathElements = document.getElementsByClassName("math");
- var macros = [];
- for (var i = 0; i < mathElements.length; i++) {
-  var texText = mathElements[i].firstChild;
-  if (mathElements[i].tagName == "SPAN") {
-   katex.render(texText.data, mathElements[i], {
-    displayMode: mathElements[i].classList.contains('display'),
-    throwOnError: false,
-    macros: macros,
-    fleqn: false
-   });
-}}});
-  </script>
-  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.css">
-
-<script type="text/javascript">
-const typesetMath = (el) => {
-  if (window.MathJax) {
-    // MathJax Typeset
-    window.MathJax.typeset([el]);
-  } else if (window.katex) {
-    // KaTeX Render
-    var mathElements = el.getElementsByClassName("math");
-    var macros = [];
-    for (var i = 0; i < mathElements.length; i++) {
-      var texText = mathElements[i].firstChild;
-      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
-        window.katex.render(texText.data, mathElements[i], {
-          displayMode: mathElements[i].classList.contains('display'),
-          throwOnError: false,
-          macros: macros,
-          fleqn: false
-        });
-      }
-    }
-  }
-}
-window.Quarto = {
-  typesetMath
-};
-</script>
 
 <meta property="og:title" content="API Reference | numpyro_forecast">
 <meta property="og:description" content="A JAX/NumPyro port of the ideas in Pyro’s forecasting module.">
@@ -231,11 +188,8 @@ window.Quarto = {
   <li><a href="#distribution-surgery" id="toc-distribution-surgery" class="nav-link" data-scroll-target="#distribution-surgery">Distribution surgery</a></li>
   <li><a href="#reparameterization" id="toc-reparameterization" class="nav-link" data-scroll-target="#reparameterization">Reparameterization</a></li>
   <li><a href="#producing-draws" id="toc-producing-draws" class="nav-link" data-scroll-target="#producing-draws">Producing draws</a></li>
-  <li><a href="#steps-of-the-forecast-log-density" id="toc-steps-of-the-forecast-log-density" class="nav-link" data-scroll-target="#steps-of-the-forecast-log-density">Steps of the forecast log density</a></li>
   <li><a href="#backtesting-evaluation" id="toc-backtesting-evaluation" class="nav-link" data-scroll-target="#backtesting-evaluation">Backtesting &amp; evaluation</a></li>
-  <li><a href="#steps-of-the-reuse-of-fits" id="toc-steps-of-the-reuse-of-fits" class="nav-link" data-scroll-target="#steps-of-the-reuse-of-fits">Steps of the reuse of fits</a></li>
   <li><a href="#model-stacking" id="toc-model-stacking" class="nav-link" data-scroll-target="#model-stacking">Model stacking</a></li>
-  <li><a href="#steps-of-model-stacking" id="toc-steps-of-model-stacking" class="nav-link" data-scroll-target="#steps-of-model-stacking">Steps of model stacking</a></li>
   <li><a href="#arviz-export" id="toc-arviz-export" class="nav-link" data-scroll-target="#arviz-export">ArviZ export</a></li>
   <li><a href="#extensions-contrib" id="toc-extensions-contrib" class="nav-link" data-scroll-target="#extensions-contrib">Extensions (contrib)</a></li>
   <li><a href="#typing" id="toc-typing" class="nav-link" data-scroll-target="#typing">Typing</a></li>
@@ -343,6 +297,10 @@ window.Quarto = {
 <dt><a href="../reference/names.Group.html#numpyro_forecast.names.Group" class="doc-class doc-label doc-label-class">names.Group</a></dt>
 <dd>
 <p>DataTree groups that <a href="../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree()</a> writes.</p>
+</dd>
+<dt><a href="../reference/names.Stacking.html#numpyro_forecast.names.Stacking" class="doc-class doc-label doc-label-class">names.Stacking</a></dt>
+<dd>
+<p>Names of the labeled inputs and results of <code>numpyro_forecast.stacking</code>.</p>
 </dd>
 <dt><a href="../reference/names.DataLocation.html#numpyro_forecast.names.DataLocation" class="doc-class doc-label doc-label-class">names.DataLocation</a></dt>
 <dd>
@@ -482,26 +440,6 @@ window.Quarto = {
 </dd>
 </dl>
 </section>
-<section id="steps-of-the-forecast-log-density" class="level2 doc-group">
-<h2 class="doc-group anchored" data-anchor-id="steps-of-the-forecast-log-density">Steps of the forecast log density</h2>
-<div class="doc-description">
-<p>The functions that <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density</a> is made of: one draw, one chunk of draws, and the rule that substitutes the posterior.</p>
-</div>
-<dl>
-<dt><a href="../reference/predictive.draws_log_density.html#numpyro_forecast.predictive.draws_log_density" class="doc-function doc-label doc-label-function">predictive.draws_log_density()</a></dt>
-<dd>
-<p>Return the log density of <code>truth</code> under the forecast distribution of each draw.</p>
-</dd>
-<dt><a href="../reference/predictive.draw_log_density.html#numpyro_forecast.predictive.draw_log_density" class="doc-function doc-label doc-label-function">predictive.draw_log_density()</a></dt>
-<dd>
-<p>Return the log density of <code>truth</code> under the forecast distribution of one draw.</p>
-</dd>
-<dt><a href="../reference/predictive.posterior_site_value.html#numpyro_forecast.predictive.posterior_site_value" class="doc-function doc-label doc-label-function">predictive.posterior_site_value()</a></dt>
-<dd>
-<p>Return the posterior value of the site of a NumPyro message, or <code>None</code>.</p>
-</dd>
-</dl>
-</section>
 <section id="backtesting-evaluation" class="level2 doc-group">
 <h2 class="doc-group anchored" data-anchor-id="backtesting-evaluation">Backtesting &amp; evaluation</h2>
 <div class="doc-description">
@@ -519,10 +457,6 @@ window.Quarto = {
 <dt><a href="../reference/evaluate.posterior_forecast.html#numpyro_forecast.evaluate.posterior_forecast" class="doc-function doc-label doc-label-function">evaluate.posterior_forecast()</a></dt>
 <dd>
 <p>Forecast a test window from the posterior draws that a <code>fit_fn</code> returned.</p>
-</dd>
-<dt><a href="../reference/evaluate.run_window.html#numpyro_forecast.evaluate.run_window" class="doc-function doc-label doc-label-function">evaluate.run_window()</a></dt>
-<dd>
-<p>Fit, forecast and score one window of a backtest.</p>
 </dd>
 <dt><a href="../reference/evaluate.make_psis_fit.html#numpyro_forecast.evaluate.make_psis_fit" class="doc-function doc-label doc-label-function">evaluate.make_psis_fit()</a></dt>
 <dd>
@@ -586,38 +520,6 @@ window.Quarto = {
 </dd>
 </dl>
 </section>
-<section id="steps-of-the-reuse-of-fits" class="level2 doc-group">
-<h2 class="doc-group anchored" data-anchor-id="steps-of-the-reuse-of-fits">Steps of the reuse of fits</h2>
-<div class="doc-description">
-<p>The functions that <a href="../reference/evaluate.make_psis_fit.html#numpyro_forecast.evaluate.make_psis_fit" class="gdls-link gdls-code">make_psis_fit</a> is made of: the log joint density of a training window, Pareto smoothed importance weights, and the resampling of the draws.</p>
-</div>
-<dl>
-<dt><a href="../reference/evaluate.PsisFit.html#numpyro_forecast.evaluate.PsisFit" class="doc-class doc-label doc-label-dataclass">evaluate.PsisFit</a></dt>
-<dd>
-<p>The <code>fit_fn</code> that <a href="../reference/evaluate.make_psis_fit.html#numpyro_forecast.evaluate.make_psis_fit" class="gdls-link gdls-code">make_psis_fit()</a> returns: it keeps the last fit between windows.</p>
-</dd>
-<dt><a href="../reference/evaluate.psis_weights.html#numpyro_forecast.evaluate.psis_weights" class="doc-function doc-label doc-label-function">evaluate.psis_weights()</a></dt>
-<dd>
-<p>Turn the log importance ratios of posterior draws into Pareto smoothed weights.</p>
-</dd>
-<dt><a href="../reference/evaluate.systematic_resample.html#numpyro_forecast.evaluate.systematic_resample" class="doc-function doc-label doc-label-function">evaluate.systematic_resample()</a></dt>
-<dd>
-<p>Draw the indices of a systematic resample of weighted draws.</p>
-</dd>
-<dt><a href="../reference/evaluate.window_log_joint.html#numpyro_forecast.evaluate.window_log_joint" class="doc-function doc-label doc-label-function">evaluate.window_log_joint()</a></dt>
-<dd>
-<p>Return the log joint density of one training window for each draw.</p>
-</dd>
-<dt><a href="../reference/evaluate.compile_log_joint_terms.html#numpyro_forecast.evaluate.compile_log_joint_terms" class="doc-function doc-label doc-label-function">evaluate.compile_log_joint_terms()</a></dt>
-<dd>
-<p>Build the compiled pass of <code>model</code> over the sample axis of posterior draws.</p>
-</dd>
-<dt><a href="../reference/evaluate.site_log_probs.html#numpyro_forecast.evaluate.site_log_probs" class="doc-function doc-label doc-label-function">evaluate.site_log_probs()</a></dt>
-<dd>
-<p>Return the log density of every sample site of <code>model</code> at one posterior draw.</p>
-</dd>
-</dl>
-</section>
 <section id="model-stacking" class="level2 doc-group">
 <h2 class="doc-group anchored" data-anchor-id="model-stacking">Model stacking</h2>
 <div class="doc-description">
@@ -655,86 +557,6 @@ window.Quarto = {
 <dt><a href="../reference/stacking.stack_forecasts.html#numpyro_forecast.stacking.stack_forecasts" class="doc-function doc-label doc-label-function">stacking.stack_forecasts()</a></dt>
 <dd>
 <p>Draw sample paths from a mixture of forecasts.</p>
-</dd>
-</dl>
-</section>
-<section id="steps-of-model-stacking" class="level2 doc-group">
-<h2 class="doc-group anchored" data-anchor-id="steps-of-model-stacking">Steps of model stacking</h2>
-<div class="doc-description">
-<p>The functions that the stacking functions are made of: the two terms of the CRPS of a mixture, the steps of the two solvers, the labeled mode, and the checks and the assembly of the cells.</p>
-</div>
-<dl>
-<dt><a href="../reference/stacking.absolute_error_term.html#numpyro_forecast.stacking.absolute_error_term" class="doc-function doc-label doc-label-function">stacking.absolute_error_term()</a></dt>
-<dd>
-<p>Return the first term of the CRPS of a mixture, <span class="math inline">a_k = \mathbb{E}|X_k - y|</span>.</p>
-</dd>
-<dt><a href="../reference/stacking.model_distance_term.html#numpyro_forecast.stacking.model_distance_term" class="doc-function doc-label doc-label-function">stacking.model_distance_term()</a></dt>
-<dd>
-<p>Return the second term of the CRPS of a mixture, <span class="math inline">B_{kl} = \mathbb{E}|X_k - X_l|</span>.</p>
-</dd>
-<dt><a href="../reference/stacking.cross_mean_distance.html#numpyro_forecast.stacking.cross_mean_distance" class="doc-function doc-label doc-label-function">stacking.cross_mean_distance()</a></dt>
-<dd>
-<p>Return the mean of <code>|first[k, i] - second[l, j]|</code> over all pairs of draws.</p>
-</dd>
-<dt><a href="../reference/stacking.half_mean_difference.html#numpyro_forecast.stacking.half_mean_difference" class="doc-function doc-label doc-label-function">stacking.half_mean_difference()</a></dt>
-<dd>
-<p>Return half the mean of <code>|z[i] - z[j]|</code> over all pairs of draws, from one sort.</p>
-</dd>
-<dt><a href="../reference/stacking.solve_crps_weights.html#numpyro_forecast.stacking.solve_crps_weights" class="doc-function doc-label doc-label-function">stacking.solve_crps_weights()</a></dt>
-<dd>
-<p>Run the solver of <a href="../reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights()</a> on device arrays.</p>
-</dd>
-<dt><a href="../reference/stacking.pair_step_state.html#numpyro_forecast.stacking.pair_step_state" class="doc-function doc-label doc-label-function">stacking.pair_step_state()</a></dt>
-<dd>
-<p>Return the state of the CRPS solver at <code>weights</code>.</p>
-</dd>
-<dt><a href="../reference/stacking.crps_pair_step.html#numpyro_forecast.stacking.crps_pair_step" class="doc-function doc-label doc-label-function">stacking.crps_pair_step()</a></dt>
-<dd>
-<p>Move weight between one pair of models by the exact minimizer along that direction.</p>
-</dd>
-<dt><a href="../reference/stacking.solve_log_score_weights.html#numpyro_forecast.stacking.solve_log_score_weights" class="doc-function doc-label doc-label-function">stacking.solve_log_score_weights()</a></dt>
-<dd>
-<p>Run the solver of <a href="../reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights()</a> on device arrays.</p>
-</dd>
-<dt><a href="../reference/stacking.log_score_and_gradient.html#numpyro_forecast.stacking.log_score_and_gradient" class="doc-function doc-label doc-label-function">stacking.log_score_and_gradient()</a></dt>
-<dd>
-<p>Return the weighted mean log score of a mixture and its gradient in the weights.</p>
-</dd>
-<dt><a href="../reference/stacking.squarem_step.html#numpyro_forecast.stacking.squarem_step" class="doc-function doc-label doc-label-function">stacking.squarem_step()</a></dt>
-<dd>
-<p>Take one iteration of the solver of <a href="../reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights()</a>.</p>
-</dd>
-<dt><a href="../reference/stacking.squarem_jump.html#numpyro_forecast.stacking.squarem_jump" class="doc-function doc-label doc-label-function">stacking.squarem_jump()</a></dt>
-<dd>
-<p>Extrapolate from two fixed-point updates with the squared iterative method.</p>
-</dd>
-<dt><a href="../reference/stacking.window_results.html#numpyro_forecast.stacking.window_results" class="doc-function doc-label doc-label-function">stacking.window_results()</a></dt>
-<dd>
-<p>List every <code>thin</code>-th window of a backtest as a <a href="../reference/evaluate.BacktestResult.html#numpyro_forecast.evaluate.BacktestResult" class="gdls-link gdls-code">BacktestResult</a>.</p>
-</dd>
-<dt><a href="../reference/stacking.unstack_windows.html#numpyro_forecast.stacking.unstack_windows" class="doc-function doc-label doc-label-function">stacking.unstack_windows()</a></dt>
-<dd>
-<p>List every <code>thin</code>-th window of a vectorized backtest as a <a href="../reference/evaluate.BacktestResult.html#numpyro_forecast.evaluate.BacktestResult" class="gdls-link gdls-code">BacktestResult</a>.</p>
-</dd>
-<dt><a href="../reference/stacking.window_truths.html#numpyro_forecast.stacking.window_truths" class="doc-function doc-label doc-label-function">stacking.window_truths()</a></dt>
-<dd>
-<p>Return the truth of every window of every model as NumPy arrays.</p>
-</dd>
-<dt><a href="../reference/stacking.require_cell_shapes.html#numpyro_forecast.stacking.require_cell_shapes" class="doc-function doc-label doc-label-function">stacking.require_cell_shapes()</a></dt>
-<dd>
-<p>Raise <code>ValueError</code> unless the truth and the draws of every window have one shape.</p>
-</dd>
-<dt><a href="../reference/stacking.require_same_truth.html#numpyro_forecast.stacking.require_same_truth" class="doc-function doc-label doc-label-function">stacking.require_same_truth()</a></dt>
-<dd>
-<p>Raise <code>ValueError</code> unless every model was scored on the truth of the first model.</p>
-</dd>
-<dt><a href="../reference/stacking.stack_windows.html#numpyro_forecast.stacking.stack_windows" class="doc-function doc-label doc-label-function">stacking.stack_windows()</a></dt>
-<dd>
-<p>Stack the arrays <code>values[model][window]</code> along a window axis and a last model axis.</p>
-</dd>
-<dt><a href="../reference/stacking.cells_dataset.html#numpyro_forecast.stacking.cells_dataset" class="doc-function doc-label doc-label-function">stacking.cells_dataset()</a></dt>
-<dd>
-<p>Name the dimensions of the stacked cells of several backtests.</p>
 </dd>
 </dl>
 </section>
@@ -836,18 +658,6 @@ window.Quarto = {
 <dd>
 <p>A concrete real scalar: a Python <code>float</code> or <code>int</code>, or a NumPy integer or floating scalar.</p>
 </dd>
-<dt><a href="../reference/typing.PosteriorDraws.html#numpyro_forecast.typing.PosteriorDraws" class="doc-attribute doc-label doc-label-constant">typing.PosteriorDraws</a></dt>
-<dd>
-<p>Posterior draws by site name, with the sample axis first.</p>
-</dd>
-<dt><a href="../reference/typing.ModelTrace.html#numpyro_forecast.typing.ModelTrace" class="doc-attribute doc-label doc-label-constant">typing.ModelTrace</a></dt>
-<dd>
-<p>A NumPyro model trace: site name to the message of the site.</p>
-</dd>
-<dt><a href="../reference/typing.LogJointTerms.html#numpyro_forecast.typing.LogJointTerms" class="doc-attribute doc-label doc-label-constant">typing.LogJointTerms</a></dt>
-<dd>
-<p>A compiled pass of a model over posterior draws: <code>(draws, covariates, data)</code> to site terms.</p>
-</dd>
 <dt><a href="../reference/typing.LogPredictiveDensity.html#numpyro_forecast.typing.LogPredictiveDensity" class="doc-class doc-label doc-label-namedtuple">typing.LogPredictiveDensity</a></dt>
 <dd>
 <p>Estimate of the log predictive density of each cell and how many draws carry it.</p>
@@ -855,22 +665,6 @@ window.Quarto = {
 <dt><a href="../reference/typing.MixtureCrpsTerms.html#numpyro_forecast.typing.MixtureCrpsTerms" class="doc-class doc-label doc-label-namedtuple">typing.MixtureCrpsTerms</a></dt>
 <dd>
 <p>The two terms of the CRPS of a mixture of forecasts, per cell.</p>
-</dd>
-<dt><a href="../reference/typing.PairStepState.html#numpyro_forecast.typing.PairStepState" class="doc-class doc-label doc-label-namedtuple">typing.PairStepState</a></dt>
-<dd>
-<p>State of the solver of <a href="../reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights()</a>.</p>
-</dd>
-<dt><a href="../reference/typing.ScoreGradient.html#numpyro_forecast.typing.ScoreGradient" class="doc-class doc-label doc-label-namedtuple">typing.ScoreGradient</a></dt>
-<dd>
-<p>The mean log score of a mixture and its gradient in the weights.</p>
-</dd>
-<dt><a href="../reference/typing.SquaremState.html#numpyro_forecast.typing.SquaremState" class="doc-class doc-label doc-label-namedtuple">typing.SquaremState</a></dt>
-<dd>
-<p>State of the solver of <a href="../reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="gdls-link gdls-code">stacking_weights()</a>.</p>
-</dd>
-<dt><a href="../reference/typing.PsisWeights.html#numpyro_forecast.typing.PsisWeights" class="doc-class doc-label doc-label-namedtuple">typing.PsisWeights</a></dt>
-<dd>
-<p>Pareto smoothed importance weights of posterior draws and their two diagnostics.</p>
 </dd>
 <dt><a href="../reference/typing.PsisRecord.html#numpyro_forecast.typing.PsisRecord" class="doc-class doc-label doc-label-namedtuple">typing.PsisRecord</a></dt>
 <dd>
