@@ -4,7 +4,7 @@ Wrap the `fit_fn` of a [backtest()](../reference/evaluate.backtest.md#numpyro_fo
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1843-L1995)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1859-L2011)
 
 ``` python
 evaluate.make_psis_fit(

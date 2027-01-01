@@ -255,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L154-L283" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L153-L287" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">draw_posterior</span>(</span>
@@ -345,7 +345,7 @@ If <code>device="cpu"</code> is requested and the JAX CPU backend is not initial
 </section>
 <section id="notes" class="level2 doc-notes">
 <h2 class="doc-notes anchored" data-anchor-id="notes">Notes</h2>
-<p>For an MCMC fit, use its samples directly (<code>mcmc.get_samples()</code>); this function draws afresh from a variational guide, and chunks drawn from independent subkeys remain valid i.i.d. posterior samples. For <code>AutoDelta</code>, deterministic sites are left out of the result; <a href="../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a> and <a href="../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample()</a> compute them internally from the latent sites, and <code>numpyro.infer.Predictive(model, posterior, return_sites=[...])</code>, called with the arguments of the fit (the in-sample covariates and <code>data</code>), returns them.</p>
+<p>For an MCMC fit, use its samples directly (<code>mcmc.get_samples()</code>); this function draws afresh from a variational guide, and chunks drawn from independent subkeys remain valid i.i.d. posterior samples. For <code>AutoDelta</code>, deterministic sites are left out of the result; <a href="../reference/predictive.forecast.html" class="gdls-link gdls-code">forecast()</a> and <a href="../reference/predictive.predict_in_sample.html" class="gdls-link gdls-code">predict_in_sample()</a> compute them internally from the latent sites, and <code>numpyro.infer.Predictive(model, posterior, return_sites=[...])</code>, called with the arguments of the fit (the in-sample covariates and <code>data</code>), returns them. <code>AutoNormal</code> computes a deterministic site that reads a <code>numpyro.param</code> site of the model from the initial value of the parameter. The forecasts do not use these draws. To get them at the fitted value, call this function inside <code>with numpyro.handlers.substitute(data={"level": params["level"]}):</code> for a parameter <code>"level"</code>.</p>
 
 
 </section>

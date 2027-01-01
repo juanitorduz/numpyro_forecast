@@ -415,4 +415,4 @@ A device exposes no host memory kind for `device="pinned_host"`.
 A `device` platform name has no initialized JAX backend.
 
 [exceptions.MissingPosteriorSiteWarning](exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning)  
-A latent site of the model has no posterior key.
+A latent site or a parameter of the model has no value from the fit.

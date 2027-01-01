@@ -4,7 +4,7 @@ Return the log density of `truth` under the forecast distribution of each draw.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L903-L1105)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L933-L1139)
 
 ``` python
 predictive.forecast_log_density(
@@ -65,7 +65,7 @@ The site is observed at the simulated path, so it uses no randomness and [foreca
 PRNG key of the future paths.
 
 `model: ForecastModel`  
-The forecasting model callable (the same one that produced `posterior`).
+The forecasting model callable (the same one that produced `posterior`, with the fitted values of its `numpyro.param` sites: see [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast)).
 
 `posterior: Mapping[str, ArrayLike]`  
 Posterior samples of the latent sites of the training run, sample axis leading (`mcmc.get_samples()` of the fit, or [draw_posterior()](../reference/predictive.draw_posterior.md#numpyro_forecast.predictive.draw_posterior)), with the rules of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) for host-resident leaves and for forecast-horizon keys. Only sample sites are substituted, the rule of `numpyro.infer.Predictive`, so the deterministic sites of `mcmc.get_samples()` do no harm. It may hold more draws than the forecast that is scored next to it.
@@ -96,12 +96,12 @@ The log density of each cell of `truth` for each posterior draw. Higher is bette
 ## Raises
 
 `ValueError`  
-If `data` or `covariates` has fewer than two axes, if `covariates` does not extend beyond `data` along the time axis, if `truth` does not have the shape `(*batch, duration - t, obs)` or the dtype of `data`, if `posterior` fails a check of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) (it is empty, a leaf has no sample axis, the leaves disagree on it, or a forecast-horizon key has values), if the model has no `"obs_future"` sample site, if its `"forecast"` site is not registered with the value of that site, if that value does not have the shape of `truth` (a predictor shared by the `n` series of `data` needs a size-`n` plate at `dim=-1` or shape `(duration, n)`), with `strict=True` if a latent `sample` site of the model has no `posterior` key (the text of the warning below), or if the observation family has an event and is not a normal family (`MultivariateNormal` or `LowRankMultivariateNormal`).
+If `data` or `covariates` has fewer than two axes, if `covariates` does not extend beyond `data` along the time axis, if `truth` does not have the shape `(*batch, duration - t, obs)` or the dtype of `data`, if `posterior` fails a check of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) (it is empty, a leaf has no sample axis, the leaves disagree on it, or a forecast-horizon key has values), if the model has no `"obs_future"` sample site, if its `"forecast"` site is not registered with the value of that site, if that value does not have the shape of `truth` (a predictor shared by the `n` series of `data` needs a size-`n` plate at `dim=-1` or shape `(duration, n)`), with `strict=True` if a latent `sample` site of the model has no `posterior` key or a `numpyro.param` site keeps its initial value (the text of the warning below), or if the observation family has an event and is not a normal family (`MultivariateNormal` or `LowRankMultivariateNormal`).
 
 ## Warns
 
 `MissingPosteriorSiteWarning`  
-If a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), for example when `posterior` holds the SVI `params` and not the posterior draws. The check is the one of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast), with its rules for horizon sites and for sites that a handler sets.
+If a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), for example when `posterior` holds the SVI `params` and not the posterior draws. Also if a `numpyro.param` site of the model keeps its initial value. The check is the one of [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast), with its rules for horizon sites and for sites that a handler sets.
 
 ## Notes
 

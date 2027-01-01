@@ -191,4 +191,4 @@
 - [exceptions.DeviceMemoryError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.DeviceMemoryError.html): A memory pool ran out during posterior or predictive sampling
 - [exceptions.HostMemoryKindError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.HostMemoryKindError.html): A device exposes no host memory kind for ``device="pinned_host"``
 - [exceptions.DevicePlatformError](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.DevicePlatformError.html): A ``device`` platform name has no initialized JAX backend
-- [exceptions.MissingPosteriorSiteWarning](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.MissingPosteriorSiteWarning.html): A latent site of the model has no posterior key
+- [exceptions.MissingPosteriorSiteWarning](https://juanitorduz.github.io/numpyro_forecast/reference/exceptions.MissingPosteriorSiteWarning.html): A latent site or a parameter of the model has no value from the fit

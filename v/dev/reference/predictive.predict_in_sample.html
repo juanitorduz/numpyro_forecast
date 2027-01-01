@@ -255,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L736-L900" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L762-L930" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">predict_in_sample</span>(</span>
@@ -283,7 +283,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">model</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">ForecastModel</span></code></dt>
 <dd>
-<p>The forecasting model callable (the same one that produced <code>posterior</code>).</p>
+<p>The forecasting model callable (the same one that produced <code>posterior</code>, with the fitted values of its <code>numpyro.param</code> sites: see <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>).</p>
 </dd>
 <dt><code><span class="doc-parameter-name">posterior</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Mapping[str, ArrayLike]</span></code></dt>
 <dd>
@@ -329,7 +329,7 @@ In-sample posterior-predictive draws of the <code>obs</code> site (with <code>de
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-<p>If <code>posterior</code> is empty, a <code>posterior</code> leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of <code>posterior</code> (one that ends in <code>"_future"</code> or contains <code>"_future_"</code>, or <code>"forecast"</code>) has a non-empty leaf, if <code>"obs"</code> is the only key of <code>posterior</code>, if <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>) or no time steps, if a <code>posterior</code> value of an <a href="../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations()</a> site does not have one step per <code>covariates</code> row (a posterior drawn for a different training length), or if the <code>"obs"</code> draws do not have time at axis <code>-2</code> with one step per <code>covariates</code> row, or, with <code>strict=True</code>, if a latent <code>sample</code> site of the model has no <code>posterior</code> key (the text of the <code>UserWarning</code> below).</p>
+<p>If <code>posterior</code> is empty, a <code>posterior</code> leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of <code>posterior</code> (one that ends in <code>"_future"</code> or contains <code>"_future_"</code>, or <code>"forecast"</code>) has a non-empty leaf, if <code>"obs"</code> is the only key of <code>posterior</code>, if <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>) or no time steps, if a <code>posterior</code> value of an <a href="../reference/models.innovations.html#numpyro_forecast.models.innovations" class="gdls-link gdls-code">innovations()</a> site does not have one step per <code>covariates</code> row (a posterior drawn for a different training length), or if the <code>"obs"</code> draws do not have time at axis <code>-2</code> with one step per <code>covariates</code> row, or, with <code>strict=True</code>, if a latent <code>sample</code> site of the model has no <code>posterior</code> key or a <code>numpyro.param</code> site keeps its initial value (the text of the <code>UserWarning</code> below).</p>
 </dd>
 <dt><code> <span class="doc-parameter-annotation">HostMemoryKindError</span></code></dt>
 <dd>
@@ -352,7 +352,7 @@ If <code>device</code> names a platform whose backend is not initialized (see <c
 </dd>
 <dt><code> <span class="doc-parameter-annotation">MissingPosteriorSiteWarning</span></code></dt>
 <dd>
-If a latent <code>sample</code> site of the model has no <code>posterior</code> key (<code>strict=True</code> raises <code>ValueError</code> with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: a call with only the global sites draws the latent path from the prior, and a filter on this category silences the warning (see <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>). A hand-written horizon sample site stays out of the check only when its name carries the <code>"_future"</code> suffix, and a second likelihood site other than <code>"obs"</code> that takes its observations from <code>data</code> is reported because the model gets no data here.
+If a latent <code>sample</code> site of the model has no <code>posterior</code> key (<code>strict=True</code> raises <code>ValueError</code> with the same text instead), so the site is drawn from its prior instead of from the fit. Also if a <code>numpyro.param</code> site of the model keeps its initial value. A partial posterior warns on purpose: a call with only the global sites draws the latent path from the prior, and a filter on this category silences the warning (see <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>). A hand-written horizon sample site stays out of the check only when its name carries the <code>"_future"</code> suffix, and a second likelihood site other than <code>"obs"</code> that takes its observations from <code>data</code> is reported because the model gets no data here.
 </dd>
 </dl>
 </div>

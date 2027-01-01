@@ -4,7 +4,7 @@ Draw `num_samples` posterior samples of the latent sites from a fitted guide.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L154-L283)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L153-L287)
 
 ``` python
 predictive.draw_posterior(
@@ -63,4 +63,4 @@ If `device="cpu"` is requested and the JAX CPU backend is not initialized, so th
 
 ## Notes
 
-For an MCMC fit, use its samples directly (`mcmc.get_samples()`); this function draws afresh from a variational guide, and chunks drawn from independent subkeys remain valid i.i.d. posterior samples. For `AutoDelta`, deterministic sites are left out of the result; [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) and [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) compute them internally from the latent sites, and `numpyro.infer.Predictive(model, posterior, return_sites=[...])`, called with the arguments of the fit (the in-sample covariates and `data`), returns them.
+For an MCMC fit, use its samples directly (`mcmc.get_samples()`); this function draws afresh from a variational guide, and chunks drawn from independent subkeys remain valid i.i.d. posterior samples. For `AutoDelta`, deterministic sites are left out of the result; [forecast()](../reference/predictive.forecast.md#numpyro_forecast.predictive.forecast) and [predict_in_sample()](../reference/predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample) compute them internally from the latent sites, and `numpyro.infer.Predictive(model, posterior, return_sites=[...])`, called with the arguments of the fit (the in-sample covariates and `data`), returns them. `AutoNormal` computes a deterministic site that reads a `numpyro.param` site of the model from the initial value of the parameter. The forecasts do not use these draws. To get them at the fitted value, call this function inside `with numpyro.handlers.substitute(data={"level": params["level"]}):` for a parameter `"level"`.

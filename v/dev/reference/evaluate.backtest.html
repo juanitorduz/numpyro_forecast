@@ -253,7 +253,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1185-L1674" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1185-L1690" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">backtest</span>(</span>
@@ -322,8 +322,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    posterior <span class="op">=</span> guide.sample_posterior(</span>
 <span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>        key_post, state.params, train_covariates, train_data, sample_shape<span class="op">=</span>(num_samples,)</span>
 <span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    predictive <span class="op">=</span> Predictive(model, posterior_samples<span class="op">=</span>posterior, return_sites<span class="op">=</span>[<span class="st">"forecast"</span>])</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    predictive <span class="op">=</span> Predictive(model, posterior, params<span class="op">=</span>state.params, return_sites<span class="op">=</span>[<span class="st">"forecast"</span>])</span>
 <span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> predictive(key_pred, full_covariates, train_data)[<span class="st">"forecast"</span>]</span></code></pre></div>
+<p><code>params</code> sets the <code>numpyro.param</code> sites of the model. With <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a> in place of <code>Predictive</code>, put the fitted values into the model, as its docstring shows.</p>
 <p>Each window gets one value per metric. For one score per forecast step, per series or per column, keep the predictions and call a metric function with <code>by</code> on them. The truth of window <code>r</code> is <code>data[..., r.t1:r.t2, :]</code>, and <code>r.truth</code> holds it (after <code>transform</code>):</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>test_window <span class="op">=</span> <span class="dv">8</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> backtest(..., test_window<span class="op">=</span>test_window, stride<span class="op">=</span>test_window, keep_predictions<span class="op">=</span><span class="va">True</span>)</span>
@@ -459,6 +460,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Every posterior draw gets its own future path, so more rows lower the error of the estimate. To add paths, repeat each draw in <code>fit_fn</code> and forecast from every <code>r</code>-th row in a <code>forecast_fn</code> of your own, so that the forecast keeps its number of draws:</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> {name: jnp.repeat(value, r, axis<span class="op">=</span><span class="dv">0</span>) <span class="cf">for</span> name, value <span class="kw">in</span> posterior.items()}</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>once <span class="op">=</span> {name: value[::r] <span class="cf">for</span> name, value <span class="kw">in</span> fit.items()}</span></code></pre></div>
+<p>The density pass and the default <code>forecast_fn</code> run the model that <code>model_fn</code> returns, so a model with its own <code>numpyro.param</code> sites needs their fitted values in the mapping, with the sample axis of the draws. This works for a parameter that is one array. For the weights of a network use <a href="../reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="gdls-link gdls-code">backtest_vectorized()</a>, which sets the fitted parameters itself:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>level <span class="op">=</span> fit.params[<span class="st">"level"</span>]</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cf">return</span> {<span class="op">**</span>draws, <span class="st">"level"</span>: jnp.broadcast_to(level, (num_draws, <span class="op">*</span>level.shape))}</span></code></pre></div>
 The density pass runs with <code>batch_size</code> and after the wall time of the window is taken, so <code>walltime</code> does not include it. <code>transform</code> applies to the sample metrics only: the density is on the scale of <code>data</code>, while <code>BacktestResult.truth</code> and <code>BacktestResult.prediction</code> are stored after <code>transform</code>.
 </dd>
 </dl>

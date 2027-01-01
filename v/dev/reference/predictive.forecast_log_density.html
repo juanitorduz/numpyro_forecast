@@ -255,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L903-L1105" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L933-L1139" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">forecast_log_density</span>(</span>
@@ -309,7 +309,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">model</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">ForecastModel</span></code></dt>
 <dd>
-<p>The forecasting model callable (the same one that produced <code>posterior</code>).</p>
+<p>The forecasting model callable (the same one that produced <code>posterior</code>, with the fitted values of its <code>numpyro.param</code> sites: see <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>).</p>
 </dd>
 <dt><code><span class="doc-parameter-name">posterior</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Mapping[str, ArrayLike]</span></code></dt>
 <dd>
@@ -359,7 +359,7 @@ The log density of each cell of <code>truth</code> for each posterior draw. High
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-If <code>data</code> or <code>covariates</code> has fewer than two axes, if <code>covariates</code> does not extend beyond <code>data</code> along the time axis, if <code>truth</code> does not have the shape <code>(*batch, duration - t, obs)</code> or the dtype of <code>data</code>, if <code>posterior</code> fails a check of <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a> (it is empty, a leaf has no sample axis, the leaves disagree on it, or a forecast-horizon key has values), if the model has no <code>"obs_future"</code> sample site, if its <code>"forecast"</code> site is not registered with the value of that site, if that value does not have the shape of <code>truth</code> (a predictor shared by the <code>n</code> series of <code>data</code> needs a size-<code>n</code> plate at <code>dim=-1</code> or shape <code>(duration, n)</code>), with <code>strict=True</code> if a latent <code>sample</code> site of the model has no <code>posterior</code> key (the text of the warning below), or if the observation family has an event and is not a normal family (<code>MultivariateNormal</code> or <code>LowRankMultivariateNormal</code>).
+If <code>data</code> or <code>covariates</code> has fewer than two axes, if <code>covariates</code> does not extend beyond <code>data</code> along the time axis, if <code>truth</code> does not have the shape <code>(*batch, duration - t, obs)</code> or the dtype of <code>data</code>, if <code>posterior</code> fails a check of <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a> (it is empty, a leaf has no sample axis, the leaves disagree on it, or a forecast-horizon key has values), if the model has no <code>"obs_future"</code> sample site, if its <code>"forecast"</code> site is not registered with the value of that site, if that value does not have the shape of <code>truth</code> (a predictor shared by the <code>n</code> series of <code>data</code> needs a size-<code>n</code> plate at <code>dim=-1</code> or shape <code>(duration, n)</code>), with <code>strict=True</code> if a latent <code>sample</code> site of the model has no <code>posterior</code> key or a <code>numpyro.param</code> site keeps its initial value (the text of the warning below), or if the observation family has an event and is not a normal family (<code>MultivariateNormal</code> or <code>LowRankMultivariateNormal</code>).
 </dd>
 </dl>
 </div>
@@ -370,7 +370,7 @@ If <code>data</code> or <code>covariates</code> has fewer than two axes, if <cod
 <dl>
 <dt><code> <span class="doc-parameter-annotation">MissingPosteriorSiteWarning</span></code></dt>
 <dd>
-If a latent <code>sample</code> site of the model has no <code>posterior</code> key (<code>strict=True</code> raises <code>ValueError</code> with the same text instead), for example when <code>posterior</code> holds the SVI <code>params</code> and not the posterior draws. The check is the one of <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>, with its rules for horizon sites and for sites that a handler sets.
+If a latent <code>sample</code> site of the model has no <code>posterior</code> key (<code>strict=True</code> raises <code>ValueError</code> with the same text instead), for example when <code>posterior</code> holds the SVI <code>params</code> and not the posterior draws. Also if a <code>numpyro.param</code> site of the model keeps its initial value. The check is the one of <a href="../reference/predictive.forecast.html#numpyro_forecast.predictive.forecast" class="gdls-link gdls-code">forecast()</a>, with its rules for horizon sites and for sites that a handler sets.
 </dd>
 </dl>
 </div>

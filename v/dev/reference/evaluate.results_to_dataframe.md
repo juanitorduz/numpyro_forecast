@@ -4,7 +4,7 @@ Flatten backtest results into a tidy one-row-per-window `DataFrame`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2619-L2669)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2635-L2685)
 
 ``` python
 evaluate.results_to_dataframe(results)

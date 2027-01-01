@@ -4,7 +4,7 @@ Backtest a forecasting model on a moving window of `(train, test)` data.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1185-L1674)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1185-L1690)
 
 ``` python
 evaluate.backtest(
@@ -89,9 +89,11 @@ def forecast_fn(
     posterior = guide.sample_posterior(
         key_post, state.params, train_covariates, train_data, sample_shape=(num_samples,)
     )
-    predictive = Predictive(model, posterior_samples=posterior, return_sites=["forecast"])
+    predictive = Predictive(model, posterior, params=state.params, return_sites=["forecast"])
     return predictive(key_pred, full_covariates, train_data)["forecast"]
 ```
+
+`params` sets the `numpyro.param` sites of the model. With [forecast()](../reference/predictive.forecast.md) in place of `Predictive`, put the fitted values into the model, as its docstring shows.
 
 Each window gets one value per metric. For one score per forecast step, per series or per column, keep the predictions and call a metric function with `by` on them. The truth of window `r` is `data[..., r.t1:r.t2, :]`, and `r.truth` holds it (after `transform`):
 
@@ -222,6 +224,13 @@ Every posterior draw gets its own future path, so more rows lower the error of t
 ``` python
 fit = {name: jnp.repeat(value, r, axis=0) for name, value in posterior.items()}
 once = {name: value[::r] for name, value in fit.items()}
+```
+
+The density pass and the default `forecast_fn` run the model that `model_fn` returns, so a model with its own `numpyro.param` sites needs their fitted values in the mapping, with the sample axis of the draws. This works for a parameter that is one array. For the weights of a network use [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md), which sets the fitted parameters itself:
+
+``` python
+level = fit.params["level"]
+return {**draws, "level": jnp.broadcast_to(level, (num_draws, *level.shape))}
 ```
 
 The density pass runs with `batch_size` and after the wall time of the window is taken, so `walltime` does not include it. `transform` applies to the sample metrics only: the density is on the scale of `data`, while `BacktestResult.truth` and `BacktestResult.prediction` are stored after `transform`.

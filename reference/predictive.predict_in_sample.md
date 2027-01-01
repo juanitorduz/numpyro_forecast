@@ -4,7 +4,7 @@ Sample the in-sample posterior predictive of the `obs` site.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L736-L900)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L762-L930)
 
 ``` python
 predictive.predict_in_sample(
@@ -28,7 +28,7 @@ Runs `Predictive` with the in-sample `covariates` and the supplied posterior lat
 PRNG key.
 
 `model: ForecastModel`  
-The forecasting model callable (the same one that produced `posterior`).
+The forecasting model callable (the same one that produced `posterior`, with the fitted values of its `numpyro.param` sites: see [forecast()](../reference/predictive.forecast.md)).
 
 `posterior: Mapping[str, ArrayLike]`  
 Posterior samples of the latent sites of the training run, sample axis leading (`mcmc.get_samples()` of the fit, or [draw_posterior()](../reference/predictive.draw_posterior.md)). The output of a `device="host"` stage (CPU-committed jax leaves or NumPy leaves) is accepted directly. Forecast-horizon keys follow the rule of [forecast()](../reference/predictive.forecast.md): one with values raises `ValueError`, because it marks the output of a `numpyro.infer.Predictive` call over a horizon, and one with an empty leaf is dropped. An `"obs"` key is dropped too, so the draws come from the latent sites: `Predictive` substitutes every posterior sample site by name, and an `"obs"` key (the output of a `Predictive` call with `data`, or of a prior predictive call) would make every draw equal to it. Only `"obs"` is dropped: keep the other sites that the model observes when it gets `data` (a second likelihood) out of `posterior`, or they are substituted.
@@ -56,7 +56,7 @@ In-sample posterior-predictive draws of the `obs` site (with `device="host"` com
 ## Raises
 
 `ValueError`  
-If `posterior` is empty, a `posterior` leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of `posterior` (one that ends in `"_future"` or contains `"_future_"`, or `"forecast"`) has a non-empty leaf, if `"obs"` is the only key of `posterior`, if `covariates` has fewer than two axes (time must be at axis `-2`) or no time steps, if a `posterior` value of an [innovations()](../reference/models.innovations.md) site does not have one step per `covariates` row (a posterior drawn for a different training length), or if the `"obs"` draws do not have time at axis `-2` with one step per `covariates` row, or, with `strict=True`, if a latent `sample` site of the model has no `posterior` key (the text of the `UserWarning` below).
+If `posterior` is empty, a `posterior` leaf has no sample axis, the shared sample axis has no draws, or the leaves disagree on the sample-axis length, if a forecast-horizon key of `posterior` (one that ends in `"_future"` or contains `"_future_"`, or `"forecast"`) has a non-empty leaf, if `"obs"` is the only key of `posterior`, if `covariates` has fewer than two axes (time must be at axis `-2`) or no time steps, if a `posterior` value of an [innovations()](../reference/models.innovations.md) site does not have one step per `covariates` row (a posterior drawn for a different training length), or if the `"obs"` draws do not have time at axis `-2` with one step per `covariates` row, or, with `strict=True`, if a latent `sample` site of the model has no `posterior` key or a `numpyro.param` site keeps its initial value (the text of the `UserWarning` below).
 
 `HostMemoryKindError`  
 If `device="pinned_host"` is requested on a device that exposes no host memory kind (see `_host_memory_kind()`).
@@ -70,7 +70,7 @@ If `device` names a platform whose backend is not initialized (see `resolve_devi
 If `device="cpu"` is requested and the JAX CPU backend is not initialized, so the draws take the NumPy path of `"host"` instead.
 
 `MissingPosteriorSiteWarning`  
-If a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), so the site is drawn from its prior instead of from the fit. A partial posterior warns on purpose: a call with only the global sites draws the latent path from the prior, and a filter on this category silences the warning (see [forecast()](../reference/predictive.forecast.md)). A hand-written horizon sample site stays out of the check only when its name carries the `"_future"` suffix, and a second likelihood site other than `"obs"` that takes its observations from `data` is reported because the model gets no data here.
+If a latent `sample` site of the model has no `posterior` key (`strict=True` raises `ValueError` with the same text instead), so the site is drawn from its prior instead of from the fit. Also if a `numpyro.param` site of the model keeps its initial value. A partial posterior warns on purpose: a call with only the global sites draws the latent path from the prior, and a filter on this category silences the warning (see [forecast()](../reference/predictive.forecast.md)). A hand-written horizon sample site stays out of the check only when its name carries the `"_future"` suffix, and a second likelihood site other than `"obs"` that takes its observations from `data` is reported because the model gets no data here.
 
 ## Notes
 
