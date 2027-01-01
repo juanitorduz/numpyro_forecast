@@ -23,7 +23,8 @@ from conftest import level_model, poisson_counts, poisson_model, rw_model, svi_f
 from jax import Array, random
 from jax.core import Tracer
 from numpyro import handlers
-from numpyro.infer import SVI, Trace_ELBO
+from numpyro.contrib.module import flax_module
+from numpyro.infer import SVI, Predictive, Trace_ELBO
 from numpyro.infer.autoguide import (
     AutoDelta,
     AutoGuide,
@@ -242,6 +243,127 @@ def _rw_mean_field_guide(covariates: Array, data: Array | None = None) -> None:
     )
     with numpyro.plate("time", TRAIN, dim=-2):
         numpyro.sample("drift", dist.Normal(drift_loc, drift_sd))
+
+
+def _learned_level_model(covariates: Array, data: Array | None = None) -> None:
+    h = Horizon.from_data(covariates, data)
+    level = jnp.asarray(numpyro.param("level", jnp.ones(2), constraint=dist.constraints.positive))
+    sigma = jnp.asarray(numpyro.sample("sigma", dist.LogNormal(0.0, 0.1)))
+    predict(h, dist.Normal(0.0, sigma), jnp.broadcast_to(level, (h.duration, 2)))
+
+
+def _learned_level_guide(covariates: Array, data: Array | None = None) -> None:
+    """Use a guide parameter whose name matches a forecast-only model site."""
+    loc = jnp.asarray(numpyro.param("forecast", 0.0))
+    numpyro.sample("sigma", dist.LogNormal(loc, 0.1))
+
+
+@pytest.mark.parametrize(
+    "make_guide",
+    [
+        pytest.param(lambda: AutoNormal(_learned_level_model), id="AutoNormal"),
+        pytest.param(lambda: _learned_level_guide, id="hand-written"),
+    ],
+)
+def test_forecasts_use_model_params_fitted_per_window(make_guide: Callable[[], Guide]) -> None:
+    """Forecasts use the fitted vector of positive levels from their own window."""
+    train, test = 4, 2
+    stride = train + test
+    num_steps, num_samples = 80, 5
+    key = random.key(0)
+    data = jnp.repeat(jnp.array([[3.0, 4.0], [7.0, 2.0]]), stride, axis=0)
+    covariates = jnp.zeros((2 * stride, 0))
+    optim = numpyro.optim.Adam(0.1)
+    model = _learned_level_model
+    result = backtest_vectorized(
+        key,
+        lambda: model,
+        data,
+        covariates,
+        train_window=train,
+        test_window=test,
+        stride=stride,
+        guide=make_guide(),
+        optim=optim,
+        num_steps=num_steps,
+        num_samples=num_samples,
+        keep_predictions=True,
+    )
+    assert result.predictions is not None
+    assert result.predictions.shape == (2, num_samples, test, 2)
+    fitted_levels: list[Array] = []
+    for window, start in enumerate((0, stride)):
+        init_key, post_key, forecast_key = random.split(random.fold_in(key, window), 3)
+        train_data = data[start : start + train]
+        train_cov = covariates[start : start + train]
+        horizon_cov = covariates[start : start + stride]
+        guide = make_guide()
+        fit = SVI(model, guide, optim, Trace_ELBO()).run(
+            init_key, num_steps, train_cov, train_data, progress_bar=False
+        )
+        level = fit.params["level"]
+        fitted_levels.append(level)
+        if isinstance(guide, AutoGuide):
+            posterior = guide.sample_posterior(
+                post_key, fit.params, train_cov, train_data, sample_shape=(num_samples,)
+            )
+        else:
+            posterior = Predictive(guide, params=fit.params, num_samples=num_samples)(
+                post_key, train_cov, train_data
+            )
+        expected = Predictive(
+            model, posterior_samples=posterior, params={"level": level}, return_sites=["forecast"]
+        )(forecast_key, horizon_cov, train_data)["forecast"]
+        np.testing.assert_allclose(result.predictions[window], expected, rtol=1e-5, atol=1e-5)
+
+    assert float(fitted_levels[1][0] - fitted_levels[0][0]) > 1.0
+
+
+def test_forecasts_use_mutable_state_fitted_per_window() -> None:
+    """Every draw starts with its window's state after SVI init and both updates."""
+    nn = pytest.importorskip("flax.linen")
+
+    class RunningLevel(nn.Module):
+        @nn.compact
+        def __call__(self, level: Array) -> Array:
+            scale = self.param("scale", nn.initializers.ones_init(), ())
+            running = self.variable("batch_stats", "level", jnp.zeros, ())
+            previous = running.value
+            if not self.is_initializing():
+                running.value = previous + level
+            return scale * previous
+
+    def model(covariates: Array, data: Array | None = None) -> None:
+        h = Horizon.from_data(covariates, data)
+        loc = jnp.asarray(numpyro.sample("loc", dist.Normal(0.0, 1.0)))
+        level = covariates.mean() + (loc if h.future else 0.0)
+        net = flax_module("net", RunningLevel(), level, mutable=["batch_stats"])
+        previous = net(level)
+        with numpyro.plate("time", h.t_obs, dim=-2):
+            numpyro.sample("obs", dist.Normal(loc, 1.0), obs=data)
+        if h.future:
+            numpyro.deterministic("forecast", jnp.full((h.future, 1), previous))
+
+    train, test, num_samples = 4, 2, 5
+    stride = train + test
+    levels = jnp.array([3.0, 7.0])
+    cov = jnp.repeat(levels, stride)[:, None]
+    with jax.checking_leaks():
+        result = backtest_vectorized(
+            random.key(0),
+            lambda: model,
+            jnp.zeros_like(cov),
+            cov,
+            train_window=train,
+            test_window=test,
+            stride=stride,
+            guide=AutoNormal(model),
+            num_steps=2,
+            num_samples=num_samples,
+            keep_predictions=True,
+        )
+    expected = jnp.broadcast_to(3 * levels[:, None, None, None], (2, num_samples, test, 1))
+    np.testing.assert_array_equal(result.predictions, expected)
 
 
 def test_handwritten_guide_runs_and_matches_autoguide_shapes() -> None:
