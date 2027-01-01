@@ -4,7 +4,7 @@ Stack the results of several backtests into one labeled Dataset.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1361-L1490)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L1353-L1482)
 
 ``` python
 stacking.stacking_cells(

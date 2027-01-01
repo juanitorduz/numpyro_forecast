@@ -4,7 +4,7 @@ Wrap the `fit_fn` of a [backtest()](../reference/evaluate.backtest.md#numpyro_fo
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1818-L1970)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1829-L1981)
 
 ``` python
 evaluate.make_psis_fit(
@@ -29,7 +29,7 @@ The draws of the fit at $`\star`$, with weights from this ratio, therefore stand
 
 The weights come from `arviz_stats.base.array_stats.psislw`, which smooths their tail and returns the Pareto shape estimate $`k`$. The closure keeps the last fit only when both guards pass:
 
-- $`k`$ is at most `k_threshold`. A $`k`$ that is not a number (very wide log ratios, a window that adds no term such as a block of masked observations, fewer than 25 draws) fails this test, so the window is fitted again.
+- $`k`$ is at most `k_threshold`. A $`k`$ that is not a number (very wide log ratios, a window that adds no term such as a block of masked observations, too few draws for a tail fit) fails this test, so the window is fitted again.
 - The effective sample size of the weights, $`1 / \sum_s w_s^2`$, is at least `min_ess_fraction` times the number of draws. $`k`$ measures the tail of the weights and not how few draws carry them, so $`k`$ alone keeps a fit for too many windows.
 
 A window whose latent sample sites have other names or shapes than those of the last fit is fitted again without a look at the weights.
@@ -38,8 +38,8 @@ The closure returns a mapping of the latent sample sites at every window: those 
 
 The option can pay when a fit costs much more than a pass over the training window. Check `history` on a short run first: it shows how many windows keep the last fit.
 
-- An MCMC posterior whose sites do not depend on the training length can gain: an additive [ssoe()](../reference/models.ssoe.md#numpyro_forecast.models.ssoe) model or a regression through [predict()](../reference/models.predict.md#numpyro_forecast.models.predict). A window that keeps the last fit costs one pass and one trace of the model, and the first window after a fit costs one pass more.
-- When every window needs a new fit, the closure costs more than the plain fit: each such window adds up to two passes. A model with one latent per time step ([innovations()](../reference/models.innovations.md#numpyro_forecast.models.innovations), [markov_series()](../reference/models.markov_series.md#numpyro_forecast.models.markov_series)) is fitted again at every window. On expanding windows its shapes change, and a window then adds only the trace of the model.
+- An MCMC posterior whose sites do not depend on the training length can gain: an additive [ssoe()](../reference/models.ssoe.md#numpyro_forecast.models.ssoe) model or a regression through [predict()](../reference/models.predict.md#numpyro_forecast.models.predict). A window that keeps the last fit costs one pass and one trace of the model, and a fit costs one pass more.
+- When every window needs a new fit, the closure costs more than the plain fit: each such window adds up to two passes. A model with one latent per time step ([innovations()](../reference/models.innovations.md#numpyro_forecast.models.innovations), [markov_series()](../reference/models.markov_series.md#numpyro_forecast.models.markov_series)) is fitted again at every window. On expanding windows its shapes change, and a window then adds the trace of the model and one pass.
 - It is not for an SVI posterior. The weights correct for the new data and not for the error of the guide, and an SVI fit costs about as much as a pass. Use [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized).
 
 The model must be a function of its two arguments, `covariates` and `data`, alone. The closure holds the last fit, so build a new closure for each [backtest()](../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) call and each model:

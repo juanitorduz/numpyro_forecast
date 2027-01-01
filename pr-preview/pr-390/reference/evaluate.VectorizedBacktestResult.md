@@ -4,7 +4,7 @@ Result of a [backtest_vectorized()](../reference/evaluate.backtest_vectorized.md
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1973-L2040)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1984-L2051)
 
 ``` python
 evaluate.VectorizedBacktestResult(
@@ -61,7 +61,7 @@ Return a flat dictionary view.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2024-L2040)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2035-L2051)
 
 ``` python
 to_dict()

@@ -2620,7 +2620,8 @@ $$
 
 both computed in log space. The effective sample size is the number of
 draws that carry the mean: near $S$ when every draw counts, near one when
-one draw dominates.
+one draw dominates. It is clipped at $S$, which rounding would otherwise
+pass when the draws are almost equal.
 
 For $S$ independent draws, the first-order (delta method) estimate of the
 squared Monte Carlo standard error of the log density of a cell is
@@ -3440,8 +3441,8 @@ keeps the last fit only when both guards pass:
 
 - $k$ is at most ``k_threshold``. A $k$ that is not a number (very wide
   log ratios, a window that adds no term such as a block of masked
-  observations, fewer than 25 draws) fails this test, so the window is
-  fitted again.
+  observations, too few draws for a tail fit) fails this test, so the
+  window is fitted again.
 - The effective sample size of the weights, $1 / \sum_s w_s^2$, is at
   least ``min_ess_fraction`` times the number of draws. $k$ measures the
   tail of the weights and not how few draws carry them, so $k$ alone
@@ -3467,13 +3468,13 @@ many windows keep the last fit.
   gain: an additive `~~numpyro_forecast.models.ssoe()` model or a
   regression through `~~numpyro_forecast.models.predict()`. A window
   that keeps the last fit costs one pass and one trace of the model, and
-  the first window after a fit costs one pass more.
+  a fit costs one pass more.
 - When every window needs a new fit, the closure costs more than the
   plain fit: each such window adds up to two passes. A model with one
   latent per time step (`~~numpyro_forecast.models.innovations()`,
   `~~numpyro_forecast.models.markov_series()`) is fitted again at every
   window. On expanding windows its shapes change, and a window then adds
-  only the trace of the model.
+  the trace of the model and one pass.
 - It is not for an SVI posterior. The weights correct for the new data and
   not for the error of the guide, and an SVI fit costs about as much as a
   pass. Use `backtest_vectorized()`.
@@ -4584,9 +4585,8 @@ The cost is $K^2$ sorts of $2h$ draws per cell, one pair of models at a
 time. The working memory is about 3.5 times the size of ``draws`` (measured
 on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and
 0.5 s). Labeled draws with a dimension ``window`` go to the device in
-chunks of windows of at most ``2**24`` values (one window when a window is
-larger), so the working memory is about 3.5 times the size of one chunk.
-For a panel as a plain array, map over the window axis with
+chunks of windows, so the working memory is about 3.5 times the size of
+one chunk. For a panel as a plain array, map over the window axis with
 ``jax.lax.map(..., batch_size=n)``.
 
 The draws of one MCMC chain still bias the terms toward mixtures, because
@@ -4622,9 +4622,10 @@ axis, has no such bias, because the two halves are then independent.
 
 :   The terms ``(a, b)`` per cell. ``b`` is exactly symmetric. The
     objective is linear in both, so their mean over cells is all that
-    `crps_stacking_weights()` needs. A cell whose realized value is NaN is
-    NaN in ``a`` and in ``b``, so ``jax.numpy.nanmean`` and the ``mean`` of
-    xarray leave it out of both terms. For labeled inputs the result is a
+    `crps_stacking_weights()` needs. A cell whose realized value is NaN,
+    or where a draw of any model is NaN, is NaN in ``a`` and in ``b`` for
+    every model, so ``jax.numpy.nanmean`` and the ``mean`` of xarray leave
+    it out for all the models alike. For labeled inputs the result is a
     Dataset with the variables ``a`` and ``b`` in host memory; ``b`` has
     the second model dimension ``model_other``. Draws without a
     coordinate ``model`` get the positions ``0, 1, ...`` as the coordinate
@@ -4918,8 +4919,8 @@ always report equal weights next to the result.
 :   The weights and the gap that the loop tested. The weights are NaN when
     a cell with positive weight has a NaN or has a density of zero under
     every model, when a cell weight is negative or NaN, and when the cell
-    weights are all zero. The function works under ``jax.jit`` and
-    ``jax.vmap``. For a labeled ``log_density``, a Dataset with the
+    weights are all zero or there is no cell. The function works under
+    ``jax.jit`` and ``jax.vmap``. For a labeled ``log_density``, a Dataset with the
     variables ``weights`` (with the dimension ``model``) and ``gap`` in
     host memory.
 :::
@@ -4979,19 +4980,8 @@ computed in log space. Its mean over the cells is the objective of
 
 <code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *weight_axes models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
-:   Model weights with shape ``(models,)`` or any shape that broadcasts to
-    ``(*cells, models)`` without making it larger. Write weights per
-    horizon step as ``(future, 1, models)`` for cells
-    ``(window, future, obs)``, because ``(future, models)`` is read along
-    the last cell axis. Concrete weights must be finite, not negative, and
-    sum to one along the model axis
-    (`~~numpyro_forecast.validation.require_simplex_weights()` gives the
-    tolerance). Traced weights (under ``jax.jit`` or ``jax.vmap``) are not
-    checked. Labeled weights are an ``xarray.DataArray`` with the dimension
-    ``model``. Their other dimensions are matched by name: a cell
-    dimension applies the weights per cell, and a new dimension, such as
-    the draws of a posterior of the weights, becomes a dimension of the
-    result.
+:   Model weights, with the array layout, the simplex check and the
+    labeled form of the ``weights`` of `mixture_crps()`.
 :::
 
 ## Returns {.doc-returns}
@@ -5000,7 +4990,10 @@ computed in log space. Its mean over the cells is the objective of
 <code> [Float[Array, [&quot;*cells&quot;]{.st}] or xarray.DataArray]{.doc-parameter-annotation}</code>
 
 :   The log score of the mixture per cell, in nats. Higher is better. For
-    labeled inputs, a NumPy-backed array in host memory.
+    labeled inputs, a NumPy-backed array in host memory. The gradient of
+    the result with respect to a weight that is exactly zero is zero
+    (``jax.scipy.special.logsumexp`` leaves such an entry out), so start a
+    gradient method inside the simplex.
 :::
 
 ## Raises {.doc-raises}
@@ -5087,16 +5080,10 @@ nominal (Gneiting and Ranjan 2013).
 
 <code>[weights]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Float[ArrayLike, [&quot; *weight_axes models&quot;]{.st}] | xr.DataArray]{.doc-parameter-annotation}</code>
 
-:   Model weights with shape ``(models,)`` or any shape that broadcasts to
-    ``(*cells, models)`` without making it larger. Write weights per
-    horizon step as ``(future, 1, models)`` for cells
-    ``(window, future, obs)``, because ``(future, models)`` is read along
-    the last cell axis. Concrete weights must be finite, not negative, and
-    sum to one along the model axis
-    (`~~numpyro_forecast.validation.require_simplex_weights()` gives the
-    tolerance). Traced weights (under ``jax.jit`` or ``jax.vmap``) are not
-    checked. With labeled ``draws``, an ``xarray.DataArray`` with the
-    dimension ``model`` and any of the cell dimensions of ``draws``.
+:   Model weights, with the array layout and the simplex check of the
+    ``weights`` of `mixture_crps()`. With labeled ``draws``, an
+    ``xarray.DataArray`` with the dimension ``model`` and any of the cell
+    dimensions of ``draws``, and no other dimension.
 :::
 
 ## Returns {.doc-returns}
@@ -5107,9 +5094,8 @@ nominal (Gneiting and Ranjan 2013).
 :   One draw of the mixture per sample path and cell, with the dtype of
     ``draws``. For labeled inputs, a NumPy-backed array in host memory
     with the dimension ``window`` right after ``sample``; the draws go to
-    the default device in chunks of windows of at most ``2**24`` values,
-    and every chunk uses the same numbers $u$, so the result is the one of
-    the array mode.
+    the default device in chunks of windows, and every chunk uses the same
+    numbers $u$, so the result is the one of the array mode.
 :::
 
 ## Raises {.doc-raises}
@@ -5119,9 +5105,9 @@ nominal (Gneiting and Ranjan 2013).
 
 :   If ``weights`` would enlarge the cells, or if concrete weights are not
     on the simplex. With labeled inputs, if ``draws`` lacks the dimension
-    ``sample`` or ``model``, if ``weights`` has a dimension that ``draws``
-    does not have, or if the two arguments differ on the coordinates of a
-    shared dimension.
+    ``sample`` or ``model``, if ``weights`` lacks the dimension ``model``
+    or has a dimension that ``draws`` does not have, or if the two
+    arguments differ on the coordinates of a shared dimension.
 
 <code> [TypeError]{.doc-parameter-annotation}</code>
 
@@ -7203,6 +7189,8 @@ broadcasts over any leading batch axes.
 :   Time series with time on the last axis, shape ``(*batch, time)``.
     NumPy arrays are accepted directly; integer counts are cast to the
     default float dtype (`~~numpyro_forecast.offload.float_view_resident()`).
+    A series in a float narrower than ``float32`` (``float16``, ``bfloat16``)
+    is computed in ``float32`` and the result is cast back to its dtype.
     A CPU-committed series (``device="host"`` draws with the CPU backend
     initialized, see `~~numpyro_forecast.predictive.draw_posterior()`)
     stays on the CPU; a pinned series, floating or integer, is copied
@@ -7277,6 +7265,8 @@ batch axes.
 :   Time series with time on the last axis, shape ``(*batch, time)``.
     NumPy arrays are accepted directly; integer counts are cast to the
     default float dtype (`~~numpyro_forecast.offload.float_view_resident()`).
+    A series in a float narrower than ``float32`` (``float16``, ``bfloat16``)
+    is computed in ``float32`` and the result is cast back to its dtype.
     A CPU-committed series (``device="host"`` draws with the CPU backend
     initialized, see `~~numpyro_forecast.predictive.draw_posterior()`)
     stays on the CPU; a pinned series, floating or integer, is copied

@@ -4,7 +4,7 @@ Reduce the per-draw log densities of [forecast_log_density()](../reference/predi
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L1144-L1197)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L1144-L1200)
 
 ``` python
 predictive.log_predictive_density(log_density)
@@ -17,7 +17,7 @@ With $`L_s`$ the log density of a cell under draw $`s`$ of $`S`$, the estimate o
 \frac{\left( \sum_s \exp L_s \right)^2}{\sum_s \exp 2 L_s} ,
 ```
 
-both computed in log space. The effective sample size is the number of draws that carry the mean: near $`S`$ when every draw counts, near one when one draw dominates.
+both computed in log space. The effective sample size is the number of draws that carry the mean: near $`S`$ when every draw counts, near one when one draw dominates. It is clipped at $`S`$, which rounding would otherwise pass when the draws are almost equal.
 
 For $`S`$ independent draws, the first-order (delta method) estimate of the squared Monte Carlo standard error of the log density of a cell is $`1 / \text{ESS} - 1 / S`$, with $`\text{ESS}`$ the effective sample size that this function returns. The estimate of the bias of the log density is minus half of that value, so the log density is low on average (equations 3 and 5 of Vehtari and Bockting 2026). The estimate of the squared standard error understates the error when few draws carry a cell (it is always below 1), and the paper uses a tail model there.
 

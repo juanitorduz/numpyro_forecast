@@ -295,7 +295,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L228-L324" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L227-L325" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">mixture_crps_terms</span>(</span>
@@ -319,7 +319,7 @@ window.Quarto = {
 B_{kl} = \tfrac{1}{2} \left( \text{cross}(u_k, v_l) + \text{cross}(u_l, v_k) \right) ,
 </span></p>
 <p>where <span class="math inline">\text{cross}(u, v)</span> is the mean of <span class="math inline">|u[i] - v[j]|</span> over all <span class="math inline">h^2</span> pairs. So a draw is never paired with itself, never with the draw of another model at the same index (backtests that share one key give draws that are correlated across models at the same index), and almost never with a draw that is close along the sample axis (the draws of an MCMC chain are correlated there). With all <span class="math inline">S^2</span> pairs the objective favors mixtures by a term of order <span class="math inline">1 / S</span>.</p>
-<p>The cost is <span class="math inline">K^2</span> sorts of <span class="math inline">2h</span> draws per cell, one pair of models at a time. The working memory is about 3.5 times the size of <code>draws</code> (measured on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and 0.5 s). Labeled draws with a dimension <code>window</code> go to the device in chunks of windows of at most <code>2**24</code> values (one window when a window is larger), so the working memory is about 3.5 times the size of one chunk. For a panel as a plain array, map over the window axis with <code>jax.lax.map(..., batch_size=n)</code>.</p>
+<p>The cost is <span class="math inline">K^2</span> sorts of <span class="math inline">2h</span> draws per cell, one pair of models at a time. The working memory is about 3.5 times the size of <code>draws</code> (measured on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and 0.5 s). Labeled draws with a dimension <code>window</code> go to the device in chunks of windows, so the working memory is about 3.5 times the size of one chunk. For a panel as a plain array, map over the window axis with <code>jax.lax.map(..., batch_size=n)</code>.</p>
 <p>The draws of one MCMC chain still bias the terms toward mixtures, because the two halves of one chain are correlated. This bias falls with the square of the number of draws: more draws remove it and thinning does not. An even number of chains of equal length, one after the other along the sample axis, has no such bias, because the two halves are then independent.</p>
 </div>
 <section id="parameters" class="level2 doc-parameters">
@@ -343,7 +343,7 @@ Realized values with shape <code>(*cells)</code>, on the scale of <code>draws</c
 <dl>
 <dt><code> <span class="doc-parameter-annotation">MixtureCrpsTerms or xarray.Dataset</span></code></dt>
 <dd>
-The terms <code>(a, b)</code> per cell. <code>b</code> is exactly symmetric. The objective is linear in both, so their mean over cells is all that <a href="../reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights()</a> needs. A cell whose realized value is NaN is NaN in <code>a</code> and in <code>b</code>, so <code>jax.numpy.nanmean</code> and the <a href="../reference/numpyro_forecast.typing.Array.mean.html" class="gdls-link gdls-code">mean</a> of xarray leave it out of both terms. For labeled inputs the result is a Dataset with the variables <code>a</code> and <code>b</code> in host memory; <code>b</code> has the second model dimension <code>model_other</code>. Draws without a coordinate <code>model</code> get the positions <code>0, 1, ...</code> as the coordinate of both model dimensions, so a selection along <code>model</code> keeps the two in one order.
+The terms <code>(a, b)</code> per cell. <code>b</code> is exactly symmetric. The objective is linear in both, so their mean over cells is all that <a href="../reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="gdls-link gdls-code">crps_stacking_weights()</a> needs. A cell whose realized value is NaN, or where a draw of any model is NaN, is NaN in <code>a</code> and in <code>b</code> for every model, so <code>jax.numpy.nanmean</code> and the <a href="../reference/numpyro_forecast.typing.Array.mean.html" class="gdls-link gdls-code">mean</a> of xarray leave it out for all the models alike. For labeled inputs the result is a Dataset with the variables <code>a</code> and <code>b</code> in host memory; <code>b</code> has the second model dimension <code>model_other</code>. Draws without a coordinate <code>model</code> get the positions <code>0, 1, ...</code> as the coordinate of both model dimensions, so a selection along <code>model</code> keeps the two in one order.
 </dd>
 </dl>
 </div>

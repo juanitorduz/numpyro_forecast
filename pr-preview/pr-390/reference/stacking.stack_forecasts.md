@@ -4,7 +4,7 @@ Draw sample paths from a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L681-L769)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L681-L762)
 
 ``` python
 stacking.stack_forecasts(
@@ -37,17 +37,17 @@ PRNG key.
 Forecast draws with shape `(sample, *cells, models)`. Integer draws stay integer. Or an `xarray.DataArray` with the dimensions `sample` and `model`, such as the variable `draws` of [stacking_cells()](../reference/stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells).
 
 `weights: Float[ArrayLike, " *weight_axes models"] | xr.DataArray`  
-Model weights with shape `(models,)` or any shape that broadcasts to `(*cells, models)` without making it larger. Write weights per horizon step as `(future, 1, models)` for cells `(window, future, obs)`, because `(future, models)` is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (`require_simplex_weights()` gives the tolerance). Traced weights (under `jax.jit` or `jax.vmap`) are not checked. With labeled `draws`, an `xarray.DataArray` with the dimension `model` and any of the cell dimensions of `draws`.
+Model weights, with the array layout and the simplex check of the `weights` of [mixture_crps()](../reference/stacking.mixture_crps.md#numpyro_forecast.stacking.mixture_crps). With labeled `draws`, an `xarray.DataArray` with the dimension `model` and any of the cell dimensions of `draws`, and no other dimension.
 
 ## Returns
 
 `Num[Array, sample * cells] or xarray.DataArray`  
-One draw of the mixture per sample path and cell, with the dtype of `draws`. For labeled inputs, a NumPy-backed array in host memory with the dimension `window` right after `sample`; the draws go to the default device in chunks of windows of at most `2**24` values, and every chunk uses the same numbers $`u`$, so the result is the one of the array mode.
+One draw of the mixture per sample path and cell, with the dtype of `draws`. For labeled inputs, a NumPy-backed array in host memory with the dimension `window` right after `sample`; the draws go to the default device in chunks of windows, and every chunk uses the same numbers $`u`$, so the result is the one of the array mode.
 
 ## Raises
 
 `ValueError`  
-If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if `draws` lacks the dimension `sample` or `model`, if `weights` has a dimension that `draws` does not have, or if the two arguments differ on the coordinates of a shared dimension.
+If `weights` would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if `draws` lacks the dimension `sample` or `model`, if `weights` lacks the dimension `model` or has a dimension that `draws` does not have, or if the two arguments differ on the coordinates of a shared dimension.
 
 `TypeError`  
 If one of `draws` and `weights` is labeled and the other is not.

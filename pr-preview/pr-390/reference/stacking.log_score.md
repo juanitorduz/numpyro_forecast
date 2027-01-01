@@ -4,7 +4,7 @@ Evaluate the log density of a mixture of forecasts per cell.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L816-L879)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L805-L860)
 
 ``` python
 stacking.log_score(
@@ -31,12 +31,12 @@ computed in log space. Its mean over the cells is the objective of [stacking_wei
 Log densities with shape `(*cells, models)`, or an `xarray.DataArray` with the dimension `model`, such as the variable `log_density` of [stacking_cells()](../reference/stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells).
 
 `weights: Float[ArrayLike, " *weight_axes models"] | xr.DataArray`  
-Model weights with shape `(models,)` or any shape that broadcasts to `(*cells, models)` without making it larger. Write weights per horizon step as `(future, 1, models)` for cells `(window, future, obs)`, because `(future, models)` is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (`require_simplex_weights()` gives the tolerance). Traced weights (under `jax.jit` or `jax.vmap`) are not checked. Labeled weights are an `xarray.DataArray` with the dimension `model`. Their other dimensions are matched by name: a cell dimension applies the weights per cell, and a new dimension, such as the draws of a posterior of the weights, becomes a dimension of the result.
+Model weights, with the array layout, the simplex check and the labeled form of the `weights` of [mixture_crps()](../reference/stacking.mixture_crps.md#numpyro_forecast.stacking.mixture_crps).
 
 ## Returns
 
 `Float[Array, "*cells"] or xarray.DataArray`  
-The log score of the mixture per cell, in nats. Higher is better. For labeled inputs, a NumPy-backed array in host memory.
+The log score of the mixture per cell, in nats. Higher is better. For labeled inputs, a NumPy-backed array in host memory. The gradient of the result with respect to a weight that is exactly zero is zero (`jax.scipy.special.logsumexp` leaves such an entry out), so start a gradient method inside the simplex.
 
 ## Raises
 

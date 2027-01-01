@@ -4,7 +4,7 @@ Find the weights that maximize the log score of a mixture of forecasts.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L989-L1115)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L973-L1099)
 
 ``` python
 stacking.stacking_weights(
@@ -65,7 +65,7 @@ Largest number of iterations, with two passes over the cells each.
 ## Returns
 
 `StackingSolution or xarray.Dataset`  
-The weights and the gap that the loop tested. The weights are NaN when a cell with positive weight has a NaN or has a density of zero under every model, when a cell weight is negative or NaN, and when the cell weights are all zero. The function works under `jax.jit` and `jax.vmap`. For a labeled `log_density`, a Dataset with the variables `weights` (with the dimension `model`) and `gap` in host memory.
+The weights and the gap that the loop tested. The weights are NaN when a cell with positive weight has a NaN or has a density of zero under every model, when a cell weight is negative or NaN, and when the cell weights are all zero or there is no cell. The function works under `jax.jit` and `jax.vmap`. For a labeled `log_density`, a Dataset with the variables `weights` (with the dimension `model`) and `gap` in host memory.
 
 ## Raises
 

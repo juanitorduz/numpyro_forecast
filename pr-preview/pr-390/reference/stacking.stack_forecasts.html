@@ -296,7 +296,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L681-L769" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L681-L762" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">stack_forecasts</span>(</span>
@@ -334,7 +334,7 @@ window.Quarto = {
 </dd>
 <dt><code><span class="doc-parameter-name">weights</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *weight_axes models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-Model weights with shape <code>(models,)</code> or any shape that broadcasts to <code>(*cells, models)</code> without making it larger. Write weights per horizon step as <code>(future, 1, models)</code> for cells <code>(window, future, obs)</code>, because <code>(future, models)</code> is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (<code>require_simplex_weights()</code> gives the tolerance). Traced weights (under <code>jax.jit</code> or <code>jax.vmap</code>) are not checked. With labeled <code>draws</code>, an <code>xarray.DataArray</code> with the dimension <code>model</code> and any of the cell dimensions of <code>draws</code>.
+Model weights, with the array layout and the simplex check of the <code>weights</code> of <a href="../reference/stacking.mixture_crps.html#numpyro_forecast.stacking.mixture_crps" class="gdls-link gdls-code">mixture_crps()</a>. With labeled <code>draws</code>, an <code>xarray.DataArray</code> with the dimension <code>model</code> and any of the cell dimensions of <code>draws</code>, and no other dimension.
 </dd>
 </dl>
 </div>
@@ -345,7 +345,7 @@ Model weights with shape <code>(models,)</code> or any shape that broadcasts to 
 <dl>
 <dt><code> <span class="doc-parameter-annotation">Num[Array, sample * cells] or xarray.DataArray</span></code></dt>
 <dd>
-One draw of the mixture per sample path and cell, with the dtype of <code>draws</code>. For labeled inputs, a NumPy-backed array in host memory with the dimension <code>window</code> right after <code>sample</code>; the draws go to the default device in chunks of windows of at most <code>2**24</code> values, and every chunk uses the same numbers <span class="math inline">u</span>, so the result is the one of the array mode.
+One draw of the mixture per sample path and cell, with the dtype of <code>draws</code>. For labeled inputs, a NumPy-backed array in host memory with the dimension <code>window</code> right after <code>sample</code>; the draws go to the default device in chunks of windows, and every chunk uses the same numbers <span class="math inline">u</span>, so the result is the one of the array mode.
 </dd>
 </dl>
 </div>
@@ -356,7 +356,7 @@ One draw of the mixture per sample path and cell, with the dtype of <code>draws<
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-<p>If <code>weights</code> would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if <code>draws</code> lacks the dimension <code>sample</code> or <code>model</code>, if <code>weights</code> has a dimension that <code>draws</code> does not have, or if the two arguments differ on the coordinates of a shared dimension.</p>
+<p>If <code>weights</code> would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if <code>draws</code> lacks the dimension <code>sample</code> or <code>model</code>, if <code>weights</code> lacks the dimension <code>model</code> or has a dimension that <code>draws</code> does not have, or if the two arguments differ on the coordinates of a shared dimension.</p>
 </dd>
 <dt><code> <span class="doc-parameter-annotation">TypeError</span></code></dt>
 <dd>

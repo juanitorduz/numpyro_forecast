@@ -4,7 +4,7 @@ Reduce forecast draws to the two terms of the CRPS of a mixture.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L228-L324)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L227-L325)
 
 ``` python
 stacking.mixture_crps_terms(
@@ -34,7 +34,7 @@ B_{kl} = \tfrac{1}{2} \left( \text{cross}(u_k, v_l) + \text{cross}(u_l, v_k) \ri
 
 where $`\text{cross}(u, v)`$ is the mean of $`|u[i] - v[j]|`$ over all $`h^2`$ pairs. So a draw is never paired with itself, never with the draw of another model at the same index (backtests that share one key give draws that are correlated across models at the same index), and almost never with a draw that is close along the sample axis (the draws of an MCMC chain are correlated there). With all $`S^2`$ pairs the objective favors mixtures by a term of order $`1 / S`$.
 
-The cost is $`K^2`$ sorts of $`2h`$ draws per cell, one pair of models at a time. The working memory is about 3.5 times the size of `draws` (measured on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and 0.5 s). Labeled draws with a dimension `window` go to the device in chunks of windows of at most `2**24` values (one window when a window is larger), so the working memory is about 3.5 times the size of one chunk. For a panel as a plain array, map over the window axis with `jax.lax.map(..., batch_size=n)`.
+The cost is $`K^2`$ sorts of $`2h`$ draws per cell, one pair of models at a time. The working memory is about 3.5 times the size of `draws` (measured on a CPU for 400 draws, 3 models and 20,000 cells in float32: 325 MiB and 0.5 s). Labeled draws with a dimension `window` go to the device in chunks of windows, so the working memory is about 3.5 times the size of one chunk. For a panel as a plain array, map over the window axis with `jax.lax.map(..., batch_size=n)`.
 
 The draws of one MCMC chain still bias the terms toward mixtures, because the two halves of one chain are correlated. This bias falls with the square of the number of draws: more draws remove it and thinning does not. An even number of chains of equal length, one after the other along the sample axis, has no such bias, because the two halves are then independent.
 
@@ -49,7 +49,7 @@ Realized values with shape `(*cells)`, on the scale of `draws`. With labeled `dr
 ## Returns
 
 `MixtureCrpsTerms or xarray.Dataset`  
-The terms `(a, b)` per cell. `b` is exactly symmetric. The objective is linear in both, so their mean over cells is all that [crps_stacking_weights()](../reference/stacking.crps_stacking_weights.md#numpyro_forecast.stacking.crps_stacking_weights) needs. A cell whose realized value is NaN is NaN in `a` and in `b`, so `jax.numpy.nanmean` and the [mean](../reference/numpyro_forecast.typing.Array.mean.md) of xarray leave it out of both terms. For labeled inputs the result is a Dataset with the variables `a` and `b` in host memory; `b` has the second model dimension `model_other`. Draws without a coordinate `model` get the positions `0, 1, ...` as the coordinate of both model dimensions, so a selection along `model` keeps the two in one order.
+The terms `(a, b)` per cell. `b` is exactly symmetric. The objective is linear in both, so their mean over cells is all that [crps_stacking_weights()](../reference/stacking.crps_stacking_weights.md#numpyro_forecast.stacking.crps_stacking_weights) needs. A cell whose realized value is NaN, or where a draw of any model is NaN, is NaN in `a` and in `b` for every model, so `jax.numpy.nanmean` and the [mean](../reference/numpyro_forecast.typing.Array.mean.md) of xarray leave it out for all the models alike. For labeled inputs the result is a Dataset with the variables `a` and `b` in host memory; `b` has the second model dimension `model_other`. Draws without a coordinate `model` get the positions `0, 1, ...` as the coordinate of both model dimensions, so a selection along `model` keeps the two in one order.
 
 ## Raises
 

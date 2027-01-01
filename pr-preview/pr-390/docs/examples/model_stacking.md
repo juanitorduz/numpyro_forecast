@@ -1,6 +1,6 @@
 # Model Stacking with `numpyro_forecast`
 
-Suppose that we have to forecast the weekly ridership of the BART train network of the San Francisco Bay Area for the next quarter. The [univariate forecasting example](forecasting_univariate.md) fits one model to this series. In practice, we can often write several reasonable models: one follows a level that moves, another one extends a trend, and a third one repeats the pattern of the year before. We do not know in advance which one forecasts best.
+Suppose that we have to forecast the weekly ridership of the BART train network of the San Francisco Bay Area for the next quarter. The [univariate forecasting example](forecasting_univariate.md) fits one model to this series. In practice, we can often write several reasonable models. Here we write four: one follows a level that moves, one extends a trend, one repeats the pattern of the year before, and one is an exponential smoothing model. We do not know in advance which one forecasts best.
 
 The usual answer is to compare the models on past data and to keep the best one. This is not trivial. The best model can change over time, because a model that extends a trend is good only while the trend lasts. In addition, when the models make different errors, a combination of them can forecast better than each one alone.
 
@@ -16,7 +16,7 @@ The key references are:
 
 - [Yao, Vehtari, Simpson and Gelman (2018)](https://doi.org/10.1214/17-BA1091) introduce stacking for Bayesian predictive distributions.
 - [Gneiting and Raftery (2007)](https://doi.org/10.1198/016214506000001437) describe the two metrics that we use to compare forecast distributions.
-- [Yao, Pirš, Vehtari and Gelman (2022)](https://doi.org/10.1214/21-BA1287) treat the weights as the parameters of a Bayesian model.
+- [Yao, Pirš, Vehtari and Gelman (2022)](https://doi.org/10.1214/21-BA1287) treat the weights as the parameters of a Bayesian model. The NumPyro tutorial [Bayesian Hierarchical Stacking: Well Switching Case Study](https://num.pyro.ai/en/stable/tutorials/bayesian_hierarchical_stacking.html) implements their first case study. We compare its approach with ours in the *Weight Uncertainty* section.
 - [Bürkner, Gabry and Vehtari (2020)](https://doi.org/10.1080/00949655.2020.1783262) show how to reuse one fit for several windows of a backtest.
 
 We go through the following steps:
@@ -122,7 +122,7 @@ rng_key = random.PRNGKey(seed=42)
 
 ## Read Data
 
-We use the series of the univariate example: the total number of rides per week in the BART network, on the log scale. Recall that the package expects time at axis `-2` and the observation dimension at axis `-1`, so our series has the shape `(weeks, 1)`.
+We use the series of the univariate example: the total number of rides per week in the BART network, on the log scale. It is the series of Pyro's tutorial [Forecasting I: Univariate, Heavy Tailed](https://pyro.ai/examples/forecasting_i.html), which [Orduz](https://juanitorduz.github.io/numpyro_forecasting-univariate/) ports to NumPyro. Recall that the package expects time at axis `-2` and the observation dimension at axis `-1`, so our series has the shape `(weeks, 1)`.
 
 Let's load the series and plot it.
 
@@ -290,7 +290,7 @@ The coefficient $`\phi`$ carries a share of the last deviation from the growth $
 
 #### Exponential Smoothing
 
-The fourth candidate also learns the yearly pattern from the data, but it can average over several years instead of copying the last one. It has a level $`\ell_t`$ and a seasonal term $`s_t`$ that repeats every $`52`$ weeks.
+The fourth candidate also learns the yearly pattern from the data, but it can average over several years instead of copying the last one. It has a level $`\ell_t`$ and a seasonal term $`s_t`$ that repeats every $`52`$ weeks. This is exponential smoothing in the state space form of [Hyndman et al. (2008)](https://doi.org/10.1007/978-3-540-71918-2).
 
 Each week it compares the observed value with its prediction. Then it gives a share of the error to the level and a share to the seasonal term. Let $`\varepsilon_t`$ be the error of week $`t`$, and let $`\alpha`$ and $`\kappa`$ be two shares between $`0`$ and $`1`$. The model is
 
@@ -719,7 +719,7 @@ In other words, the priors are weak, and we expect the data to dominate the post
 
 ## Model Fitting
 
-Before we fit each candidate many times in a backtest, we fit it once on the whole series. We sample with NUTS.
+Before we fit each candidate many times in a backtest, we fit it once on the whole series. We sample with NUTS ([Hoffman and Gelman, 2014](https://jmlr.org/papers/v15/hoffman14a.html)).
 
 ``` python
 def run_nuts(rng_key: Array, model: ForecastModel, data: Array, covariates: Array) -> MCMC:
@@ -812,7 +812,7 @@ for name in candidates:
 
 Every scalar site of every candidate has an $`\hat{R}`$ of $`1.00`$ and more than $`1{,}000`$ effective draws.
 
-Let's also look at the draws, starting with the local level. In a trace plot, each row is one site. The left panel shows the posterior density of each chain, and the right panel shows the draws of each chain in order. The line style identifies the chain.
+Let's also look at the trace plots, starting with the local level: the posterior density and the draws of each chain, for each site.
 
 ``` python
 def plot_trace(name: Candidate) -> None:
@@ -1459,7 +1459,7 @@ Note that the weights do not rank the candidates one by one. A candidate gets we
 
 Next, let's compare the stacked forecast with each candidate in the scored windows. We compare six forecasts: the four candidates, the mixture with **equal weights** and the mixture with the weights of CRPS stacking. We expect the stacked forecast to be close to the best candidate of each period.
 
-The CRPS of a forecast is an expectation over its draws, so a window gives one number for each forecast and not an interval. The upper panel shows this number for each scored window, and the lower panel shows its mean over the windows.
+The CRPS of a forecast is an expectation over its draws, so a window gives one number for each forecast. We plot this number for each scored window, and its mean over the windows.
 
 ``` python
 class Mixture(StrEnum):
@@ -1518,22 +1518,6 @@ scored_terms = terms.isel(window=scored)
 scored_crps = mixture_crps(scored_terms["a"], scored_terms["b"], forecast_weights).mean(
     ["step", "obs_dim"]
 )
-# the counts of windows that the text below quotes
-stacking_crps = scored_crps.sel(forecast=Mixture.CRPS_STACKING)
-assert (stacking_crps < scored_crps.sel(forecast=Candidate.LOCAL_LEVEL)).sum() == 13
-assert (stacking_crps < scored_crps.sel(forecast=Candidate.EXPONENTIAL_SMOOTHING)).sum() == 12
-# the same comparison of the means without the two windows whose local level fit has a large R-hat
-others = ~scored_crps["t1"].isin([416, 455])  # (window,)
-
-for name in (Candidate.LOCAL_LEVEL, Candidate.EXPONENTIAL_SMOOTHING):
-    other_crps = scored_crps.sel(forecast=name).isel(window=others).mean()
-    assert stacking_crps.isel(window=others).mean() < other_crps
-
-# the weights of the first scored origin, kept for all the scored windows
-first_weights = crps_weights.isel(window=0, drop=True)  # (model,)
-first_crps = mixture_crps(scored_terms["a"], scored_terms["b"], first_weights).mean()
-assert first_crps > scored_crps.sel(forecast=Candidate.LOCAL_LEVEL).mean()
-
 plot_scores(
     scored_crps, title="Backtest CRPS in the Scored Windows", score_label="CRPS", fmt="{:.4f}"
 );
@@ -1546,13 +1530,84 @@ The stacked forecast has the lowest mean CRPS of the six forecasts:
 - **Against the candidates.** The stacked forecast has $`0.0251`$. The best candidate is the local level with $`0.0262`$, so the stacked forecast is about $`4\%`$ lower. Exponential smoothing has $`0.0284`$.
 - **Against equal weights.** The stacked forecast is about $`15\%`$ lower than equal weights ($`0.0297`$).
 
-The gain over the best candidate is small, and it does not come from every window. The stacked forecast has a lower CRPS than the local level in $`13`$ of the $`20`$ windows, and a lower CRPS than exponential smoothing in $`12`$ of them.
+As expected, the stacked forecast stays close to the best candidate of each period. It is close to the local level in the first half of the scored windows and between the local level and exponential smoothing in the second half. Where one of the two is poor, the CRPS of the stacked forecast is between theirs.
 
-Recall that two fits of the local level have a large $`\hat{R}`$, at the origins $`416`$ and $`455`$. Without these two windows, the stacked forecast still has a lower mean CRPS than the local level and than exponential smoothing, which the third `assert` of the cell checks.
+The gain over the best candidate is small. How does it compare with the differences between single windows? Let's plot, for each scored window, the CRPS of the stacked forecast minus the CRPS of the local level. A bar below zero is a window where the stacked forecast is better.
 
-As expected, the stacked forecast stays close to the best candidate of each period. It is close to the local level in the first half of the scored windows and between the local level and exponential smoothing in the second half. In this way it softens the poor windows of both candidates.
+``` python
+stacking_crps = scored_crps.sel(forecast=Mixture.CRPS_STACKING)  # (window,)
+# (window,): the CRPS of the stacked forecast minus the CRPS of the local level
+difference = stacking_crps - scored_crps.sel(forecast=Candidate.LOCAL_LEVEL)
+num_lower = (difference < 0).sum().item()
+mean_label = (
+    f"mean {difference.mean().item():.4f} "
+    f"(standard deviation over the windows {difference.std(ddof=1).item():.4f})"
+)
 
-**Remark:** The update of the weights matters. With the weights of the first scored origin for all the scored windows, the stacked forecast is worse than the local level, which the last `assert` of the cell checks. These weights keep about a quarter of the weight on the seasonal trend, which fails later.
+fig, ax = plt.subplots(figsize=(12, 5), layout="constrained")
+ax.bar(
+    scored_crps["t1"],
+    difference,
+    width=0.6 * HORIZON,
+    color=forecast_colors[Mixture.CRPS_STACKING],
+    label=f"stacking lower in {num_lower} of {difference.sizes['window']} windows",
+)
+ax.axhline(0.0, color="black")
+ax.axhline(difference.mean().item(), color="black", ls="--", label=mean_label)
+fig.legend(loc="outside lower center", ncols=2)
+ax.set(xlabel="forecast origin (week)", ylabel="CRPS difference")
+ax.set_title("CRPS of Stacking Minus CRPS of the Local Level", fontsize=18, fontweight="bold");
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-29-output-1.png)
+
+Single windows differ by up to nine times the mean gain:
+
+- **Mean.** The mean difference is $`-0.0011`$.
+- **Spread.** The differences have a standard deviation of $`0.0040`$ over the windows. In single windows the stacked forecast is up to about $`0.01`$ better and up to about $`0.006`$ worse.
+- **Count.** The stacked forecast is better in $`13`$ of the $`20`$ windows.
+
+With $`20`$ windows, we cannot tell the stacked forecast and the local level apart. On average, the stacked forecast was not worse than the best candidate, although no weight knew which candidate this would be.
+
+Two choices could drive this result. The first one is that we keep the two fits of the local level with a large $`\hat{R}`$, at the origins $`416`$ and $`455`$. The second one is that we learn the weights again at each origin. Let's compute the mean CRPS again without these two windows, and with the weights of the first scored origin for all the scored windows.
+
+``` python
+# (window, forecast): the three forecasts that we compare
+compared = scored_crps.sel(
+    forecast=[Mixture.CRPS_STACKING, Candidate.LOCAL_LEVEL, Candidate.EXPONENTIAL_SMOOTHING]
+)
+others = ~compared["t1"].isin([416, 455])  # (window,): False at the two origins
+# (window,): the CRPS with the weights of the first scored origin for all the scored windows
+first_weights = crps_weights.isel(window=0, drop=True)  # (model,)
+first_crps = mixture_crps(scored_terms["a"], scored_terms["b"], first_weights).mean(
+    ["step", "obs_dim"]
+)
+# (forecast, window): these weights change the stacked forecast only
+first_kept = xr.where(compared["forecast"] == Mixture.CRPS_STACKING, first_crps, compared)
+cases = xr.DataArray(
+    ["all scored windows", "without origins 416 and 455", "first weights kept"], dims="case"
+)
+
+# (case, forecast): the mean CRPS over the windows of each case
+case_means = [
+    compared.mean("window"),
+    compared.isel(window=others).mean("window"),
+    first_kept.mean("window"),
+]
+xr.concat(case_means, dim=cases).to_pandas().round(4)
+```
+
+| forecast                    | CRPS stacking | local level | exponential smoothing |
+|-----------------------------|---------------|-------------|-----------------------|
+| case                        |               |             |                       |
+| all scored windows          | 0.0251        | 0.0262      | 0.0284                |
+| without origins 416 and 455 | 0.0236        | 0.0250      | 0.0251                |
+| first weights kept          | 0.0276        | 0.0262      | 0.0284                |
+
+The table shows the mean CRPS of the three forecasts in each case:
+
+- **Without the two windows.** The stacked forecast is still ahead, with $`0.0236`$ against $`0.0250`$ for the local level and $`0.0251`$ for exponential smoothing. The two fits do not decide the result.
+- **First weights kept.** With the weights of the first scored origin, the stacked forecast has $`0.0276`$ and is behind the local level. These weights keep about a quarter of the weight on the seasonal trend, which fails later. The update of the weights matters.
 
 Next, we learn the weights with the second metric.
 
@@ -1564,7 +1619,7 @@ The second way to learn the weights uses the log densities. Let $`p_{ck}`$ be th
 \log \sum_{k=1}^{K} w_k \, p_{ck} .
 ```
 
-The function [`stacking_weights`](../../reference/stacking.stacking_weights.md) returns the weights with the highest mean of this log score over the cells. This is the stacking of [Yao et al. (2018)](https://doi.org/10.1214/17-BA1091), with the cells of a backtest in the place of their leave-one-out predictions.
+The function [`stacking_weights`](../../reference/stacking.stacking_weights.md) returns the weights with the highest mean of this log score over the cells. This is the stacking of [Yao et al. (2018)](https://doi.org/10.1214/17-BA1091), with the cells of a backtest in the place of their leave-one-out predictions. The solver starts from the update of [Cover (1984)](https://doi.org/10.1109/TIT.1984.1056869) for the weights of a mixture, and it takes larger steps with the SQUAREM method of [Varadhan and Roland (2008)](https://doi.org/10.1111/j.1467-9469.2007.00585.x).
 
 The two metrics use a forecast in different ways. The CRPS depends on distances. The log score depends only on the density at the observed value, so one very low density can dominate the mean.
 
@@ -1592,7 +1647,7 @@ ax.set(xlabel="forecast step (weeks ahead)", ylabel="median ESS", ylim=(0, NUM_D
 ax.set_title("Effective Sample Size of the Density Estimates", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-29-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-31-output-1.png)
 
 The estimates rest on many paths, which is good! The median is about $`2{,}000`$ or more of $`4{,}000`$ at every step for every candidate, and less than $`1\%`$ of all the estimates have a value below $`100`$.
 
@@ -1633,7 +1688,7 @@ fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", nco
 fig.suptitle("Stacking Weights by Metric", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-30-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-32-output-1.png)
 
 The two metrics agree on the pattern. With the log score, the local level again has the largest weight at every origin, the seasonal trend loses its weight, and exponential smoothing gains weight at the late origins. The seasonal difference gets a weight of up to about $`0.05`$ at a few origins. The weights of the two metrics differ by less than $`0.15`$ at every origin, which the `assert` checks.
 
@@ -1657,7 +1712,7 @@ plot_scores(
 );
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-31-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-33-output-1.png)
 
 The log score orders the forecasts as the CRPS does, where now higher is better:
 
@@ -1672,7 +1727,7 @@ What does a difference in the log score mean? The forecast of log-score stacking
 
 This stacked forecast therefore gives an observed value about $`7\%`$ more density than the local level does, in the geometric mean over the scored weeks.
 
-The solvers return one weight vector for each origin, and nothing about how certain it is. This is the next question.
+The solvers return one weight vector for each origin, and nothing about how certain it is. Next, we estimate this uncertainty.
 
 ## Weight Uncertainty
 
@@ -1711,7 +1766,7 @@ ax.set(xlabel=None, ylabel="weight")
 ax.set_title("Stacking Weights from All Windows", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-32-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-34-output-1.png)
 
 With all the windows, both metrics give the local level about $`0.7`$ and exponential smoothing about $`0.3`$. The other two candidates get no weight.
 
@@ -1723,7 +1778,7 @@ Before we write the model, let's think about how much information the backtest h
 
 We therefore count one observation per window: a window adds its mean log score over the $`H`$ weeks to the log likelihood.
 
-This is a choice, and it is a conservative one. With the sum in the place of the mean, every week would count as one observation, and the posterior would be narrower.
+This is a choice, and it is a conservative one. With the sum in the place of the mean, every week would count as one observation, and the posterior would be narrower. The posterior can still be too narrow: the windows are not independent either, because the same candidate is the better one for several windows in a row (see the *Backtest CRPS in the Scored Windows* figure).
 
 Let $`n`$ be the number of windows, and let $`C_i`$ be the set of the $`H`$ cells of window $`i`$. The model is
 
@@ -1735,6 +1790,13 @@ w &\sim \text{Dirichlet}(1, \dots, 1), \\
 ```
 
 In the model function, `numpyro.factor` adds the term of each window to the log density. At first sight, a `numpyro.sample` site with observed values looks more natural. Such a site needs the forecast of each candidate as a distribution. The backtest keeps draws of each forecast and its density at the observed value, $`p_{ck}`$, but no distribution. We therefore add the log likelihood directly.
+
+The NumPyro tutorial [Bayesian Hierarchical Stacking: Well Switching Case Study](https://num.pyro.ai/en/stable/tutorials/bayesian_hierarchical_stacking.html) implements the model of Yao et al. (2022) for a data set without a time order. Here is how it compares with our model:
+
+- **Scores.** The tutorial scores each model with leave-one-out cross-validation, which suits observations without a time order. We score each candidate with a backtest, so that a forecast never uses later weeks.
+- **Weights.** In the tutorial, the weights of an observation are a softmax of a linear function of its features, and the coefficients of the discrete features have a hierarchical prior. Here, one weight vector serves all the cells. It changes over time only because we learn it again at each forecast origin.
+- **Likelihood.** Both add the log score of the mixture to the log density with `numpyro.factor`. The tutorial adds one term per observation, and we add one term per window.
+- **Metric.** The tutorial uses the log score. We also learn weights from the CRPS, which needs no density.
 
 The function [log_score](../../reference/stacking.log_score.md#numpyro_forecast.stacking.log_score) also takes plain arrays and then returns a JAX array, which is what a model needs. Let's write the model and look at its graph.
 
@@ -1754,7 +1816,7 @@ log_density = jnp.asarray(cells["log_density"])  # (window, step, obs_dim, model
 numpyro.render_model(stacking_model, model_args=(log_density,), render_distributions=True)
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-33-output-1.svg)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-35-output-1.svg)
 
 The model has one latent site, `weights`, with one entry per candidate. The site [log_score](../../reference/stacking.log_score.md#numpyro_forecast.stacking.log_score) is inside the `window` plate: it holds the $`28`$ terms of the log likelihood, one per window.
 
@@ -1837,13 +1899,13 @@ fig.legend(
 fig.suptitle("Prior and Posterior of the Stacking Weights", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-35-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-37-output-1.png)
 
 The backtest moves the weights away from the prior, but the posterior stays wide. The $`94\%`$ HDI of the weight of the local level goes from $`0.15`$ to $`0.85`$, and the intervals of the other three candidates start at zero.
 
-At first sight, the position of the two solutions looks strange: for the seasonal trend and the seasonal difference they are at zero, at the edge of the posterior, where the two lines overlap. The reason is that a solver and the posterior mean answer different questions. The prior is flat, so the weights with the highest log score are the mode of the posterior. This mode is at the edge of the set of valid weights, where two weights are zero.
+At first sight, the position of the two solutions looks strange: for the seasonal trend and the seasonal difference they are at zero, at the edge of the posterior, where the two lines overlap. The reason is that [stacking_weights](../../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) returns the mode of the posterior, and the table above shows its mean. The prior is flat, so the weights with the highest log score are the mode of the posterior. This mode is at the edge of the set of valid weights, where two weights are zero.
 
-The posterior mean is another point. It averages over all the weights that the $`28`$ windows cannot tell apart, and most of them give every candidate some weight.
+The posterior mean averages over all the weights that the $`28`$ windows cannot tell apart, and most of them give every candidate some weight.
 
 We can check the claim about the mode. No posterior draw of the weights should have a higher mean log score than the solution of [stacking_weights](../../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights).
 
@@ -1923,7 +1985,7 @@ fig.legend(loc="outside lower center", ncols=4)
 ax.set_title("Stacked Forecasts of the Scored Windows", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-37-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-39-output-1.png)
 
 The stacked forecast follows the series through the scored weeks, and it has the yearly drops. The observed values outside the $`94\%`$ band are mostly sharp drops of one week.
 
@@ -1985,7 +2047,7 @@ fig.legend(handles=[nominal_line], loc="outside lower center")
 fig.suptitle("Backtest Coverage in the Scored Windows", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-38-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-40-output-1.png)
 
 The wide interval of the stacked forecast is well calibrated: it covers $`95\%`$ of the observed values, against a nominal $`94\%`$. Its $`50\%`$ interval covers $`61\%`$, so the center of the stacked forecast is too wide. Exponential smoothing alone covers $`68\%`$, so the figure cannot tell how much of this comes from mixing.
 
@@ -1995,7 +2057,7 @@ The candidates differ more. The intervals of the local level are close to nomina
 
 Finally, we make the forecast that we would use: the $`H`$ weeks after the end of the data. We use the weights of CRPS stacking from all $`28`$ windows, which we saw in the *Weight Uncertainty* section: $`0.70`$ for the local level and $`0.30`$ for exponential smoothing.
 
-For the forecast, each candidate uses its fit on the whole series from the *Model Fitting* section, and covariates that go $`H`$ weeks past the data. Then [stack_forecasts](../../reference/stacking.stack_forecasts.md#numpyro_forecast.stacking.stack_forecasts) mixes the four sets of draws. The dashed lines show the median forecast of each candidate.
+For the forecast, each candidate uses its fit on the whole series from the *Model Fitting* section, and covariates that go $`H`$ weeks past the data. Then [stack_forecasts](../../reference/stacking.stack_forecasts.md#numpyro_forecast.stacking.stack_forecasts) mixes the four sets of draws. The dashed lines show the median forecast of each candidate, and the solid line shows the mean of the stacked forecast.
 
 ``` python
 covariates_future, _ = build_covariates(data, duration + HORIZON)  # (482, 55)
@@ -2023,20 +2085,27 @@ candidate_medians = future_draws.median("sample").isel(obs_dim=0)  # (step, mode
 for name in candidates:
     ax.plot(future_weeks, candidate_medians.sel(model=name), color=name.color, ls="--", label=name)
 
+ax.plot(
+    future_weeks,
+    future_stacked.mean("sample").isel(obs_dim=0),  # (step,)
+    color=forecast_colors[Mixture.CRPS_STACKING],
+    lw=3,
+    label="stacked mean",
+)
 ax.plot(time[-YEAR:], data[-YEAR:, 0], color="black", label="observed")
 fig.legend(loc="outside lower center", ncols=4)
 ax.set_title("Stacked Forecast of the Next Quarter", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-39-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-41-output-1.png)
 
 The last observed week has a sharp drop, as at the end of other years. All four candidates forecast a low first week and a return to the usual level in the second week.
 
 After that, the medians show how the candidates differ. The seasonal trend extends the old growth and forecasts the highest values. The local level forecasts the lowest values in most weeks.
 
-The stacked forecast is a mixture of the local level and exponential smoothing, so its bands lie around the medians of these two.
+The stacked forecast is a mixture of the local level and exponential smoothing, so its bands lie around the medians of these two. Its mean, the solid line, runs between these two medians. It is closer to the median of the local level, which has the larger weight.
 
-This completes the stacking workflow. In the last section we come back to the cost of a backtest.
+In the last section we come back to the cost of a backtest.
 
 ## Faster Backtests
 
@@ -2130,11 +2199,63 @@ fig.legend(loc="outside lower center", ncols=3)
 fig.suptitle("Diagnostics of the Reuse of Fits", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-41-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-43-output-1.png)
 
 The lower panel shows when a new fit comes. After a fit, the effective sample size of the weights starts near $`4{,}000`$ and falls as weeks are added. When it is below the guard of $`2{,}000`$, the model is fitted again. The Pareto $`\hat{k}`$ stays far below its guard at every origin, so here the effective sample size alone decides.
 
-The distance between two fits changes a lot: the first three fits last for less than $`10`$ weeks each, and one fit lasts for almost $`40`$ weeks. Next, let's compare the cost of the two runs: the number of fits and the time of the fits and the forecasts.
+The distance between two fits changes a lot: the first three fits last for less than $`10`$ weeks each, and one fit lasts for almost $`40`$ weeks.
+
+Why are the first fits so short? One explanation is the length of the history: a fit on fewer weeks has a wider posterior, and a new week changes a wider posterior more. We can test it. If the history were the reason, a backtest that starts earlier would have even shorter fits at its first origins.
+
+Let's run the reuse of fits again from week $`208`$, the origin of the first scored window. This check needs no forecasts, so we call the `fit_fn` that [make_psis_fit](../../reference/evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit) returns directly at each origin, as [backtest](../../reference/evaluate.backtest.md#numpyro_forecast.evaluate.backtest) does. Then we plot the number of weeks from each fit to the next one.
+
+``` python
+early_history: list[PsisRecord] = []
+early_diagnostics: list[xr.Dataset] = []
+early_fit = make_psis_fit(
+    make_nuts_fit(early_diagnostics),
+    k_threshold=K_GUARD,
+    min_ess_fraction=ESS_FRACTION,
+    history=early_history,
+)
+first_origin = cells["t1"].isel(window=NUM_WARM).item()  # 208
+early_origins = range(first_origin, psis["origin"][-1] + 1)  # up to the last weekly origin
+
+for origin in early_origins:
+    # the posterior of the weeks before the origin: the last fit with new weights, or a new fit
+    origin_key = random.fold_in(backtest_key, origin)
+    early_fit(origin_key, seasonal_difference, data[:origin], covariates[:origin])
+
+early_fits = [
+    origin for origin, record in zip(early_origins, early_history, strict=True) if record.refit
+]
+fit_lives = [after - before for before, after in pairwise(early_fits)]  # the last fit is open
+# the new fits pass the two checks of the Backtest section
+early_fit_diagnostics = xr.concat(early_diagnostics, dim="fit")
+assert early_fit_diagnostics["divergences"].sum() == 0
+assert early_fit_diagnostics["rhat"].max() <= 1.01
+
+fig, ax = plt.subplots(figsize=(12, 4), layout="constrained")
+bars = ax.bar(early_fits[:-1], fit_lives, width=4, color=reuse_color)
+ax.bar_label(bars, padding=2)
+ax.margins(y=0.15)  # room for the labels of the tallest bars
+ax.set_xticks(early_fits[:-1])  # one tick per fit, so that its origin can be read
+ax.tick_params(axis="x", labelrotation=90)
+ax.set(xlabel="forecast origin of the fit (week)", ylabel="weeks until the next fit")
+ax.set_title("Weeks That a Fit Lasts", fontsize=18, fontweight="bold");
+```
+
+![](model_stacking_files/figure-html/_src-model_stacking-cell-44-output-1.png)
+
+The history is not the reason:
+
+- **Early fits.** The first four fits have the shortest history, and they last for $`18`$ to $`26`$ weeks.
+- **Short fits.** The next seven fits last for $`12`$ weeks or less. They start between the origins $`296`$ and $`351`$.
+- **Late fits.** The fits after them last longer again: $`16`$, $`24`$ and $`37`$ weeks.
+
+The short fits start where the seasonal difference forecasts poorly: in the *Backtest CRPS of the Candidates* figure, its CRPS rises from origin $`286`$ and has a peak at origin $`312`$. The match is loose, because the shortest fits come after the peak, at the origins $`336`$ to $`351`$. A likely reason is that weeks that surprise the model change its posterior more, so that the weights of an old fit degrade faster. We do not test this here.
+
+Next, let's compare the cost of the two weekly backtests: the number of fits and the time of the fits and the forecasts.
 
 ``` python
 cost = pl.DataFrame(
@@ -2171,9 +2292,9 @@ for ax, quantity in zip(axes, ["fits", "seconds"], strict=True):
 fig.suptitle("Cost of the Two Weekly Backtests", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-42-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-45-output-1.png)
 
-The reuse of fits needs $`7`$ fits for the $`119`$ origins, which is $`17`$ times fewer than a fit at every origin. The time falls less, from $`168`$ to $`60`$ seconds, a factor of almost $`3`$.
+The reuse of fits needs $`7`$ fits for the $`119`$ origins, which is $`17`$ times fewer than a fit at every origin. The time falls less, from $`167`$ to $`60`$ seconds, a factor of almost $`3`$. A fit of `make_nuts_fit` includes the ArviZ diagnostics. A backtest without them saves less time for each fit that it skips, so its factor is smaller.
 
 An origin that keeps the last fit still pays for its forecast and for the importance weights. The method gains more for a model whose fit costs much more than a forecast.
 
@@ -2202,7 +2323,7 @@ ax.set(ylabel="CRPS")
 ax.set_title("Backtest CRPS of the Two Weekly Backtests", fontsize=18, fontweight="bold");
 ```
 
-![](model_stacking_files/figure-html/_src-model_stacking-cell-43-output-1.png)
+![](model_stacking_files/figure-html/_src-model_stacking-cell-46-output-1.png)
 
 The two runs agree. The two lines are on top of each other, and the `assert` checks that the CRPS of a window differs by less than $`0.001`$ between the runs. A window that kept an old fit forecasts as well as a window with a new fit.
 
@@ -2214,7 +2335,7 @@ We combined four models of weekly ridership with weights that we learned from a 
 
 ### Key Findings
 
-- **Stacking as a hedge.** No model was the best in every period, and the best model changed in the middle of the series. Stacking needs no choice of one model. With weights that follow the backtest, it had a better mean score than every single model, because it stayed close to the better model of each period.
+- **Stacking as a hedge.** No model was the best in every period, and the best model changed in the middle of the series. Stacking needs no choice of one model. With weights that we learned again at each origin, its mean CRPS was $`0.0251`$, against $`0.0262`$ for the best single model. This gain is small next to the differences between windows, so the $`20`$ scored windows do not separate the two.
 - **Weight updates.** The weights of the early origins gave a large share to a model that failed later. Weights that we learn again at each origin moved away from this model. One set of weights is not enough when the series changes.
 - **Protection against a failing model.** Stacking took the weight from a model that had stopped working, and equal weights kept a quarter of their weight on it. Equal weights are a strong baseline only when no model is far off.
 - **Agreement of the two metrics.** The CRPS and the log score gave similar weights and the same order of the forecasts. The CRPS needs only forecast draws, so it works for every model.
@@ -2243,15 +2364,22 @@ We combined four models of weekly ridership with weights that we learned from a 
 
 1.  **Weights that favor recent windows.** The CRPS solver takes any weighted mean of the two terms over the windows, and [stacking_weights](../../reference/stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights) takes one weight per cell through `cell_weights`. More weight on the recent windows lets the weights follow a change of the best model faster.
 2.  **Weights by forecast step.** The weights can have a `step` dimension, so that the mixture can prefer one model for the next week and another one for the end of the quarter.
-3.  **Hierarchical stacking.** With many series, the weights can differ by series and share a prior, as in [Yao et al. (2022)](https://doi.org/10.1214/21-BA1287). The [hierarchical forecasting example](hierarchical_forecasting_1.md) has such a panel of series.
+3.  **Hierarchical stacking.** With many series, the weights can differ by series and share a prior, as in [Yao et al. (2022)](https://doi.org/10.1214/21-BA1287). The NumPyro tutorial that we compared in the *Weight Uncertainty* section is a template for this model of the weights. The [hierarchical forecasting example](hierarchical_forecasting_1.md) has such a panel of series.
 4.  **More candidates.** A candidate with other inputs, such as holidays, would differ more from the four candidates here. For more model ideas, see the [unobserved components example](dynestyx_unobserved_components.md).
 
 ## References
 
 - Betancourt, M. (2016). [*Diagnosing suboptimal cotangent disintegrations in Hamiltonian Monte Carlo*](https://arxiv.org/abs/1604.00695). arXiv:1604.00695.
 - Bürkner, P.-C., Gabry, J., & Vehtari, A. (2020). [*Approximate leave-future-out cross-validation for Bayesian time series models*](https://doi.org/10.1080/00949655.2020.1783262). Journal of Statistical Computation and Simulation, 90(14), 2499-2523.
+- Cover, T. M. (1984). [*An algorithm for maximizing expected log investment return*](https://doi.org/10.1109/TIT.1984.1056869). IEEE Transactions on Information Theory, 30(2), 369-373.
 - Gneiting, T., & Raftery, A. E. (2007). [*Strictly proper scoring rules, prediction, and estimation*](https://doi.org/10.1198/016214506000001437). Journal of the American Statistical Association, 102(477), 359-378.
 - Gneiting, T., & Ranjan, R. (2013). [*Combining predictive distributions*](https://doi.org/10.1214/13-EJS823). Electronic Journal of Statistics, 7, 1747-1782.
+- Hoffman, M. D., & Gelman, A. (2014). [*The No-U-Turn Sampler: Adaptively setting path lengths in Hamiltonian Monte Carlo*](https://jmlr.org/papers/v15/hoffman14a.html). Journal of Machine Learning Research, 15(47), 1593-1623.
+- Hyndman, R. J., Koehler, A. B., Ord, J. K., & Snyder, R. D. (2008). [*Forecasting with Exponential Smoothing: The State Space Approach*](https://doi.org/10.1007/978-3-540-71918-2). Springer.
+- NumPyro. [*Bayesian Hierarchical Stacking: Well Switching Case Study*](https://num.pyro.ai/en/stable/tutorials/bayesian_hierarchical_stacking.html).
+- Orduz, J. [*Univariate time series forecasting with NumPyro*](https://juanitorduz.github.io/numpyro_forecasting-univariate/).
+- Pyro. [*Forecasting I: Univariate, Heavy Tailed*](https://pyro.ai/examples/forecasting_i.html).
+- Varadhan, R., & Roland, C. (2008). [*Simple and globally convergent methods for accelerating the convergence of any EM algorithm*](https://doi.org/10.1111/j.1467-9469.2007.00585.x). Scandinavian Journal of Statistics, 35(2), 335-353.
 - Vehtari, A., & Bockting, F. (2026). [*When can we trust Bayesian cross-validation computation? Diagnostics and new methods*](https://arxiv.org/abs/2611.41286). arXiv:2611.41286.
 - Vehtari, A., Gelman, A., Simpson, D., Carpenter, B., & Bürkner, P.-C. (2021). [*Rank-normalization, folding, and localization: An improved $`\hat{R}`$ for assessing convergence of MCMC*](https://doi.org/10.1214/20-BA1221). Bayesian Analysis, 16(2), 667-718.
 - Vehtari, A., Simpson, D., Gelman, A., Yao, Y., & Gabry, J. (2024). [*Pareto smoothed importance sampling*](https://jmlr.org/papers/v25/19-556.html). Journal of Machine Learning Research, 25(72), 1-58.

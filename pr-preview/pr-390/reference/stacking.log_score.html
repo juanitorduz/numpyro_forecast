@@ -295,7 +295,7 @@ window.Quarto = {
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L816-L879" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/stacking.py#L805-L860" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">stacking</span><span class="op">.</span><span class="fu">log_score</span>(</span>
@@ -324,7 +324,7 @@ window.Quarto = {
 </dd>
 <dt><code><span class="doc-parameter-name">weights</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Float[ArrayLike, <span class="st">" *weight_axes models"</span>] | xr.DataArray</span></code></dt>
 <dd>
-Model weights with shape <code>(models,)</code> or any shape that broadcasts to <code>(*cells, models)</code> without making it larger. Write weights per horizon step as <code>(future, 1, models)</code> for cells <code>(window, future, obs)</code>, because <code>(future, models)</code> is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (<code>require_simplex_weights()</code> gives the tolerance). Traced weights (under <code>jax.jit</code> or <code>jax.vmap</code>) are not checked. Labeled weights are an <code>xarray.DataArray</code> with the dimension <code>model</code>. Their other dimensions are matched by name: a cell dimension applies the weights per cell, and a new dimension, such as the draws of a posterior of the weights, becomes a dimension of the result.
+Model weights, with the array layout, the simplex check and the labeled form of the <code>weights</code> of <a href="../reference/stacking.mixture_crps.html#numpyro_forecast.stacking.mixture_crps" class="gdls-link gdls-code">mixture_crps()</a>.
 </dd>
 </dl>
 </div>
@@ -335,7 +335,7 @@ Model weights with shape <code>(models,)</code> or any shape that broadcasts to 
 <dl>
 <dt><code> <span class="doc-parameter-annotation">Float[Array, <span class="st">"*cells"</span>] or xarray.DataArray</span></code></dt>
 <dd>
-The log score of the mixture per cell, in nats. Higher is better. For labeled inputs, a NumPy-backed array in host memory.
+The log score of the mixture per cell, in nats. Higher is better. For labeled inputs, a NumPy-backed array in host memory. The gradient of the result with respect to a weight that is exactly zero is zero (<code>jax.scipy.special.logsumexp</code> leaves such an entry out), so start a gradient method inside the simplex.
 </dd>
 </dl>
 </div>
