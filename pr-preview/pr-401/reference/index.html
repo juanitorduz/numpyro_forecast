@@ -51,7 +51,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-b8e68d4586fb39b636a9406a424cddd8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-c15a1fcf344c03266a64c7c512905311.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -189,6 +189,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#reparameterization" id="toc-reparameterization" class="nav-link" data-scroll-target="#reparameterization">Reparameterization</a></li>
   <li><a href="#producing-draws" id="toc-producing-draws" class="nav-link" data-scroll-target="#producing-draws">Producing draws</a></li>
   <li><a href="#backtesting-evaluation" id="toc-backtesting-evaluation" class="nav-link" data-scroll-target="#backtesting-evaluation">Backtesting &amp; evaluation</a></li>
+  <li><a href="#model-stacking" id="toc-model-stacking" class="nav-link" data-scroll-target="#model-stacking">Model stacking</a></li>
   <li><a href="#arviz-export" id="toc-arviz-export" class="nav-link" data-scroll-target="#arviz-export">ArviZ export</a></li>
   <li><a href="#extensions-contrib" id="toc-extensions-contrib" class="nav-link" data-scroll-target="#extensions-contrib">Extensions (contrib)</a></li>
   <li><a href="#typing" id="toc-typing" class="nav-link" data-scroll-target="#typing">Typing</a></li>
@@ -297,6 +298,10 @@ ul.task-list li input[type="checkbox"] {
 <dd>
 <p>DataTree groups that <a href="../reference/convert.to_datatree.html#numpyro_forecast.convert.to_datatree" class="gdls-link gdls-code">to_datatree()</a> writes.</p>
 </dd>
+<dt><a href="../reference/names.Stacking.html#numpyro_forecast.names.Stacking" class="doc-class doc-label doc-label-class">names.Stacking</a></dt>
+<dd>
+<p>Names of the labeled inputs and results of <code>numpyro_forecast.stacking</code>.</p>
+</dd>
 <dt><a href="../reference/names.DataLocation.html#numpyro_forecast.names.DataLocation" class="doc-class doc-label doc-label-class">names.DataLocation</a></dt>
 <dd>
 <p>Where the dataset files of <code>numpyro_forecast.datasets</code> live in the repository.</p>
@@ -381,6 +386,10 @@ ul.task-list li input[type="checkbox"] {
 <dd>
 <p>Condition a <code>(t+f)</code>-length distribution on a <code>t</code>-length data prefix.</p>
 </dd>
+<dt><a href="../reference/surgery.cell_log_prob.html#numpyro_forecast.surgery.cell_log_prob" class="doc-function doc-label doc-label-function">surgery.cell_log_prob()</a></dt>
+<dd>
+<p>Return the log density of each cell of <code>value</code> under the family of <code>fn</code>.</p>
+</dd>
 <dt><a href="../reference/surgery.register_elementwise.html#numpyro_forecast.surgery.register_elementwise" class="doc-function doc-label doc-label-function">surgery.register_elementwise()</a></dt>
 <dd>
 <p>Declare a distribution family elementwise (usable as a decorator).</p>
@@ -421,12 +430,20 @@ ul.task-list li input[type="checkbox"] {
 <dd>
 <p>Sample the in-sample posterior predictive of the <code>obs</code> site.</p>
 </dd>
+<dt><a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="doc-function doc-label doc-label-function">predictive.forecast_log_density()</a></dt>
+<dd>
+<p>Return the log density of <code>truth</code> under the forecast distribution of each draw.</p>
+</dd>
+<dt><a href="../reference/predictive.log_predictive_density.html#numpyro_forecast.predictive.log_predictive_density" class="doc-function doc-label doc-label-function">predictive.log_predictive_density()</a></dt>
+<dd>
+<p>Reduce the per-draw log densities of <a href="../reference/predictive.forecast_log_density.html#numpyro_forecast.predictive.forecast_log_density" class="gdls-link gdls-code">forecast_log_density()</a> over the draws.</p>
+</dd>
 </dl>
 </section>
 <section id="backtesting-evaluation" class="level2 doc-group">
 <h2 class="doc-group anchored" data-anchor-id="backtesting-evaluation">Backtesting &amp; evaluation</h2>
 <div class="doc-description">
-<p>Rolling-window backtesting and forecast metrics.</p>
+<p>Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.</p>
 </div>
 <dl>
 <dt><a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="doc-function doc-label doc-label-function">evaluate.backtest()</a></dt>
@@ -436,6 +453,14 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/evaluate.backtest_vectorized.html#numpyro_forecast.evaluate.backtest_vectorized" class="doc-function doc-label doc-label-function">evaluate.backtest_vectorized()</a></dt>
 <dd>
 <p>Rolling-window backtest with all windows fitted in one vmapped SVI run.</p>
+</dd>
+<dt><a href="../reference/evaluate.posterior_forecast.html#numpyro_forecast.evaluate.posterior_forecast" class="doc-function doc-label doc-label-function">evaluate.posterior_forecast()</a></dt>
+<dd>
+<p>Forecast a test window from the posterior draws that a <code>fit_fn</code> returned.</p>
+</dd>
+<dt><a href="../reference/evaluate.make_psis_fit.html#numpyro_forecast.evaluate.make_psis_fit" class="doc-function doc-label doc-label-function">evaluate.make_psis_fit()</a></dt>
+<dd>
+<p>Wrap the <code>fit_fn</code> of a <a href="../reference/evaluate.backtest.html#numpyro_forecast.evaluate.backtest" class="gdls-link gdls-code">backtest()</a> so that it fits only the windows that need a fit.</p>
 </dd>
 <dt><a href="../reference/evaluate.BacktestResult.html#numpyro_forecast.evaluate.BacktestResult" class="doc-class doc-label doc-label-dataclass">evaluate.BacktestResult</a></dt>
 <dd>
@@ -492,6 +517,46 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/metrics.make_mase.html#numpyro_forecast.metrics.make_mase" class="doc-function doc-label doc-label-function">metrics.make_mase()</a></dt>
 <dd>
 <p>Build a Mean Absolute Scaled Error metric scaled by <code>train_data</code>.</p>
+</dd>
+</dl>
+</section>
+<section id="model-stacking" class="level2 doc-group">
+<h2 class="doc-group anchored" data-anchor-id="model-stacking">Model stacking</h2>
+<div class="doc-description">
+<p>Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.</p>
+</div>
+<dl>
+<dt><a href="../reference/stacking.stacking_cells.html#numpyro_forecast.stacking.stacking_cells" class="doc-function doc-label doc-label-function">stacking.stacking_cells()</a></dt>
+<dd>
+<p>Stack the results of several backtests into one labeled Dataset.</p>
+</dd>
+<dt><a href="../reference/stacking.mixture_crps_terms.html#numpyro_forecast.stacking.mixture_crps_terms" class="doc-function doc-label doc-label-function">stacking.mixture_crps_terms()</a></dt>
+<dd>
+<p>Reduce forecast draws to the two terms of the CRPS of a mixture.</p>
+</dd>
+<dt><a href="../reference/stacking.mixture_crps.html#numpyro_forecast.stacking.mixture_crps" class="doc-function doc-label doc-label-function">stacking.mixture_crps()</a></dt>
+<dd>
+<p>Evaluate the CRPS of a mixture of forecasts per cell.</p>
+</dd>
+<dt><a href="../reference/stacking.crps_stacking_weights.html#numpyro_forecast.stacking.crps_stacking_weights" class="doc-function doc-label doc-label-function">stacking.crps_stacking_weights()</a></dt>
+<dd>
+<p>Find the weights that minimize the CRPS of a mixture of forecasts.</p>
+</dd>
+<dt><a href="../reference/stacking.stacking_weights.html#numpyro_forecast.stacking.stacking_weights" class="doc-function doc-label doc-label-function">stacking.stacking_weights()</a></dt>
+<dd>
+<p>Find the weights that maximize the log score of a mixture of forecasts.</p>
+</dd>
+<dt><a href="../reference/stacking.log_score.html#numpyro_forecast.stacking.log_score" class="doc-function doc-label doc-label-function">stacking.log_score()</a></dt>
+<dd>
+<p>Evaluate the log density of a mixture of forecasts per cell.</p>
+</dd>
+<dt><a href="../reference/stacking.StackingSolution.html#numpyro_forecast.stacking.StackingSolution" class="doc-class doc-label doc-label-namedtuple">stacking.StackingSolution</a></dt>
+<dd>
+<p>Weights of a stacking solver and the number that says how far it is from done.</p>
+</dd>
+<dt><a href="../reference/stacking.stack_forecasts.html#numpyro_forecast.stacking.stack_forecasts" class="doc-function doc-label doc-label-function">stacking.stack_forecasts()</a></dt>
+<dd>
+<p>Draw sample paths from a mixture of forecasts.</p>
 </dd>
 </dl>
 </section>
@@ -592,6 +657,18 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/typing.RealScalar.html#numpyro_forecast.typing.RealScalar" class="doc-attribute doc-label doc-label-constant">typing.RealScalar</a></dt>
 <dd>
 <p>A concrete real scalar: a Python <code>float</code> or <code>int</code>, or a NumPy integer or floating scalar.</p>
+</dd>
+<dt><a href="../reference/typing.LogPredictiveDensity.html#numpyro_forecast.typing.LogPredictiveDensity" class="doc-class doc-label doc-label-namedtuple">typing.LogPredictiveDensity</a></dt>
+<dd>
+<p>Estimate of the log predictive density of each cell and how many draws carry it.</p>
+</dd>
+<dt><a href="../reference/typing.MixtureCrpsTerms.html#numpyro_forecast.typing.MixtureCrpsTerms" class="doc-class doc-label doc-label-namedtuple">typing.MixtureCrpsTerms</a></dt>
+<dd>
+<p>The two terms of the CRPS of a mixture of forecasts, per cell.</p>
+</dd>
+<dt><a href="../reference/typing.PsisRecord.html#numpyro_forecast.typing.PsisRecord" class="doc-class doc-label doc-label-namedtuple">typing.PsisRecord</a></dt>
+<dd>
+<p>What <a href="../reference/evaluate.make_psis_fit.html#numpyro_forecast.evaluate.make_psis_fit" class="gdls-link gdls-code">make_psis_fit()</a> records for one window.</p>
 </dd>
 </dl>
 </section>

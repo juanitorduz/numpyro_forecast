@@ -4,7 +4,7 @@ Sample forecasts for the steps in `[t, duration)` from a posterior.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L528-L723)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L538-L733)
 
 ``` python
 predictive.forecast(
