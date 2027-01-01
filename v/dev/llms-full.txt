@@ -128,8 +128,11 @@ The in-sample portion is sampled under ``plate("time", t)`` with the fixed
 site ``name``; when forecasting, the horizon portion is sampled under a
 separate site ``f"{name}_future"`` and concatenated. The separate site keeps
 the guide shape fixed and lets ``Predictive`` draw the forecast suffix from
-the prior. Build the series arithmetically from the result (a random walk
-is ``jnp.cumsum(drift, axis=-2)``); a latent whose per-step distribution
+the prior. Build the series arithmetically from the result: a random walk is
+``jnp.cumsum(drift, axis=-2)`` for a scalar prior. For a vector prior (a
+``MultivariateNormal``) axis ``-2`` is not time, so the random walk is
+``jnp.cumsum(drift, axis=-3)[..., 0, :]``, where ``[..., 0, :]`` drops the
+size-1 batch axis for `predict()`. A latent whose per-step distribution
 depends on the previous state is `markov_series()`, and a deterministic
 error-feedback recursion driven by the observed series is `ssoe()`.
 :::
@@ -150,8 +153,8 @@ error-feedback recursion driven by the observed series is `ssoe()`.
 :   The per-step prior distribution, shared by the in-sample and forecast
     sites (each time plate expands a copy; the instance is never mutated).
     Its batch shape is the per-step shape, for example ``()`` for a scalar
-    latent or ``(n_series,)`` under an enclosing series plate; the time axis
-    comes from the plate.
+    latent or ``(n_series,)`` under an enclosing series plate. The time plate
+    is at axis ``-2`` counted left of the event axes.
 
 <code>[reparam]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Reparam | None]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
@@ -164,7 +167,9 @@ error-feedback recursion driven by the observed series is `ssoe()`.
 ::: {.doc-definition-items}
 <code> [Array]{.doc-parameter-annotation}</code>
 
-:   The latent over the full horizon with time at axis ``-2``.
+:   The latent over the full horizon with time at axis ``-2`` counted left
+    of the event axes (``-2 - len(prior.event_shape)``). With no other batch
+    dimensions, a ``(2,)`` event gives shape ``(duration, 1, 2)``.
 :::
 
 ## Raises {.doc-raises}

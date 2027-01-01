@@ -22,7 +22,7 @@ pip install numpyro_forecast
 | Need | Use |
 |------|-----|
 | Derive the train/forecast split inside a model | `Horizon.from_data(covariates, data)` |
-| Per-step iid latent innovations (random-walk level, local trend) | `innovations(h, name, prior); build the series with jnp.cumsum(drift, axis=-2)` |
+| Per-step iid latent innovations (random-walk level, local trend) | `innovations(h, name, prior); build the series with jnp.cumsum(drift, axis=-2) for a scalar prior, or jnp.cumsum(drift, axis=-3)[..., 0, :] for a vector prior such as MultivariateNormal` |
 | Latent whose per-step distribution depends on the previous state | `markov_series(h, name, init_carry, transition, advance=...)` |
 | Single-source-of-error recursion (ARMA, exponential smoothing, Croston, TSB) | `ssoe(h, name, y, init_carry, mean, update, noise_dist)` |
 | Register the likelihood over the training window and the forecast site | `predict(h, obs_dist, prediction)` |

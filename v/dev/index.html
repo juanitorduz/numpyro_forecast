@@ -376,7 +376,7 @@ NumPyro Forecast
 </tr>
 <tr class="even">
 <td><code>innovations(h, name, prior)</code></td>
-<td>Samples iid per-step innovations outside any loop; you build the series from them (a random walk is <code>jnp.cumsum(drift, axis=-2)</code>)</td>
+<td>Samples iid per-step innovations outside any loop; you build the series from them (a random walk is <code>jnp.cumsum(drift, axis=-2)</code> for a scalar prior and <code>jnp.cumsum(drift, axis=-3)[..., 0, :]</code> for a vector prior such as <code>MultivariateNormal</code>)</td>
 </tr>
 <tr class="odd">
 <td><code>markov_series(h, name, init_carry, transition)</code></td>
