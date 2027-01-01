@@ -233,10 +233,15 @@ def test_integer_batch_is_vmappable_and_jittable() -> None:
         np.testing.assert_allclose(jitted, expected, atol=1e-6)
 
 
-def test_dtype_preserved(rng_key: Array) -> None:
-    y = random.normal(rng_key, (50,), dtype=jnp.float32)
-    assert acf(y, max_lag=5).dtype == jnp.float32
-    assert pacf(y, max_lag=5).dtype == jnp.float32
+@pytest.mark.parametrize("fn", [acf, pacf], ids=["acf", "pacf"])
+@pytest.mark.parametrize(
+    "dtype", [jnp.float16, jnp.bfloat16, jnp.float8_e4m3fn], ids=["f16", "bf16", "f8"]
+)
+def test_low_precision_series_matches_float32(fn: Callable[..., Array], dtype: jnp.dtype) -> None:
+    y = jnp.asarray([1.1, 2.2, 1.7, 4.3, 3.4, 2.7, 0.6, 1.3], dtype=dtype)
+    got = fn(y, max_lag=4)
+    assert got.dtype == dtype
+    np.testing.assert_array_equal(got, fn(y.astype(jnp.float32), max_lag=4).astype(dtype))
 
 
 @pytest.mark.parametrize("kind", ["pinned", "cpu"])

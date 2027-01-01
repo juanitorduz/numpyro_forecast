@@ -268,18 +268,48 @@ def test_interval_score_penalizes_misses() -> None:
 
 
 @pytest.mark.parametrize(
-    ("dtype", "miss", "expected"),
-    [(jnp.float16, 4_000.0, 800.0), (jnp.float8_e4m3fn, 30.0, 6.0)],
+    ("dtype", "high"),
+    [(jnp.float16, 40_000.0), (jnp.float8_e4m3fn, 256.0)],
     ids=["f16", "f8"],
 )
-def test_interval_score_low_precision_does_not_overflow_a_representable_result(
-    dtype: jnp.dtype, miss: float, expected: float
-) -> None:
-    pred = jnp.zeros((20, 100), dtype=dtype)
-    truth = jnp.zeros((100,), dtype=dtype).at[0].set(miss)
-    value = eval_interval_score(pred, truth)
-    assert value.dtype == dtype
-    assert value == expected
+class TestLowPrecision:
+    """A score that fits the dtype of the draws is right although ``2 * high`` overflows it."""
+
+    @staticmethod
+    def _assert_matches_float32(
+        metric: Callable[..., Array], pred: Array, truth: Array, dtype: jnp.dtype
+    ) -> None:
+        got = metric(pred.astype(dtype), truth.astype(dtype))
+        expected = metric(pred, truth).astype(dtype)
+        assert got.dtype == dtype
+        assert bool(jnp.all(jnp.isfinite(expected) & (expected > 0.0)))
+        np.testing.assert_array_equal(got, expected)
+
+    @pytest.mark.parametrize(
+        "metric",
+        [
+            pytest.param(eval_mae, id="mae"),
+            pytest.param(eval_rmse, id="rmse"),
+            pytest.param(eval_crps, id="crps"),
+            pytest.param(partial(eval_crps, batch_size=30), id="crps-chunked"),
+            pytest.param(eval_pinball, id="pinball"),
+            pytest.param(eval_interval_score, id="interval-score"),
+        ],
+    )
+    def test_one_large_miss(self, metric: Metric, dtype: jnp.dtype, high: float) -> None:
+        pred = jnp.zeros((20, 100)).at[:, 0].set(high)
+        truth = jnp.zeros(100).at[0].set(-high)
+        self._assert_matches_float32(metric, pred, truth, dtype)
+
+    def test_mase_scale_above_the_dtype_maximum(self, dtype: jnp.dtype, high: float) -> None:
+        mase = make_mase(2 * high * jnp.arange(10.0)[:, None])
+        pred = jnp.zeros((20, 100)).at[:, 0].set(high)
+        truth = jnp.zeros(100).at[0].set(-high)
+        self._assert_matches_float32(mase, pred, truth, dtype)
+
+    def test_crps_of_widely_spread_draws(self, dtype: jnp.dtype, high: float) -> None:
+        pred = jnp.repeat(jnp.array([-high, high]), 10)[:, None]
+        self._assert_matches_float32(crps_empirical, pred, jnp.zeros(1), dtype)
 
 
 @pytest.mark.parametrize("alpha", [0.0, 1.0, -0.2])
