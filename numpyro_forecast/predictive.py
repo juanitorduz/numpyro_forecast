@@ -74,7 +74,6 @@ from numpyro_forecast.typing import Array, ForecastModel, LogPredictiveDensity
 from numpyro_forecast.validation import (
     drop_empty_horizon_sites,
     drop_obs_site,
-    missing_posterior_sites,
     report_missing_posterior_sites,
     require_covariates_extend_data,
     require_density_site,
@@ -261,6 +260,11 @@ def draw_posterior(
     `predict_in_sample()` compute them internally from the latent sites, and
     ``numpyro.infer.Predictive(model, posterior, return_sites=[...])``, called with the
     arguments of the fit (the in-sample covariates and ``data``), returns them.
+    ``AutoNormal`` computes a deterministic site that reads a ``numpyro.param``
+    site of the model from the initial value of the parameter. The forecasts do
+    not use these draws. To get them at the fitted value, call this function
+    inside ``with numpyro.handlers.substitute(data={"level": params["level"]}):``
+    for a parameter ``"level"``.
     """
     require_positive_num_samples(num_samples)
     is_delta = isinstance(guide, AutoDelta)
@@ -555,12 +559,28 @@ def forecast(
     returned. The number of forecast samples equals the leading (sample) axis of
     ``posterior`` (see `~~numpyro_forecast.predictive.draw_posterior()`).
 
+    **Model parameters.** ``posterior`` holds draws of the sample sites, and not
+    the values that SVI fitted for the ``numpyro.param`` sites of the model
+    (which include the weights of an ``eqx_module`` network). Such a site keeps
+    its initial value, and the driver reports it. Put the fitted values into the
+    model before the call:
+
+    ```python
+    fitted = numpyro.handlers.substitute(model, data={"level": fit.params["level"]})
+    draws = forecast(rng_key, fitted, posterior, data, covariates)
+    ```
+
+    MCMC does not fit parameters, it runs with their initial values, so after
+    MCMC put the same initial values into the model. The ``mutable`` sites of a
+    model have the same limit, and the driver does not report them.
+
     Parameters
     ----------
     rng_key
         PRNG key.
     model
-        The forecasting model callable (the same one that produced ``posterior``).
+        The forecasting model callable (the same one that produced
+        ``posterior``, with the fitted values of its ``numpyro.param`` sites).
     posterior
         Posterior samples of the latent sites of the training run, sample axis
         leading (``mcmc.get_samples()`` of the fit, or `draw_posterior()`). The
@@ -623,7 +643,9 @@ def forecast(
         driver call is applied after the posterior, so it also sets a site
         that has a key. For a site with no key use ``condition`` there: the
         check cannot see a ``substitute`` around the call or a
-        ``numpyro.handlers.do``, and reports the site.
+        ``numpyro.handlers.do``, and reports the site. A ``numpyro.param``
+        site that keeps its initial value is reported by the same rules, but
+        ``condition`` does not set it: apply ``substitute`` to the model.
 
     Returns
     -------
@@ -653,7 +675,8 @@ def forecast(
         size-``n`` plate at ``dim=-1`` or shape ``(duration, n)``; without
         either, the model draws one forecast for all series), or, with
         ``strict=True``, if a latent ``sample`` site of the model has no
-        ``posterior`` key (the text of the ``UserWarning`` below).
+        ``posterior`` key or a ``numpyro.param`` site keeps its initial value
+        (the text of the ``UserWarning`` below).
     HostMemoryKindError
         If ``device="pinned_host"`` is requested on a device that exposes no
         host memory kind (see
@@ -670,7 +693,10 @@ def forecast(
     MissingPosteriorSiteWarning
         If a latent ``sample`` site of the model has no ``posterior`` key
         (``strict=True`` raises ``ValueError`` with the same text instead), so
-        the site is drawn from its prior instead of from the fit. A partial
+        the site is drawn from its prior instead of from the fit. Also if a
+        ``numpyro.param`` site of the model keeps its initial value. The param
+        ``"net$params"`` of ``random_eqx_module`` is reported when a weight has
+        no prior, or when ``scope_divider`` is not ``"/"`` or ``"_"``. A partial
         posterior warns on purpose: silence the warning around such a call
         with ``warnings.simplefilter("ignore", MissingPosteriorSiteWarning)``
         inside ``warnings.catch_warnings()``. A hand-written horizon sample
@@ -712,7 +738,7 @@ def forecast(
     require_covariates_extend_data(data, covariates)
     posterior = drop_empty_horizon_sites(posterior)
     sites = trace_model_sites(rng_key, model, posterior, covariates, data)
-    report_missing_posterior_sites(missing_posterior_sites(sites, posterior), strict=strict)
+    report_missing_posterior_sites(sites, posterior, strict=strict)
     steps = covariates.shape[-2] - data.shape[-2]
     predictive = _compiled_predictive(model, Site.FORECAST, parallel=parallel)
 
@@ -762,7 +788,9 @@ def predict_in_sample(
     rng_key
         PRNG key.
     model
-        The forecasting model callable (the same one that produced ``posterior``).
+        The forecasting model callable (the same one that produced
+        ``posterior``, with the fitted values of its ``numpyro.param`` sites:
+        see `forecast()`).
     posterior
         Posterior samples of the latent sites of the training run, sample axis
         leading (``mcmc.get_samples()`` of the fit, or `draw_posterior()`). The
@@ -844,8 +872,9 @@ def predict_in_sample(
         per ``covariates`` row (a posterior drawn for a different
         training length), or if the ``"obs"`` draws do not have time at axis
         ``-2`` with one step per ``covariates`` row, or, with ``strict=True``,
-        if a latent ``sample`` site of the model has no ``posterior`` key (the
-        text of the ``UserWarning`` below).
+        if a latent ``sample`` site of the model has no ``posterior`` key or a
+        ``numpyro.param`` site keeps its initial value (the text of the
+        ``UserWarning`` below).
     HostMemoryKindError
         If ``device="pinned_host"`` is requested on a device that exposes no
         host memory kind (see
@@ -862,7 +891,8 @@ def predict_in_sample(
     MissingPosteriorSiteWarning
         If a latent ``sample`` site of the model has no ``posterior`` key
         (``strict=True`` raises ``ValueError`` with the same text instead), so
-        the site is drawn from its prior instead of from the fit. A partial
+        the site is drawn from its prior instead of from the fit. Also if a
+        ``numpyro.param`` site of the model keeps its initial value. A partial
         posterior warns on purpose: a call with only the global sites draws
         the latent path from the prior, and a filter on this category
         silences the warning (see `forecast()`). A hand-written horizon sample
@@ -880,7 +910,7 @@ def predict_in_sample(
     require_time_axis("covariates", covariates)
     posterior = drop_obs_site(drop_empty_horizon_sites(posterior))
     sites = trace_model_sites(rng_key, model, posterior, covariates)
-    report_missing_posterior_sites(missing_posterior_sites(sites, posterior), strict=strict)
+    report_missing_posterior_sites(sites, posterior, strict=strict)
     steps = covariates.shape[-2]
     # No data argument: the model must see ``data=None`` to sample ``obs``.
     predictive = _compiled_predictive(model, Site.OBS, parallel=parallel)
@@ -997,7 +1027,9 @@ def forecast_log_density(
     rng_key
         PRNG key of the future paths.
     model
-        The forecasting model callable (the same one that produced ``posterior``).
+        The forecasting model callable (the same one that produced
+        ``posterior``, with the fitted values of its ``numpyro.param`` sites:
+        see `forecast()`).
     posterior
         Posterior samples of the latent sites of the training run, sample axis
         leading (``mcmc.get_samples()`` of the fit, or `draw_posterior()`),
@@ -1050,7 +1082,8 @@ def forecast_log_density(
         value of that site, if that value does not have the shape of ``truth``
         (a predictor shared by the ``n`` series of ``data`` needs a size-``n``
         plate at ``dim=-1`` or shape ``(duration, n)``), with ``strict=True``
-        if a latent ``sample`` site of the model has no ``posterior`` key (the
+        if a latent ``sample`` site of the model has no ``posterior`` key or a
+        ``numpyro.param`` site keeps its initial value (the
         text of the warning below), or if the observation family has an event
         and is not a normal family (``MultivariateNormal`` or
         ``LowRankMultivariateNormal``).
@@ -1061,7 +1094,8 @@ def forecast_log_density(
         If a latent ``sample`` site of the model has no ``posterior`` key
         (``strict=True`` raises ``ValueError`` with the same text instead), for
         example when ``posterior`` holds the SVI ``params`` and not the
-        posterior draws. The check is the one of `forecast()`, with its rules
+        posterior draws. Also if a ``numpyro.param`` site of the model keeps
+        its initial value. The check is the one of `forecast()`, with its rules
         for horizon sites and for sites that a handler sets.
 
     Notes
@@ -1089,7 +1123,7 @@ def forecast_log_density(
         )
         raise ValueError(msg)
     sites = trace_model_sites(rng_key, model, posterior, covariates, data)
-    report_missing_posterior_sites(missing_posterior_sites(sites, posterior), strict=strict)
+    report_missing_posterior_sites(sites, posterior, strict=strict)
     # Built per call with the model closed over, for the reasons of `_compiled_predictive()`.
     jitted = jax.jit(
         lambda key, post, covariates, data, truth: _draws_log_density(

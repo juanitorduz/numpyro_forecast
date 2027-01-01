@@ -25,6 +25,7 @@ import jax.numpy as jnp
 import numpy as np
 import numpyro
 from jax.core import Tracer
+from jax.tree_util import keystr, tree_leaves_with_path
 from jax.typing import ArrayLike
 from numpyro.infer import init_to_uniform
 
@@ -231,6 +232,35 @@ def drop_obs_site(posterior: Mapping[str, ArrayLike]) -> dict[str, ArrayLike]:
     return kept
 
 
+def _has_site_per_weight(
+    name: str, value: object, model_trace: Mapping[str, Mapping[str, Any]]
+) -> bool:
+    """Whether the param ``name`` is a network whose weights are all sites of the model.
+
+    The ``random_*_module`` functions of ``numpyro.contrib.module`` register the
+    initial weights as the param ``"<net>$params"`` and then replace each weight
+    that has a prior with the site ``"<net>/<weight>"``, so a param with a site
+    for every weight has no effect on the draws. A prior dict can cover only some
+    weights: the others keep their initial value. The rule knows the default
+    divider ``"/"`` and the ``"_"`` that
+    `~~numpyro_forecast.convert.to_datatree()` needs. The flax wrappers remove
+    the replaced weights from ``value``, so there an empty tree has the same
+    meaning. A site that only records a weight of the param
+    (``numpyro.deterministic("net_weight", net.weight)``) holds the same array
+    object, so it does not count.
+    """
+    network = name.removesuffix("$params")
+    weights = [(keystr(path)[1:], leaf) for path, leaf in tree_leaves_with_path(value)]
+    return name != network and any(
+        all(
+            (site := model_trace.get(f"{network}{divider}{weight}")) is not None
+            and site["value"] is not leaf
+            for weight, leaf in weights
+        )
+        for divider in "/_"
+    )
+
+
 def trace_model_sites(
     rng_key: Array,
     model: ForecastModel,
@@ -272,7 +302,9 @@ def trace_model_sites(
         of every traced site, by name, and whether the site is observed or a
         handler inside ``model`` (``numpyro.handlers.substitute``) sets its
         value. A ``substitute`` around the driver call and a
-        ``numpyro.handlers.do`` leave no such mark.
+        ``numpyro.handlers.do`` leave no such mark. A param that holds the
+        weights of a network counts as given when every weight has a prior
+        (see `_has_site_per_weight()`).
 
     Raises
     ------
@@ -295,10 +327,11 @@ def trace_model_sites(
 
         substituted = numpyro.handlers.substitute(model, substitute_fn=posterior_value)
         trace = numpyro.handlers.trace(numpyro.handlers.seed(substituted, key)).get_trace(*args)
-        sites.update(
-            (name, (site["type"], name in preset or bool(site.get("is_observed"))))
-            for name, site in trace.items()
-        )
+        for name, site in trace.items():
+            given = name in preset or bool(site.get("is_observed"))
+            if site["type"] == "param":
+                given = given or _has_site_per_weight(name, site["value"], trace)
+            sites[name] = (site["type"], given)
 
     # One abstract draw per posterior key: the shape without the sample axis, in the dtype
     # the drivers would see (jnp.result_type canonicalizes float64 when x64 is off).
@@ -311,7 +344,10 @@ def trace_model_sites(
 
 
 def missing_posterior_sites(
-    sites: Mapping[str, tuple[str, bool]], posterior: Mapping[str, ArrayLike]
+    sites: Mapping[str, tuple[str, bool]],
+    posterior: Mapping[str, ArrayLike],
+    *,
+    site_type: Literal["sample", "param"] = "sample",
 ) -> list[str]:
     """Return the sorted latent sites of ``sites`` that ``posterior`` holds no key for.
 
@@ -323,22 +359,29 @@ def missing_posterior_sites(
     an ``AutoContinuous`` guide, the ``f_filtered_states_*`` keys of a dynestyx
     Filter fit, a derived quantity) and is never read here (issue #277).
 
+    With ``site_type="param"`` the same rules select the ``numpyro.param``
+    sites that keep their initial value (issue #404). The horizon rule matters
+    there too: ``LocScaleReparam()`` adds the param ``drift_future_centered``,
+    which no fit has a value for.
+
     Parameters
     ----------
     sites
         The traced sites of the model, as `trace_model_sites()` returns them.
     posterior
         The posterior samples the caller substitutes.
+    site_type
+        The type of the sites to return.
 
     Returns
     -------
     list[str]
-        The names of the latent sites with no ``posterior`` key, sorted.
+        The names of the sites with no ``posterior`` key, sorted.
     """
     return sorted(
         name
-        for name, (site_type, given) in sites.items()
-        if site_type == "sample"
+        for name, (kind, given) in sites.items()
+        if kind == site_type
         and not given
         and name != Site.OBS
         and not _is_horizon_site(name)
@@ -346,13 +389,17 @@ def missing_posterior_sites(
     )
 
 
-def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
-    """Report the latent sites that have no posterior key, as a warning or an error.
+def report_missing_posterior_sites(
+    sites: Mapping[str, tuple[str, bool]], posterior: Mapping[str, ArrayLike], *, strict: bool
+) -> None:
+    """Report the model sites that get no value from the fit, as a warning or an error.
 
     The drivers substitute posterior sites by name, so a latent site with no
     key is drawn from its prior and its draws still look plausible (issue
-    #382). The warning is attributed to the caller's own line
-    (``skip_file_prefixes``), which is what makes Python's default filter
+    #382). A ``numpyro.param`` site keeps its initial value in the same way,
+    because posterior draws do not hold the parameters of the model (issue
+    #404). One report names both. The warning is attributed to the caller's
+    own line (``skip_file_prefixes``), which is what makes Python's default filter
     report one `~~numpyro_forecast.convert.to_datatree()` call once although
     it runs two drivers, and one `~~numpyro_forecast.evaluate.backtest()` call
     once per calling line over its windows (the line of the driver call in a
@@ -361,9 +408,10 @@ def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
 
     Parameters
     ----------
-    missing
-        The latent sites with no posterior key (see
-        `missing_posterior_sites()`); nothing is reported for an empty list.
+    sites
+        The traced sites of the model, as `trace_model_sites()` returns them.
+    posterior
+        The posterior samples the caller substitutes.
     strict
         Whether to raise ``ValueError`` instead of warning. The two texts are
         the same string, and neither names the calling driver.
@@ -371,26 +419,40 @@ def report_missing_posterior_sites(missing: list[str], *, strict: bool) -> None:
     Raises
     ------
     ValueError
-        If ``missing`` is non-empty and ``strict`` is true.
+        If `missing_posterior_sites()` finds a site of either type and
+        ``strict`` is true.
 
     Warns
     -----
     MissingPosteriorSiteWarning
-        If ``missing`` is non-empty and ``strict`` is false.
+        If `missing_posterior_sites()` finds a site of either type and
+        ``strict`` is false.
     """
-    if not missing:
+    problems = []
+    if missing := missing_posterior_sites(sites, posterior):
+        problems.append(
+            f"the sites {missing} of the model have no posterior key. The drivers substitute "
+            "posterior sites by name, so these sites are drawn from their prior instead of from "
+            "the fit, unless a handler sets them (this check cannot see numpyro.handlers.do, or "
+            "numpyro.handlers.substitute around a driver call: use numpyro.handlers.condition) "
+            "or they are a second likelihood that takes its observations from data (a normal "
+            "predictive draw when the model gets no data). Pass the posterior of this model's "
+            "fit with its keys unchanged, or the model the posterior was fit with (the model "
+            "wrapped with time_reparam, the model scoped with the divider the keys use, the "
+            "model with the reparam of the fit)."
+        )
+    if params := missing_posterior_sites(sites, posterior, site_type="param"):
+        problems.append(
+            f"the numpyro.param sites {params} of the model keep their initial value, which is "
+            "not the value that SVI fitted: posterior draws do not hold the parameters of the "
+            "model. Put the fitted values into the model itself, not around the driver call: "
+            "numpyro.handlers.substitute(model, data={name: fit.params[name] for name in "
+            f"{params}}}), where fit is the result of SVI.run. MCMC does not fit parameters: "
+            "after MCMC, put the same initial values into the model."
+        )
+    if not problems:
         return
-    msg = (
-        f"the sites {missing} of the model have no posterior key. The drivers substitute "
-        "posterior sites by name, so these sites are drawn from their prior instead of from "
-        "the fit, unless a handler sets them (this check cannot see numpyro.handlers.do, or "
-        "numpyro.handlers.substitute around a driver call: use numpyro.handlers.condition) "
-        "or they are a second likelihood that takes its observations from data (a normal "
-        "predictive draw when the model gets no data). Pass the posterior of this model's "
-        "fit with its keys unchanged, or the model the posterior was fit with (the model "
-        "wrapped with time_reparam, the model scoped with the divider the keys use, the "
-        "model with the reparam of the fit)."
-    )
+    msg = " ".join(problems)
     if strict:
         raise ValueError(msg)
     warnings.warn(msg, MissingPosteriorSiteWarning, skip_file_prefixes=WARNING_SKIP_PREFIXES)
