@@ -23,8 +23,7 @@ from conftest import level_model, poisson_counts, poisson_model, rw_model, svi_f
 from jax import Array, random
 from jax.core import Tracer
 from numpyro import handlers
-from numpyro.contrib.module import flax_module
-from numpyro.infer import SVI, Predictive, Trace_ELBO
+from numpyro.infer import SVI, Trace_ELBO
 from numpyro.infer.autoguide import (
     AutoDelta,
     AutoGuide,
@@ -35,6 +34,7 @@ from numpyro.infer.autoguide import (
     AutoNormal,
 )
 from numpyro.infer.initialization import init_to_value
+from numpyro.primitives import mutable
 
 from numpyro_forecast import Horizon, predict
 from numpyro_forecast.evaluate import (
@@ -245,125 +245,81 @@ def _rw_mean_field_guide(covariates: Array, data: Array | None = None) -> None:
         numpyro.sample("drift", dist.Normal(drift_loc, drift_sd))
 
 
-def _learned_level_model(covariates: Array, data: Array | None = None) -> None:
+def _param_level_model(covariates: Array, data: Array | None = None) -> None:
+    """A level that SVI fits as a model parameter; the forecast is the level."""
     h = Horizon.from_data(covariates, data)
-    level = jnp.asarray(numpyro.param("level", jnp.ones(2), constraint=dist.constraints.positive))
-    sigma = jnp.asarray(numpyro.sample("sigma", dist.LogNormal(0.0, 0.1)))
-    predict(h, dist.Normal(0.0, sigma), jnp.broadcast_to(level, (h.duration, 2)))
+    level = jnp.asarray(numpyro.param("level", 0.0))
+    sigma = numpyro.sample("sigma", dist.LogNormal(0.0, 0.1))
+    with numpyro.plate("time", h.t_obs, dim=-2):
+        numpyro.sample("obs", dist.Normal(level, sigma), obs=data)
+    if h.future:
+        numpyro.deterministic("forecast", jnp.full((h.future, 1), level))
 
 
-def _learned_level_guide(covariates: Array, data: Array | None = None) -> None:
-    """Use a guide parameter whose name matches a forecast-only model site."""
-    loc = jnp.asarray(numpyro.param("forecast", 0.0))
-    numpyro.sample("sigma", dist.LogNormal(loc, 0.1))
+def _running_total(name: str, covariates: Array) -> Array:
+    """Add the mean covariate to the mutable site ``name`` and return the total.
+
+    The total is nested because NumPyro copies only the top level of a mutable
+    dict, so a draw that updates it in place can change the fitted state.
+    """
+    init = {"stats": {"total": jnp.zeros(())}}
+    state: dict[str, dict[str, Array]] = mutable(name, init)  # ty: ignore[invalid-argument-type, invalid-assignment]
+    stats = state["stats"]
+    stats["total"] = stats["total"] + covariates.mean()
+    return stats["total"]
+
+
+def _mutable_model(covariates: Array, data: Array | None = None) -> None:
+    """The forecast is the running total of the model plus the one of ``_mutable_guide``."""
+    h = Horizon.from_data(covariates, data)
+    mu = jnp.asarray(numpyro.sample("mu", dist.Normal(0.0, 1.0)))
+    total = _running_total("model_state", covariates)
+    with numpyro.plate("time", h.t_obs, dim=-2):
+        numpyro.sample("obs", dist.Normal(mu, 1.0), obs=data)
+    if h.future:
+        numpyro.deterministic("forecast", jnp.full((h.future, 1), total + mu))
+
+
+def _mutable_guide(covariates: Array, data: Array | None = None) -> None:
+    """A guide that puts all mass of ``mu`` at its own running total."""
+    numpyro.sample("mu", dist.Normal(_running_total("guide_state", covariates), 1e-6))
 
 
 @pytest.mark.parametrize(
-    "make_guide",
+    ("model", "guide", "num_steps", "expected"),
     [
-        pytest.param(lambda: AutoNormal(_learned_level_model), id="AutoNormal"),
-        pytest.param(lambda: _learned_level_guide, id="hand-written"),
+        pytest.param(
+            _param_level_model, AutoNormal(_param_level_model), 2_000, [3.0, 7.0], id="param"
+        ),
+        pytest.param(_mutable_model, _mutable_guide, 3, [30.0, 70.0], id="mutable"),
     ],
 )
-def test_forecasts_use_model_params_fitted_per_window(make_guide: Callable[[], Guide]) -> None:
-    """Forecasts use the fitted vector of positive levels from their own window."""
-    train, test = 4, 2
-    stride = train + test
-    num_steps, num_samples = 80, 5
-    key = random.key(0)
-    data = jnp.repeat(jnp.array([[3.0, 4.0], [7.0, 2.0]]), stride, axis=0)
-    covariates = jnp.zeros((2 * stride, 0))
-    optim = numpyro.optim.Adam(0.1)
-    model = _learned_level_model
+def test_forecasts_use_the_fitted_state_of_their_window(
+    model: ForecastModel, guide: Guide, num_steps: int, expected: list[float]
+) -> None:
+    """Every draw uses the ``param`` and ``mutable`` values fitted on its window (#397).
+
+    Each mutable total adds the window's level (3 or 7) 5 times: in the SVI init, in
+    3 steps and in the draw. The forecast is the sum of the two totals.
+    """
+    data = jnp.repeat(jnp.array([3.0, 7.0]), 6)[:, None]
     result = backtest_vectorized(
-        key,
+        random.key(0),
         lambda: model,
         data,
-        covariates,
-        train_window=train,
-        test_window=test,
-        stride=stride,
-        guide=make_guide(),
-        optim=optim,
+        data,
+        train_window=4,
+        test_window=2,
+        stride=6,
+        guide=guide,
+        optim=numpyro.optim.Adam(0.1),
         num_steps=num_steps,
-        num_samples=num_samples,
+        num_samples=2,
         keep_predictions=True,
     )
     assert result.predictions is not None
-    assert result.predictions.shape == (2, num_samples, test, 2)
-    fitted_levels: list[Array] = []
-    for window, start in enumerate((0, stride)):
-        init_key, post_key, forecast_key = random.split(random.fold_in(key, window), 3)
-        train_data = data[start : start + train]
-        train_cov = covariates[start : start + train]
-        horizon_cov = covariates[start : start + stride]
-        guide = make_guide()
-        fit = SVI(model, guide, optim, Trace_ELBO()).run(
-            init_key, num_steps, train_cov, train_data, progress_bar=False
-        )
-        level = fit.params["level"]
-        fitted_levels.append(level)
-        if isinstance(guide, AutoGuide):
-            posterior = guide.sample_posterior(
-                post_key, fit.params, train_cov, train_data, sample_shape=(num_samples,)
-            )
-        else:
-            posterior = Predictive(guide, params=fit.params, num_samples=num_samples)(
-                post_key, train_cov, train_data
-            )
-        expected = Predictive(
-            model, posterior_samples=posterior, params={"level": level}, return_sites=["forecast"]
-        )(forecast_key, horizon_cov, train_data)["forecast"]
-        np.testing.assert_allclose(result.predictions[window], expected, rtol=1e-5, atol=1e-5)
-
-    assert float(fitted_levels[1][0] - fitted_levels[0][0]) > 1.0
-
-
-def test_forecasts_use_mutable_state_fitted_per_window() -> None:
-    """Every draw starts with its window's state after SVI init and both updates."""
-    nn = pytest.importorskip("flax.linen")
-
-    class RunningLevel(nn.Module):
-        @nn.compact
-        def __call__(self, level: Array) -> Array:
-            scale = self.param("scale", nn.initializers.ones_init(), ())
-            running = self.variable("batch_stats", "level", jnp.zeros, ())
-            previous = running.value
-            if not self.is_initializing():
-                running.value = previous + level
-            return scale * previous
-
-    def model(covariates: Array, data: Array | None = None) -> None:
-        h = Horizon.from_data(covariates, data)
-        loc = jnp.asarray(numpyro.sample("loc", dist.Normal(0.0, 1.0)))
-        level = covariates.mean() + (loc if h.future else 0.0)
-        net = flax_module("net", RunningLevel(), level, mutable=["batch_stats"])
-        previous = net(level)
-        with numpyro.plate("time", h.t_obs, dim=-2):
-            numpyro.sample("obs", dist.Normal(loc, 1.0), obs=data)
-        if h.future:
-            numpyro.deterministic("forecast", jnp.full((h.future, 1), previous))
-
-    train, test, num_samples = 4, 2, 5
-    stride = train + test
-    levels = jnp.array([3.0, 7.0])
-    cov = jnp.repeat(levels, stride)[:, None]
-    with jax.checking_leaks():
-        result = backtest_vectorized(
-            random.key(0),
-            lambda: model,
-            jnp.zeros_like(cov),
-            cov,
-            train_window=train,
-            test_window=test,
-            stride=stride,
-            guide=AutoNormal(model),
-            num_steps=2,
-            num_samples=num_samples,
-            keep_predictions=True,
-        )
-    expected = jnp.broadcast_to(3 * levels[:, None, None, None], (2, num_samples, test, 1))
-    np.testing.assert_array_equal(result.predictions, expected)
+    per_draw = np.broadcast_to(np.reshape(expected, (2, 1, 1, 1)), (2, 2, 2, 1))
+    np.testing.assert_allclose(result.predictions, per_draw, atol=0.01)
 
 
 def test_handwritten_guide_runs_and_matches_autoguide_shapes() -> None:

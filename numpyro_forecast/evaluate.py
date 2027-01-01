@@ -22,7 +22,6 @@ import numpy as np
 from jax import lax, random
 from jax.typing import ArrayLike
 from jaxtyping import Float, Real
-from numpyro import handlers
 from numpyro.infer import SVI, Predictive, Trace_ELBO
 from numpyro.infer.autoguide import AutoGuide
 from numpyro.optim import Adam
@@ -1691,9 +1690,9 @@ def backtest_vectorized(
     data, so all of this state comes from the window, as with a fresh guide
     per window in `backtest()`.
 
-    SVI fits the model's own ``numpyro.param`` sites in each window.
-    Forecasts use the fitted parameter values and mutable state from that window,
-    so the shape of a parameter must not depend on the forecast horizon.
+    The forecasts use the values of the model's ``numpyro.param`` and mutable
+    sites fitted on their window, so the shape of a parameter must not depend on
+    the forecast horizon.
 
     PRNG: ``fold_in(rng_key, i)`` is the window-``i`` parent, split into
     SVI-init, posterior-draw, and forecast subkeys (the parent itself is
@@ -1896,17 +1895,19 @@ def backtest_vectorized(
 
     @no_type_check
     def fit_and_draw_one(
-        rng_key: Array, post_key: Array, d: Array, c: Array
-    ) -> tuple[dict[str, Array], dict[str, Any], dict[str, Any] | None, Array]:
+        init_key: Array, post_key: Array, d: Array, c: Array
+    ) -> tuple[dict[str, Array], dict[str, Any], Array]:
         svi = window_svi()
-        state = svi.init(rng_key, c, d)
+        state = svi.init(init_key, c, d)
 
         def step(carry: object, _: None) -> tuple[object, Array]:
             carry, loss = svi.update(carry, c, d)
             return carry, loss
 
         state, losses = lax.scan(step, state, length=num_steps)
-        params = svi.get_params(state)
+        fitted = {**svi.get_params(state), **(state.mutable_state or {})}
+        # The draws can update nested mutable state in place, so they get their own containers.
+        params = jax.tree.map(lambda leaf: leaf, fitted)
         # An autoguide samples its own posterior; any other guide is a plain
         # NumPyro program, sampled by replaying it under its learned params on
         # the window's training data (the same args it was fitted with).
@@ -1918,7 +1919,7 @@ def backtest_vectorized(
             posterior = Predictive(svi.guide, params=params, num_samples=num_samples)(
                 post_key, c, d
             )
-        return posterior, params, state.mutable_state, losses
+        return posterior, fitted, losses
 
     init_keys, post_keys, fc_keys = _window_key_streams(rng_key, int(starts.shape[0]))
     # NumPyro raises its errors for a bad model or start (no valid initial point,
@@ -1926,7 +1927,7 @@ def backtest_vectorized(
     # silently. So one eager init of a throwaway copy on window 0, with the key of
     # window 0, runs first, and fails fast.
     window_svi().init(init_keys[0], train_c[0], train_d[0])
-    posterior, params, mutable_state, losses = jax.jit(jax.vmap(fit_and_draw_one))(
+    posterior, fitted, losses = jax.jit(jax.vmap(fit_and_draw_one))(
         init_keys, post_keys, train_d, train_c
     )
     # A start can be valid on window 0 and not on a later window (init_loc_fn and
@@ -1946,29 +1947,14 @@ def backtest_vectorized(
 
     @no_type_check
     def forecast_one(
-        rng_key: Array,
-        post_w: dict[str, Array],
-        params_w: dict[str, Any],
-        mutable_w: dict[str, Any] | None,
-        d: Array,
-        hc: Array,
+        key: Array, post_w: dict[str, Array], fitted_w: dict[str, Any], d: Array, hc: Array
     ) -> Array:
-        def substitute_fitted(site: Mapping[str, Any]) -> Any:
-            name = site["name"]
-            if site["type"] == "mutable" and mutable_w is not None and name in mutable_w:
-                # Models can update state in place inside Predictive's sample trace.
-                return jax.tree.map(lambda leaf: leaf, mutable_w[name])
+        pred = Predictive(
+            model, posterior_samples=post_w, params=fitted_w, return_sites=[Site.FORECAST]
+        )
+        return pred(key, hc, d)[Site.FORECAST]
 
-            # A guide parameter can share its name with a model site such as "forecast".
-            return params_w.get(name) if site["type"] == "param" else None
-
-        fitted_model = handlers.substitute(model, substitute_fn=substitute_fitted)
-        pred = Predictive(fitted_model, posterior_samples=post_w, return_sites=[Site.FORECAST])
-        return pred(rng_key, hc, d)[Site.FORECAST]
-
-    predictions = jax.jit(jax.vmap(forecast_one))(
-        fc_keys, posterior, params, mutable_state, train_d, hor_c
-    )
+    predictions = jax.jit(jax.vmap(forecast_one))(fc_keys, posterior, fitted, train_d, hor_c)
 
     # Every window shares the forecast and truth shapes, so one comparison covers all of
     # them. A custom metric would otherwise broadcast a mismatched forecast silently.
