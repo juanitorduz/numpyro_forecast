@@ -128,7 +128,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.6.0&quot;,&quot;label&quot;:&quot;0.6.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.7.0&quot;,&quot;label&quot;:&quot;0.7.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
 <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/predictive.forecast.html">
 <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/predictive.forecast.html">
 <link rel="alternate" type="text/markdown" href="predictive.forecast.md">
@@ -255,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L586-L803" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/predictive.py#L586-L803" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">predictive</span><span class="op">.</span><span class="fu">forecast</span>(</span>
@@ -316,7 +316,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">strict</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">bool</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="va">False</span></span></code></dt>
 <dd>
-Whether a latent site of the model that <code>posterior</code> holds no key for raises <code>ValueError</code> instead of warning. The driver substitutes posterior sites by name, so such a site is drawn from its prior instead of from the fit, and its draws still look plausible: the default <code>False</code> reports it as a <code>MissingPosteriorSiteWarning</code> before any draw. A partial posterior warns on purpose (see the <code>Warns</code> section). A site that <code>numpyro.handlers.substitute</code> or <code>numpyro.handlers.condition</code> sets inside <code>model</code> needs no key. It must not have one either: a posterior key replaces the value that a handler inside <code>model</code> sets, with no warning. A handler around the driver call is applied after the posterior, so it also sets a site that has a key. For a site with no key use <code>condition</code> there: the check cannot see a <code>substitute</code> around the call or a <code>numpyro.handlers.do</code>, and reports the site. A <code>numpyro.param</code> site that keeps its initial value is reported by the same rules, but <code>condition</code> does not set it: apply <code>substitute</code> to the model.
+Whether a latent site of the model that <code>posterior</code> holds no key for raises <code>ValueError</code> instead of warning. The driver substitutes posterior sites by name, so such a site is drawn from its prior instead of from the fit, and its draws still look plausible: the default <code>False</code> reports it as a <a href="../reference/exceptions.MissingPosteriorSiteWarning.html" class="gdls-link gdls-code">MissingPosteriorSiteWarning</a> before any draw. A partial posterior warns on purpose (see the <code>Warns</code> section). A site that <code>numpyro.handlers.substitute</code> or <code>numpyro.handlers.condition</code> sets inside <code>model</code> needs no key. It must not have one either: a posterior key replaces the value that a handler inside <code>model</code> sets, with no warning. A handler around the driver call is applied after the posterior, so it also sets a site that has a key. For a site with no key use <code>condition</code> there: the check cannot see a <code>substitute</code> around the call or a <code>numpyro.handlers.do</code>, and reports the site. A <code>numpyro.param</code> site that keeps its initial value is reported by the same rules, but <code>condition</code> does not set it: apply <code>substitute</code> to the model.
 </dd>
 </dl>
 </div>

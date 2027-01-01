@@ -4,7 +4,7 @@ Load the windowed hierarchical BART panel for the hierarchical example.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L114-L171)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/datasets.py#L114-L171)
 
 ``` python
 datasets.load_bart_hierarchical(

@@ -4,7 +4,7 @@ A closure that draws in-sample predictions from a shared fitted state.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L320-L342)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/typing.py#L320-L342)
 
 ``` python
 typing.FitInSampleFn()
@@ -24,7 +24,7 @@ Return in-sample predictive draws from `fit`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L330-L342)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/typing.py#L330-L342)
 
 ``` python
 __call__(

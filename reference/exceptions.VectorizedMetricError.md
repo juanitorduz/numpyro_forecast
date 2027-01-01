@@ -4,7 +4,7 @@ A metric is not vmappable in the vectorized backtest.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L50-L69)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/exceptions.py#L50-L69)
 
 ``` python
 exceptions.VectorizedMetricError(message=None)

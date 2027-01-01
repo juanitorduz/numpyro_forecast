@@ -1398,7 +1398,7 @@ Recall that a draw from the mixture is a draw of candidate $`k`$ with probabilit
 
 The first sum is the weighted mean of the errors of the candidates. The second sum is large when candidates with weight forecast different values. In this way a mixture can have a lower CRPS than each of its members.
 
-These are the two terms of `mixture_crps_terms`: the variables `a` and `b` of `terms`. The CRPS is linear in them, so the mean CRPS over a set of cells needs only the means of `a` and `b` over these cells. The function [`crps_stacking_weights`](../../reference/stacking.crps_stacking_weights.md) takes the two means and returns the weights with the lowest mean CRPS.
+These are the two terms of [mixture_crps_terms](../../reference/stacking.mixture_crps_terms.md): the variables `a` and `b` of `terms`. The CRPS is linear in them, so the mean CRPS over a set of cells needs only the means of `a` and `b` over these cells. The function [`crps_stacking_weights`](../../reference/stacking.crps_stacking_weights.md) takes the two means and returns the weights with the lowest mean CRPS.
 
 Which windows should the weights come from? Weights always look good on the windows that they come from. In addition, a forecaster at a forecast origin knows only the windows that ended before it. We therefore give each window the weights that we learn from all the windows before it. In this way, no weight sees the values that it is scored on.
 
@@ -1798,7 +1798,7 @@ The NumPyro tutorial [Bayesian Hierarchical Stacking: Well Switching Case Study]
 - **Likelihood.** Both add the log score of the mixture to the log density with `numpyro.factor`. The tutorial adds one term per observation, and we add one term per window.
 - **Metric.** The tutorial uses the log score. We also learn weights from the CRPS, which needs no density.
 
-The function `log_score` also takes plain arrays and then returns a JAX array, which is what a model needs. Let's write the model and look at its graph.
+The function [log_score](../../reference/stacking.log_score.md) also takes plain arrays and then returns a JAX array, which is what a model needs. Let's write the model and look at its graph.
 
 ``` python
 def stacking_model(log_density: Array) -> None:
@@ -1818,7 +1818,7 @@ numpyro.render_model(stacking_model, model_args=(log_density,), render_distribut
 
 ![](model_stacking_files/figure-html/_src-model_stacking-cell-35-output-1.svg)
 
-The model has one latent site, `weights`, with one entry per candidate. The site `log_score` is inside the `window` plate: it holds the $`28`$ terms of the log likelihood, one per window.
+The model has one latent site, `weights`, with one entry per candidate. The site [log_score](../../reference/stacking.log_score.md) is inside the `window` plate: it holds the $`28`$ terms of the log likelihood, one per window.
 
 What does the prior imply for the forecast? The forecast density of a week, $`\sum_k w_k \, p_k(y)`$, is linear in the weights. Its mean over the prior is therefore the mixture with the prior mean of the weights, which is $`1 / K`$ for every candidate. In other words, the prior predictive distribution of a week is the forecast with equal weights, which we already scored in the two sections before.
 
@@ -1903,11 +1903,11 @@ fig.suptitle("Prior and Posterior of the Stacking Weights", fontsize=18, fontwei
 
 The backtest moves the weights away from the prior, but the posterior stays wide. The $`94\%`$ HDI of the weight of the local level goes from $`0.15`$ to $`0.85`$, and the intervals of the other three candidates start at zero.
 
-At first sight, the position of the two solutions looks strange: for the seasonal trend and the seasonal difference they are at zero, at the edge of the posterior, where the two lines overlap. The reason is that `stacking_weights` returns the mode of the posterior, and the table above shows its mean. The prior is flat, so the weights with the highest log score are the mode of the posterior. This mode is at the edge of the set of valid weights, where two weights are zero.
+At first sight, the position of the two solutions looks strange: for the seasonal trend and the seasonal difference they are at zero, at the edge of the posterior, where the two lines overlap. The reason is that [stacking_weights](../../reference/stacking.stacking_weights.md) returns the mode of the posterior, and the table above shows its mean. The prior is flat, so the weights with the highest log score are the mode of the posterior. This mode is at the edge of the set of valid weights, where two weights are zero.
 
 The posterior mean averages over all the weights that the $`28`$ windows cannot tell apart, and most of them give every candidate some weight.
 
-We can check the claim about the mode. No posterior draw of the weights should have a higher mean log score than the solution of `stacking_weights`.
+We can check the claim about the mode. No posterior draw of the weights should have a higher mean log score than the solution of [stacking_weights](../../reference/stacking.stacking_weights.md).
 
 ``` python
 posterior_weights = weights_tree["posterior"].to_dataset()["weights"]  # (chain, draw, model)
@@ -2057,7 +2057,7 @@ The candidates differ more. The intervals of the local level are close to nomina
 
 Finally, we make the forecast that we would use: the $`H`$ weeks after the end of the data. We use the weights of CRPS stacking from all $`28`$ windows, which we saw in the *Weight Uncertainty* section: $`0.70`$ for the local level and $`0.30`$ for exponential smoothing.
 
-For the forecast, each candidate uses its fit on the whole series from the *Model Fitting* section, and covariates that go $`H`$ weeks past the data. Then `stack_forecasts` mixes the four sets of draws. The dashed lines show the median forecast of each candidate, and the solid line shows the mean of the stacked forecast.
+For the forecast, each candidate uses its fit on the whole series from the *Model Fitting* section, and covariates that go $`H`$ weeks past the data. Then [stack_forecasts](../../reference/stacking.stack_forecasts.md) mixes the four sets of draws. The dashed lines show the median forecast of each candidate, and the solid line shows the mean of the stacked forecast.
 
 ``` python
 covariates_future, _ = build_covariates(data, duration + HORIZON)  # (482, 55)
@@ -2207,7 +2207,7 @@ The distance between two fits changes a lot: the first three fits last for less 
 
 Why are the first fits so short? One explanation is the length of the history: a fit on fewer weeks has a wider posterior, and a new week changes a wider posterior more. We can test it. If the history were the reason, a backtest that starts earlier would have even shorter fits at its first origins.
 
-Let's run the reuse of fits again from week $`208`$, the origin of the first scored window. This check needs no forecasts, so we call the `fit_fn` that `make_psis_fit` returns directly at each origin, as [backtest](../../reference/evaluate.backtest.md) does. Then we plot the number of weeks from each fit to the next one.
+Let's run the reuse of fits again from week $`208`$, the origin of the first scored window. This check needs no forecasts, so we call the `fit_fn` that [make_psis_fit](../../reference/evaluate.make_psis_fit.md) returns directly at each origin, as [backtest](../../reference/evaluate.backtest.md) does. Then we plot the number of weeks from each fit to the next one.
 
 ``` python
 early_history: list[PsisRecord] = []
@@ -2298,7 +2298,7 @@ The reuse of fits needs $`7`$ fits for the $`119`$ origins, which is $`17`$ time
 
 An origin that keeps the last fit still pays for its forecast and for the importance weights. The method gains more for a model whose fit costs much more than a forecast.
 
-Fewer fits help only if the forecasts stay the same. One weekly origin in $`H`$ is the origin of one of the last $`10`$ windows of the backtest, and `stacking_cells` selects these windows with `thin`. Let's compare the CRPS of the two runs in these $`10`$ windows.
+Fewer fits help only if the forecasts stay the same. One weekly origin in $`H`$ is the origin of one of the last $`10`$ windows of the backtest, and [stacking_cells](../../reference/stacking.stacking_cells.md) selects these windows with `thin`. Let's compare the CRPS of the two runs in these $`10`$ windows.
 
 ``` python
 # every 13th origin of the two runs: the last ten windows of the backtest, which do not overlap
@@ -2327,7 +2327,7 @@ ax.set_title("Backtest CRPS of the Two Weekly Backtests", fontsize=18, fontweigh
 
 The two runs agree. The two lines are on top of each other, and the `assert` checks that the CRPS of a window differs by less than $`0.001`$ between the runs. A window that kept an old fit forecasts as well as a window with a new fit.
 
-Note that the weekly origins add no cells for the stacking weights. Their test windows overlap, so `stacking_cells` took only one in $`H`$ of them.
+Note that the weekly origins add no cells for the stacking weights. Their test windows overlap, so [stacking_cells](../../reference/stacking.stacking_cells.md) took only one in $`H`$ of them.
 
 ## Conclusion
 
@@ -2362,7 +2362,7 @@ We combined four models of weekly ridership with weights that we learned from a 
 
 ## Next Steps
 
-1.  **Weights that favor recent windows.** The CRPS solver takes any weighted mean of the two terms over the windows, and `stacking_weights` takes one weight per cell through `cell_weights`. More weight on the recent windows lets the weights follow a change of the best model faster.
+1.  **Weights that favor recent windows.** The CRPS solver takes any weighted mean of the two terms over the windows, and [stacking_weights](../../reference/stacking.stacking_weights.md) takes one weight per cell through `cell_weights`. More weight on the recent windows lets the weights follow a change of the best model faster.
 2.  **Weights by forecast step.** The weights can have a `step` dimension, so that the mixture can prefer one model for the next week and another one for the end of the quarter.
 3.  **Hierarchical stacking.** With many series, the weights can differ by series and share a prior, as in [Yao et al. (2022)](https://doi.org/10.1214/21-BA1287). The NumPyro tutorial that we compared in the *Weight Uncertainty* section is a template for this model of the weights. The [hierarchical forecasting example](hierarchical_forecasting_1.md) has such a panel of series.
 4.  **More candidates.** A candidate with other inputs, such as holidays, would differ more from the four candidates here. For more model ideas, see the [unobserved components example](dynestyx_unobserved_components.md).

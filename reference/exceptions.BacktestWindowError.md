@@ -4,7 +4,7 @@ A backtest window configuration is invalid.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L38-L47)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/exceptions.py#L38-L47)
 
 ``` python
 exceptions.BacktestWindowError(message=None)

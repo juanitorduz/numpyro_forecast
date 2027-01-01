@@ -4,7 +4,7 @@ The two terms of the CRPS of a mixture of forecasts, per cell.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L345-L361)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/typing.py#L345-L361)
 
 ``` python
 typing.MixtureCrpsTerms()

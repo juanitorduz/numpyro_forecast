@@ -4,7 +4,7 @@ Shift the location parameter of a noise distribution by `loc`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L134-L217)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/surgery.py#L134-L217)
 
 ``` python
 surgery.shift_loc(

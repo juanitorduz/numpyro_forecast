@@ -4,7 +4,7 @@ Names of the labeled inputs and results of `numpyro_forecast.stacking`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/names.py#L167-L245)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/names.py#L167-L245)
 
 ``` python
 names.Stacking()

@@ -4,7 +4,7 @@ Append `future` rows filled with `value` along the time axis.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/arrays.py#L73-L108)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/arrays.py#L73-L108)
 
 ``` python
 arrays.pad_future(

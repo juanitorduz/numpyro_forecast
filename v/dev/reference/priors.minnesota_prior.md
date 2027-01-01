@@ -4,7 +4,7 @@ Return the Minnesota (Litterman) prior moments for VAR coefficients.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/priors.py#L35-L151)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/priors.py#L35-L151)
 
 ``` python
 priors.minnesota_prior(

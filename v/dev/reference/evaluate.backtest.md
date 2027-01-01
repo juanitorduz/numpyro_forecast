@@ -4,7 +4,7 @@ Backtest a forecasting model on a moving window of `(train, test)` data.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L1185-L1690)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L1185-L1690)
 
 ``` python
 evaluate.backtest(

@@ -128,7 +128,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.6.0&quot;,&quot;label&quot;:&quot;0.6.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.7.0&quot;,&quot;label&quot;:&quot;0.7.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
 <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.BacktestResult.html">
 <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.BacktestResult.html">
 <link rel="alternate" type="text/markdown" href="evaluate.BacktestResult.md">
@@ -255,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L587-L660" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L587-L660" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-class">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">BacktestResult</span>(</span>
@@ -306,11 +306,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">log_density</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Array | np.ndarray | None</span></code></dt>
 <dd>
-<p>Estimate of the forecast log density of each realized value of the test window, on the scale of <code>data</code> (before <code>transform</code>), with shape <code>(*batch, future, obs)</code>. Higher is better. A missing (NaN) realized value gives NaN, and a value outside the support of the observation family gives <code>-inf</code>. See <code>forecast_log_density()</code>. <code>None</code> unless <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> was called with <code>log_density=True</code>.</p>
+<p>Estimate of the forecast log density of each realized value of the test window, on the scale of <code>data</code> (before <code>transform</code>), with shape <code>(*batch, future, obs)</code>. Higher is better. A missing (NaN) realized value gives NaN, and a value outside the support of the observation family gives <code>-inf</code>. See <a href="../reference/predictive.forecast_log_density.html" class="gdls-link gdls-code">forecast_log_density()</a>. <code>None</code> unless <a href="../reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> was called with <code>log_density=True</code>.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">log_density_ess</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Array | np.ndarray | None</span></code></dt>
 <dd>
-Effective sample size of each <code>log_density</code> cell, with the same shape: the number of posterior draws that carry the estimate. It is zero where <code>log_density</code> is <code>-inf</code> and NaN for a missing realized value. See <code>forecast_log_density()</code>. <code>None</code> unless <code>log_density=True</code>.
+Effective sample size of each <code>log_density</code> cell, with the same shape: the number of posterior draws that carry the estimate. It is zero where <code>log_density</code> is <code>-inf</code> and NaN for a missing realized value. See <a href="../reference/predictive.forecast_log_density.html" class="gdls-link gdls-code">forecast_log_density()</a>. <code>None</code> unless <code>log_density=True</code>.
 </dd>
 </dl>
 </div>
@@ -341,7 +341,7 @@ Effective sample size of each <code>log_density</code> cell, with the same shape
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L643-L660" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L643-L660" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb2"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">to_dict</span>()</span></code></pre></div>

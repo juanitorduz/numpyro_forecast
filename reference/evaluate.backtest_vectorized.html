@@ -128,7 +128,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.6.0&quot;,&quot;label&quot;:&quot;0.6.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.7.0&quot;,&quot;label&quot;:&quot;0.7.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
 <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest_vectorized.html">
 <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/reference/evaluate.backtest_vectorized.html">
 <link rel="alternate" type="text/markdown" href="evaluate.backtest_vectorized.md">
@@ -253,7 +253,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2257-L2632" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L2257-L2632" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">evaluate</span><span class="op">.</span><span class="fu">backtest_vectorized</span>(</span>
@@ -344,7 +344,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dd>
 <dt><code><span class="doc-parameter-name">log_density</span><span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">bool</span> <span class="doc-parameter-default-sep op">=</span> <span class="doc-parameter-default"><span class="va">False</span></span></code></dt>
 <dd>
-If <code>True</code>, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on <code>VectorizedBacktestResult.log_density</code> and <code>VectorizedBacktestResult.log_density_ess</code>, and the truth on <code>VectorizedBacktestResult.truth</code>. After the forecasts, one more vmapped pass calls <code>forecast_log_density()</code> on the <code>num_samples</code> posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. A latent site of the model that the guide does not sample is reported with a <code>MissingPosteriorSiteWarning</code>. The forecasts, the losses and the metrics are the same as with <code>log_density=False</code>.
+If <code>True</code>, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on <code>VectorizedBacktestResult.log_density</code> and <code>VectorizedBacktestResult.log_density_ess</code>, and the truth on <code>VectorizedBacktestResult.truth</code>. After the forecasts, one more vmapped pass calls <a href="../reference/predictive.forecast_log_density.html" class="gdls-link gdls-code">forecast_log_density()</a> on the <code>num_samples</code> posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. A latent site of the model that the guide does not sample is reported with a <a href="../reference/exceptions.MissingPosteriorSiteWarning.html" class="gdls-link gdls-code">MissingPosteriorSiteWarning</a>. The forecasts, the losses and the metrics are the same as with <code>log_density=False</code>.
 </dd>
 </dl>
 </div>
@@ -366,7 +366,7 @@ The stacked per-window losses, metrics, and window indices.
 <dl>
 <dt><code> <span class="doc-parameter-annotation">ValueError</span></code></dt>
 <dd>
-<p>If <code>data</code> or <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>), if their durations differ, if <code>num_samples</code> is too small (see <code>num_samples</code>), if <code>guide</code> is an autoguide that is already set up (see <code>guide</code>), or if <code>metrics</code> is not empty and the model’s <code>"forecast"</code> site does not have the shape of <code>data</code> over the test window. Also, before the fit, if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype for one window: the message names the metric and gives the shape and dtype it returned for one window. With <code>log_density=True</code>, before the fit, if the model cannot be scored (see <code>forecast_log_density()</code>), and after the fit if the posterior fails a check of that function.</p>
+<p>If <code>data</code> or <code>covariates</code> has fewer than two axes (time must be at axis <code>-2</code>), if their durations differ, if <code>num_samples</code> is too small (see <code>num_samples</code>), if <code>guide</code> is an autoguide that is already set up (see <code>guide</code>), or if <code>metrics</code> is not empty and the model’s <code>"forecast"</code> site does not have the shape of <code>data</code> over the test window. Also, before the fit, if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype for one window: the message names the metric and gives the shape and dtype it returned for one window. With <code>log_density=True</code>, before the fit, if the model cannot be scored (see <a href="../reference/predictive.forecast_log_density.html" class="gdls-link gdls-code">forecast_log_density()</a>), and after the fit if the posterior fails a check of that function.</p>
 </dd>
 <dt><code> <span class="doc-parameter-annotation">BacktestWindowError</span></code></dt>
 <dd>

@@ -4,7 +4,7 @@ Tile a seasonal pattern to cover `duration` time steps.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/features.py#L134-L170)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/features.py#L134-L170)
 
 ``` python
 features.periodic_repeat(

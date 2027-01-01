@@ -4,7 +4,7 @@ Estimate of the log predictive density of each cell and how many draws carry it.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/typing.py#L364-L380)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/typing.py#L364-L380)
 
 ``` python
 typing.LogPredictiveDensity()

@@ -79,147 +79,303 @@
     ]
   },
   {
-    "objectID": "reference/typing.ModelFactory.html",
-    "href": "reference/typing.ModelFactory.html",
-    "title": "typing.ModelFactory",
-    "section": "",
-    "text": "A zero-argument callable returning a fresh ForecastModel instance.\n\n\ntyping.ModelFactory=Callable[[], ForecastModel]",
+    "objectID": "reference/typing.PsisRecord.html#attributes",
+    "href": "reference/typing.PsisRecord.html#attributes",
+    "title": "typing.PsisRecord",
+    "section": "Attributes",
+    "text": "Attributes\n\n\npareto_k: float\n\nPareto k of the importance weights of the window, or NaN for a window with no weights.\n\ness: float\n\nEffective sample size of the weights, or NaN for a window with no weights.\n\nrefit: bool\n\nWhether the window was fitted again.",
     "crumbs": [
       "Reference",
       "Typing",
-      "typing.ModelFactory"
+      "typing.PsisRecord"
     ]
   },
   {
-    "objectID": "reference/typing.IntScalar.html",
-    "href": "reference/typing.IntScalar.html",
-    "title": "typing.IntScalar",
-    "section": "",
-    "text": "A concrete integer scalar: a Python int or a NumPy integer scalar (np.int64, …).\n\n\ntyping.IntScalar=int | np.integer\n\n\nnp.int64 is not a subclass of int, so a count read from NumPy or a DataFrame (df[\"day\"].max(), np.sum(mask)) fails a plain int hint. A package function with a parameter annotated IntScalar accepts it and converts it with operator.index at the function boundary, so the function body works with a Python int (arbitrary precision, no NumPy overflow). A float such as 10.0 and a JAX array (also a tracer) are rejected. Two members of the union are wider than a count: a Python bool is an int and is accepted as 0 or 1, and np.timedelta64 is an np.integer (so it passes the hint) but has no __index__, so operator.index raises TypeError for it; convert a time difference to a count yourself (delta // np.timedelta64(1, \"D\")).",
+    "objectID": "reference/typing.MixtureCrpsTerms.html#attributes",
+    "href": "reference/typing.MixtureCrpsTerms.html#attributes",
+    "title": "typing.MixtureCrpsTerms",
+    "section": "Attributes",
+    "text": "Attributes\n\n\na: Float[Array, \" *cells models\"]\n\na_k = \\mathbb{E}|X_k - y| with shape (*cells, models).\n\nb: Float[Array, \" *cells models models\"]\n\nB_{kl} = \\mathbb{E}|X_k - X_l| with shape (*cells, models, models), exactly symmetric.",
     "crumbs": [
       "Reference",
       "Typing",
-      "typing.IntScalar"
+      "typing.MixtureCrpsTerms"
     ]
   },
   {
-    "objectID": "reference/typing.Guide.html#methods",
-    "href": "reference/typing.Guide.html#methods",
-    "title": "typing.Guide",
+    "objectID": "reference/typing.LogPredictiveDensity.html#attributes",
+    "href": "reference/typing.LogPredictiveDensity.html#attributes",
+    "title": "typing.LogPredictiveDensity",
+    "section": "Attributes",
+    "text": "Attributes\n\n\nlog_density: Float[Array, \" *cells\"]\n\nLog of the mean density over the draws, with shape (*cells).\n\ness: Float[Array, \" *cells\"]\n\nEffective sample size of that mean, with the same shape: between zero and the number of draws.",
+    "crumbs": [
+      "Reference",
+      "Typing",
+      "typing.LogPredictiveDensity"
+    ]
+  },
+  {
+    "objectID": "reference/typing.InSampleFn.html#methods",
+    "href": "reference/typing.InSampleFn.html#methods",
+    "title": "typing.InSampleFn",
     "section": "Methods",
-    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nRun the guide against covariates and optional data.\n\n\n\n\n\n\n\n__call__()\n\nRun the guide against covariates and optional data.\n\n\nUsage\nSource\n\n\n__call__(\n    covariates,\n    data=None,\n    /,\n)",
+    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nReturn in-sample predictive draws, fitting the model if needed.\n\n\n\n\n\n\n\n__call__()\n\nReturn in-sample predictive draws, fitting the model if needed.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    num_samples,\n    /,\n    *,\n    batch_size=None,\n)",
     "crumbs": [
       "Reference",
       "Typing",
-      "typing.Guide"
+      "typing.InSampleFn"
     ]
   },
   {
-    "objectID": "reference/typing.ForecastFn.html#methods",
-    "href": "reference/typing.ForecastFn.html#methods",
-    "title": "typing.ForecastFn",
+    "objectID": "reference/typing.ForecastModel.html#methods",
+    "href": "reference/typing.ForecastModel.html#methods",
+    "title": "typing.ForecastModel",
     "section": "Methods",
-    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nReturn forecast draws for the test window, fitting the model if needed.\n\n\n\n\n\n\n\n__call__()\n\nReturn forecast draws for the test window, fitting the model if needed.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    full_covariates,\n    num_samples,\n    /,\n    *,\n    batch_size=None,\n)",
+    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nRun the forecasting model against covariates and optional data.\n\n\n\n\n\n\n\n__call__()\n\nRun the forecasting model against covariates and optional data.\n\n\nUsage\nSource\n\n\n__call__(\n    covariates,\n    data=None,\n    /,\n)",
     "crumbs": [
       "Reference",
       "Typing",
-      "typing.ForecastFn"
+      "typing.ForecastModel"
     ]
   },
   {
-    "objectID": "reference/typing.FitForecastFn.html#methods",
-    "href": "reference/typing.FitForecastFn.html#methods",
-    "title": "typing.FitForecastFn",
+    "objectID": "reference/typing.FitInSampleFn.html#methods",
+    "href": "reference/typing.FitInSampleFn.html#methods",
+    "title": "typing.FitInSampleFn",
     "section": "Methods",
-    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nReturn forecast draws for the test window from fit.\n\n\n\n\n\n\n\n__call__()\n\nReturn forecast draws for the test window from fit.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    full_covariates,\n    num_samples,\n    /,\n    *,\n    fit,\n    batch_size=None,\n)",
+    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nReturn in-sample predictive draws from fit.\n\n\n\n\n\n\n\n__call__()\n\nReturn in-sample predictive draws from fit.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    num_samples,\n    /,\n    *,\n    fit,\n    batch_size=None,\n)",
     "crumbs": [
       "Reference",
       "Typing",
-      "typing.FitForecastFn"
+      "typing.FitInSampleFn"
     ]
   },
   {
-    "objectID": "reference/typing.Array.html#functions",
-    "href": "reference/typing.Array.html#functions",
-    "title": "typing.Array",
-    "section": "Functions",
-    "text": "Functions\n\n\n\nName\nDescription\n\n\n\n\n__abs__()\nAlias of :func:jax.numpy.absolute.\n\n\n__array_namespace__()\nReturn the Python array API_ namespace for JAX.\n\n\n__init__()\nInitialize self. See help(type(self)) for accurate signature.\n\n\n__invert__()\nCompute the bitwise inversion of an input.\n\n\n__neg__()\nReturn element-wise negative values of the input.\n\n\n__pos__()\nReturn element-wise positive values of the input.\n\n\naddressable_data()\nReturn an array of the addressable data at a particular index.\n\n\nall()\nTest whether all array elements along a given axis evaluate to True.\n\n\nany()\nTest whether any array elements along a given axis evaluate to True.\n\n\nargmax()\nReturn the index of the maximum value.\n\n\nargmin()\nReturn the index of the minimum value.\n\n\nargpartition()\nReturn the indices that partially sort the array.\n\n\nargsort()\nReturn the indices that sort the array.\n\n\nastype()\nCopy the array and cast to a specified dtype.\n\n\nbyteswap()\nSwap the bytes of the array elements.\n\n\nchoose()\nConstruct an array choosing from elements of multiple arrays.\n\n\nclip()\nReturn an array whose values are limited to a specified range.\n\n\ncompress()\nReturn selected slices of this array along given axis.\n\n\nconj()\nReturn the complex conjugate of the array.\n\n\nconjugate()\nReturn the complex conjugate of the array.\n\n\ncopy()\nReturn a copy of the array.\n\n\ncopy_to_host_async()\nCopies an Array to the host asynchronously.\n\n\ncumprod()\nReturn the cumulative product of the array.\n\n\ncumsum()\nReturn the cumulative sum of the array.\n\n\ndiagonal()\nReturn the specified diagonal from the array.\n\n\ndot()\nCompute the dot product of two arrays.\n\n\nflatten()\nFlatten array into a 1-dimensional shape.\n\n\nitem()\nCopy an element of an array to a standard Python scalar and return it.\n\n\nmax()\nReturn the maximum of array elements along a given axis.\n\n\nmean()\nReturn the mean of array elements along a given axis.\n\n\nmin()\nReturn the minimum of array elements along a given axis.\n\n\nnonzero()\nReturn indices of nonzero elements of an array.\n\n\nprod()\nReturn product of the array elements over a given axis.\n\n\nptp()\nReturn the peak-to-peak range along a given axis.\n\n\nravel()\nFlatten array into a 1-dimensional shape.\n\n\nrepeat()\nConstruct an array from repeated elements.\n\n\nreshape()\nReturns an array containing the same data with a new shape.\n\n\nround()\nRound array elements to a given decimal.\n\n\nsearchsorted()\nPerform a binary search within a sorted array.\n\n\nsort()\nReturn a sorted copy of an array.\n\n\nsqueeze()\nRemove one or more length-1 axes from array.\n\n\nstd()\nCompute the standard deviation along a given axis.\n\n\nsum()\nSum of the elements of the array over a given axis.\n\n\nswapaxes()\nSwap two axes of an array.\n\n\ntake()\nTake elements from an array.\n\n\nto_device()\nReturn a copy of the array on the specified device\n\n\ntrace()\nReturn the sum along the diagonal.\n\n\ntranspose()\nReturns a copy of the array with axes transposed.\n\n\nvar()\nCompute the variance along a given axis.\n\n\nview()\nReturn a bitwise copy of the array, viewed as a new dtype.",
+    "objectID": "reference/typing.FitFn.html#methods",
+    "href": "reference/typing.FitFn.html#methods",
+    "title": "typing.FitFn",
+    "section": "Methods",
+    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nFit on the training window and return the fitted state.\n\n\n\n\n\n\n\n__call__()\n\nFit on the training window and return the fitted state.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    /,\n)",
     "crumbs": [
       "Reference",
       "Typing",
-      "typing.Array"
+      "typing.FitFn"
     ]
   },
   {
-    "objectID": "reference/surgery.shift_loc.html#parameters",
-    "href": "reference/surgery.shift_loc.html#parameters",
-    "title": "surgery.shift_loc()",
+    "objectID": "reference/surgery.slice_time.html#parameters",
+    "href": "reference/surgery.slice_time.html#parameters",
+    "title": "surgery.slice_time()",
     "section": "Parameters",
-    "text": "Parameters\n\n\nnoise_dist: dist.Distribution\n\nA location-family noise distribution, usually with location 0.\n\nloc: Array\n\nThe deterministic predictor to add to the distribution’s location.",
+    "text": "Parameters\n\n\nnoise_dist: dist.Distribution\n\nThe distribution to slice.\n\nindex: slice\n\nA slice applied to the time axis -2 of the batch shape.",
     "crumbs": [
       "Reference",
       "Distribution surgery",
-      "surgery.shift_loc"
+      "surgery.slice_time"
     ]
   },
   {
-    "objectID": "reference/surgery.shift_loc.html#returns",
-    "href": "reference/surgery.shift_loc.html#returns",
-    "title": "surgery.shift_loc()",
+    "objectID": "reference/surgery.slice_time.html#returns",
+    "href": "reference/surgery.slice_time.html#returns",
+    "title": "surgery.slice_time()",
     "section": "Returns",
-    "text": "Returns\n\n\n dist.Distribution\n\nThe same family with its location shifted by loc (the mean or the mode, depending on the family, see above). For a MultivariateNormal and a (*batch, time, 1) predictor, a distribution with event shape (time, 1): its mean and variance have the observation axis, and its base_dist is the shifted MultivariateNormal (loc, covariance_matrix, entropy()).",
+    "text": "Returns\n\n\n dist.Distribution\n\nThe same distribution family restricted to the selected time steps.",
     "crumbs": [
       "Reference",
       "Distribution surgery",
-      "surgery.shift_loc"
+      "surgery.slice_time"
     ]
   },
   {
-    "objectID": "reference/surgery.shift_loc.html#raises",
-    "href": "reference/surgery.shift_loc.html#raises",
-    "title": "surgery.shift_loc()",
+    "objectID": "reference/surgery.slice_time.html#raises",
+    "href": "reference/surgery.slice_time.html#raises",
+    "title": "surgery.slice_time()",
     "section": "Raises",
-    "text": "Raises\n\n\n NotImplementedError\n\nIf noise_dist is of an unsupported type.\n\n MVNLayoutError\n\nIf noise_dist is a MultivariateNormal and its location or loc matches neither layout above, for example a (time, obs) predictor with obs &gt; 1.",
+    "text": "Raises\n\n\n NotImplementedError\n\nIf noise_dist is not a registered elementwise family (and has no dedicated dispatch).",
     "crumbs": [
       "Reference",
       "Distribution surgery",
-      "surgery.shift_loc"
+      "surgery.slice_time"
     ]
   },
   {
-    "objectID": "reference/surgery.prefix_condition.html#parameters",
-    "href": "reference/surgery.prefix_condition.html#parameters",
-    "title": "surgery.prefix_condition()",
+    "objectID": "reference/surgery.register_elementwise.html#parameters",
+    "href": "reference/surgery.register_elementwise.html#parameters",
+    "title": "surgery.register_elementwise()",
     "section": "Parameters",
-    "text": "Parameters\n\n\nnoise_dist: dist.Distribution\n\nThe observation distribution over the full horizon (*batch, t+f, obs).\n\ndata: Array\n\nThe observed prefix with shape (*batch, t, obs).",
+    "text": "Parameters\n\n\ncls: type[Family]\n\nThe distribution class to register.",
     "crumbs": [
       "Reference",
       "Distribution surgery",
-      "surgery.prefix_condition"
+      "surgery.register_elementwise"
     ]
   },
   {
-    "objectID": "reference/surgery.prefix_condition.html#returns",
-    "href": "reference/surgery.prefix_condition.html#returns",
-    "title": "surgery.prefix_condition()",
+    "objectID": "reference/surgery.register_elementwise.html#returns",
+    "href": "reference/surgery.register_elementwise.html#returns",
+    "title": "surgery.register_elementwise()",
     "section": "Returns",
-    "text": "Returns\n\n\n dist.Distribution\n\nThe forecast-horizon distribution over (*batch, f, obs).",
+    "text": "Returns\n\n\n type[Family]\n\ncls unchanged, so this can decorate a class definition.",
     "crumbs": [
       "Reference",
       "Distribution surgery",
-      "surgery.prefix_condition"
+      "surgery.register_elementwise"
     ]
   },
   {
-    "objectID": "reference/surgery.prefix_condition.html#raises",
-    "href": "reference/surgery.prefix_condition.html#raises",
-    "title": "surgery.prefix_condition()",
-    "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf the data prefix has more time steps than the distribution.\n\n NotImplementedError\n\nIf noise_dist (or the base of an Independent wrapper) is not a registered elementwise family (and has no dedicated dispatch).",
+    "objectID": "reference/surgery.cell_log_prob.html#parameters",
+    "href": "reference/surgery.cell_log_prob.html#parameters",
+    "title": "surgery.cell_log_prob()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nfn: dist.Distribution\n\nThe distribution of a site with shape (*batch, future, obs).\n\nvalue: Array\n\nThe values to score, shape (*batch, future, obs), with the dtype that the family expects (integers for a count family).",
     "crumbs": [
       "Reference",
       "Distribution surgery",
-      "surgery.prefix_condition"
+      "surgery.cell_log_prob"
+    ]
+  },
+  {
+    "objectID": "reference/surgery.cell_log_prob.html#returns",
+    "href": "reference/surgery.cell_log_prob.html#returns",
+    "title": "surgery.cell_log_prob()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Array\n\nThe log density of each cell, with the shape of value.",
+    "crumbs": [
+      "Reference",
+      "Distribution surgery",
+      "surgery.cell_log_prob"
+    ]
+  },
+  {
+    "objectID": "reference/surgery.cell_log_prob.html#raises",
+    "href": "reference/surgery.cell_log_prob.html#raises",
+    "title": "surgery.cell_log_prob()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf the family of fn has an event and is not a normal family (MultivariateNormal or LowRankMultivariateNormal).",
+    "crumbs": [
+      "Reference",
+      "Distribution surgery",
+      "surgery.cell_log_prob"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stacking_cells.html#parameters",
+    "href": "reference/stacking.stacking_cells.html#parameters",
+    "title": "stacking.stacking_cells()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nresults: Mapping[str, Sequence[BacktestResult] | VectorizedBacktestResult]\n\nMapping of model name to the result of its backtest: the list that backtest() returns or the VectorizedBacktestResult of backtest_vectorized(), run with keep_predictions=True for the draws and with log_density=True for the densities. The key order is the order of the dimension model.\n\nthin: int = 1\n\nKeep every thin-th window of every result ([::thin]), before any check. A backtest that ran with stride=1 and test_window=h is usable with thin=h without a new run.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stacking_cells"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stacking_cells.html#returns",
+    "href": "reference/stacking.stacking_cells.html#returns",
+    "title": "stacking.stacking_cells()",
+    "section": "Returns",
+    "text": "Returns\n\n\n xarray.Dataset\n\nThe cells:\n\ntruth with the dimensions (window, *batch, step, obs_dim). An axis of the truth between window and step is named batch_0, batch_1, … (rename it with Dataset.rename), and a truth with fewer than three axes drops names from the right.\ndraws with (sample, window, *batch, step, obs_dim, model), when every result kept its predictions. The draws of all models have their joint dtype under the promotion rules of JAX: integer draws of a count model next to a float model become float.\nlog_density and log_density_ess with (window, *batch, step, obs_dim, model), when every result holds them with the shape of its truth (a transform that changes the shape of the truth leaves the densities, which are on the scale of the data, without a matching truth).\n\nThe coordinate model holds the keys of results, and t1 and t2 hold the test block of each window. step counts the forecast steps of a window from zero, so the time index of a cell is t1 + step when no transform changed the time axis. Every cell dimension has the positions 0, 1, ... as its coordinate, so two arrays that were sliced in different ways do not combine: the labeled functions raise.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stacking_cells"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stacking_cells.html#raises",
+    "href": "reference/stacking.stacking_cells.html#raises",
+    "title": "stacking.stacking_cells()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf thin is below 1, if results is empty or a model has no window, or, with the model and the window in the message: if the models did not score the same (t1, t2) test blocks, if the blocks have different lengths (pass test_window to the backtest), if two blocks overlap (use stride &gt;= test_window or thin), if a result has no truth (run the backtest with keep_predictions=True or log_density=True), if the shapes of the truth or the shapes or sample counts of the draws differ, or if the truth of a model is not the truth of the first model (for example after different transform functions). Also if some models hold the draws or the densities and another model does not: the message names that model and the flag to set (keep_predictions=True, log_density=True).",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stacking_cells"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.mixture_crps_terms.html#parameters",
+    "href": "reference/stacking.mixture_crps_terms.html#parameters",
+    "title": "stacking.mixture_crps_terms()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\ndraws: Real[ArrayLike, \" sample *cells models\"] | xr.DataArray\n\nForecast draws with shape (sample, *cells, models), at least 4 along the sample axis. Integer draws (a count model) are cast to the default float dtype (float_view()). An odd number of draws drops the last draw from b only. Or an xarray.DataArray with the dimensions sample and model, such as the variable draws of stacking_cells().\n\ntruth: Real[ArrayLike, \" *cells\"] | xr.DataArray\n\nRealized values with shape (*cells), on the scale of draws. With labeled draws, an xarray.DataArray with the cell dimensions of draws.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.mixture_crps_terms"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.mixture_crps_terms.html#returns",
+    "href": "reference/stacking.mixture_crps_terms.html#returns",
+    "title": "stacking.mixture_crps_terms()",
+    "section": "Returns",
+    "text": "Returns\n\n\n MixtureCrpsTerms or xarray.Dataset\n\nThe terms (a, b) per cell. b is exactly symmetric. The objective is linear in both, so their mean over cells is all that crps_stacking_weights() needs. A cell whose realized value is NaN, or where a draw of any model is NaN, is NaN in a and in b for every model, so jax.numpy.nanmean and the mean of xarray leave it out for all the models alike. For labeled inputs the result is a Dataset with the variables a and b in host memory; b has the second model dimension model_other. Draws without a coordinate model get the positions 0, 1, ... as the coordinate of both model dimensions, so a selection along model keeps the two in one order.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.mixture_crps_terms"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.mixture_crps_terms.html#raises",
+    "href": "reference/stacking.mixture_crps_terms.html#raises",
+    "title": "stacking.mixture_crps_terms()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf draws has fewer than 4 draws: each half needs 2. With labeled inputs, if draws lacks the dimension sample or model, or if truth does not have the cell dimensions and coordinates of draws.\n\n TypeError\n\nIf one of draws and truth is labeled and the other is not.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.mixture_crps_terms"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.log_score.html#parameters",
+    "href": "reference/stacking.log_score.html#parameters",
+    "title": "stacking.log_score()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nlog_density: Float[ArrayLike, \" *cells models\"] | xr.DataArray\n\nLog densities with shape (*cells, models), or an xarray.DataArray with the dimension model, such as the variable log_density of stacking_cells().\n\nweights: Float[ArrayLike, \" *weight_axes models\"] | xr.DataArray\n\nModel weights, with the array layout, the simplex check and the labeled form of the weights of mixture_crps().",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.log_score"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.log_score.html#returns",
+    "href": "reference/stacking.log_score.html#returns",
+    "title": "stacking.log_score()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Float[Array, \"*cells\"] or xarray.DataArray\n\nThe log score of the mixture per cell, in nats. Higher is better. For labeled inputs, a NumPy-backed array in host memory. The gradient of the result with respect to a weight that is exactly zero is zero (jax.scipy.special.logsumexp leaves such an entry out), so start a gradient method inside the simplex.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.log_score"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.log_score.html#raises",
+    "href": "reference/stacking.log_score.html#raises",
+    "title": "stacking.log_score()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf weights would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if an argument lacks the dimension model, or if the two arguments differ on the coordinates of a shared dimension.\n\n TypeError\n\nIf one of log_density and weights is labeled and the other is not.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.log_score"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.StackingSolution.html#attributes",
+    "href": "reference/stacking.StackingSolution.html#attributes",
+    "title": "stacking.StackingSolution",
+    "section": "Attributes",
+    "text": "Attributes\n\n\nweights: Float[Array, \" models\"]\n\nModel weights with shape (models,): not negative, with sum one. They are NaN when the input of the solver has a NaN.\n\ngap: Float[Array, \"\"]\n\nThe stopping quantity of the solver at weights, a 0-d array. The solver stopped because gap &lt;= tol or because it reached max_iter. See crps_stacking_weights() and stacking_weights() for its meaning.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.StackingSolution"
     ]
   },
   {
@@ -292,6 +448,66 @@
       "Reference",
       "Producing draws",
       "predictive.predict_in_sample"
+    ]
+  },
+  {
+    "objectID": "reference/predictive.forecast_log_density.html#parameters",
+    "href": "reference/predictive.forecast_log_density.html#parameters",
+    "title": "predictive.forecast_log_density()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nrng_key: Array\n\nPRNG key of the future paths.\n\nmodel: ForecastModel\n\nThe forecasting model callable (the same one that produced posterior, with the fitted values of its numpyro.param sites: see forecast()).\n\nposterior: Mapping[str, ArrayLike]\n\nPosterior samples of the latent sites of the training run, sample axis leading (mcmc.get_samples() of the fit, or draw_posterior()), with the rules of forecast() for host-resident leaves and for forecast-horizon keys. Only sample sites are substituted, the rule of numpyro.infer.Predictive, so the deterministic sites of mcmc.get_samples() do no harm. It may hold more draws than the forecast that is scored next to it.\n\ndata: Array\n\nObserved data with time at axis -2 and length t, as in forecast().\n\ncovariates: Array\n\nCovariates with time at axis -2 and length duration &gt; t.\n\ntruth: Shaped[Array, \" *batch future obs\"]\n\nThe realized values over the horizon, shape (*batch, duration - t, obs) with the batch and observation axes of data, and with the dtype of data.\n\nbatch_size: int | None = None\n\nOptional chunk size over the draws (caps peak memory), as in forecast().\n\ndevice: jax.Device | str | None = None\n\nWhere each chunk is placed as soon as it is computed and where the stitched result lives; the same placement contract as the device argument of draw_posterior().\n\nstrict: bool = False\n\nWhether a latent site of the model that posterior holds no key for raises ValueError instead of warning; the rule of forecast(). Such a site is drawn from its prior, so the density would be the density of another model than the fit.",
+    "crumbs": [
+      "Reference",
+      "Producing draws",
+      "predictive.forecast_log_density"
+    ]
+  },
+  {
+    "objectID": "reference/predictive.forecast_log_density.html#returns",
+    "href": "reference/predictive.forecast_log_density.html#returns",
+    "title": "predictive.forecast_log_density()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Float[Array, \" sample *batch future obs\"]\n\nThe log density of each cell of truth for each posterior draw. Higher is better, a cell outside the support of the observation family is -inf, and a cell with a missing (NaN) realized value is NaN. With a host device the result follows the contract of draw_posterior().",
+    "crumbs": [
+      "Reference",
+      "Producing draws",
+      "predictive.forecast_log_density"
+    ]
+  },
+  {
+    "objectID": "reference/predictive.forecast_log_density.html#raises",
+    "href": "reference/predictive.forecast_log_density.html#raises",
+    "title": "predictive.forecast_log_density()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf data or covariates has fewer than two axes, if covariates does not extend beyond data along the time axis, if truth does not have the shape (*batch, duration - t, obs) or the dtype of data, if posterior fails a check of forecast() (it is empty, a leaf has no sample axis, the leaves disagree on it, or a forecast-horizon key has values), if the model has no \"obs_future\" sample site, if its \"forecast\" site is not registered with the value of that site, if that value does not have the shape of truth (a predictor shared by the n series of data needs a size-n plate at dim=-1 or shape (duration, n)), with strict=True if a latent sample site of the model has no posterior key or a numpyro.param site keeps its initial value (the text of the warning below), or if the observation family has an event and is not a normal family (MultivariateNormal or LowRankMultivariateNormal).",
+    "crumbs": [
+      "Reference",
+      "Producing draws",
+      "predictive.forecast_log_density"
+    ]
+  },
+  {
+    "objectID": "reference/predictive.forecast_log_density.html#warns",
+    "href": "reference/predictive.forecast_log_density.html#warns",
+    "title": "predictive.forecast_log_density()",
+    "section": "Warns",
+    "text": "Warns\n\n\n MissingPosteriorSiteWarning\n\nIf a latent sample site of the model has no posterior key (strict=True raises ValueError with the same text instead), for example when posterior holds the SVI params and not the posterior draws. Also if a numpyro.param site of the model keeps its initial value. The check is the one of forecast(), with its rules for horizon sites and for sites that a handler sets.",
+    "crumbs": [
+      "Reference",
+      "Producing draws",
+      "predictive.forecast_log_density"
+    ]
+  },
+  {
+    "objectID": "reference/predictive.forecast_log_density.html#notes",
+    "href": "reference/predictive.forecast_log_density.html#notes",
+    "title": "predictive.forecast_log_density()",
+    "section": "Notes",
+    "text": "Notes\nAs in forecast(), each call traces and compiles the model once, shares the program between the batch_size chunks and keeps nothing afterwards, and the values are reproducible per (rng_key, batch_size). The call also runs inside an outer jax.jit or jax.vmap (one compilation for many windows) when batch_size and device keep their defaults.",
+    "crumbs": [
+      "Reference",
+      "Producing draws",
+      "predictive.forecast_log_density"
     ]
   },
   {
@@ -391,525 +607,303 @@
     ]
   },
   {
-    "objectID": "reference/names.Site.html#attributes",
-    "href": "reference/names.Site.html#attributes",
-    "title": "names.Site",
+    "objectID": "reference/names.Stacking.html#attributes",
+    "href": "reference/names.Stacking.html#attributes",
+    "title": "names.Stacking",
     "section": "Attributes",
-    "text": "Attributes\n\n\nOBS: Final\n\n\"obs\", the observation site. predict() and state_space() register it; predict_in_sample() and to_datatree() read it and drop a posterior key with this name (issue #260).\n\nFORECAST: Final\n\n\"forecast\", the forecast deterministic site over the horizon. predict() and state_space() register it; forecast() and backtest() read it, and a posterior key with this name and values is rejected (issue #161).",
+    "text": "Attributes\n\n\nSAMPLE: Final\n\n\"sample\", the dimension of the forecast draws. stacking_cells() writes it, and stack_forecasts() keeps it.\n\nWINDOW: Final\n\n\"window\", the dimension of the test windows of a backtest, written by stacking_cells().\n\nSTEP: Final\n\n\"step\", the dimension of the forecast steps of a test window, from zero, written by stacking_cells().\n\nMODEL: Final\n\n\"model\", the dimension of the models, with their names as coordinate, written by stacking_cells().\n\nMODEL_OTHER: Final\n\n\"model_other\", the second model dimension of the variable b that mixture_crps_terms() writes.\n\nBATCH_PREFIX: Final\n\n\"batch_\", the prefix of the batch dimensions of the cells (batch_0, batch_1, …), written by stacking_cells().\n\nT1: Final\n\n\"t1\", the coordinate with the first time index of each test window, written by stacking_cells().\n\nT2: Final\n\n\"t2\", the coordinate with the time index after the end of each test window, written by stacking_cells().\n\nTRUTH: Final\n\n\"truth\", the variable of stacking_cells() with the realized values.\n\nDRAWS: Final\n\n\"draws\", the variable of stacking_cells() with the forecast draws.\n\nLOG_DENSITY: Final\n\n\"log_density\", the variable of stacking_cells() with the forecast log densities.\n\nLOG_DENSITY_ESS: Final\n\n\"log_density_ess\", the variable of stacking_cells() with the effective sample size of the log densities.\n\nA: Final\n\n\"a\", the variable of the labeled mixture_crps_terms() with the first term.\n\nB: Final\n\n\"b\", the variable of the labeled mixture_crps_terms() with the second term.\n\nWEIGHTS: Final\n\n\"weights\", the variable with the weights that the labeled crps_stacking_weights() and stacking_weights() write.\n\nGAP: Final\n\n\"gap\", the variable with the stopping quantity that the same two solvers write.",
     "crumbs": [
       "Reference",
       "Names",
-      "names.Site"
+      "names.Stacking"
     ]
   },
   {
-    "objectID": "reference/names.RESERVED_PREDICTION_GROUPS.html",
-    "href": "reference/names.RESERVED_PREDICTION_GROUPS.html",
-    "title": "names.RESERVED_PREDICTION_GROUPS",
+    "objectID": "reference/names.SAMPLE_DIMS.html",
+    "href": "reference/names.SAMPLE_DIMS.html",
+    "title": "names.SAMPLE_DIMS",
     "section": "",
-    "text": "The groups predictions_to_datatree() always writes, so its group cannot name them.\n\n\nnames.RESERVED_PREDICTION_GROUPS: Final[frozenset[str]] = frozenset({Group.OBSERVED_DATA, Group.CONSTANT_DATA})",
+    "text": "The ArviZ sample dimensions shared by the posterior groups (stored in tree.attrs).\n\n\nnames.SAMPLE_DIMS: Final[tuple[str, str]] = (Dim.CHAIN, Dim.DRAW)",
     "crumbs": [
       "Reference",
       "Names",
-      "names.RESERVED_PREDICTION_GROUPS"
+      "names.SAMPLE_DIMS"
     ]
   },
   {
-    "objectID": "reference/names.Group.html#attributes",
-    "href": "reference/names.Group.html#attributes",
-    "title": "names.Group",
+    "objectID": "reference/names.Plate.html#attributes",
+    "href": "reference/names.Plate.html#attributes",
+    "title": "names.Plate",
     "section": "Attributes",
-    "text": "Attributes\n\n\nPOSTERIOR: Final\n\n\"posterior\", the posterior draws.\n\nPOSTERIOR_PREDICTIVE: Final\n\n\"posterior_predictive\", the in-sample predictive draws.\n\nOBSERVED_DATA: Final\n\n\"observed_data\", the training data.\n\nCONSTANT_DATA: Final\n\n\"constant_data\", the in-sample covariates.\n\nPREDICTIONS: Final\n\n\"predictions\", the forecast draws (when the covariates extend past the data).\n\nPREDICTIONS_CONSTANT_DATA: Final\n\n\"predictions_constant_data\", the forecast covariates.",
+    "text": "Attributes\n\n\nTIME: Final\n\n\"time\", the in-sample plate of innovations(); time_reparam() targets the sites under it by this name.\n\nTIME_FUTURE: Final\n\n\"time_future\", the forecast-horizon plate of innovations() and ssoe().",
     "crumbs": [
       "Reference",
       "Names",
-      "names.Group"
+      "names.Plate"
     ]
   },
   {
-    "objectID": "reference/names.Dim.html#attributes",
-    "href": "reference/names.Dim.html#attributes",
-    "title": "names.Dim",
-    "section": "Attributes",
-    "text": "Attributes\n\n\nTIME: Final\n\n\"time\", the time axis (axis -2 of every stored variable).\n\nOBS_DIM: Final\n\n\"obs_dim\", the default name of the observation axis of obs.\n\nCOVARIATE_DIM: Final\n\n\"covariate_dim\", the default name of the covariate axis of covariates.\n\nCHAIN: Final\n\n\"chain\", the first ArviZ sample dimension.\n\nDRAW: Final\n\n\"draw\", the second ArviZ sample dimension.",
-    "crumbs": [
-      "Reference",
-      "Names",
-      "names.Dim"
-    ]
-  },
-  {
-    "objectID": "reference/names.DEFAULT_OBS_DIMS.html",
-    "href": "reference/names.DEFAULT_OBS_DIMS.html",
-    "title": "names.DEFAULT_OBS_DIMS",
+    "objectID": "reference/names.FUTURE_SUFFIX.html",
+    "href": "reference/names.FUTURE_SUFFIX.html",
+    "title": "names.FUTURE_SUFFIX",
     "section": "",
-    "text": "Default names of the trailing (time, obs) axes of every stored obs variable.\n\n\nnames.DEFAULT_OBS_DIMS: Final[tuple[str, str]] = (Dim.TIME, Dim.OBS_DIM)",
+    "text": "Suffix of a forecast-horizon site, see future_site().\n\n\nnames.FUTURE_SUFFIX: Final = \"_future\"",
     "crumbs": [
       "Reference",
       "Names",
-      "names.DEFAULT_OBS_DIMS"
+      "names.FUTURE_SUFFIX"
     ]
   },
   {
-    "objectID": "reference/models.ssoe.html#parameters",
-    "href": "reference/models.ssoe.html#parameters",
-    "title": "models.ssoe()",
+    "objectID": "reference/names.DataLocation.html#attributes",
+    "href": "reference/names.DataLocation.html#attributes",
+    "title": "names.DataLocation",
+    "section": "Attributes",
+    "text": "Attributes\n\n\nREPOSITORY: Final\n\n\"https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/\", the root of the raw file URLs of the repository; a git ref follows it.\n\nFOLDER: Final\n\n\"numpyro_forecast/data/\", the folder of the dataset files from the root of the repository. A checkout and the sdist have it; the wheel has no entry under it.\n\nURL: Final\n\nREPOSITORY, \"{ref}/\", FOLDER and \"{name}\" joined: the str.format template of the download URL of the file name at the git ref ref.",
+    "crumbs": [
+      "Reference",
+      "Names",
+      "names.DataLocation"
+    ]
+  },
+  {
+    "objectID": "reference/names.DEFAULT_COVARIATE_DIMS.html",
+    "href": "reference/names.DEFAULT_COVARIATE_DIMS.html",
+    "title": "names.DEFAULT_COVARIATE_DIMS",
+    "section": "",
+    "text": "Default dimension names for the stored covariates (the 2-D layout).\n\n\nnames.DEFAULT_COVARIATE_DIMS: Final[tuple[str, str]] = (Dim.TIME, Dim.COVARIATE_DIM)",
+    "crumbs": [
+      "Reference",
+      "Names",
+      "names.DEFAULT_COVARIATE_DIMS"
+    ]
+  },
+  {
+    "objectID": "reference/models.predict.html#parameters",
+    "href": "reference/models.predict.html#parameters",
+    "title": "models.predict()",
     "section": "Parameters",
-    "text": "Parameters\n\n\nh: Horizon\n\nThe horizon for the current model call (see Horizon).\n\nname: str\n\nBase name of the error site; the future errors are drawn at f\"{name}_future\".\n\ny: Array | None\n\nThe driving series over the observed window, shape (*batch, t_obs, obs) with time at axis -2 (integer counts are fine as long as the carry, hence the mean, is floating; the error promotes). Sliced from covariates or computed in the model; None (the value of h.data under data=None) raises.\n\ninit_carry: Carry\n\nInitial carry, any PyTree, already broadcast to the (*batch, obs) rows: a scalar level is init[None], a panel level (series,). Every leaf must keep its shape and dtype through update.\n\nmean: SSOEMean[Carry]\n\n(carry, x_t) -&gt; mu_t (see SSOEMean): the mean for the current row (shape (*batch, obs), so a scalar state emits mu[None]).\n\nupdate: SSOEUpdate[Carry]\n\n(carry, y_t, eps_t, x_t) -&gt; carry (see SSOEUpdate): the next carry from the row’s value and error. Over the horizon it receives the drawn eps_t (not a recomputed y_t - mu_t, which can differ by an ulp); when the update needs the mean, call mean(carry, x_t) inside it.\n\nnoise_dist: dist.Distribution\n\nPer-step error distribution with location 0, either an elementwise family (event rank 0) or a multivariate family over the observation axis (event rank 1, e.g. dist.MultivariateNormal(jnp.zeros(obs), scale_tril=L) for shocks correlated across series, the VAR case). For a (t_obs, obs) series the batch shape is (obs,) (() is fine when obs == 1) for the elementwise form and () for the multivariate form; a batched (B, t_obs, obs) series takes (B, 1, obs) and (B, 1) respectively. Either way the draw under the time plate (dim=-2 for event rank 0, dim=-1 for event rank 1) is exactly (*batch, future, obs) with the dtype of the means; event rank 2 or higher is rejected. Over the horizon y_t = mu_t + eps_t, so mu_t is the mean of y_t only when the errors have mean zero: Gumbel errors with loc = 0 have a nonzero mean, and AsymmetricLaplace errors with loc = 0 have a nonzero mean unless asymmetry = 1 (see shift_loc() for the offsets). That mean shifts each y_t away from mu_t, and update carries the shift into the later means, so the forecast bias can grow with the horizon. Cauchy errors have no mean.\n\nxs: PyTree[Array] | None = None\n\nOptional exogenous inputs over the full horizon: a PyTree of arrays with time at axis -2 and duration rows (a single array, a tuple, a dict, …), split at h.t_obs and handed to mean and update row by row as x_t; None for autonomous dynamics.",
+    "text": "Parameters\n\n\nh: Horizon\n\nThe horizon for the current model call (see Horizon).\n\nobs_dist: dist.Distribution | Callable[[Array], dist.Distribution]\n\nNoise distribution with location 0 (its location is shifted onto prediction) or a link callable from the full-horizon predictor to the observation distribution.\n\nprediction: Array\n\nThe deterministic predictor over the full horizon, shape (*batch, duration, obs): h.duration steps at axis -2 and the observation axis at -1, so (duration, 1) for a univariate series and (duration, n) for a panel of n series (or (duration, 1) inside a size-n plate at dim=-1). A 0-d or per-series predictor also works when a parameter of an elementwise obs_dist carries the time axis, for example a constant mean with a (duration, 1) noise scale; MultivariateNormal noise over time needs the (duration, 1) predictor.",
     "crumbs": [
       "Reference",
       "Model building blocks",
-      "models.ssoe"
+      "models.predict"
     ]
   },
   {
-    "objectID": "reference/models.ssoe.html#returns",
-    "href": "reference/models.ssoe.html#returns",
-    "title": "models.ssoe()",
-    "section": "Returns",
-    "text": "Returns\n\n\n SSOEResult\n\nmu (in-sample means), mu_future and y_future (forecast means and sampled values; size-0 time axis while training).",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.ssoe"
-    ]
-  },
-  {
-    "objectID": "reference/models.ssoe.html#raises",
-    "href": "reference/models.ssoe.html#raises",
-    "title": "models.ssoe()",
+    "objectID": "reference/models.predict.html#raises",
+    "href": "reference/models.predict.html#raises",
+    "title": "models.predict()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf y is None, lacks the time or observation axis, or does not cover exactly h.t_obs rows; if an xs leaf lacks the axes or does not span h.duration rows; if mean returns a value without the observation axis or update a carry with a different tree structure, shape or dtype; if mean or update calls numpyro.sample; if noise_dist has event rank 2 or higher, or has event rank 1 inside an enclosing plate at dim=-1; or if it draws errors of the wrong shape or dtype.",
+    "text": "Raises\n\n\n TypeError\n\nIf obs_dist is a callable that does not return a distribution (for example a link that returns the predictor itself).\n\n RuntimeError\n\nIf forecasting (future &gt; 0) but no observed data is available.\n\n ValueError\n\nIf prediction has shape (duration,) (for example covariates @ beta, which needs [..., None]); if the observation distribution has fewer than two axes (as a bare MultivariateNormal over time does: its (time,) event has no observation axis); if h.data is given and the observation distribution does not broadcast against it or would score each observation more than once (for example a (duration,) term added to a (duration, 1) predictor, a (duration,) noise scale, a second [..., None], or a predictor built from a posterior drawn for a shorter training window); or if the observation distribution has discrete support but h.data is neither integer-dtyped nor, for a boolean-support distribution such as Bernoulli, boolean-dtyped (the usual mistake is floating data for a count model). Cast accepted boolean data to integer before scoring it with package metrics or evaluation drivers. The shape checks cannot tell a (duration,) term from a per-series one when h.data has h.duration series (a square panel in training), and they reject a model whose discrete latents are enumerated (for example NUTS with funsor installed), because the enumeration axes look like repeated observations.\n\n MVNLayoutError\n\nIf forecasting and the observation distribution, inside any Independent wrappers, is a MultivariateNormal whose event is the observation axis: correlated across the series and independent over time, for example lambda mu: dist.MultivariateNormal(mu, cov) or the noise dist.MultivariateNormal(jnp.zeros((h.duration, n)), cov) with a (duration, n) predictor. The time-axis surgery reads the event as time. Replace the predict() call with \"obs\", \"obs_future\" and \"forecast\" sites in the model. Also raised by shift_loc() for MVN noise with an unsupported layout.",
     "crumbs": [
       "Reference",
       "Model building blocks",
-      "models.ssoe"
+      "models.predict"
     ]
   },
   {
-    "objectID": "reference/models.ssoe.html#examples",
-    "href": "reference/models.ssoe.html#examples",
-    "title": "models.ssoe()",
-    "section": "Examples",
-    "text": "Examples\nARMA(1,1) (y is the observed series routed through covariates):\n&gt;&gt;&gt; def mean(carry, _):\n...     y_prev, eps_prev = carry\n...     return mu + phi * y_prev + theta * eps_prev\n&gt;&gt;&gt; def update(carry, y_t, eps_t, _):\n...     return y_t, eps_t\n&gt;&gt;&gt; r = ssoe(h, \"eps\", y, (mu[None], jnp.zeros((1,))), mean, update, dist.Normal(0.0, sigma))\n&gt;&gt;&gt; numpyro.sample(\"obs\", dist.Normal(r.mu, sigma), obs=h.data)\n&gt;&gt;&gt; if h.future &gt; 0:\n...     numpyro.sample(\"obs_future\", dist.Normal(r.mu_future, sigma), obs=r.y_future)\n...     numpyro.deterministic(\"forecast\", r.y_future)\nA gated level (Croston, TSB) with the gate frozen over the horizon:\n&gt;&gt;&gt; def mean(level, _):\n...     return level\n&gt;&gt;&gt; def update(level, y_t, _, gate_t):\n...     return jnp.where(gate_t, alpha * y_t + (1 - alpha) * level, level)\n&gt;&gt;&gt; gate_full = pad_future(gate, h.future)\n&gt;&gt;&gt; r = ssoe(h, \"eps\", y, init[None], mean, update, dist.Normal(0.0, noise), xs=gate_full)",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.ssoe"
-    ]
-  },
-  {
-    "objectID": "reference/models.markov_series.html#parameters",
-    "href": "reference/models.markov_series.html#parameters",
-    "title": "models.markov_series()",
+    "objectID": "reference/models.innovations.html#parameters",
+    "href": "reference/models.innovations.html#parameters",
+    "title": "models.innovations()",
     "section": "Parameters",
-    "text": "Parameters\n\n\nh: Horizon\n\nThe horizon for the current model call (see Horizon).\n\nname: str\n\nBase sample-site name for the in-sample latent scan.\n\ninit_carry: Carry\n\nInitial carry passed to the first transition.\n\ntransition: Transition[Carry]\n\nPer-step (carry, x_t) -&gt; dist_t callable returning the distribution of the next latent (see Transition); the wrapper owns the numpyro.sample statement.\n\nxs: PyTree[Array] | None = None\n\nOptional exogenous inputs over the full horizon: a PyTree of arrays with time at axis -2 and duration rows (a single array, a tuple, a dict, …), moved leaf by leaf into scan layout internally; None for autonomous dynamics. Slice each leaf from covariates, which has duration rows in every model call (training included), or extend an in-sample input with pad_future().\n\nadvance: Advance[Carry] | None = None\n\nOptional (carry, z_t, x_t) -&gt; carry (see Advance) that builds the next carry from the sampled latent; None means the carry is the latent, carry_{t+1} = z_t, so init_carry must be a single array shaped like one draw. A vector autoregression with p lags keeps a (p, obs) window here.\n\nplates: Sequence[tuple[str, int]] = ()\n\n(name, size) pairs opened inside the scan body around the sample statement (the only placement NumPyro supports for scan + plate), outermost first and with distinct names. The last pair goes at dim=-2 and each earlier pair one dim to its left, so for an elementwise transition [(\"store\", 2), (\"item\", 3)] draws (2, 3, obs) per step and returns a (2, 3, duration, obs) latent. The plate dims count from the right of the batch shape, so a transition with an obs event (a MultivariateNormal) needs a trailing size-1 batch axis, which the latent keeps: (2, 3, 1, duration, obs); drop it with z[..., 0, :, :] before predict(). Plate names join the model’s site namespace, so they must not match a sample, deterministic or parameter site name, including name itself. Under a trace (as in inference), a plate name that matches an earlier such site raises ValueError. A plate name may repeat a plate of another markov_series() call or of the model; give it the same size and dim there: NumPyro autoguides fail on a mismatch, and MCMC does not check it. Autoguides need markov_series() at the top level of the model, not inside another scan body.\n\nreparam_config: Mapping[str, Reparam] | None = None\n\nSite-name -&gt; numpyro.infer.reparam.Reparam mapping applied inside the scan body.",
+    "text": "Parameters\n\n\nh: Horizon\n\nThe horizon for the current model call (see Horizon).\n\nname: str\n\nBase sample-site name for the in-sample latent.\n\nprior: dist.Distribution\n\nThe per-step prior distribution, shared by the in-sample and forecast sites (each time plate expands a copy; the instance is never mutated). Its batch shape is the per-step shape, for example () for a scalar latent or (n_series,) under an enclosing series plate. The time plate is at axis -2 counted left of the event axes.\n\nreparam: Reparam | None = None\n\nOptional reparameterization (e.g. LocScaleReparam) applied to both the in-sample and forecast sites.",
     "crumbs": [
       "Reference",
       "Model building blocks",
-      "models.markov_series"
+      "models.innovations"
     ]
   },
   {
-    "objectID": "reference/models.markov_series.html#returns",
-    "href": "reference/models.markov_series.html#returns",
-    "title": "models.markov_series()",
+    "objectID": "reference/models.innovations.html#returns",
+    "href": "reference/models.innovations.html#returns",
+    "title": "models.innovations()",
     "section": "Returns",
-    "text": "Returns\n\n\n Array\n\nThe latent over the full horizon in package layout (*plate_batch, duration, obs) (under plates, a transition with an obs event keeps its size-1 axis before duration).",
+    "text": "Returns\n\n\n Array\n\nThe latent over the full horizon with time at axis -2 counted left of the event axes (-2 - len(prior.event_shape)). With no other batch dimensions, a (2,) event gives shape (duration, 1, 2).",
     "crumbs": [
       "Reference",
       "Model building blocks",
-      "models.markov_series"
+      "models.innovations"
     ]
   },
   {
-    "objectID": "reference/models.markov_series.html#raises",
-    "href": "reference/models.markov_series.html#raises",
-    "title": "models.markov_series()",
+    "objectID": "reference/models.innovations.html#raises",
+    "href": "reference/models.innovations.html#raises",
+    "title": "models.innovations()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf forecasting without observed data (only reachable with a hand-built Horizon: Horizon.from_data() never sets future &gt; 0 without data), if an xs leaf lacks the time or observation axis or does not span h.duration rows, if the per-step shape lacks the observation dimension, if an enclosing plate is detected, if two plates pairs share a name, if under a trace a plate name clashes with an earlier non-plate site, if under plates a transition with an obs event has a trailing batch axis of a size other than 1, if the transition’s batch shape has a size other than 1 or the plate size at the dim of a plate of size other than 1, or if advance is omitted and init_carry is not a single array with the shape and dtype of a draw.",
+    "text": "Raises\n\n\n ValueError\n\nIf a given value of the name or f\"{name}_future\" site (for example a posterior that Predictive substitutes) does not have h.t_obs or h.future steps on its time plate: the usual cause is a posterior drawn for a different training length.",
     "crumbs": [
       "Reference",
       "Model building blocks",
-      "models.markov_series"
+      "models.innovations"
     ]
   },
   {
-    "objectID": "reference/models.Transition.html",
-    "href": "reference/models.Transition.html",
-    "title": "models.Transition",
+    "objectID": "reference/models.SSOEUpdate.html",
+    "href": "reference/models.SSOEUpdate.html",
+    "title": "models.SSOEUpdate",
     "section": "",
-    "text": "(carry, x_t) -&gt; dist_t: the distribution of the next latent given the carry. The wrapper owns the sample statement; see Advance for the carry update.\n\n\ntype models.Transition[Carry] = Callable[[Carry, PyTree[Array] | None], dist.Distribution]\n\n\nCarry is the user’s carry type (any PyTree), bound per markov_series() call; x_t is one row of the xs PyTree (None for autonomous dynamics).",
+    "text": "(carry, y_t, eps_t, x_t) -&gt; carry: the next carry from the row’s value and error. In-sample eps_t = y_t - mu_t; over the horizon eps_t is the drawn error and y_t = mu_t + eps_t. An update that needs the mean calls mean(carry, x_t) again (bit-identical, computed once by XLA) rather than reconstructing it as y_t - eps_t, which can differ by an ulp. Must preserve the carry’s tree structure, shapes and dtypes. Like mean, it must not call numpyro.sample.\n\n\ntype models.SSOEUpdate[Carry] = Callable[[Carry, Array, Array, PyTree[Array] | None], Carry]",
     "crumbs": [
       "Reference",
       "Model building blocks",
-      "models.Transition"
+      "models.SSOEUpdate"
     ]
   },
   {
-    "objectID": "reference/models.SSOEResult.html#attributes",
-    "href": "reference/models.SSOEResult.html#attributes",
-    "title": "models.SSOEResult",
-    "section": "Attributes",
-    "text": "Attributes\n\n\nmu: Float[Array, \" *batch t_obs obs\"]\n\nIn-sample one-step-ahead means, shape (*batch, t_obs, obs): the predictor the caller writes its likelihood against.\n\nmu_future: Float[Array, \" *batch future obs\"]\n\nForecast-horizon one-step-ahead means, shape (*batch, future, obs) (a size-0 time axis while training).\n\ny_future: Float[Array, \" *batch future obs\"]\n\nSampled future values mu_future + eps, shape (*batch, future, obs) (a size-0 time axis while training); the caller registers them as the \"forecast\" deterministic when h.future &gt; 0.",
+    "objectID": "reference/models.SSOEMean.html",
+    "href": "reference/models.SSOEMean.html",
+    "title": "models.SSOEMean",
+    "section": "",
+    "text": "(carry, x_t) -&gt; mu_t: the one-step-ahead mean of the current row, shape (*batch, obs) (a scalar state emits mu[None]). ssoe() owns the error site: mean must not call numpyro.sample (that is markov_series()).\n\n\ntype models.SSOEMean[Carry] = Callable[[Carry, PyTree[Array] | None], Float[Array, \" *batch obs\"]]\n\n\nCarry is the user’s carry type (any PyTree), bound per ssoe() call; x_t is one row of the xs PyTree (None when xs is None).",
     "crumbs": [
       "Reference",
       "Model building blocks",
-      "models.SSOEResult"
+      "models.SSOEMean"
     ]
   },
   {
-    "objectID": "reference/models.Horizon.html#attributes",
-    "href": "reference/models.Horizon.html#attributes",
-    "title": "models.Horizon",
-    "section": "Attributes",
-    "text": "Attributes\n\n\ndata: Array | None\n\nObserved in-sample data with time at axis -2 (None during pure prior sampling).\n\nt_obs: int\n\nNumber of observed (in-sample) time steps t.\n\nfuture: int\n\nNumber of forecast time steps f (0 while training).\n\nduration: int\n\nTotal horizon length t + future (in time steps).",
+    "objectID": "reference/models.Advance.html",
+    "href": "reference/models.Advance.html",
+    "title": "models.Advance",
+    "section": "",
+    "text": "(carry, z_t, x_t) -&gt; carry: the next carry from the current carry, the sampled latent z_t and the exogenous row. Omit it when the carry is the latent itself (the AR(1) case); a lag window keeps the last p samples.\n\n\ntype models.Advance[Carry] = Callable[[Carry, Array, PyTree[Array] | None], Carry]",
     "crumbs": [
       "Reference",
       "Model building blocks",
-      "models.Horizon"
+      "models.Advance"
     ]
   },
   {
-    "objectID": "reference/models.Horizon.html#attributes-1",
-    "href": "reference/models.Horizon.html#attributes-1",
-    "title": "models.Horizon",
-    "section": "Attributes",
-    "text": "Attributes\n\n\n\nName\nDescription\n\n\n\n\nzero_data\nZeros shaped like data extended to the full horizon.\n\n\n\n\n\n\n\nzero_data\n\nZeros shaped like data extended to the full horizon.\n\n\nzero_data: Array | None\n\n\nMirrors Pyro’s zero_data (and numpyro_forecast.arrays.zero_data_like()): it exposes the shape/dtype of the data over the forecast horizon without leaking observed values. None when there is no data.",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.Horizon"
-    ]
-  },
-  {
-    "objectID": "reference/models.Horizon.html#methods",
-    "href": "reference/models.Horizon.html#methods",
-    "title": "models.Horizon",
-    "section": "Methods",
-    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__check_init__()\nValidate that the horizon fields are internally consistent.\n\n\nfrom_data()\nDerive the horizon from the covariate and data shapes.\n\n\n\n\n\n\n\n__check_init__()\n\nValidate that the horizon fields are internally consistent.\n\n\nUsage\nSource\n\n\n__check_init__()\n\n\n\n\n\n\nfrom_data()\n\nDerive the horizon from the covariate and data shapes.\n\n\nUsage\nSource\n\n\nfrom_data(\n    covariates,\n    data,\n)\n\n\nThe first line of every model: h = Horizon.from_data(covariates, data).\n\n\nParameters\n\n\ncovariates: Array\n\nCovariates with time at axis -2 spanning the full horizon.\n\ndata: Array | None\n\nObserved data with time at axis -2 (None for prior sampling).\n\n\n\n\n\nReturns\n\n\n Horizon\n\nThe horizon with duration = covariates.shape[-2], t_obs = data.shape[-2] (or duration when data is None), and future = duration - t_obs.\n\n\n\n\n\nRaises\n\n\n ValueError\n\nIf covariates or data has fewer than two axes (time must be at axis -2), if data has no time steps (for a series with no history, call the model with data=None), if covariates has no time steps, or if data is longer than covariates along the time axis.",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.Horizon"
-    ]
-  },
-  {
-    "objectID": "reference/metrics.make_mase.html#parameters",
-    "href": "reference/metrics.make_mase.html#parameters",
-    "title": "metrics.make_mase()",
+    "objectID": "reference/metrics.eval_pinball.html#parameters",
+    "href": "reference/metrics.eval_pinball.html#parameters",
+    "title": "metrics.eval_pinball()",
     "section": "Parameters",
-    "text": "Parameters\n\n\ntrain_data: Real[ArrayLike, \" *batch time obs_dim\"]\n\nTraining data with time at axis -2; leading batch axes are allowed and the seasonal-naive scale is averaged over all axes. Integer counts are accepted.\n\nseasonality: int = 1\n\nSeasonal period (&gt;= 1); 1 is the random-walk naive baseline.\n\nby: IntScalar | Sequence[IntScalar] | None = None\n\nAxes of truth to keep, bound when the metric is built and checked against the axes of train_data, which truth must have. With by set, each slice gets its own seasonal-naive scale: the sum of |y_t - y_{t-seasonality}| over the count of observed pairs (both values non-NaN), with the sum and the count taken over the time axis and over every axis not in by. The scale never keeps the time axis: by=-2 alone uses the pooled scale, and by=(-2, -3) uses one scale per series for every step. A slice whose scale is zero (a constant series) or that has no observed pair gives NaN; it does not raise. The value of a slice is the mean of |median(pred) - truth| over the axes not in by, divided by the scale of the slice. The plain mean of the by scores is the score with by=None for by=-2 only, because other slices have their own scales. Two warnings:\n\non intermittent demand many series have a zero scale, so average the by scores with numpy.nanmean();\na step profile with one scale per series is the mean over the series axis a of by=(-2, a) (-3 for a (series, time, obs) panel, -1 when the series are the columns), not by=-2, which divides every series by the pooled scale.\n\nWith by set the metric is not a Metric (see there for the by rules). None (default) uses one pooled scale and returns a 0-d array.",
+    "text": "Parameters\n\n\npred: Real[ArrayLike, \" sample *batch\"]\n\nForecast samples with the sample axis first.\n\ntruth: Real[ArrayLike, \" *batch\"]\n\nGround-truth values (matching pred without the sample axis).\n\nquantile: float = 0.5\n\nTarget quantile in (0, 1).\n\nby: IntScalar | Sequence[IntScalar] | None = None\n\nAxes of truth to keep. The per-cell losses are averaged over the other axes, so by=-2 gives one loss per forecast step; a NaN cell makes only its slices NaN. With by set the function is not a Metric (see there for the by rules).",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.make_mase"
+      "metrics.eval_pinball"
     ]
   },
   {
-    "objectID": "reference/metrics.make_mase.html#returns",
-    "href": "reference/metrics.make_mase.html#returns",
-    "title": "metrics.make_mase()",
+    "objectID": "reference/metrics.eval_pinball.html#returns",
+    "href": "reference/metrics.eval_pinball.html#returns",
+    "title": "metrics.eval_pinball()",
     "section": "Returns",
-    "text": "Returns\n\n\n Metric\n\nA (pred, truth) callable computing MASE: a 0-d array for by=None, else one value per slice, with one axis per by axis in the order given; in the floating dtype of pred either way. It raises ValueError if pred has no forecast samples or truth.shape is not pred.shape[1:] (see Metric), and, with by set, unless truth has as many axes as train_data and the length of train_data on every by axis other than the time axis.",
+    "text": "Returns\n\n\n Array\n\nThe mean pinball loss: a 0-d array for by=None, else one value per slice, with the by axes in the order given.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.make_mase"
+      "metrics.eval_pinball"
     ]
   },
   {
-    "objectID": "reference/metrics.make_mase.html#raises",
-    "href": "reference/metrics.make_mase.html#raises",
-    "title": "metrics.make_mase()",
+    "objectID": "reference/metrics.eval_pinball.html#raises",
+    "href": "reference/metrics.eval_pinball.html#raises",
+    "title": "metrics.eval_pinball()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf seasonality &lt; 1, train_data is not longer than seasonality along the time axis, the seasonal-naive scale is not finite (a pair of non-NaN values seasonality steps apart holds inf, no such pair exists, or the seasonal differences overflow the dtype of train_data), or the scale is zero (every pair of non-NaN values seasonality steps apart is equal, as in a constant series; MASE is then undefined). These checks use the pooled scale, also with by set. Also if by names no axis, an axis outside train_data or the same axis twice.",
+    "text": "Raises\n\n\n ValueError\n\nIf quantile is not strictly inside (0, 1), pred has no forecast samples, or truth.shape is not pred.shape[1:] (see Metric), or if by names no axis, an axis outside truth or the same axis twice.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.make_mase"
+      "metrics.eval_pinball"
     ]
   },
   {
-    "objectID": "reference/metrics.eval_interval_score.html#parameters",
-    "href": "reference/metrics.eval_interval_score.html#parameters",
-    "title": "metrics.eval_interval_score()",
+    "objectID": "reference/metrics.crps_empirical.html#parameters",
+    "href": "reference/metrics.crps_empirical.html#parameters",
+    "title": "metrics.crps_empirical()",
     "section": "Parameters",
-    "text": "Parameters\n\n\npred: Real[ArrayLike, \" sample *batch\"]\n\nForecast samples with the sample axis first.\n\ntruth: Real[ArrayLike, \" *batch\"]\n\nGround-truth values (matching pred without the sample axis).\n\nalpha: float = 0.9\n\nNominal interval level in (0, 1).\n\nby: IntScalar | Sequence[IntScalar] | None = None\n\nAxes of truth to keep. The per-cell scores are averaged over the other axes, so by=-2 gives one score per forecast step; a NaN cell makes only its slices NaN. With by set the function is not a Metric (see there for the by rules).",
+    "text": "Parameters\n\n\npred: Real[ArrayLike, \" sample *batch\"]\n\nForecast samples with the sample axis first, shape (sample, *batch). May be host-committed (e.g. draws sampled with device=\"host\"), regardless of whether truth is: either operand is moved to device memory first (float_view()). Integer draws (a count model) are cast to the default float dtype there; a floating pred keeps its dtype.\n\ntruth: Real[ArrayLike, \" *batch\"]\n\nGround-truth values with shape (*batch) (matching pred without the sample axis). Integer values are cast like pred.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.eval_interval_score"
+      "metrics.crps_empirical"
     ]
   },
   {
-    "objectID": "reference/metrics.eval_interval_score.html#returns",
-    "href": "reference/metrics.eval_interval_score.html#returns",
-    "title": "metrics.eval_interval_score()",
+    "objectID": "reference/metrics.crps_empirical.html#returns",
+    "href": "reference/metrics.crps_empirical.html#returns",
+    "title": "metrics.crps_empirical()",
     "section": "Returns",
-    "text": "Returns\n\n\n Array\n\nThe mean interval score: a 0-d array for by=None, else one value per slice, with the by axes in the order given. NaN when a truth value or a forecast draw is NaN (see DEFAULT_METRICS).",
+    "text": "Returns\n\n\n Float[Array, \"*batch\"]\n\nElementwise CRPS, one value per batch location.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.eval_interval_score"
+      "metrics.crps_empirical"
     ]
   },
   {
-    "objectID": "reference/metrics.eval_interval_score.html#raises",
-    "href": "reference/metrics.eval_interval_score.html#raises",
-    "title": "metrics.eval_interval_score()",
+    "objectID": "reference/metrics.crps_empirical.html#raises",
+    "href": "reference/metrics.crps_empirical.html#raises",
+    "title": "metrics.crps_empirical()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf alpha is not strictly inside (0, 1), pred has no forecast samples, or truth.shape is not pred.shape[1:] (see Metric), or if by names no axis, an axis outside truth or the same axis twice.",
+    "text": "Raises\n\n\n ValueError\n\nIf pred has no forecast samples, truth.shape is not pred.shape[1:] (see Metric), or pred has only 1 sample.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.eval_interval_score"
+      "metrics.crps_empirical"
     ]
   },
   {
-    "objectID": "reference/index.html",
-    "href": "reference/index.html",
-    "title": "API Reference",
-    "section": "",
-    "text": "Plain model functions that register the train/forecast sites for you.\n\n\nmodels.Horizon\n\nThe train/forecast split for a single model call.\n\nmodels.Transition\n\n(carry, x_t) -&gt; dist_t: the distribution of the next latent given the carry. The wrapper owns the sample statement; see Advance for the carry update.\n\nmodels.Advance\n\n(carry, z_t, x_t) -&gt; carry: the next carry from the current carry, the sampled latent z_t and the exogenous row. Omit it when the carry is the latent itself (the AR(1) case); a lag window keeps the last p samples.\n\nmodels.innovations()\n\nSample conditionally iid per-step innovations over the full horizon.\n\nmodels.markov_series()\n\nSample a Markov (state-space) latent over the full horizon.\n\nmodels.ssoe()\n\nRun a single-source-of-error recursion over the full horizon.\n\nmodels.SSOEMean\n\n(carry, x_t) -&gt; mu_t: the one-step-ahead mean of the current row, shape (*batch, obs) (a scalar state emits mu[None]). ssoe() owns the error site: mean must not call numpyro.sample (that is markov_series()).\n\nmodels.SSOEUpdate\n\n(carry, y_t, eps_t, x_t) -&gt; carry: the next carry from the row’s value and error. In-sample eps_t = y_t - mu_t; over the horizon eps_t is the drawn error and y_t = mu_t + eps_t. An update that needs the mean calls mean(carry, x_t) again (bit-identical, computed once by XLA) rather than reconstructing it as y_t - eps_t, which can differ by an ulp. Must preserve the carry’s tree structure, shapes and dtypes. Like mean, it must not call numpyro.sample.\n\nmodels.SSOEResult\n\nThe means and sampled future values produced by ssoe().\n\nmodels.predict()\n\nRegister the observation and forecast sites for the model.",
+    "objectID": "reference/metrics.crps_empirical.html#references",
+    "href": "reference/metrics.crps_empirical.html#references",
+    "title": "metrics.crps_empirical()",
+    "section": "References",
+    "text": "References\nTilmann Gneiting, Adrian E. Raftery (2007). “Strictly Proper Scoring Rules, Prediction, and Estimation”. Journal of the American Statistical Association.",
     "crumbs": [
       "Reference",
-      "API Index"
+      "Backtesting & evaluation",
+      "metrics.crps_empirical"
     ]
   },
   {
-    "objectID": "reference/index.html#model-building-blocks",
-    "href": "reference/index.html#model-building-blocks",
-    "title": "API Reference",
-    "section": "",
-    "text": "Plain model functions that register the train/forecast sites for you.\n\n\nmodels.Horizon\n\nThe train/forecast split for a single model call.\n\nmodels.Transition\n\n(carry, x_t) -&gt; dist_t: the distribution of the next latent given the carry. The wrapper owns the sample statement; see Advance for the carry update.\n\nmodels.Advance\n\n(carry, z_t, x_t) -&gt; carry: the next carry from the current carry, the sampled latent z_t and the exogenous row. Omit it when the carry is the latent itself (the AR(1) case); a lag window keeps the last p samples.\n\nmodels.innovations()\n\nSample conditionally iid per-step innovations over the full horizon.\n\nmodels.markov_series()\n\nSample a Markov (state-space) latent over the full horizon.\n\nmodels.ssoe()\n\nRun a single-source-of-error recursion over the full horizon.\n\nmodels.SSOEMean\n\n(carry, x_t) -&gt; mu_t: the one-step-ahead mean of the current row, shape (*batch, obs) (a scalar state emits mu[None]). ssoe() owns the error site: mean must not call numpyro.sample (that is markov_series()).\n\nmodels.SSOEUpdate\n\n(carry, y_t, eps_t, x_t) -&gt; carry: the next carry from the row’s value and error. In-sample eps_t = y_t - mu_t; over the horizon eps_t is the drawn error and y_t = mu_t + eps_t. An update that needs the mean calls mean(carry, x_t) again (bit-identical, computed once by XLA) rather than reconstructing it as y_t - eps_t, which can differ by an ulp. Must preserve the carry’s tree structure, shapes and dtypes. Like mean, it must not call numpyro.sample.\n\nmodels.SSOEResult\n\nThe means and sampled future values produced by ssoe().\n\nmodels.predict()\n\nRegister the observation and forecast sites for the model.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#names",
-    "href": "reference/index.html#names",
-    "title": "API Reference",
-    "section": "Names",
-    "text": "Names\n\nThe site, plate, dimension, variable and group names the package creates in one module and reads in another, and the location of the dataset files, as plain str constants.\n\n\nnames.Site\n\nNumPyro site names the building blocks register and the drivers read.\n\nnames.Plate\n\nNames of the plates the building blocks open.\n\nnames.Dim\n\nxarray dimension names of the trees to_datatree() writes.\n\nnames.Var\n\nVariables of the trees to_datatree() writes.\n\nnames.Group\n\nDataTree groups that to_datatree() writes.\n\nnames.DataLocation\n\nWhere the dataset files of numpyro_forecast.datasets live in the repository.\n\nnames.future_site()\n\nReturn the name of the forecast-horizon site of the in-sample site name.\n\nnames.FUTURE_SUFFIX\n\nSuffix of a forecast-horizon site, see future_site().\n\nnames.SAMPLE_DIMS\n\nThe ArviZ sample dimensions shared by the posterior groups (stored in tree.attrs).\n\nnames.DEFAULT_OBS_DIMS\n\nDefault names of the trailing (time, obs) axes of every stored obs variable.\n\nnames.DEFAULT_COVARIATE_DIMS\n\nDefault dimension names for the stored covariates (the 2-D layout).\n\nnames.RESERVED_PREDICTION_GROUPS\n\nThe groups predictions_to_datatree() always writes, so its group cannot name them.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#vector-autoregression",
-    "href": "reference/index.html#vector-autoregression",
-    "title": "API Reference",
-    "section": "Vector autoregression",
-    "text": "Vector autoregression\n\nVAR components that compose with ssoe and markov_series: conditional mean, step factory, companion matrix, impulse responses.\n\n\nvar.var_mean()\n\nCompute the VAR conditional mean of the next row from a lag window.\n\nvar.var_step()\n\nBuild the ssoe() mean and update of a VAR.\n\nvar.companion_matrix()\n\nStack the VAR coefficients into the companion form of a VAR(1).\n\nvar.impulse_response()\n\nCompute the impulse responses (moving-average coefficients) of a VAR.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#priors",
-    "href": "reference/index.html#priors",
-    "title": "API Reference",
-    "section": "Priors",
-    "text": "Priors\n\nShrinkage prior moments for coefficient arrays.\n\n\npriors.minnesota_prior()\n\nReturn the Minnesota (Litterman) prior moments for VAR coefficients.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#distribution-surgery",
-    "href": "reference/index.html#distribution-surgery",
-    "title": "API Reference",
-    "section": "Distribution surgery",
-    "text": "Distribution surgery\n\nTime-axis operations on observation distributions, extensible via singledispatch.\n\n\nsurgery.shift_loc()\n\nShift the location parameter of a noise distribution by loc.\n\nsurgery.slice_time()\n\nSlice an elementwise distribution along the time axis -2.\n\nsurgery.prefix_condition()\n\nCondition a (t+f)-length distribution on a t-length data prefix.\n\nsurgery.register_elementwise()\n\nDeclare a distribution family elementwise (usable as a decorator).",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#reparameterization",
-    "href": "reference/index.html#reparameterization",
-    "title": "API Reference",
-    "section": "Reparameterization",
-    "text": "Reparameterization\n\nTime-axis reparameterization of in-sample latents (Haar / DCT), after Pyro’s time_reparam.\n\n\nreparam.time_reparam()\n\nReparameterize every in-sample time latent of model along the time axis.\n\nreparam.TimeTransform\n\nThe time-axis transform applied by time_reparam(): \"haar\" or \"dct\".",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#producing-draws",
-    "href": "reference/index.html#producing-draws",
-    "title": "API Reference",
-    "section": "Producing draws",
-    "text": "Producing draws\n\nDrawing posterior samples and generating forecasts and in-sample predictions.\n\n\npredictive.draw_posterior()\n\nDraw num_samples posterior samples of the latent sites from a fitted guide.\n\npredictive.forecast()\n\nSample forecasts for the steps in [t, duration) from a posterior.\n\npredictive.predict_in_sample()\n\nSample the in-sample posterior predictive of the obs site.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#backtesting-evaluation",
-    "href": "reference/index.html#backtesting-evaluation",
-    "title": "API Reference",
-    "section": "Backtesting & evaluation",
-    "text": "Backtesting & evaluation\n\nRolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.\n\n\nevaluate.backtest()\n\nBacktest a forecasting model on a moving window of (train, test) data.\n\nevaluate.backtest_vectorized()\n\nRolling-window backtest with all windows fitted in one vmapped SVI run.\n\nevaluate.BacktestResult\n\nPer-window result of a backtest() run.\n\nevaluate.VectorizedBacktestResult\n\nResult of a backtest_vectorized() run (all windows at once).\n\nevaluate.WindowType\n\nBacktest windowing strategy: an expanding (t0=0) or fixed-size rolling window.\n\nevaluate.DEFAULT_METRICS\n\nDefault metrics used by backtest() and backtest_vectorized().\n\nevaluate.evaluate_forecast()\n\nEvaluate forecast samples against ground truth for several metrics at once.\n\nevaluate.results_to_dataframe()\n\nFlatten backtest results into a tidy one-row-per-window DataFrame.\n\nevaluate.eval_crps()\n\nEmpirical CRPS averaged over all data elements, or over the axes not in by.\n\nevaluate.eval_mae()\n\nMean absolute error using the forecast sample median as point estimate.\n\nevaluate.eval_rmse()\n\nRoot mean squared error using the forecast sample mean as point estimate.\n\nevaluate.eval_coverage()\n\nEmpirical coverage of the central alpha prediction interval.\n\nmetrics.crps_empirical()\n\nCompute the empirical Continuous Ranked Probability Score (CRPS).\n\nmetrics.eval_pinball()\n\nMean pinball (quantile) loss of the forecast quantile.\n\nmetrics.eval_interval_score()\n\nMean Winkler interval score for the central alpha prediction interval.\n\nmetrics.make_mase()\n\nBuild a Mean Absolute Scaled Error metric scaled by train_data.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#arviz-export",
-    "href": "reference/index.html#arviz-export",
-    "title": "API Reference",
-    "section": "ArviZ export",
-    "text": "ArviZ export\n\nConvert posteriors into ArviZ-schema xarray DataTrees for diagnostics and plotting.\n\n\nconvert.to_datatree()\n\nConvert an already-drawn posterior into an ArviZ-schema xarray.DataTree.\n\nconvert.add_forecast_groups()\n\nAttach out-of-sample forecast groups to a copy of tree.\n\nconvert.predictions_to_datatree()\n\nPack prediction draws into a DataTree laid out for per-series plot_lm faceting.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#extensions-contrib",
-    "href": "reference/index.html#extensions-contrib",
-    "title": "API Reference",
-    "section": "Extensions (contrib)",
-    "text": "Extensions (contrib)\n\nOptional backends behind pyproject extras (the backend library loads only on first use).\n\n\ncontrib.dynestyx.state_space()\n\nCondition, forecast or predict in-sample a dynestyx model over the horizon.\n\ncontrib.dynestyx.StateSpaceResult\n\nLatent state draws of one state_space() call, None outside their mode.\n\ncontrib.dynestyx.end_state()\n\nTake the filtered state at the last step as the start of the next window.\n\ncontrib.dynestyx.start_state()\n\nRead the filtered state at the end of the earlier window inside a model.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#typing",
-    "href": "reference/index.html#typing",
-    "title": "API Reference",
-    "section": "Typing",
-    "text": "Typing\n\nPublic type contracts.\n\n\ntyping.ForecastModel\n\nA NumPyro forecasting model: a callable (covariates, data=None) -&gt; None.\n\ntyping.ForecastFn\n\nA closure that forecasts a model’s test horizon and may fit the model first.\n\ntyping.FitFn\n\nA closure that fits a model on one backtest training window.\n\ntyping.FitForecastFn\n\nA closure that forecasts a test horizon from a shared fitted state.\n\ntyping.FitInSampleFn\n\nA closure that draws in-sample predictions from a shared fitted state.\n\ntyping.Guide\n\nA NumPyro guide for a ForecastModel: a callable with the model’s signature.\n\ntyping.InSampleFn\n\nA closure that draws in-sample predictions and may fit the model first.\n\ntyping.Metric\n\nA metric maps (pred, truth) forecast samples and ground truth to a scalar array.\n\ntyping.ModelFactory\n\nA zero-argument callable returning a fresh ForecastModel instance.\n\ntyping.Array\n\nA JAX array (alias of jax.Array).\n\ntyping.IntScalar\n\nA concrete integer scalar: a Python int or a NumPy integer scalar (np.int64, …).\n\ntyping.RealScalar\n\nA concrete real scalar: a Python float or int, or a NumPy integer or floating scalar.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#autocorrelation",
-    "href": "reference/index.html#autocorrelation",
-    "title": "API Reference",
-    "section": "Autocorrelation",
-    "text": "Autocorrelation\n\nBatched autocorrelation and partial autocorrelation diagnostics.\n\n\nacf.acf()\n\nCompute the empirical autocorrelation function up to max_lag.\n\nacf.pacf()\n\nCompute the empirical partial autocorrelation function up to max_lag.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#seasonal-features",
-    "href": "reference/index.html#seasonal-features",
-    "title": "API Reference",
-    "section": "Seasonal features",
-    "text": "Seasonal features\n\nFourier design matrices and seasonal tiling.\n\n\nfeatures.fourier_features()\n\nBuild a Fourier seasonality design matrix.\n\nfeatures.periodic_repeat()\n\nTile a seasonal pattern to cover duration time steps.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#array-helpers",
-    "href": "reference/index.html#array-helpers",
-    "title": "API Reference",
-    "section": "Array helpers",
-    "text": "Array helpers\n\nTime-axis array shaping for the train/forecast split.\n\n\narrays.zero_data_like()\n\nReturn zeros shaped like data but extended to the covariate duration.\n\narrays.concat_future()\n\nConcatenate in-sample and forecast-horizon arrays along the time axis.\n\narrays.pad_future()\n\nAppend future rows filled with value along the time axis.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#datasets",
-    "href": "reference/index.html#datasets",
-    "title": "API Reference",
-    "section": "Datasets",
-    "text": "Datasets\n\nExample datasets used in the tutorials.\n\n\ndatasets.load_bart_weekly()\n\nLoad total weekly BART ridership (log scale) for the univariate example.\n\ndatasets.load_bart_hierarchical()\n\nLoad the windowed hierarchical BART panel for the hierarchical example.\n\ndatasets.load_victoria_electricity()\n\nLoad hourly Victoria (Australia) electricity demand and temperature.\n\ndatasets.bart_available()\n\nReturn whether the BART dataset can be loaded (download succeeds).\n\ndatasets.load_m5()\n\nLoad the M5 competition data (download and cache once, then read the files).\n\ndatasets.M5Data\n\nThe M5 competition data as dense arrays plus the identifier and calendar tables.\n\ndatasets.load_us_inflation()\n\nLoad quarterly US inflation for CPI, core CPI, PCE and core PCE.\n\ndatasets.USInflation\n\nQuarterly US inflation for four price measures.\n\ndatasets.load_state_employment()\n\nLoad monthly employment growth for the 50 US states and the District of Columbia.\n\ndatasets.StateEmployment\n\nMonthly employment growth for the 50 US states and the District of Columbia.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#optional-dependencies",
-    "href": "reference/index.html#optional-dependencies",
-    "title": "API Reference",
-    "section": "Optional dependencies",
-    "text": "Optional dependencies\n\nLazy imports behind pyproject extras.\n\n\noptional.require()\n\nImport an optional dependency, or raise a targeted ImportError.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/index.html#exceptions",
-    "href": "reference/index.html#exceptions",
-    "title": "API Reference",
-    "section": "Exceptions",
-    "text": "Exceptions\n\nPackage exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.\n\n\nexceptions.NumpyroForecastError\n\nBase class for all deliberate numpyro_forecast errors.\n\nexceptions.BacktestWindowError\n\nA backtest window configuration is invalid.\n\nexceptions.VectorizedMetricError\n\nA metric is not vmappable in the vectorized backtest.\n\nexceptions.CovariateDimsError\n\nCovariate dimension names are inconsistent or malformed.\n\nexceptions.MVNLayoutError\n\nA MultivariateNormal layout is unsupported for time-axis surgery.\n\nexceptions.DeviceMemoryError\n\nA memory pool ran out during posterior or predictive sampling.\n\nexceptions.HostMemoryKindError\n\nA device exposes no host memory kind for device=\"pinned_host\".\n\nexceptions.DevicePlatformError\n\nA device platform name has no initialized JAX backend.",
-    "crumbs": [
-      "Reference",
-      "API Index"
-    ]
-  },
-  {
-    "objectID": "reference/features.periodic_repeat.html#parameters",
-    "href": "reference/features.periodic_repeat.html#parameters",
-    "title": "features.periodic_repeat()",
+    "objectID": "reference/features.fourier_features.html#parameters",
+    "href": "reference/features.fourier_features.html#parameters",
+    "title": "features.fourier_features()",
     "section": "Parameters",
-    "text": "Parameters\n\n\nx: ArrayLike\n\nSeasonal pattern; the repeated axis has length equal to the period. Accepts any array-like (e.g. a raw numpyro.sample draw).\n\nduration: IntScalar\n\nTarget length along axis: a non-negative Python or NumPy integer (not a float).\n\naxis: int = -1\n\nAxis to repeat along (defaults to -1).",
+    "text": "Parameters\n\n\nduration: IntScalar\n\nNumber of time steps, a non-negative Python or NumPy integer (not a float).\n\nperiod: RealScalar\n\nSeasonal period (in time steps): a positive, finite Python or NumPy integer or float, for example 7 for daily data with a weekly season. A NumPy float is used at its exact binary value, so np.float32(0.1) is the period 0.10000000149011612, not 0.1, and the two spellings are two memo entries.\n\nnum_terms: IntScalar\n\nNumber of harmonics, a non-negative Python or NumPy integer of at most floor(period / 2); the output has 2 * num_terms columns (sine then cosine), none for 0. The matrix samples t = 0, 1, ..., so harmonic k &gt; period / 2 is above the Nyquist frequency of that grid and aliases onto the lower frequency (period - k) / period: same cosine samples, negated sine samples (harmonic period - k when period is an integer). For an even integer period, num_terms == period / 2 is valid but its last sine column is zero up to rounding; the matching cosine column alternates between 1 and -1.",
     "crumbs": [
       "Reference",
       "Seasonal features",
-      "features.periodic_repeat"
+      "features.fourier_features"
     ]
   },
   {
-    "objectID": "reference/features.periodic_repeat.html#returns",
-    "href": "reference/features.periodic_repeat.html#returns",
-    "title": "features.periodic_repeat()",
+    "objectID": "reference/features.fourier_features.html#returns",
+    "href": "reference/features.fourier_features.html#returns",
+    "title": "features.fourier_features()",
     "section": "Returns",
-    "text": "Returns\n\n\n Array\n\nx periodically repeated to length duration along axis.",
+    "text": "Returns\n\n\n Float[Array, \"duration two_num_terms\"]\n\nThe design matrix of shape (duration, 2 * num_terms).",
     "crumbs": [
       "Reference",
       "Seasonal features",
-      "features.periodic_repeat"
+      "features.fourier_features"
     ]
   },
   {
-    "objectID": "reference/features.periodic_repeat.html#raises",
-    "href": "reference/features.periodic_repeat.html#raises",
-    "title": "features.periodic_repeat()",
+    "objectID": "reference/features.fourier_features.html#raises",
+    "href": "reference/features.fourier_features.html#raises",
+    "title": "features.fourier_features()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf duration is negative, axis is out of range for x (numpy.exceptions.AxisError, a subclass of ValueError), or x is empty along axis.",
+    "text": "Raises\n\n\n ValueError\n\nIf duration or num_terms is negative, period is not positive and finite (0 or nan would cache an all-nan matrix without an error, and inf a constant one), or num_terms is larger than period / 2 (aliased harmonics).",
     "crumbs": [
       "Reference",
       "Seasonal features",
-      "features.periodic_repeat"
+      "features.fourier_features"
     ]
   },
   {
-    "objectID": "reference/exceptions.VectorizedMetricError.html",
-    "href": "reference/exceptions.VectorizedMetricError.html",
-    "title": "exceptions.VectorizedMetricError",
-    "section": "",
-    "text": "A metric is not vmappable in the vectorized backtest.\n\n\nUsage\nSource\n\n\nexceptions.VectorizedMetricError(message=None)\n\n\nRaised by backtest_vectorized() when a metric forces a host conversion under vmap (float(...), int(...), range(...), Python list indexing or numpy calls on a traced value) or builds a value-dependent shape (a boolean mask index such as x[x &gt; 0]; use jnp.where instead). Metrics must be pure JAX functions returning a scalar array; see Metric. The scoring is traced on the window shapes before the fit, so this error comes before any window is fitted.",
+    "objectID": "reference/exceptions.NumpyroForecastError.html#parameters",
+    "href": "reference/exceptions.NumpyroForecastError.html#parameters",
+    "title": "exceptions.NumpyroForecastError",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nmessage: str | None = None\n\nOptional explicit message; defaults to the class default_message.",
     "crumbs": [
       "Reference",
       "Exceptions",
-      "exceptions.VectorizedMetricError"
+      "exceptions.NumpyroForecastError"
     ]
   },
   {
@@ -982,6 +976,42 @@
       "Reference",
       "Backtesting & evaluation",
       "evaluate.results_to_dataframe"
+    ]
+  },
+  {
+    "objectID": "reference/evaluate.make_psis_fit.html#parameters",
+    "href": "reference/evaluate.make_psis_fit.html#parameters",
+    "title": "evaluate.make_psis_fit()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nfit_fn: FitFn\n\nThe fit to wrap (see FitFn). It must return the posterior mapping of an MCMC run, site name to array with the sample axis first, for example mcmc.get_samples(). The draws must be a sample of the posterior: a fit that did not converge is kept for the next windows, and the guards do not see it.\n\nk_threshold: float = 0.7\n\nLargest Pareto k at which the last fit is kept. -inf fits every window again.\n\nmin_ess_fraction: float = 0.5\n\nSmallest effective sample size of the weights, as a fraction of the number of draws, at which the last fit is kept. The default is the safe end; a lower value keeps a fit for more windows at a larger error.\n\nhistory: list[PsisRecord] | None = None\n\nOptional list that receives one PsisRecord per window, in window order: a tuple (pareto_k, ess, refit). A window with no weights (the first fit, and a new fit after a change of the latent sites) gets (nan, nan, True).",
+    "crumbs": [
+      "Reference",
+      "Backtesting & evaluation",
+      "evaluate.make_psis_fit"
+    ]
+  },
+  {
+    "objectID": "reference/evaluate.make_psis_fit.html#returns",
+    "href": "reference/evaluate.make_psis_fit.html#returns",
+    "title": "evaluate.make_psis_fit()",
+    "section": "Returns",
+    "text": "Returns\n\n\n FitFn\n\nA callable for the fit_fn argument of backtest() that holds the last fit. The pass over the draws compiles once per model object and window shape: once for the rolling windows of reuse_model=True, and once per window for expanding windows.",
+    "crumbs": [
+      "Reference",
+      "Backtesting & evaluation",
+      "evaluate.make_psis_fit"
+    ]
+  },
+  {
+    "objectID": "reference/evaluate.make_psis_fit.html#raises",
+    "href": "reference/evaluate.make_psis_fit.html#raises",
+    "title": "evaluate.make_psis_fit()",
+    "section": "Raises",
+    "text": "Raises\n\n\n TypeError\n\nFrom the closure, at the window of the fit, if fit_fn does not return a mapping. Return mcmc.get_samples().\n\n ValueError\n\nFrom the closure, at the window of the fit, if the mapping lacks a latent sample site of the model or holds one whose shape is not the sample axis followed by the shape of the site. Return mcmc.get_samples().",
+    "crumbs": [
+      "Reference",
+      "Backtesting & evaluation",
+      "evaluate.make_psis_fit"
     ]
   },
   {
@@ -4414,6 +4444,42 @@
     ]
   },
   {
+    "objectID": "reference/evaluate.posterior_forecast.html#parameters",
+    "href": "reference/evaluate.posterior_forecast.html#parameters",
+    "title": "evaluate.posterior_forecast()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nrng_key: Array\n\nPRNG key of the forecast.\n\nmodel: ForecastModel\n\nThe forecasting model.\n\ntrain_data: Array\n\nData of the training window.\n\ntrain_covariates: Array\n\nCovariates of the training window. Not used.\n\nfull_covariates: Array\n\nCovariates over the training window and the test window.\n\nnum_samples: int\n\nThe num_samples of the backtest. The fit must hold this many draws of every site.\n\nfit: Any\n\nThe return value of fit_fn: posterior draws by site name, with the sample axis first (mcmc.get_samples() or draw_posterior()).\n\nbatch_size: int | None = None\n\nOptional chunk size over the draws, as in forecast().",
+    "crumbs": [
+      "Reference",
+      "Backtesting & evaluation",
+      "evaluate.posterior_forecast"
+    ]
+  },
+  {
+    "objectID": "reference/evaluate.posterior_forecast.html#returns",
+    "href": "reference/evaluate.posterior_forecast.html#returns",
+    "title": "evaluate.posterior_forecast()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Array | np.ndarray\n\nForecast draws with shape (num_samples, *batch, future, obs).",
+    "crumbs": [
+      "Reference",
+      "Backtesting & evaluation",
+      "evaluate.posterior_forecast"
+    ]
+  },
+  {
+    "objectID": "reference/evaluate.posterior_forecast.html#raises",
+    "href": "reference/evaluate.posterior_forecast.html#raises",
+    "title": "evaluate.posterior_forecast()",
+    "section": "Raises",
+    "text": "Raises\n\n\n TypeError\n\nIf fit is not a mapping.\n\n ValueError\n\nIf fit does not hold num_samples draws of every site.",
+    "crumbs": [
+      "Reference",
+      "Backtesting & evaluation",
+      "evaluate.posterior_forecast"
+    ]
+  },
+  {
     "objectID": "reference/exceptions.BacktestWindowError.html",
     "href": "reference/exceptions.BacktestWindowError.html",
     "title": "exceptions.BacktestWindowError",
@@ -4450,291 +4516,548 @@
     ]
   },
   {
-    "objectID": "reference/exceptions.NumpyroForecastError.html#parameters",
-    "href": "reference/exceptions.NumpyroForecastError.html#parameters",
-    "title": "exceptions.NumpyroForecastError",
-    "section": "Parameters",
-    "text": "Parameters\n\n\nmessage: str | None = None\n\nOptional explicit message; defaults to the class default_message.",
+    "objectID": "reference/exceptions.MissingPosteriorSiteWarning.html",
+    "href": "reference/exceptions.MissingPosteriorSiteWarning.html",
+    "title": "exceptions.MissingPosteriorSiteWarning",
+    "section": "",
+    "text": "A latent site or a parameter of the model has no value from the fit.\n\n\nUsage\nSource\n\n\nexceptions.MissingPosteriorSiteWarning()\n\n\nIssued by forecast(), predict_in_sample(), forecast_log_density() and to_datatree() with the default strict=False: the drivers substitute posterior sites by name, so a latent site with no posterior key is drawn from its prior instead of from the fit, and a numpyro.param site keeps its initial value (see forecast()). Filter this warning by its category, because its text can change. A filter hides both cases, so first put the fitted parameters into the model. A partial posterior that is passed on purpose silences only this warning:\nwith warnings.catch_warnings():\n    warnings.simplefilter(\"ignore\", MissingPosteriorSiteWarning)\n    draws = predict_in_sample(rng_key, model, posterior, covariates)",
     "crumbs": [
       "Reference",
       "Exceptions",
-      "exceptions.NumpyroForecastError"
+      "exceptions.MissingPosteriorSiteWarning"
     ]
   },
   {
-    "objectID": "reference/features.fourier_features.html#parameters",
-    "href": "reference/features.fourier_features.html#parameters",
-    "title": "features.fourier_features()",
+    "objectID": "reference/exceptions.VectorizedMetricError.html",
+    "href": "reference/exceptions.VectorizedMetricError.html",
+    "title": "exceptions.VectorizedMetricError",
+    "section": "",
+    "text": "A metric is not vmappable in the vectorized backtest.\n\n\nUsage\nSource\n\n\nexceptions.VectorizedMetricError(message=None)\n\n\nRaised by backtest_vectorized() when a metric forces a host conversion under vmap (float(...), int(...), range(...), Python list indexing or numpy calls on a traced value) or builds a value-dependent shape (a boolean mask index such as x[x &gt; 0]; use jnp.where instead). Metrics must be pure JAX functions returning a scalar array; see Metric. The scoring is traced on the window shapes before the fit, so this error comes before any window is fitted.",
+    "crumbs": [
+      "Reference",
+      "Exceptions",
+      "exceptions.VectorizedMetricError"
+    ]
+  },
+  {
+    "objectID": "reference/features.periodic_repeat.html#parameters",
+    "href": "reference/features.periodic_repeat.html#parameters",
+    "title": "features.periodic_repeat()",
     "section": "Parameters",
-    "text": "Parameters\n\n\nduration: IntScalar\n\nNumber of time steps, a non-negative Python or NumPy integer (not a float).\n\nperiod: RealScalar\n\nSeasonal period (in time steps): a positive, finite Python or NumPy integer or float, for example 7 for daily data with a weekly season. A NumPy float is used at its exact binary value, so np.float32(0.1) is the period 0.10000000149011612, not 0.1, and the two spellings are two memo entries.\n\nnum_terms: IntScalar\n\nNumber of harmonics, a non-negative Python or NumPy integer of at most floor(period / 2); the output has 2 * num_terms columns (sine then cosine), none for 0. The matrix samples t = 0, 1, ..., so harmonic k &gt; period / 2 is above the Nyquist frequency of that grid and aliases onto the lower frequency (period - k) / period: same cosine samples, negated sine samples (harmonic period - k when period is an integer). For an even integer period, num_terms == period / 2 is valid but its last sine column is zero up to rounding; the matching cosine column alternates between 1 and -1.",
+    "text": "Parameters\n\n\nx: ArrayLike\n\nSeasonal pattern; the repeated axis has length equal to the period. Accepts any array-like (e.g. a raw numpyro.sample draw).\n\nduration: IntScalar\n\nTarget length along axis: a non-negative Python or NumPy integer (not a float).\n\naxis: int = -1\n\nAxis to repeat along (defaults to -1).",
     "crumbs": [
       "Reference",
       "Seasonal features",
-      "features.fourier_features"
+      "features.periodic_repeat"
     ]
   },
   {
-    "objectID": "reference/features.fourier_features.html#returns",
-    "href": "reference/features.fourier_features.html#returns",
-    "title": "features.fourier_features()",
+    "objectID": "reference/features.periodic_repeat.html#returns",
+    "href": "reference/features.periodic_repeat.html#returns",
+    "title": "features.periodic_repeat()",
     "section": "Returns",
-    "text": "Returns\n\n\n Float[Array, \"duration two_num_terms\"]\n\nThe design matrix of shape (duration, 2 * num_terms).",
+    "text": "Returns\n\n\n Array\n\nx periodically repeated to length duration along axis.",
     "crumbs": [
       "Reference",
       "Seasonal features",
-      "features.fourier_features"
+      "features.periodic_repeat"
     ]
   },
   {
-    "objectID": "reference/features.fourier_features.html#raises",
-    "href": "reference/features.fourier_features.html#raises",
-    "title": "features.fourier_features()",
+    "objectID": "reference/features.periodic_repeat.html#raises",
+    "href": "reference/features.periodic_repeat.html#raises",
+    "title": "features.periodic_repeat()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf duration or num_terms is negative, period is not positive and finite (0 or nan would cache an all-nan matrix without an error, and inf a constant one), or num_terms is larger than period / 2 (aliased harmonics).",
+    "text": "Raises\n\n\n ValueError\n\nIf duration is negative, axis is out of range for x (numpy.exceptions.AxisError, a subclass of ValueError), or x is empty along axis.",
     "crumbs": [
       "Reference",
       "Seasonal features",
-      "features.fourier_features"
+      "features.periodic_repeat"
     ]
   },
   {
-    "objectID": "reference/metrics.crps_empirical.html#parameters",
-    "href": "reference/metrics.crps_empirical.html#parameters",
-    "title": "metrics.crps_empirical()",
+    "objectID": "reference/index.html",
+    "href": "reference/index.html",
+    "title": "API Reference",
+    "section": "",
+    "text": "Plain model functions that register the train/forecast sites for you.\n\n\nmodels.Horizon\n\nThe train/forecast split for a single model call.\n\nmodels.Transition\n\n(carry, x_t) -&gt; dist_t: the distribution of the next latent given the carry. The wrapper owns the sample statement; see Advance for the carry update.\n\nmodels.Advance\n\n(carry, z_t, x_t) -&gt; carry: the next carry from the current carry, the sampled latent z_t and the exogenous row. Omit it when the carry is the latent itself (the AR(1) case); a lag window keeps the last p samples.\n\nmodels.innovations()\n\nSample conditionally iid per-step innovations over the full horizon.\n\nmodels.markov_series()\n\nSample a Markov (state-space) latent over the full horizon.\n\nmodels.ssoe()\n\nRun a single-source-of-error recursion over the full horizon.\n\nmodels.SSOEMean\n\n(carry, x_t) -&gt; mu_t: the one-step-ahead mean of the current row, shape (*batch, obs) (a scalar state emits mu[None]). ssoe() owns the error site: mean must not call numpyro.sample (that is markov_series()).\n\nmodels.SSOEUpdate\n\n(carry, y_t, eps_t, x_t) -&gt; carry: the next carry from the row’s value and error. In-sample eps_t = y_t - mu_t; over the horizon eps_t is the drawn error and y_t = mu_t + eps_t. An update that needs the mean calls mean(carry, x_t) again (bit-identical, computed once by XLA) rather than reconstructing it as y_t - eps_t, which can differ by an ulp. Must preserve the carry’s tree structure, shapes and dtypes. Like mean, it must not call numpyro.sample.\n\nmodels.SSOEResult\n\nThe means and sampled future values produced by ssoe().\n\nmodels.predict()\n\nRegister the observation and forecast sites for the model.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#model-building-blocks",
+    "href": "reference/index.html#model-building-blocks",
+    "title": "API Reference",
+    "section": "",
+    "text": "Plain model functions that register the train/forecast sites for you.\n\n\nmodels.Horizon\n\nThe train/forecast split for a single model call.\n\nmodels.Transition\n\n(carry, x_t) -&gt; dist_t: the distribution of the next latent given the carry. The wrapper owns the sample statement; see Advance for the carry update.\n\nmodels.Advance\n\n(carry, z_t, x_t) -&gt; carry: the next carry from the current carry, the sampled latent z_t and the exogenous row. Omit it when the carry is the latent itself (the AR(1) case); a lag window keeps the last p samples.\n\nmodels.innovations()\n\nSample conditionally iid per-step innovations over the full horizon.\n\nmodels.markov_series()\n\nSample a Markov (state-space) latent over the full horizon.\n\nmodels.ssoe()\n\nRun a single-source-of-error recursion over the full horizon.\n\nmodels.SSOEMean\n\n(carry, x_t) -&gt; mu_t: the one-step-ahead mean of the current row, shape (*batch, obs) (a scalar state emits mu[None]). ssoe() owns the error site: mean must not call numpyro.sample (that is markov_series()).\n\nmodels.SSOEUpdate\n\n(carry, y_t, eps_t, x_t) -&gt; carry: the next carry from the row’s value and error. In-sample eps_t = y_t - mu_t; over the horizon eps_t is the drawn error and y_t = mu_t + eps_t. An update that needs the mean calls mean(carry, x_t) again (bit-identical, computed once by XLA) rather than reconstructing it as y_t - eps_t, which can differ by an ulp. Must preserve the carry’s tree structure, shapes and dtypes. Like mean, it must not call numpyro.sample.\n\nmodels.SSOEResult\n\nThe means and sampled future values produced by ssoe().\n\nmodels.predict()\n\nRegister the observation and forecast sites for the model.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#names",
+    "href": "reference/index.html#names",
+    "title": "API Reference",
+    "section": "Names",
+    "text": "Names\n\nThe site, plate, dimension, variable and group names the package creates in one module and reads in another, and the location of the dataset files, as plain str constants.\n\n\nnames.Site\n\nNumPyro site names the building blocks register and the drivers read.\n\nnames.Plate\n\nNames of the plates the building blocks open.\n\nnames.Dim\n\nxarray dimension names of the trees to_datatree() writes.\n\nnames.Var\n\nVariables of the trees to_datatree() writes.\n\nnames.Group\n\nDataTree groups that to_datatree() writes.\n\nnames.Stacking\n\nNames of the labeled inputs and results of numpyro_forecast.stacking.\n\nnames.DataLocation\n\nWhere the dataset files of numpyro_forecast.datasets live in the repository.\n\nnames.future_site()\n\nReturn the name of the forecast-horizon site of the in-sample site name.\n\nnames.FUTURE_SUFFIX\n\nSuffix of a forecast-horizon site, see future_site().\n\nnames.SAMPLE_DIMS\n\nThe ArviZ sample dimensions shared by the posterior groups (stored in tree.attrs).\n\nnames.DEFAULT_OBS_DIMS\n\nDefault names of the trailing (time, obs) axes of every stored obs variable.\n\nnames.DEFAULT_COVARIATE_DIMS\n\nDefault dimension names for the stored covariates (the 2-D layout).\n\nnames.RESERVED_PREDICTION_GROUPS\n\nThe groups predictions_to_datatree() always writes, so its group cannot name them.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#vector-autoregression",
+    "href": "reference/index.html#vector-autoregression",
+    "title": "API Reference",
+    "section": "Vector autoregression",
+    "text": "Vector autoregression\n\nVAR components that compose with ssoe and markov_series: conditional mean, step factory, companion matrix, impulse responses.\n\n\nvar.var_mean()\n\nCompute the VAR conditional mean of the next row from a lag window.\n\nvar.var_step()\n\nBuild the ssoe() mean and update of a VAR.\n\nvar.companion_matrix()\n\nStack the VAR coefficients into the companion form of a VAR(1).\n\nvar.impulse_response()\n\nCompute the impulse responses (moving-average coefficients) of a VAR.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#priors",
+    "href": "reference/index.html#priors",
+    "title": "API Reference",
+    "section": "Priors",
+    "text": "Priors\n\nShrinkage prior moments for coefficient arrays.\n\n\npriors.minnesota_prior()\n\nReturn the Minnesota (Litterman) prior moments for VAR coefficients.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#distribution-surgery",
+    "href": "reference/index.html#distribution-surgery",
+    "title": "API Reference",
+    "section": "Distribution surgery",
+    "text": "Distribution surgery\n\nTime-axis operations on observation distributions, extensible via singledispatch.\n\n\nsurgery.shift_loc()\n\nShift the location parameter of a noise distribution by loc.\n\nsurgery.slice_time()\n\nSlice an elementwise distribution along the time axis -2.\n\nsurgery.prefix_condition()\n\nCondition a (t+f)-length distribution on a t-length data prefix.\n\nsurgery.cell_log_prob()\n\nReturn the log density of each cell of value under the family of fn.\n\nsurgery.register_elementwise()\n\nDeclare a distribution family elementwise (usable as a decorator).",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#reparameterization",
+    "href": "reference/index.html#reparameterization",
+    "title": "API Reference",
+    "section": "Reparameterization",
+    "text": "Reparameterization\n\nTime-axis reparameterization of in-sample latents (Haar / DCT), after Pyro’s time_reparam.\n\n\nreparam.time_reparam()\n\nReparameterize every in-sample time latent of model along the time axis.\n\nreparam.TimeTransform\n\nThe time-axis transform applied by time_reparam(): \"haar\" or \"dct\".",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#producing-draws",
+    "href": "reference/index.html#producing-draws",
+    "title": "API Reference",
+    "section": "Producing draws",
+    "text": "Producing draws\n\nDrawing posterior samples and generating forecasts and in-sample predictions.\n\n\npredictive.draw_posterior()\n\nDraw num_samples posterior samples of the latent sites from a fitted guide.\n\npredictive.forecast()\n\nSample forecasts for the steps in [t, duration) from a posterior.\n\npredictive.predict_in_sample()\n\nSample the in-sample posterior predictive of the obs site.\n\npredictive.forecast_log_density()\n\nReturn the log density of truth under the forecast distribution of each draw.\n\npredictive.log_predictive_density()\n\nReduce the per-draw log densities of forecast_log_density() over the draws.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#backtesting-evaluation",
+    "href": "reference/index.html#backtesting-evaluation",
+    "title": "API Reference",
+    "section": "Backtesting & evaluation",
+    "text": "Backtesting & evaluation\n\nRolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.\n\n\nevaluate.backtest()\n\nBacktest a forecasting model on a moving window of (train, test) data.\n\nevaluate.backtest_vectorized()\n\nRolling-window backtest with all windows fitted in one vmapped SVI run.\n\nevaluate.posterior_forecast()\n\nForecast a test window from the posterior draws that a fit_fn returned.\n\nevaluate.make_psis_fit()\n\nWrap the fit_fn of a backtest() so that it fits only the windows that need a fit.\n\nevaluate.BacktestResult\n\nPer-window result of a backtest() run.\n\nevaluate.VectorizedBacktestResult\n\nResult of a backtest_vectorized() run (all windows at once).\n\nevaluate.WindowType\n\nBacktest windowing strategy: an expanding (t0=0) or fixed-size rolling window.\n\nevaluate.DEFAULT_METRICS\n\nDefault metrics used by backtest() and backtest_vectorized().\n\nevaluate.evaluate_forecast()\n\nEvaluate forecast samples against ground truth for several metrics at once.\n\nevaluate.results_to_dataframe()\n\nFlatten backtest results into a tidy one-row-per-window DataFrame.\n\nevaluate.eval_crps()\n\nEmpirical CRPS averaged over all data elements, or over the axes not in by.\n\nevaluate.eval_mae()\n\nMean absolute error using the forecast sample median as point estimate.\n\nevaluate.eval_rmse()\n\nRoot mean squared error using the forecast sample mean as point estimate.\n\nevaluate.eval_coverage()\n\nEmpirical coverage of the central alpha prediction interval.\n\nmetrics.crps_empirical()\n\nCompute the empirical Continuous Ranked Probability Score (CRPS).\n\nmetrics.eval_pinball()\n\nMean pinball (quantile) loss of the forecast quantile.\n\nmetrics.eval_interval_score()\n\nMean Winkler interval score for the central alpha prediction interval.\n\nmetrics.make_mase()\n\nBuild a Mean Absolute Scaled Error metric scaled by train_data.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#model-stacking",
+    "href": "reference/index.html#model-stacking",
+    "title": "API Reference",
+    "section": "Model stacking",
+    "text": "Model stacking\n\nCombine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.\n\n\nstacking.stacking_cells()\n\nStack the results of several backtests into one labeled Dataset.\n\nstacking.mixture_crps_terms()\n\nReduce forecast draws to the two terms of the CRPS of a mixture.\n\nstacking.mixture_crps()\n\nEvaluate the CRPS of a mixture of forecasts per cell.\n\nstacking.crps_stacking_weights()\n\nFind the weights that minimize the CRPS of a mixture of forecasts.\n\nstacking.stacking_weights()\n\nFind the weights that maximize the log score of a mixture of forecasts.\n\nstacking.log_score()\n\nEvaluate the log density of a mixture of forecasts per cell.\n\nstacking.StackingSolution\n\nWeights of a stacking solver and the number that says how far it is from done.\n\nstacking.stack_forecasts()\n\nDraw sample paths from a mixture of forecasts.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#arviz-export",
+    "href": "reference/index.html#arviz-export",
+    "title": "API Reference",
+    "section": "ArviZ export",
+    "text": "ArviZ export\n\nConvert posteriors into ArviZ-schema xarray DataTrees for diagnostics and plotting.\n\n\nconvert.to_datatree()\n\nConvert an already-drawn posterior into an ArviZ-schema xarray.DataTree.\n\nconvert.add_forecast_groups()\n\nAttach out-of-sample forecast groups to a copy of tree.\n\nconvert.predictions_to_datatree()\n\nPack prediction draws into a DataTree laid out for per-series plot_lm faceting.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#extensions-contrib",
+    "href": "reference/index.html#extensions-contrib",
+    "title": "API Reference",
+    "section": "Extensions (contrib)",
+    "text": "Extensions (contrib)\n\nOptional backends behind pyproject extras (the backend library loads only on first use).\n\n\ncontrib.dynestyx.state_space()\n\nCondition, forecast or predict in-sample a dynestyx model over the horizon.\n\ncontrib.dynestyx.StateSpaceResult\n\nLatent state draws of one state_space() call, None outside their mode.\n\ncontrib.dynestyx.end_state()\n\nTake the filtered state at the last step as the start of the next window.\n\ncontrib.dynestyx.start_state()\n\nRead the filtered state at the end of the earlier window inside a model.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#typing",
+    "href": "reference/index.html#typing",
+    "title": "API Reference",
+    "section": "Typing",
+    "text": "Typing\n\nPublic type contracts.\n\n\ntyping.ForecastModel\n\nA NumPyro forecasting model: a callable (covariates, data=None) -&gt; None.\n\ntyping.ForecastFn\n\nA closure that forecasts a model’s test horizon and may fit the model first.\n\ntyping.FitFn\n\nA closure that fits a model on one backtest training window.\n\ntyping.FitForecastFn\n\nA closure that forecasts a test horizon from a shared fitted state.\n\ntyping.FitInSampleFn\n\nA closure that draws in-sample predictions from a shared fitted state.\n\ntyping.Guide\n\nA NumPyro guide for a ForecastModel: a callable with the model’s signature.\n\ntyping.InSampleFn\n\nA closure that draws in-sample predictions and may fit the model first.\n\ntyping.Metric\n\nA metric maps (pred, truth) forecast samples and ground truth to a scalar array.\n\ntyping.ModelFactory\n\nA zero-argument callable returning a fresh ForecastModel instance.\n\ntyping.Array\n\nA JAX array (alias of jax.Array).\n\ntyping.IntScalar\n\nA concrete integer scalar: a Python int or a NumPy integer scalar (np.int64, …).\n\ntyping.RealScalar\n\nA concrete real scalar: a Python float or int, or a NumPy integer or floating scalar.\n\ntyping.LogPredictiveDensity\n\nEstimate of the log predictive density of each cell and how many draws carry it.\n\ntyping.MixtureCrpsTerms\n\nThe two terms of the CRPS of a mixture of forecasts, per cell.\n\ntyping.PsisRecord\n\nWhat make_psis_fit() records for one window.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#autocorrelation",
+    "href": "reference/index.html#autocorrelation",
+    "title": "API Reference",
+    "section": "Autocorrelation",
+    "text": "Autocorrelation\n\nBatched autocorrelation and partial autocorrelation diagnostics.\n\n\nacf.acf()\n\nCompute the empirical autocorrelation function up to max_lag.\n\nacf.pacf()\n\nCompute the empirical partial autocorrelation function up to max_lag.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#seasonal-features",
+    "href": "reference/index.html#seasonal-features",
+    "title": "API Reference",
+    "section": "Seasonal features",
+    "text": "Seasonal features\n\nFourier design matrices and seasonal tiling.\n\n\nfeatures.fourier_features()\n\nBuild a Fourier seasonality design matrix.\n\nfeatures.periodic_repeat()\n\nTile a seasonal pattern to cover duration time steps.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#array-helpers",
+    "href": "reference/index.html#array-helpers",
+    "title": "API Reference",
+    "section": "Array helpers",
+    "text": "Array helpers\n\nTime-axis array shaping for the train/forecast split.\n\n\narrays.zero_data_like()\n\nReturn zeros shaped like data but extended to the covariate duration.\n\narrays.concat_future()\n\nConcatenate in-sample and forecast-horizon arrays along the time axis.\n\narrays.pad_future()\n\nAppend future rows filled with value along the time axis.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#datasets",
+    "href": "reference/index.html#datasets",
+    "title": "API Reference",
+    "section": "Datasets",
+    "text": "Datasets\n\nExample datasets used in the tutorials.\n\n\ndatasets.load_bart_weekly()\n\nLoad total weekly BART ridership (log scale) for the univariate example.\n\ndatasets.load_bart_hierarchical()\n\nLoad the windowed hierarchical BART panel for the hierarchical example.\n\ndatasets.load_victoria_electricity()\n\nLoad hourly Victoria (Australia) electricity demand and temperature.\n\ndatasets.bart_available()\n\nReturn whether the BART dataset can be loaded (download succeeds).\n\ndatasets.load_m5()\n\nLoad the M5 competition data (download and cache once, then read the files).\n\ndatasets.M5Data\n\nThe M5 competition data as dense arrays plus the identifier and calendar tables.\n\ndatasets.load_us_inflation()\n\nLoad quarterly US inflation for CPI, core CPI, PCE and core PCE.\n\ndatasets.USInflation\n\nQuarterly US inflation for four price measures.\n\ndatasets.load_state_employment()\n\nLoad monthly employment growth for the 50 US states and the District of Columbia.\n\ndatasets.StateEmployment\n\nMonthly employment growth for the 50 US states and the District of Columbia.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#optional-dependencies",
+    "href": "reference/index.html#optional-dependencies",
+    "title": "API Reference",
+    "section": "Optional dependencies",
+    "text": "Optional dependencies\n\nLazy imports behind pyproject extras.\n\n\noptional.require()\n\nImport an optional dependency, or raise a targeted ImportError.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#exceptions",
+    "href": "reference/index.html#exceptions",
+    "title": "API Reference",
+    "section": "Exceptions",
+    "text": "Exceptions\n\nPackage exception hierarchy raised at validation boundaries, and the warning category of the missing-site check.\n\n\nexceptions.NumpyroForecastError\n\nBase class for all deliberate numpyro_forecast errors.\n\nexceptions.BacktestWindowError\n\nA backtest window configuration is invalid.\n\nexceptions.VectorizedMetricError\n\nA metric is not vmappable in the vectorized backtest.\n\nexceptions.CovariateDimsError\n\nCovariate dimension names are inconsistent or malformed.\n\nexceptions.MVNLayoutError\n\nA MultivariateNormal layout is unsupported for time-axis surgery.\n\nexceptions.DeviceMemoryError\n\nA memory pool ran out during posterior or predictive sampling.\n\nexceptions.HostMemoryKindError\n\nA device exposes no host memory kind for device=\"pinned_host\".\n\nexceptions.DevicePlatformError\n\nA device platform name has no initialized JAX backend.\n\nexceptions.MissingPosteriorSiteWarning\n\nA latent site or a parameter of the model has no value from the fit.",
+    "crumbs": [
+      "Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/metrics.eval_interval_score.html#parameters",
+    "href": "reference/metrics.eval_interval_score.html#parameters",
+    "title": "metrics.eval_interval_score()",
     "section": "Parameters",
-    "text": "Parameters\n\n\npred: Real[ArrayLike, \" sample *batch\"]\n\nForecast samples with the sample axis first, shape (sample, *batch). May be host-committed (e.g. draws sampled with device=\"host\"), regardless of whether truth is: either operand is moved to device memory first (float_view()). Integer draws (a count model) are cast to the default float dtype there; a floating pred keeps its dtype.\n\ntruth: Real[ArrayLike, \" *batch\"]\n\nGround-truth values with shape (*batch) (matching pred without the sample axis). Integer values are cast like pred.",
+    "text": "Parameters\n\n\npred: Real[ArrayLike, \" sample *batch\"]\n\nForecast samples with the sample axis first.\n\ntruth: Real[ArrayLike, \" *batch\"]\n\nGround-truth values (matching pred without the sample axis).\n\nalpha: float = 0.9\n\nNominal interval level in (0, 1).\n\nby: IntScalar | Sequence[IntScalar] | None = None\n\nAxes of truth to keep. The per-cell scores are averaged over the other axes, so by=-2 gives one score per forecast step; a NaN cell makes only its slices NaN. With by set the function is not a Metric (see there for the by rules).",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.crps_empirical"
+      "metrics.eval_interval_score"
     ]
   },
   {
-    "objectID": "reference/metrics.crps_empirical.html#returns",
-    "href": "reference/metrics.crps_empirical.html#returns",
-    "title": "metrics.crps_empirical()",
+    "objectID": "reference/metrics.eval_interval_score.html#returns",
+    "href": "reference/metrics.eval_interval_score.html#returns",
+    "title": "metrics.eval_interval_score()",
     "section": "Returns",
-    "text": "Returns\n\n\n Float[Array, \"*batch\"]\n\nElementwise CRPS, one value per batch location.",
+    "text": "Returns\n\n\n Array\n\nThe mean interval score: a 0-d array for by=None, else one value per slice, with the by axes in the order given. NaN when a truth value or a forecast draw is NaN (see DEFAULT_METRICS).",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.crps_empirical"
+      "metrics.eval_interval_score"
     ]
   },
   {
-    "objectID": "reference/metrics.crps_empirical.html#raises",
-    "href": "reference/metrics.crps_empirical.html#raises",
-    "title": "metrics.crps_empirical()",
+    "objectID": "reference/metrics.eval_interval_score.html#raises",
+    "href": "reference/metrics.eval_interval_score.html#raises",
+    "title": "metrics.eval_interval_score()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf pred has no forecast samples, truth.shape is not pred.shape[1:] (see Metric), or pred has only 1 sample.",
+    "text": "Raises\n\n\n ValueError\n\nIf alpha is not strictly inside (0, 1), pred has no forecast samples, or truth.shape is not pred.shape[1:] (see Metric), or if by names no axis, an axis outside truth or the same axis twice.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.crps_empirical"
+      "metrics.eval_interval_score"
     ]
   },
   {
-    "objectID": "reference/metrics.crps_empirical.html#references",
-    "href": "reference/metrics.crps_empirical.html#references",
-    "title": "metrics.crps_empirical()",
-    "section": "References",
-    "text": "References\nTilmann Gneiting, Adrian E. Raftery (2007). “Strictly Proper Scoring Rules, Prediction, and Estimation”. Journal of the American Statistical Association.",
-    "crumbs": [
-      "Reference",
-      "Backtesting & evaluation",
-      "metrics.crps_empirical"
-    ]
-  },
-  {
-    "objectID": "reference/metrics.eval_pinball.html#parameters",
-    "href": "reference/metrics.eval_pinball.html#parameters",
-    "title": "metrics.eval_pinball()",
+    "objectID": "reference/metrics.make_mase.html#parameters",
+    "href": "reference/metrics.make_mase.html#parameters",
+    "title": "metrics.make_mase()",
     "section": "Parameters",
-    "text": "Parameters\n\n\npred: Real[ArrayLike, \" sample *batch\"]\n\nForecast samples with the sample axis first.\n\ntruth: Real[ArrayLike, \" *batch\"]\n\nGround-truth values (matching pred without the sample axis).\n\nquantile: float = 0.5\n\nTarget quantile in (0, 1).\n\nby: IntScalar | Sequence[IntScalar] | None = None\n\nAxes of truth to keep. The per-cell losses are averaged over the other axes, so by=-2 gives one loss per forecast step; a NaN cell makes only its slices NaN. With by set the function is not a Metric (see there for the by rules).",
+    "text": "Parameters\n\n\ntrain_data: Real[ArrayLike, \" *batch time obs_dim\"]\n\nTraining data with time at axis -2; leading batch axes are allowed and the seasonal-naive scale is averaged over all axes. Integer counts are accepted.\n\nseasonality: int = 1\n\nSeasonal period (&gt;= 1); 1 is the random-walk naive baseline.\n\nby: IntScalar | Sequence[IntScalar] | None = None\n\nAxes of truth to keep, bound when the metric is built and checked against the axes of train_data, which truth must have. With by set, each slice gets its own seasonal-naive scale: the sum of |y_t - y_{t-seasonality}| over the count of observed pairs (both values non-NaN), with the sum and the count taken over the time axis and over every axis not in by. The scale never keeps the time axis: by=-2 alone uses the pooled scale, and by=(-2, -3) uses one scale per series for every step. A slice whose scale is zero (a constant series) or that has no observed pair gives NaN; it does not raise. The value of a slice is the mean of |median(pred) - truth| over the axes not in by, divided by the scale of the slice. The plain mean of the by scores is the score with by=None for by=-2 only, because other slices have their own scales. Two warnings:\n\non intermittent demand many series have a zero scale, so average the by scores with numpy.nanmean();\na step profile with one scale per series is the mean over the series axis a of by=(-2, a) (-3 for a (series, time, obs) panel, -1 when the series are the columns), not by=-2, which divides every series by the pooled scale.\n\nWith by set the metric is not a Metric (see there for the by rules). None (default) uses one pooled scale and returns a 0-d array.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.eval_pinball"
+      "metrics.make_mase"
     ]
   },
   {
-    "objectID": "reference/metrics.eval_pinball.html#returns",
-    "href": "reference/metrics.eval_pinball.html#returns",
-    "title": "metrics.eval_pinball()",
+    "objectID": "reference/metrics.make_mase.html#returns",
+    "href": "reference/metrics.make_mase.html#returns",
+    "title": "metrics.make_mase()",
     "section": "Returns",
-    "text": "Returns\n\n\n Array\n\nThe mean pinball loss: a 0-d array for by=None, else one value per slice, with the by axes in the order given.",
+    "text": "Returns\n\n\n Metric\n\nA (pred, truth) callable computing MASE: a 0-d array for by=None, else one value per slice, with one axis per by axis in the order given; in the floating dtype of pred either way. It raises ValueError if pred has no forecast samples or truth.shape is not pred.shape[1:] (see Metric), and, with by set, unless truth has as many axes as train_data and the length of train_data on every by axis other than the time axis.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.eval_pinball"
+      "metrics.make_mase"
     ]
   },
   {
-    "objectID": "reference/metrics.eval_pinball.html#raises",
-    "href": "reference/metrics.eval_pinball.html#raises",
-    "title": "metrics.eval_pinball()",
+    "objectID": "reference/metrics.make_mase.html#raises",
+    "href": "reference/metrics.make_mase.html#raises",
+    "title": "metrics.make_mase()",
     "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf quantile is not strictly inside (0, 1), pred has no forecast samples, or truth.shape is not pred.shape[1:] (see Metric), or if by names no axis, an axis outside truth or the same axis twice.",
+    "text": "Raises\n\n\n ValueError\n\nIf seasonality &lt; 1, train_data is not longer than seasonality along the time axis, the seasonal-naive scale is not finite (a pair of non-NaN values seasonality steps apart holds inf, no such pair exists, or the seasonal differences overflow the dtype of train_data), or the scale is zero (every pair of non-NaN values seasonality steps apart is equal, as in a constant series; MASE is then undefined). These checks use the pooled scale, also with by set. Also if by names no axis, an axis outside train_data or the same axis twice.",
     "crumbs": [
       "Reference",
       "Backtesting & evaluation",
-      "metrics.eval_pinball"
+      "metrics.make_mase"
     ]
   },
   {
-    "objectID": "reference/models.Advance.html",
-    "href": "reference/models.Advance.html",
-    "title": "models.Advance",
-    "section": "",
-    "text": "(carry, z_t, x_t) -&gt; carry: the next carry from the current carry, the sampled latent z_t and the exogenous row. Omit it when the carry is the latent itself (the AR(1) case); a lag window keeps the last p samples.\n\n\ntype models.Advance[Carry] = Callable[[Carry, Array, PyTree[Array] | None], Carry]",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.Advance"
-    ]
-  },
-  {
-    "objectID": "reference/models.SSOEMean.html",
-    "href": "reference/models.SSOEMean.html",
-    "title": "models.SSOEMean",
-    "section": "",
-    "text": "(carry, x_t) -&gt; mu_t: the one-step-ahead mean of the current row, shape (*batch, obs) (a scalar state emits mu[None]). ssoe() owns the error site: mean must not call numpyro.sample (that is markov_series()).\n\n\ntype models.SSOEMean[Carry] = Callable[[Carry, PyTree[Array] | None], Float[Array, \" *batch obs\"]]\n\n\nCarry is the user’s carry type (any PyTree), bound per ssoe() call; x_t is one row of the xs PyTree (None when xs is None).",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.SSOEMean"
-    ]
-  },
-  {
-    "objectID": "reference/models.SSOEUpdate.html",
-    "href": "reference/models.SSOEUpdate.html",
-    "title": "models.SSOEUpdate",
-    "section": "",
-    "text": "(carry, y_t, eps_t, x_t) -&gt; carry: the next carry from the row’s value and error. In-sample eps_t = y_t - mu_t; over the horizon eps_t is the drawn error and y_t = mu_t + eps_t. An update that needs the mean calls mean(carry, x_t) again (bit-identical, computed once by XLA) rather than reconstructing it as y_t - eps_t, which can differ by an ulp. Must preserve the carry’s tree structure, shapes and dtypes. Like mean, it must not call numpyro.sample.\n\n\ntype models.SSOEUpdate[Carry] = Callable[[Carry, Array, Array, PyTree[Array] | None], Carry]",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.SSOEUpdate"
-    ]
-  },
-  {
-    "objectID": "reference/models.innovations.html#parameters",
-    "href": "reference/models.innovations.html#parameters",
-    "title": "models.innovations()",
-    "section": "Parameters",
-    "text": "Parameters\n\n\nh: Horizon\n\nThe horizon for the current model call (see Horizon).\n\nname: str\n\nBase sample-site name for the in-sample latent.\n\nprior: dist.Distribution\n\nThe per-step prior distribution, shared by the in-sample and forecast sites (each time plate expands a copy; the instance is never mutated). Its batch shape is the per-step shape, for example () for a scalar latent or (n_series,) under an enclosing series plate. The time plate is at axis -2 counted left of the event axes.\n\nreparam: Reparam | None = None\n\nOptional reparameterization (e.g. LocScaleReparam) applied to both the in-sample and forecast sites.",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.innovations"
-    ]
-  },
-  {
-    "objectID": "reference/models.innovations.html#returns",
-    "href": "reference/models.innovations.html#returns",
-    "title": "models.innovations()",
-    "section": "Returns",
-    "text": "Returns\n\n\n Array\n\nThe latent over the full horizon with time at axis -2 counted left of the event axes (-2 - len(prior.event_shape)). With no other batch dimensions, a (2,) event gives shape (duration, 1, 2).",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.innovations"
-    ]
-  },
-  {
-    "objectID": "reference/models.innovations.html#raises",
-    "href": "reference/models.innovations.html#raises",
-    "title": "models.innovations()",
-    "section": "Raises",
-    "text": "Raises\n\n\n ValueError\n\nIf a given value of the name or f\"{name}_future\" site (for example a posterior that Predictive substitutes) does not have h.t_obs or h.future steps on its time plate: the usual cause is a posterior drawn for a different training length.",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.innovations"
-    ]
-  },
-  {
-    "objectID": "reference/models.predict.html#parameters",
-    "href": "reference/models.predict.html#parameters",
-    "title": "models.predict()",
-    "section": "Parameters",
-    "text": "Parameters\n\n\nh: Horizon\n\nThe horizon for the current model call (see Horizon).\n\nobs_dist: dist.Distribution | Callable[[Array], dist.Distribution]\n\nNoise distribution with location 0 (its location is shifted onto prediction) or a link callable from the full-horizon predictor to the observation distribution.\n\nprediction: Array\n\nThe deterministic predictor over the full horizon, shape (*batch, duration, obs): h.duration steps at axis -2 and the observation axis at -1, so (duration, 1) for a univariate series and (duration, n) for a panel of n series (or (duration, 1) inside a size-n plate at dim=-1). A 0-d or per-series predictor also works when a parameter of an elementwise obs_dist carries the time axis, for example a constant mean with a (duration, 1) noise scale; MultivariateNormal noise over time needs the (duration, 1) predictor.",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.predict"
-    ]
-  },
-  {
-    "objectID": "reference/models.predict.html#raises",
-    "href": "reference/models.predict.html#raises",
-    "title": "models.predict()",
-    "section": "Raises",
-    "text": "Raises\n\n\n TypeError\n\nIf obs_dist is a callable that does not return a distribution (for example a link that returns the predictor itself).\n\n RuntimeError\n\nIf forecasting (future &gt; 0) but no observed data is available.\n\n ValueError\n\nIf prediction has shape (duration,) (for example covariates @ beta, which needs [..., None]); if the observation distribution has fewer than two axes (as a bare MultivariateNormal over time does: its (time,) event has no observation axis); if h.data is given and the observation distribution does not broadcast against it or would score each observation more than once (for example a (duration,) term added to a (duration, 1) predictor, a (duration,) noise scale, a second [..., None], or a predictor built from a posterior drawn for a shorter training window); or if the observation distribution has discrete support but h.data is neither integer-dtyped nor, for a boolean-support distribution such as Bernoulli, boolean-dtyped (the usual mistake is floating data for a count model). Cast accepted boolean data to integer before scoring it with package metrics or evaluation drivers. The shape checks cannot tell a (duration,) term from a per-series one when h.data has h.duration series (a square panel in training), and they reject a model whose discrete latents are enumerated (for example NUTS with funsor installed), because the enumeration axes look like repeated observations.\n\n MVNLayoutError\n\nIf forecasting and the observation distribution, inside any Independent wrappers, is a MultivariateNormal whose event is the observation axis: correlated across the series and independent over time, for example lambda mu: dist.MultivariateNormal(mu, cov) or the noise dist.MultivariateNormal(jnp.zeros((h.duration, n)), cov) with a (duration, n) predictor. The time-axis surgery reads the event as time. Replace the predict() call with \"obs\", \"obs_future\" and \"forecast\" sites in the model. Also raised by shift_loc() for MVN noise with an unsupported layout.",
-    "crumbs": [
-      "Reference",
-      "Model building blocks",
-      "models.predict"
-    ]
-  },
-  {
-    "objectID": "reference/names.DEFAULT_COVARIATE_DIMS.html",
-    "href": "reference/names.DEFAULT_COVARIATE_DIMS.html",
-    "title": "names.DEFAULT_COVARIATE_DIMS",
-    "section": "",
-    "text": "Default dimension names for the stored covariates (the 2-D layout).\n\n\nnames.DEFAULT_COVARIATE_DIMS: Final[tuple[str, str]] = (Dim.TIME, Dim.COVARIATE_DIM)",
-    "crumbs": [
-      "Reference",
-      "Names",
-      "names.DEFAULT_COVARIATE_DIMS"
-    ]
-  },
-  {
-    "objectID": "reference/names.DataLocation.html#attributes",
-    "href": "reference/names.DataLocation.html#attributes",
-    "title": "names.DataLocation",
+    "objectID": "reference/models.Horizon.html#attributes",
+    "href": "reference/models.Horizon.html#attributes",
+    "title": "models.Horizon",
     "section": "Attributes",
-    "text": "Attributes\n\n\nREPOSITORY: Final\n\n\"https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/\", the root of the raw file URLs of the repository; a git ref follows it.\n\nFOLDER: Final\n\n\"numpyro_forecast/data/\", the folder of the dataset files from the root of the repository. A checkout and the sdist have it; the wheel has no entry under it.\n\nURL: Final\n\nREPOSITORY, \"{ref}/\", FOLDER and \"{name}\" joined: the str.format template of the download URL of the file name at the git ref ref.",
+    "text": "Attributes\n\n\ndata: Array | None\n\nObserved in-sample data with time at axis -2 (None during pure prior sampling).\n\nt_obs: int\n\nNumber of observed (in-sample) time steps t.\n\nfuture: int\n\nNumber of forecast time steps f (0 while training).\n\nduration: int\n\nTotal horizon length t + future (in time steps).",
     "crumbs": [
       "Reference",
-      "Names",
-      "names.DataLocation"
+      "Model building blocks",
+      "models.Horizon"
     ]
   },
   {
-    "objectID": "reference/names.FUTURE_SUFFIX.html",
-    "href": "reference/names.FUTURE_SUFFIX.html",
-    "title": "names.FUTURE_SUFFIX",
-    "section": "",
-    "text": "Suffix of a forecast-horizon site, see future_site().\n\n\nnames.FUTURE_SUFFIX: Final = \"_future\"",
-    "crumbs": [
-      "Reference",
-      "Names",
-      "names.FUTURE_SUFFIX"
-    ]
-  },
-  {
-    "objectID": "reference/names.Plate.html#attributes",
-    "href": "reference/names.Plate.html#attributes",
-    "title": "names.Plate",
+    "objectID": "reference/models.Horizon.html#attributes-1",
+    "href": "reference/models.Horizon.html#attributes-1",
+    "title": "models.Horizon",
     "section": "Attributes",
-    "text": "Attributes\n\n\nTIME: Final\n\n\"time\", the in-sample plate of innovations(); time_reparam() targets the sites under it by this name.\n\nTIME_FUTURE: Final\n\n\"time_future\", the forecast-horizon plate of innovations() and ssoe().",
+    "text": "Attributes\n\n\n\nName\nDescription\n\n\n\n\nzero_data\nZeros shaped like data extended to the full horizon.\n\n\n\n\n\n\n\nzero_data\n\nZeros shaped like data extended to the full horizon.\n\n\nzero_data: Array | None\n\n\nMirrors Pyro’s zero_data (and numpyro_forecast.arrays.zero_data_like()): it exposes the shape/dtype of the data over the forecast horizon without leaking observed values. None when there is no data.",
     "crumbs": [
       "Reference",
-      "Names",
-      "names.Plate"
+      "Model building blocks",
+      "models.Horizon"
     ]
   },
   {
-    "objectID": "reference/names.SAMPLE_DIMS.html",
-    "href": "reference/names.SAMPLE_DIMS.html",
-    "title": "names.SAMPLE_DIMS",
+    "objectID": "reference/models.Horizon.html#methods",
+    "href": "reference/models.Horizon.html#methods",
+    "title": "models.Horizon",
+    "section": "Methods",
+    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__check_init__()\nValidate that the horizon fields are internally consistent.\n\n\nfrom_data()\nDerive the horizon from the covariate and data shapes.\n\n\n\n\n\n\n\n__check_init__()\n\nValidate that the horizon fields are internally consistent.\n\n\nUsage\nSource\n\n\n__check_init__()\n\n\n\n\n\n\nfrom_data()\n\nDerive the horizon from the covariate and data shapes.\n\n\nUsage\nSource\n\n\nfrom_data(\n    covariates,\n    data,\n)\n\n\nThe first line of every model: h = Horizon.from_data(covariates, data).\n\n\nParameters\n\n\ncovariates: Array\n\nCovariates with time at axis -2 spanning the full horizon.\n\ndata: Array | None\n\nObserved data with time at axis -2 (None for prior sampling).\n\n\n\n\n\nReturns\n\n\n Horizon\n\nThe horizon with duration = covariates.shape[-2], t_obs = data.shape[-2] (or duration when data is None), and future = duration - t_obs.\n\n\n\n\n\nRaises\n\n\n ValueError\n\nIf covariates or data has fewer than two axes (time must be at axis -2), if data has no time steps (for a series with no history, call the model with data=None), if covariates has no time steps, or if data is longer than covariates along the time axis.",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.Horizon"
+    ]
+  },
+  {
+    "objectID": "reference/models.SSOEResult.html#attributes",
+    "href": "reference/models.SSOEResult.html#attributes",
+    "title": "models.SSOEResult",
+    "section": "Attributes",
+    "text": "Attributes\n\n\nmu: Float[Array, \" *batch t_obs obs\"]\n\nIn-sample one-step-ahead means, shape (*batch, t_obs, obs): the predictor the caller writes its likelihood against.\n\nmu_future: Float[Array, \" *batch future obs\"]\n\nForecast-horizon one-step-ahead means, shape (*batch, future, obs) (a size-0 time axis while training).\n\ny_future: Float[Array, \" *batch future obs\"]\n\nSampled future values mu_future + eps, shape (*batch, future, obs) (a size-0 time axis while training); the caller registers them as the \"forecast\" deterministic when h.future &gt; 0.",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.SSOEResult"
+    ]
+  },
+  {
+    "objectID": "reference/models.Transition.html",
+    "href": "reference/models.Transition.html",
+    "title": "models.Transition",
     "section": "",
-    "text": "The ArviZ sample dimensions shared by the posterior groups (stored in tree.attrs).\n\n\nnames.SAMPLE_DIMS: Final[tuple[str, str]] = (Dim.CHAIN, Dim.DRAW)",
+    "text": "(carry, x_t) -&gt; dist_t: the distribution of the next latent given the carry. The wrapper owns the sample statement; see Advance for the carry update.\n\n\ntype models.Transition[Carry] = Callable[[Carry, PyTree[Array] | None], dist.Distribution]\n\n\nCarry is the user’s carry type (any PyTree), bound per markov_series() call; x_t is one row of the xs PyTree (None for autonomous dynamics).",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.Transition"
+    ]
+  },
+  {
+    "objectID": "reference/models.markov_series.html#parameters",
+    "href": "reference/models.markov_series.html#parameters",
+    "title": "models.markov_series()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nh: Horizon\n\nThe horizon for the current model call (see Horizon).\n\nname: str\n\nBase sample-site name for the in-sample latent scan.\n\ninit_carry: Carry\n\nInitial carry passed to the first transition.\n\ntransition: Transition[Carry]\n\nPer-step (carry, x_t) -&gt; dist_t callable returning the distribution of the next latent (see Transition); the wrapper owns the numpyro.sample statement.\n\nxs: PyTree[Array] | None = None\n\nOptional exogenous inputs over the full horizon: a PyTree of arrays with time at axis -2 and duration rows (a single array, a tuple, a dict, …), moved leaf by leaf into scan layout internally; None for autonomous dynamics. Slice each leaf from covariates, which has duration rows in every model call (training included), or extend an in-sample input with pad_future().\n\nadvance: Advance[Carry] | None = None\n\nOptional (carry, z_t, x_t) -&gt; carry (see Advance) that builds the next carry from the sampled latent; None means the carry is the latent, carry_{t+1} = z_t, so init_carry must be a single array shaped like one draw. A vector autoregression with p lags keeps a (p, obs) window here.\n\nplates: Sequence[tuple[str, int]] = ()\n\n(name, size) pairs opened inside the scan body around the sample statement (the only placement NumPyro supports for scan + plate), outermost first and with distinct names. The last pair goes at dim=-2 and each earlier pair one dim to its left, so for an elementwise transition [(\"store\", 2), (\"item\", 3)] draws (2, 3, obs) per step and returns a (2, 3, duration, obs) latent. The plate dims count from the right of the batch shape, so a transition with an obs event (a MultivariateNormal) needs a trailing size-1 batch axis, which the latent keeps: (2, 3, 1, duration, obs); drop it with z[..., 0, :, :] before predict(). Plate names join the model’s site namespace, so they must not match a sample, deterministic or parameter site name, including name itself. Under a trace (as in inference), a plate name that matches an earlier such site raises ValueError. A plate name may repeat a plate of another markov_series() call or of the model; give it the same size and dim there: NumPyro autoguides fail on a mismatch, and MCMC does not check it. Autoguides need markov_series() at the top level of the model, not inside another scan body.\n\nreparam_config: Mapping[str, Reparam] | None = None\n\nSite-name -&gt; numpyro.infer.reparam.Reparam mapping applied inside the scan body.",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.markov_series"
+    ]
+  },
+  {
+    "objectID": "reference/models.markov_series.html#returns",
+    "href": "reference/models.markov_series.html#returns",
+    "title": "models.markov_series()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Array\n\nThe latent over the full horizon in package layout (*plate_batch, duration, obs) (under plates, a transition with an obs event keeps its size-1 axis before duration).",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.markov_series"
+    ]
+  },
+  {
+    "objectID": "reference/models.markov_series.html#raises",
+    "href": "reference/models.markov_series.html#raises",
+    "title": "models.markov_series()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf forecasting without observed data (only reachable with a hand-built Horizon: Horizon.from_data() never sets future &gt; 0 without data), if an xs leaf lacks the time or observation axis or does not span h.duration rows, if the per-step shape lacks the observation dimension, if an enclosing plate is detected, if two plates pairs share a name, if under a trace a plate name clashes with an earlier non-plate site, if under plates a transition with an obs event has a trailing batch axis of a size other than 1, if the transition’s batch shape has a size other than 1 or the plate size at the dim of a plate of size other than 1, or if advance is omitted and init_carry is not a single array with the shape and dtype of a draw.",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.markov_series"
+    ]
+  },
+  {
+    "objectID": "reference/models.ssoe.html#parameters",
+    "href": "reference/models.ssoe.html#parameters",
+    "title": "models.ssoe()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nh: Horizon\n\nThe horizon for the current model call (see Horizon).\n\nname: str\n\nBase name of the error site; the future errors are drawn at f\"{name}_future\".\n\ny: Array | None\n\nThe driving series over the observed window, shape (*batch, t_obs, obs) with time at axis -2 (integer counts are fine as long as the carry, hence the mean, is floating; the error promotes). Sliced from covariates or computed in the model; None (the value of h.data under data=None) raises.\n\ninit_carry: Carry\n\nInitial carry, any PyTree, already broadcast to the (*batch, obs) rows: a scalar level is init[None], a panel level (series,). Every leaf must keep its shape and dtype through update.\n\nmean: SSOEMean[Carry]\n\n(carry, x_t) -&gt; mu_t (see SSOEMean): the mean for the current row (shape (*batch, obs), so a scalar state emits mu[None]).\n\nupdate: SSOEUpdate[Carry]\n\n(carry, y_t, eps_t, x_t) -&gt; carry (see SSOEUpdate): the next carry from the row’s value and error. Over the horizon it receives the drawn eps_t (not a recomputed y_t - mu_t, which can differ by an ulp); when the update needs the mean, call mean(carry, x_t) inside it.\n\nnoise_dist: dist.Distribution\n\nPer-step error distribution with location 0, either an elementwise family (event rank 0) or a multivariate family over the observation axis (event rank 1, e.g. dist.MultivariateNormal(jnp.zeros(obs), scale_tril=L) for shocks correlated across series, the VAR case). For a (t_obs, obs) series the batch shape is (obs,) (() is fine when obs == 1) for the elementwise form and () for the multivariate form; a batched (B, t_obs, obs) series takes (B, 1, obs) and (B, 1) respectively. Either way the draw under the time plate (dim=-2 for event rank 0, dim=-1 for event rank 1) is exactly (*batch, future, obs) with the dtype of the means; event rank 2 or higher is rejected. Over the horizon y_t = mu_t + eps_t, so mu_t is the mean of y_t only when the errors have mean zero: Gumbel errors with loc = 0 have a nonzero mean, and AsymmetricLaplace errors with loc = 0 have a nonzero mean unless asymmetry = 1 (see shift_loc() for the offsets). That mean shifts each y_t away from mu_t, and update carries the shift into the later means, so the forecast bias can grow with the horizon. Cauchy errors have no mean.\n\nxs: PyTree[Array] | None = None\n\nOptional exogenous inputs over the full horizon: a PyTree of arrays with time at axis -2 and duration rows (a single array, a tuple, a dict, …), split at h.t_obs and handed to mean and update row by row as x_t; None for autonomous dynamics.",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.ssoe"
+    ]
+  },
+  {
+    "objectID": "reference/models.ssoe.html#returns",
+    "href": "reference/models.ssoe.html#returns",
+    "title": "models.ssoe()",
+    "section": "Returns",
+    "text": "Returns\n\n\n SSOEResult\n\nmu (in-sample means), mu_future and y_future (forecast means and sampled values; size-0 time axis while training).",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.ssoe"
+    ]
+  },
+  {
+    "objectID": "reference/models.ssoe.html#raises",
+    "href": "reference/models.ssoe.html#raises",
+    "title": "models.ssoe()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf y is None, lacks the time or observation axis, or does not cover exactly h.t_obs rows; if an xs leaf lacks the axes or does not span h.duration rows; if mean returns a value without the observation axis or update a carry with a different tree structure, shape or dtype; if mean or update calls numpyro.sample; if noise_dist has event rank 2 or higher, or has event rank 1 inside an enclosing plate at dim=-1; or if it draws errors of the wrong shape or dtype.",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.ssoe"
+    ]
+  },
+  {
+    "objectID": "reference/models.ssoe.html#examples",
+    "href": "reference/models.ssoe.html#examples",
+    "title": "models.ssoe()",
+    "section": "Examples",
+    "text": "Examples\nARMA(1,1) (y is the observed series routed through covariates):\n&gt;&gt;&gt; def mean(carry, _):\n...     y_prev, eps_prev = carry\n...     return mu + phi * y_prev + theta * eps_prev\n&gt;&gt;&gt; def update(carry, y_t, eps_t, _):\n...     return y_t, eps_t\n&gt;&gt;&gt; r = ssoe(h, \"eps\", y, (mu[None], jnp.zeros((1,))), mean, update, dist.Normal(0.0, sigma))\n&gt;&gt;&gt; numpyro.sample(\"obs\", dist.Normal(r.mu, sigma), obs=h.data)\n&gt;&gt;&gt; if h.future &gt; 0:\n...     numpyro.sample(\"obs_future\", dist.Normal(r.mu_future, sigma), obs=r.y_future)\n...     numpyro.deterministic(\"forecast\", r.y_future)\nA gated level (Croston, TSB) with the gate frozen over the horizon:\n&gt;&gt;&gt; def mean(level, _):\n...     return level\n&gt;&gt;&gt; def update(level, y_t, _, gate_t):\n...     return jnp.where(gate_t, alpha * y_t + (1 - alpha) * level, level)\n&gt;&gt;&gt; gate_full = pad_future(gate, h.future)\n&gt;&gt;&gt; r = ssoe(h, \"eps\", y, init[None], mean, update, dist.Normal(0.0, noise), xs=gate_full)",
+    "crumbs": [
+      "Reference",
+      "Model building blocks",
+      "models.ssoe"
+    ]
+  },
+  {
+    "objectID": "reference/names.DEFAULT_OBS_DIMS.html",
+    "href": "reference/names.DEFAULT_OBS_DIMS.html",
+    "title": "names.DEFAULT_OBS_DIMS",
+    "section": "",
+    "text": "Default names of the trailing (time, obs) axes of every stored obs variable.\n\n\nnames.DEFAULT_OBS_DIMS: Final[tuple[str, str]] = (Dim.TIME, Dim.OBS_DIM)",
     "crumbs": [
       "Reference",
       "Names",
-      "names.SAMPLE_DIMS"
+      "names.DEFAULT_OBS_DIMS"
+    ]
+  },
+  {
+    "objectID": "reference/names.Dim.html#attributes",
+    "href": "reference/names.Dim.html#attributes",
+    "title": "names.Dim",
+    "section": "Attributes",
+    "text": "Attributes\n\n\nTIME: Final\n\n\"time\", the time axis (axis -2 of every stored variable).\n\nOBS_DIM: Final\n\n\"obs_dim\", the default name of the observation axis of obs.\n\nCOVARIATE_DIM: Final\n\n\"covariate_dim\", the default name of the covariate axis of covariates.\n\nCHAIN: Final\n\n\"chain\", the first ArviZ sample dimension.\n\nDRAW: Final\n\n\"draw\", the second ArviZ sample dimension.",
+    "crumbs": [
+      "Reference",
+      "Names",
+      "names.Dim"
+    ]
+  },
+  {
+    "objectID": "reference/names.Group.html#attributes",
+    "href": "reference/names.Group.html#attributes",
+    "title": "names.Group",
+    "section": "Attributes",
+    "text": "Attributes\n\n\nPOSTERIOR: Final\n\n\"posterior\", the posterior draws.\n\nPOSTERIOR_PREDICTIVE: Final\n\n\"posterior_predictive\", the in-sample predictive draws.\n\nOBSERVED_DATA: Final\n\n\"observed_data\", the training data.\n\nCONSTANT_DATA: Final\n\n\"constant_data\", the in-sample covariates.\n\nPREDICTIONS: Final\n\n\"predictions\", the forecast draws (when the covariates extend past the data).\n\nPREDICTIONS_CONSTANT_DATA: Final\n\n\"predictions_constant_data\", the forecast covariates.",
+    "crumbs": [
+      "Reference",
+      "Names",
+      "names.Group"
+    ]
+  },
+  {
+    "objectID": "reference/names.RESERVED_PREDICTION_GROUPS.html",
+    "href": "reference/names.RESERVED_PREDICTION_GROUPS.html",
+    "title": "names.RESERVED_PREDICTION_GROUPS",
+    "section": "",
+    "text": "The groups predictions_to_datatree() always writes, so its group cannot name them.\n\n\nnames.RESERVED_PREDICTION_GROUPS: Final[frozenset[str]] = frozenset({Group.OBSERVED_DATA, Group.CONSTANT_DATA})",
+    "crumbs": [
+      "Reference",
+      "Names",
+      "names.RESERVED_PREDICTION_GROUPS"
+    ]
+  },
+  {
+    "objectID": "reference/names.Site.html#attributes",
+    "href": "reference/names.Site.html#attributes",
+    "title": "names.Site",
+    "section": "Attributes",
+    "text": "Attributes\n\n\nOBS: Final\n\n\"obs\", the observation site. predict() and state_space() register it; predict_in_sample() and to_datatree() read it and drop a posterior key with this name (issue #260).\n\nFORECAST: Final\n\n\"forecast\", the forecast deterministic site over the horizon. predict() and state_space() register it; forecast() and backtest() read it, and a posterior key with this name and values is rejected (issue #161).",
+    "crumbs": [
+      "Reference",
+      "Names",
+      "names.Site"
     ]
   },
   {
@@ -4843,6 +5166,42 @@
       "Reference",
       "Producing draws",
       "predictive.forecast"
+    ]
+  },
+  {
+    "objectID": "reference/predictive.log_predictive_density.html#parameters",
+    "href": "reference/predictive.log_predictive_density.html#parameters",
+    "title": "predictive.log_predictive_density()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nlog_density: Float[ArrayLike, \" sample *cells\"]\n\nLog densities with the sample axis first, the result of forecast_log_density(). A host-resident result is moved to the default device.",
+    "crumbs": [
+      "Reference",
+      "Producing draws",
+      "predictive.log_predictive_density"
+    ]
+  },
+  {
+    "objectID": "reference/predictive.log_predictive_density.html#returns",
+    "href": "reference/predictive.log_predictive_density.html#returns",
+    "title": "predictive.log_predictive_density()",
+    "section": "Returns",
+    "text": "Returns\n\n\n LogPredictiveDensity\n\nThe estimate per cell and its effective sample size. The effective sample size is zero where the estimate is -inf (the expression is NaN there). A cell with a missing (NaN) realized value has NaN densities, and both results are NaN for it. The function works under jax.jit and jax.vmap.",
+    "crumbs": [
+      "Reference",
+      "Producing draws",
+      "predictive.log_predictive_density"
+    ]
+  },
+  {
+    "objectID": "reference/predictive.log_predictive_density.html#references",
+    "href": "reference/predictive.log_predictive_density.html#references",
+    "title": "predictive.log_predictive_density()",
+    "section": "References",
+    "text": "References\nAki Vehtari, Florence Bockting (2026). “When can we trust Bayesian cross-validation computation? Diagnostics and new methods”. arXiv:2611.41286.",
+    "crumbs": [
+      "Reference",
+      "Producing draws",
+      "predictive.log_predictive_density"
     ]
   },
   {
@@ -4966,111 +5325,303 @@
     ]
   },
   {
-    "objectID": "reference/surgery.register_elementwise.html#parameters",
-    "href": "reference/surgery.register_elementwise.html#parameters",
-    "title": "surgery.register_elementwise()",
+    "objectID": "reference/stacking.crps_stacking_weights.html#parameters",
+    "href": "reference/stacking.crps_stacking_weights.html#parameters",
+    "title": "stacking.crps_stacking_weights()",
     "section": "Parameters",
-    "text": "Parameters\n\n\ncls: type[Family]\n\nThe distribution class to register.",
+    "text": "Parameters\n\n\na: Float[ArrayLike, \" models\"] | xr.DataArray\n\nFirst term of mixture_crps_terms(), averaged over the cells, with shape (models,), or an xarray.DataArray with the one dimension model.\n\nb: Float[ArrayLike, \" models models\"] | xr.DataArray\n\nSecond term, averaged over the cells, with shape (models, models), or an xarray.DataArray with the dimensions model and model_other.\n\ntol: float = 1e-06\n\nLargest gap at which the loop stops, as a fraction of the CRPS of the best single model.\n\nmax_iter: int = 10000\n\nLargest number of steps.",
     "crumbs": [
       "Reference",
-      "Distribution surgery",
-      "surgery.register_elementwise"
+      "Model stacking",
+      "stacking.crps_stacking_weights"
     ]
   },
   {
-    "objectID": "reference/surgery.register_elementwise.html#returns",
-    "href": "reference/surgery.register_elementwise.html#returns",
-    "title": "surgery.register_elementwise()",
+    "objectID": "reference/stacking.crps_stacking_weights.html#returns",
+    "href": "reference/stacking.crps_stacking_weights.html#returns",
+    "title": "stacking.crps_stacking_weights()",
     "section": "Returns",
-    "text": "Returns\n\n\n type[Family]\n\ncls unchanged, so this can decorate a class definition.",
+    "text": "Returns\n\n\n StackingSolution or xarray.Dataset\n\nThe weights and the gap that the loop tested. A NaN in the terms gives NaN weights. The function works under jax.jit and jax.vmap. For labeled inputs, a Dataset with the variables weights (with the dimension model) and gap in host memory.",
     "crumbs": [
       "Reference",
-      "Distribution surgery",
-      "surgery.register_elementwise"
+      "Model stacking",
+      "stacking.crps_stacking_weights"
     ]
   },
   {
-    "objectID": "reference/surgery.slice_time.html#parameters",
-    "href": "reference/surgery.slice_time.html#parameters",
-    "title": "surgery.slice_time()",
-    "section": "Parameters",
-    "text": "Parameters\n\n\nnoise_dist: dist.Distribution\n\nThe distribution to slice.\n\nindex: slice\n\nA slice applied to the time axis -2 of the batch shape.",
-    "crumbs": [
-      "Reference",
-      "Distribution surgery",
-      "surgery.slice_time"
-    ]
-  },
-  {
-    "objectID": "reference/surgery.slice_time.html#returns",
-    "href": "reference/surgery.slice_time.html#returns",
-    "title": "surgery.slice_time()",
-    "section": "Returns",
-    "text": "Returns\n\n\n dist.Distribution\n\nThe same distribution family restricted to the selected time steps.",
-    "crumbs": [
-      "Reference",
-      "Distribution surgery",
-      "surgery.slice_time"
-    ]
-  },
-  {
-    "objectID": "reference/surgery.slice_time.html#raises",
-    "href": "reference/surgery.slice_time.html#raises",
-    "title": "surgery.slice_time()",
+    "objectID": "reference/stacking.crps_stacking_weights.html#raises",
+    "href": "reference/stacking.crps_stacking_weights.html#raises",
+    "title": "stacking.crps_stacking_weights()",
     "section": "Raises",
-    "text": "Raises\n\n\n NotImplementedError\n\nIf noise_dist is not a registered elementwise family (and has no dedicated dispatch).",
+    "text": "Raises\n\n\n ValueError\n\nWith labeled inputs, if a has another dimension than model or b another dimension than model and model_other: take the mean of the terms over the cell dimensions first.\n\n TypeError\n\nIf one of a and b is labeled and the other is not.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.crps_stacking_weights"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.mixture_crps.html#parameters",
+    "href": "reference/stacking.mixture_crps.html#parameters",
+    "title": "stacking.mixture_crps()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\na: Float[ArrayLike, \" *cells models\"] | xr.DataArray\n\nFirst term with shape (*cells, models), or an xarray.DataArray with the dimension model.\n\nb: Float[ArrayLike, \" *cells models models\"] | xr.DataArray\n\nSecond term with shape (*cells, models, models), or an xarray.DataArray with the dimensions model and model_other.\n\nweights: Float[ArrayLike, \" *weight_axes models\"] | xr.DataArray\n\nModel weights with shape (models,) or any shape that broadcasts to (*cells, models) without making it larger. Write weights per horizon step as (future, 1, models) for cells (window, future, obs), because (future, models) is read along the last cell axis. Concrete weights must be finite, not negative, and sum to one along the model axis (require_simplex_weights() gives the tolerance). Traced weights (under jax.jit or jax.vmap) are not checked. Labeled weights are an xarray.DataArray with the dimension model. Their other dimensions are matched by name: a cell dimension applies the weights per cell, and a new dimension, such as the draws of a posterior of the weights, becomes a dimension of the result.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.mixture_crps"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.mixture_crps.html#returns",
+    "href": "reference/stacking.mixture_crps.html#returns",
+    "title": "stacking.mixture_crps()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Float[Array, \"*cells\"] or xarray.DataArray\n\nThe CRPS of the mixture per cell. Lower is better. For labeled inputs, a NumPy-backed array in host memory.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.mixture_crps"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.mixture_crps.html#raises",
+    "href": "reference/stacking.mixture_crps.html#raises",
+    "title": "stacking.mixture_crps()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf weights would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if a or weights lacks the dimension model, if b lacks model or model_other, or if two arguments differ on the coordinates of a shared dimension.\n\n TypeError\n\nIf one argument is labeled and another is not.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.mixture_crps"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stack_forecasts.html#parameters",
+    "href": "reference/stacking.stack_forecasts.html#parameters",
+    "title": "stacking.stack_forecasts()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nrng_key: Array\n\nPRNG key.\n\ndraws: Num[ArrayLike, \" sample *cells models\"] | xr.DataArray\n\nForecast draws with shape (sample, *cells, models). Integer draws stay integer. Or an xarray.DataArray with the dimensions sample and model, such as the variable draws of stacking_cells().\n\nweights: Float[ArrayLike, \" *weight_axes models\"] | xr.DataArray\n\nModel weights, with the array layout and the simplex check of the weights of mixture_crps(). With labeled draws, an xarray.DataArray with the dimension model and any of the cell dimensions of draws, and no other dimension.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stack_forecasts"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stack_forecasts.html#returns",
+    "href": "reference/stacking.stack_forecasts.html#returns",
+    "title": "stacking.stack_forecasts()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Num[Array, sample * cells] or xarray.DataArray\n\nOne draw of the mixture per sample path and cell, with the dtype of draws. For labeled inputs, a NumPy-backed array in host memory with the dimension window right after sample; the draws go to the default device in chunks of windows, and every chunk uses the same numbers u, so the result is the one of the array mode.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stack_forecasts"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stack_forecasts.html#raises",
+    "href": "reference/stacking.stack_forecasts.html#raises",
+    "title": "stacking.stack_forecasts()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf weights would enlarge the cells, or if concrete weights are not on the simplex. With labeled inputs, if draws lacks the dimension sample or model, if weights lacks the dimension model or has a dimension that draws does not have, or if the two arguments differ on the coordinates of a shared dimension.\n\n TypeError\n\nIf one of draws and weights is labeled and the other is not.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stack_forecasts"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stack_forecasts.html#references",
+    "href": "reference/stacking.stack_forecasts.html#references",
+    "title": "stacking.stack_forecasts()",
+    "section": "References",
+    "text": "References\nTilmann Gneiting, Roopesh Ranjan (2013). “Combining predictive distributions”. Electronic Journal of Statistics.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stack_forecasts"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stacking_weights.html#parameters",
+    "href": "reference/stacking.stacking_weights.html#parameters",
+    "title": "stacking.stacking_weights()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nlog_density: Float[ArrayLike, \" *cells models\"] | xr.DataArray\n\nLog densities with shape (*cells, models), or an xarray.DataArray with the dimension model, such as the variable log_density of stacking_cells(). Every other dimension is a cell dimension.\n\ncell_weights: Real[ArrayLike, \" *#cells\"] | Bool[ArrayLike, \" *#cells\"] | xr.DataArray | None = None\n\nWeights of the cells, not negative, with any shape that broadcasts to (*cells) without making it larger: one weight per window has shape (window, 1, 1) for cells (window, future, obs). All one by default. A boolean or integer mask is cast to the float dtype. Use them for recency weights along the window axis or for a window bootstrap. With a labeled log_density, an xarray.DataArray with any of its cell dimensions: one weight per window has the one dimension window.\n\ntol: float = 1e-06\n\nLargest gap at which the loop stops, in nats per cell.\n\nmax_iter: int = 10000\n\nLargest number of iterations, with two passes over the cells each.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stacking_weights"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stacking_weights.html#returns",
+    "href": "reference/stacking.stacking_weights.html#returns",
+    "title": "stacking.stacking_weights()",
+    "section": "Returns",
+    "text": "Returns\n\n\n StackingSolution or xarray.Dataset\n\nThe weights and the gap that the loop tested. The weights are NaN when a cell with positive weight has a NaN or has a density of zero under every model, when a cell weight is negative or NaN, and when the cell weights are all zero or there is no cell. The function works under jax.jit and jax.vmap. For a labeled log_density, a Dataset with the variables weights (with the dimension model) and gap in host memory.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stacking_weights"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stacking_weights.html#raises",
+    "href": "reference/stacking.stacking_weights.html#raises",
+    "title": "stacking.stacking_weights()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nWith labeled inputs, if log_density lacks the dimension model, if cell_weights has a dimension that log_density does not have, or if the two differ on the coordinates of a shared dimension.\n\n TypeError\n\nIf log_density is labeled and cell_weights is an array.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stacking_weights"
+    ]
+  },
+  {
+    "objectID": "reference/stacking.stacking_weights.html#references",
+    "href": "reference/stacking.stacking_weights.html#references",
+    "title": "stacking.stacking_weights()",
+    "section": "References",
+    "text": "References\nThomas M. Cover (1984). “An algorithm for maximizing expected log investment return”. IEEE Transactions on Information Theory.\nRavi Varadhan, Christophe Roland (2008). “Simple and Globally Convergent Methods for Accelerating the Convergence of Any EM Algorithm”. Scandinavian Journal of Statistics.\nYuling Yao, Aki Vehtari, Daniel Simpson, Andrew Gelman (2018). “Using Stacking to Average Bayesian Predictive Distributions”. Bayesian Analysis.",
+    "crumbs": [
+      "Reference",
+      "Model stacking",
+      "stacking.stacking_weights"
+    ]
+  },
+  {
+    "objectID": "reference/surgery.prefix_condition.html#parameters",
+    "href": "reference/surgery.prefix_condition.html#parameters",
+    "title": "surgery.prefix_condition()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nnoise_dist: dist.Distribution\n\nThe observation distribution over the full horizon (*batch, t+f, obs).\n\ndata: Array\n\nThe observed prefix with shape (*batch, t, obs).",
     "crumbs": [
       "Reference",
       "Distribution surgery",
-      "surgery.slice_time"
+      "surgery.prefix_condition"
     ]
   },
   {
-    "objectID": "reference/typing.FitFn.html#methods",
-    "href": "reference/typing.FitFn.html#methods",
-    "title": "typing.FitFn",
-    "section": "Methods",
-    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nFit on the training window and return the fitted state.\n\n\n\n\n\n\n\n__call__()\n\nFit on the training window and return the fitted state.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    /,\n)",
+    "objectID": "reference/surgery.prefix_condition.html#returns",
+    "href": "reference/surgery.prefix_condition.html#returns",
+    "title": "surgery.prefix_condition()",
+    "section": "Returns",
+    "text": "Returns\n\n\n dist.Distribution\n\nThe forecast-horizon distribution over (*batch, f, obs).",
     "crumbs": [
       "Reference",
-      "Typing",
-      "typing.FitFn"
+      "Distribution surgery",
+      "surgery.prefix_condition"
     ]
   },
   {
-    "objectID": "reference/typing.FitInSampleFn.html#methods",
-    "href": "reference/typing.FitInSampleFn.html#methods",
-    "title": "typing.FitInSampleFn",
-    "section": "Methods",
-    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nReturn in-sample predictive draws from fit.\n\n\n\n\n\n\n\n__call__()\n\nReturn in-sample predictive draws from fit.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    num_samples,\n    /,\n    *,\n    fit,\n    batch_size=None,\n)",
+    "objectID": "reference/surgery.prefix_condition.html#raises",
+    "href": "reference/surgery.prefix_condition.html#raises",
+    "title": "surgery.prefix_condition()",
+    "section": "Raises",
+    "text": "Raises\n\n\n ValueError\n\nIf the data prefix has more time steps than the distribution.\n\n NotImplementedError\n\nIf noise_dist (or the base of an Independent wrapper) is not a registered elementwise family (and has no dedicated dispatch).",
     "crumbs": [
       "Reference",
-      "Typing",
-      "typing.FitInSampleFn"
+      "Distribution surgery",
+      "surgery.prefix_condition"
     ]
   },
   {
-    "objectID": "reference/typing.ForecastModel.html#methods",
-    "href": "reference/typing.ForecastModel.html#methods",
-    "title": "typing.ForecastModel",
-    "section": "Methods",
-    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nRun the forecasting model against covariates and optional data.\n\n\n\n\n\n\n\n__call__()\n\nRun the forecasting model against covariates and optional data.\n\n\nUsage\nSource\n\n\n__call__(\n    covariates,\n    data=None,\n    /,\n)",
+    "objectID": "reference/surgery.shift_loc.html#parameters",
+    "href": "reference/surgery.shift_loc.html#parameters",
+    "title": "surgery.shift_loc()",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nnoise_dist: dist.Distribution\n\nA location-family noise distribution, usually with location 0.\n\nloc: Array\n\nThe deterministic predictor to add to the distribution’s location.",
     "crumbs": [
       "Reference",
-      "Typing",
-      "typing.ForecastModel"
+      "Distribution surgery",
+      "surgery.shift_loc"
     ]
   },
   {
-    "objectID": "reference/typing.InSampleFn.html#methods",
-    "href": "reference/typing.InSampleFn.html#methods",
-    "title": "typing.InSampleFn",
-    "section": "Methods",
-    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nReturn in-sample predictive draws, fitting the model if needed.\n\n\n\n\n\n\n\n__call__()\n\nReturn in-sample predictive draws, fitting the model if needed.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    num_samples,\n    /,\n    *,\n    batch_size=None,\n)",
+    "objectID": "reference/surgery.shift_loc.html#returns",
+    "href": "reference/surgery.shift_loc.html#returns",
+    "title": "surgery.shift_loc()",
+    "section": "Returns",
+    "text": "Returns\n\n\n dist.Distribution\n\nThe same family with its location shifted by loc (the mean or the mode, depending on the family, see above). For a MultivariateNormal and a (*batch, time, 1) predictor, a distribution with event shape (time, 1): its mean and variance have the observation axis, and its base_dist is the shifted MultivariateNormal (loc, covariance_matrix, entropy()).",
+    "crumbs": [
+      "Reference",
+      "Distribution surgery",
+      "surgery.shift_loc"
+    ]
+  },
+  {
+    "objectID": "reference/surgery.shift_loc.html#raises",
+    "href": "reference/surgery.shift_loc.html#raises",
+    "title": "surgery.shift_loc()",
+    "section": "Raises",
+    "text": "Raises\n\n\n NotImplementedError\n\nIf noise_dist is of an unsupported type.\n\n MVNLayoutError\n\nIf noise_dist is a MultivariateNormal and its location or loc matches neither layout above, for example a (time, obs) predictor with obs &gt; 1.",
+    "crumbs": [
+      "Reference",
+      "Distribution surgery",
+      "surgery.shift_loc"
+    ]
+  },
+  {
+    "objectID": "reference/typing.Array.html#functions",
+    "href": "reference/typing.Array.html#functions",
+    "title": "typing.Array",
+    "section": "Functions",
+    "text": "Functions\n\n\n\nName\nDescription\n\n\n\n\n__abs__()\nAlias of :func:jax.numpy.absolute.\n\n\n__array_namespace__()\nReturn the Python array API_ namespace for JAX.\n\n\n__init__()\nInitialize self. See help(type(self)) for accurate signature.\n\n\n__invert__()\nCompute the bitwise inversion of an input.\n\n\n__neg__()\nReturn element-wise negative values of the input.\n\n\n__pos__()\nReturn element-wise positive values of the input.\n\n\naddressable_data()\nReturn an array of the addressable data at a particular index.\n\n\nall()\nTest whether all array elements along a given axis evaluate to True.\n\n\nany()\nTest whether any array elements along a given axis evaluate to True.\n\n\nargmax()\nReturn the index of the maximum value.\n\n\nargmin()\nReturn the index of the minimum value.\n\n\nargpartition()\nReturn the indices that partially sort the array.\n\n\nargsort()\nReturn the indices that sort the array.\n\n\nastype()\nCopy the array and cast to a specified dtype.\n\n\nbyteswap()\nSwap the bytes of the array elements.\n\n\nchoose()\nConstruct an array choosing from elements of multiple arrays.\n\n\nclip()\nReturn an array whose values are limited to a specified range.\n\n\ncompress()\nReturn selected slices of this array along given axis.\n\n\nconj()\nReturn the complex conjugate of the array.\n\n\nconjugate()\nReturn the complex conjugate of the array.\n\n\ncopy()\nReturn a copy of the array.\n\n\ncopy_to_host_async()\nCopies an Array to the host asynchronously.\n\n\ncumprod()\nReturn the cumulative product of the array.\n\n\ncumsum()\nReturn the cumulative sum of the array.\n\n\ndiagonal()\nReturn the specified diagonal from the array.\n\n\ndot()\nCompute the dot product of two arrays.\n\n\nflatten()\nFlatten array into a 1-dimensional shape.\n\n\nitem()\nCopy an element of an array to a standard Python scalar and return it.\n\n\nmax()\nReturn the maximum of array elements along a given axis.\n\n\nmean()\nReturn the mean of array elements along a given axis.\n\n\nmin()\nReturn the minimum of array elements along a given axis.\n\n\nnonzero()\nReturn indices of nonzero elements of an array.\n\n\nprod()\nReturn product of the array elements over a given axis.\n\n\nptp()\nReturn the peak-to-peak range along a given axis.\n\n\nravel()\nFlatten array into a 1-dimensional shape.\n\n\nrepeat()\nConstruct an array from repeated elements.\n\n\nreshape()\nReturns an array containing the same data with a new shape.\n\n\nround()\nRound array elements to a given decimal.\n\n\nsearchsorted()\nPerform a binary search within a sorted array.\n\n\nsort()\nReturn a sorted copy of an array.\n\n\nsqueeze()\nRemove one or more length-1 axes from array.\n\n\nstd()\nCompute the standard deviation along a given axis.\n\n\nsum()\nSum of the elements of the array over a given axis.\n\n\nswapaxes()\nSwap two axes of an array.\n\n\ntake()\nTake elements from an array.\n\n\nto_device()\nReturn a copy of the array on the specified device\n\n\ntrace()\nReturn the sum along the diagonal.\n\n\ntranspose()\nReturns a copy of the array with axes transposed.\n\n\nvar()\nCompute the variance along a given axis.\n\n\nview()\nReturn a bitwise copy of the array, viewed as a new dtype.",
     "crumbs": [
       "Reference",
       "Typing",
-      "typing.InSampleFn"
+      "typing.Array"
+    ]
+  },
+  {
+    "objectID": "reference/typing.FitForecastFn.html#methods",
+    "href": "reference/typing.FitForecastFn.html#methods",
+    "title": "typing.FitForecastFn",
+    "section": "Methods",
+    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nReturn forecast draws for the test window from fit.\n\n\n\n\n\n\n\n__call__()\n\nReturn forecast draws for the test window from fit.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    full_covariates,\n    num_samples,\n    /,\n    *,\n    fit,\n    batch_size=None,\n)",
+    "crumbs": [
+      "Reference",
+      "Typing",
+      "typing.FitForecastFn"
+    ]
+  },
+  {
+    "objectID": "reference/typing.ForecastFn.html#methods",
+    "href": "reference/typing.ForecastFn.html#methods",
+    "title": "typing.ForecastFn",
+    "section": "Methods",
+    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nReturn forecast draws for the test window, fitting the model if needed.\n\n\n\n\n\n\n\n__call__()\n\nReturn forecast draws for the test window, fitting the model if needed.\n\n\nUsage\nSource\n\n\n__call__(\n    rng_key,\n    model,\n    train_data,\n    train_covariates,\n    full_covariates,\n    num_samples,\n    /,\n    *,\n    batch_size=None,\n)",
+    "crumbs": [
+      "Reference",
+      "Typing",
+      "typing.ForecastFn"
+    ]
+  },
+  {
+    "objectID": "reference/typing.Guide.html#methods",
+    "href": "reference/typing.Guide.html#methods",
+    "title": "typing.Guide",
+    "section": "Methods",
+    "text": "Methods\n\n\n\nName\nDescription\n\n\n\n\n__call__()\nRun the guide against covariates and optional data.\n\n\n\n\n\n\n\n__call__()\n\nRun the guide against covariates and optional data.\n\n\nUsage\nSource\n\n\n__call__(\n    covariates,\n    data=None,\n    /,\n)",
+    "crumbs": [
+      "Reference",
+      "Typing",
+      "typing.Guide"
+    ]
+  },
+  {
+    "objectID": "reference/typing.IntScalar.html",
+    "href": "reference/typing.IntScalar.html",
+    "title": "typing.IntScalar",
+    "section": "",
+    "text": "A concrete integer scalar: a Python int or a NumPy integer scalar (np.int64, …).\n\n\ntyping.IntScalar=int | np.integer\n\n\nnp.int64 is not a subclass of int, so a count read from NumPy or a DataFrame (df[\"day\"].max(), np.sum(mask)) fails a plain int hint. A package function with a parameter annotated IntScalar accepts it and converts it with operator.index at the function boundary, so the function body works with a Python int (arbitrary precision, no NumPy overflow). A float such as 10.0 and a JAX array (also a tracer) are rejected. Two members of the union are wider than a count: a Python bool is an int and is accepted as 0 or 1, and np.timedelta64 is an np.integer (so it passes the hint) but has no __index__, so operator.index raises TypeError for it; convert a time difference to a count yourself (delta // np.timedelta64(1, \"D\")).",
+    "crumbs": [
+      "Reference",
+      "Typing",
+      "typing.IntScalar"
     ]
   },
   {
@@ -5083,6 +5634,18 @@
       "Reference",
       "Typing",
       "typing.Metric"
+    ]
+  },
+  {
+    "objectID": "reference/typing.ModelFactory.html",
+    "href": "reference/typing.ModelFactory.html",
+    "title": "typing.ModelFactory",
+    "section": "",
+    "text": "A zero-argument callable returning a fresh ForecastModel instance.\n\n\ntyping.ModelFactory=Callable[[], ForecastModel]",
+    "crumbs": [
+      "Reference",
+      "Typing",
+      "typing.ModelFactory"
     ]
   },
   {

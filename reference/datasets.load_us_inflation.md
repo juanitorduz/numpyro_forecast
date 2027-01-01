@@ -4,7 +4,7 @@ Load quarterly US inflation for CPI, core CPI, PCE and core PCE.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/datasets.py#L264-L313)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/datasets.py#L264-L313)
 
 ``` python
 datasets.load_us_inflation(cache_dir=None)

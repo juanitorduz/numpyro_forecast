@@ -4,7 +4,7 @@ Sample the in-sample posterior predictive of the `obs` site.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/predictive.py#L806-L974)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/predictive.py#L806-L974)
 
 ``` python
 predictive.predict_in_sample(
@@ -46,7 +46,7 @@ Whether `Predictive` vectorizes over the sample axis with `vmap` (`True`, faster
 Where each chunk of draws is placed as soon as it is drawn and where the stitched result lives; the same placement contract as the `device` argument of [draw_posterior()](../reference/predictive.draw_posterior.md) (`"host"` for pageable host memory as a CPU-committed `jax.Array`, or a NumPy array when no CPU backend is initialized; `"numpy"`; `"pinned_host"`; a `jax.Device` or platform name; `None` for the default device), including its mixing rules for host-committed results. With `batch_size` set on an accelerator, any host target bounds accelerator memory by a single chunk instead of the full `(sample, time, obs)` array; the draw values are unchanged, only where the result lives. The bound requires `batch_size` strictly below the sample count: at or above it, the single-shot path runs and the full array is materialized on the default device before the one transfer. The result feeds straight into [to_datatree()](../reference/convert.to_datatree.md) and the `batch_size`-chunked evaluation metrics in `evaluate`, which accept host-resident draws.
 
 `strict: bool = False`  
-Whether a latent site of the model that `posterior` holds no key for raises `ValueError` instead of warning; the rule of [forecast()](../reference/predictive.forecast.md). The model gets no data here, so a second likelihood site other than `"obs"` that takes its observations from `data` is unobserved and is reported too, although its draw is a normal predictive draw. Such a model cannot use `strict=True` here: keep the default `False` and silence `MissingPosteriorSiteWarning`. A second likelihood that takes its observations from `covariates` stays observed and is not reported.
+Whether a latent site of the model that `posterior` holds no key for raises `ValueError` instead of warning; the rule of [forecast()](../reference/predictive.forecast.md). The model gets no data here, so a second likelihood site other than `"obs"` that takes its observations from `data` is unobserved and is reported too, although its draw is a normal predictive draw. Such a model cannot use `strict=True` here: keep the default `False` and silence [MissingPosteriorSiteWarning](../reference/exceptions.MissingPosteriorSiteWarning.md). A second likelihood that takes its observations from `covariates` stays observed and is not reported.
 
 ## Returns
 

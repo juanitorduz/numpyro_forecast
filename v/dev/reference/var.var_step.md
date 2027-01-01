@@ -4,7 +4,7 @@ Build the [ssoe()](../reference/models.ssoe.md#numpyro_forecast.models.ssoe) mea
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/var.py#L98-L202)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/var.py#L98-L202)
 
 ``` python
 var.var_step(

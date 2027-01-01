@@ -53,6 +53,9 @@ Variables of the trees [to_datatree()](../reference/convert.to_datatree.md) writ
 [names.Group](names.Group.md#numpyro_forecast.names.Group)  
 DataTree groups that [to_datatree()](../reference/convert.to_datatree.md) writes.
 
+[names.Stacking](names.Stacking.md#numpyro_forecast.names.Stacking)  
+Names of the labeled inputs and results of `numpyro_forecast.stacking`.
+
 [names.DataLocation](names.DataLocation.md#numpyro_forecast.names.DataLocation)  
 Where the dataset files of `numpyro_forecast.datasets` live in the repository.
 
@@ -110,6 +113,9 @@ Slice an elementwise distribution along the time axis `-2`.
 [surgery.prefix_condition()](surgery.prefix_condition.md#numpyro_forecast.surgery.prefix_condition)  
 Condition a `(t+f)`-length distribution on a `t`-length data prefix.
 
+[surgery.cell_log_prob()](surgery.cell_log_prob.md#numpyro_forecast.surgery.cell_log_prob)  
+Return the log density of each cell of `value` under the family of `fn`.
+
 [surgery.register_elementwise()](surgery.register_elementwise.md#numpyro_forecast.surgery.register_elementwise)  
 Declare a distribution family elementwise (usable as a decorator).
 
@@ -136,6 +142,12 @@ Sample forecasts for the steps in `[t, duration)` from a posterior.
 [predictive.predict_in_sample()](predictive.predict_in_sample.md#numpyro_forecast.predictive.predict_in_sample)  
 Sample the in-sample posterior predictive of the `obs` site.
 
+[predictive.forecast_log_density()](predictive.forecast_log_density.md#numpyro_forecast.predictive.forecast_log_density)  
+Return the log density of `truth` under the forecast distribution of each draw.
+
+[predictive.log_predictive_density()](predictive.log_predictive_density.md#numpyro_forecast.predictive.log_predictive_density)  
+Reduce the per-draw log densities of [forecast_log_density()](../reference/predictive.forecast_log_density.md) over the draws.
+
 ## Backtesting & evaluation
 
 Rolling-window backtesting, a backtest that reuses MCMC fits between windows, and forecast metrics.
@@ -145,6 +157,12 @@ Backtest a forecasting model on a moving window of `(train, test)` data.
 
 [evaluate.backtest_vectorized()](evaluate.backtest_vectorized.md#numpyro_forecast.evaluate.backtest_vectorized)  
 Rolling-window backtest with all windows fitted in one vmapped SVI run.
+
+[evaluate.posterior_forecast()](evaluate.posterior_forecast.md#numpyro_forecast.evaluate.posterior_forecast)  
+Forecast a test window from the posterior draws that a `fit_fn` returned.
+
+[evaluate.make_psis_fit()](evaluate.make_psis_fit.md#numpyro_forecast.evaluate.make_psis_fit)  
+Wrap the `fit_fn` of a [backtest()](../reference/evaluate.backtest.md) so that it fits only the windows that need a fit.
 
 [evaluate.BacktestResult](evaluate.BacktestResult.md#numpyro_forecast.evaluate.BacktestResult)  
 Per-window result of a [backtest()](../reference/evaluate.backtest.md) run.
@@ -187,6 +205,34 @@ Mean Winkler interval score for the central `alpha` prediction interval.
 
 [metrics.make_mase()](metrics.make_mase.md#numpyro_forecast.metrics.make_mase)  
 Build a Mean Absolute Scaled Error metric scaled by `train_data`.
+
+## Model stacking
+
+Combine the forecasts of several models into one mixture: the cells of their backtests, weights by CRPS or by log score, and a sampler of the mixture.
+
+[stacking.stacking_cells()](stacking.stacking_cells.md#numpyro_forecast.stacking.stacking_cells)  
+Stack the results of several backtests into one labeled Dataset.
+
+[stacking.mixture_crps_terms()](stacking.mixture_crps_terms.md#numpyro_forecast.stacking.mixture_crps_terms)  
+Reduce forecast draws to the two terms of the CRPS of a mixture.
+
+[stacking.mixture_crps()](stacking.mixture_crps.md#numpyro_forecast.stacking.mixture_crps)  
+Evaluate the CRPS of a mixture of forecasts per cell.
+
+[stacking.crps_stacking_weights()](stacking.crps_stacking_weights.md#numpyro_forecast.stacking.crps_stacking_weights)  
+Find the weights that minimize the CRPS of a mixture of forecasts.
+
+[stacking.stacking_weights()](stacking.stacking_weights.md#numpyro_forecast.stacking.stacking_weights)  
+Find the weights that maximize the log score of a mixture of forecasts.
+
+[stacking.log_score()](stacking.log_score.md#numpyro_forecast.stacking.log_score)  
+Evaluate the log density of a mixture of forecasts per cell.
+
+[stacking.StackingSolution](stacking.StackingSolution.md#numpyro_forecast.stacking.StackingSolution)  
+Weights of a stacking solver and the number that says how far it is from done.
+
+[stacking.stack_forecasts()](stacking.stack_forecasts.md#numpyro_forecast.stacking.stack_forecasts)  
+Draw sample paths from a mixture of forecasts.
 
 ## ArviZ export
 
@@ -256,6 +302,15 @@ A concrete integer scalar: a Python `int` or a NumPy integer scalar (`np.int64`,
 
 [typing.RealScalar](typing.RealScalar.md#numpyro_forecast.typing.RealScalar)  
 A concrete real scalar: a Python `float` or `int`, or a NumPy integer or floating scalar.
+
+[typing.LogPredictiveDensity](typing.LogPredictiveDensity.md#numpyro_forecast.typing.LogPredictiveDensity)  
+Estimate of the log predictive density of each cell and how many draws carry it.
+
+[typing.MixtureCrpsTerms](typing.MixtureCrpsTerms.md#numpyro_forecast.typing.MixtureCrpsTerms)  
+The two terms of the CRPS of a mixture of forecasts, per cell.
+
+[typing.PsisRecord](typing.PsisRecord.md#numpyro_forecast.typing.PsisRecord)  
+What [make_psis_fit()](../reference/evaluate.make_psis_fit.md) records for one window.
 
 ## Autocorrelation
 
@@ -358,3 +413,6 @@ A device exposes no host memory kind for `device="pinned_host"`.
 
 [exceptions.DevicePlatformError](exceptions.DevicePlatformError.md#numpyro_forecast.exceptions.DevicePlatformError)  
 A `device` platform name has no initialized JAX backend.
+
+[exceptions.MissingPosteriorSiteWarning](exceptions.MissingPosteriorSiteWarning.md#numpyro_forecast.exceptions.MissingPosteriorSiteWarning)  
+A latent site or a parameter of the model has no value from the fit.

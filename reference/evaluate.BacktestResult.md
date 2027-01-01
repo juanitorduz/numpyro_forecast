@@ -4,7 +4,7 @@ Per-window result of a [backtest()](../reference/evaluate.backtest.md) run.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L587-L660)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L587-L660)
 
 ``` python
 evaluate.BacktestResult(
@@ -46,10 +46,10 @@ Out-of-sample forecast samples for the window (sample axis leading), or `None` u
 Truth of the test window after `transform`, with shape `(*batch, future, obs)`: the values that `prediction` was scored against. `None` unless [backtest](../reference/evaluate.backtest.md) was called with `keep_predictions=True` or `log_density=True`.
 
 `log_density: Array | np.ndarray | None`  
-Estimate of the forecast log density of each realized value of the test window, on the scale of `data` (before `transform`), with shape `(*batch, future, obs)`. Higher is better. A missing (NaN) realized value gives NaN, and a value outside the support of the observation family gives `-inf`. See `forecast_log_density()`. `None` unless [backtest](../reference/evaluate.backtest.md) was called with `log_density=True`.
+Estimate of the forecast log density of each realized value of the test window, on the scale of `data` (before `transform`), with shape `(*batch, future, obs)`. Higher is better. A missing (NaN) realized value gives NaN, and a value outside the support of the observation family gives `-inf`. See [forecast_log_density()](../reference/predictive.forecast_log_density.md). `None` unless [backtest](../reference/evaluate.backtest.md) was called with `log_density=True`.
 
 `log_density_ess: Array | np.ndarray | None`  
-Effective sample size of each `log_density` cell, with the same shape: the number of posterior draws that carry the estimate. It is zero where `log_density` is `-inf` and NaN for a missing realized value. See `forecast_log_density()`. `None` unless `log_density=True`.
+Effective sample size of each `log_density` cell, with the same shape: the number of posterior draws that carry the estimate. It is zero where `log_density` is `-inf` and NaN for a missing realized value. See [forecast_log_density()](../reference/predictive.forecast_log_density.md). `None` unless `log_density=True`.
 
 ## Methods
 
@@ -63,7 +63,7 @@ Return a flat dictionary view (Pyro-style access).
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L643-L660)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L643-L660)
 
 ``` python
 to_dict()

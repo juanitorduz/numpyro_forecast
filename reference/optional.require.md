@@ -4,7 +4,7 @@ Import an optional dependency, or raise a targeted `ImportError`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/optional.py#L27-L67)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/optional.py#L27-L67)
 
 ``` python
 optional.require(

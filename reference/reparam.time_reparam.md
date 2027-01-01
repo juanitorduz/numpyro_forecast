@@ -4,7 +4,7 @@ Reparameterize every in-sample time latent of `model` along the time axis.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/reparam.py#L244-L409)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/reparam.py#L244-L409)
 
 ``` python
 reparam.time_reparam(

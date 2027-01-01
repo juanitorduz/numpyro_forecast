@@ -4,7 +4,7 @@ Rolling-window backtest with all windows fitted in one vmapped SVI run.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/evaluate.py#L2257-L2632)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/evaluate.py#L2257-L2632)
 
 ``` python
 evaluate.backtest_vectorized(
@@ -90,7 +90,7 @@ eval_crps(jnp.moveaxis(result.predictions, 1, 0), result.truth, by=(0, -2))
 The result has shape `(num_windows, test_window)`. This form takes `batch_size`, while `jax.vmap` over a metric with `batch_size` set fails, because the chunked path stages its values on the host.
 
 `log_density: bool = False`  
-If `True`, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on `VectorizedBacktestResult.log_density` and `VectorizedBacktestResult.log_density_ess`, and the truth on `VectorizedBacktestResult.truth`. After the forecasts, one more vmapped pass calls `forecast_log_density()` on the `num_samples` posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. A latent site of the model that the guide does not sample is reported with a `MissingPosteriorSiteWarning`. The forecasts, the losses and the metrics are the same as with `log_density=False`.
+If `True`, also score each realized value of every test window with its forecast log density, and store the estimate and its effective sample size on `VectorizedBacktestResult.log_density` and `VectorizedBacktestResult.log_density_ess`, and the truth on `VectorizedBacktestResult.truth`. After the forecasts, one more vmapped pass calls [forecast_log_density()](../reference/predictive.forecast_log_density.md) on the `num_samples` posterior draws of each window and reduces over the draws on the device. The model must meet the contract of that function. Before the fit, the model is traced on the shapes of window 0, with no computation, so a model that cannot be scored raises before the fit. A latent site of the model that the guide does not sample is reported with a [MissingPosteriorSiteWarning](../reference/exceptions.MissingPosteriorSiteWarning.md). The forecasts, the losses and the metrics are the same as with `log_density=False`.
 
 ## Returns
 
@@ -100,7 +100,7 @@ The stacked per-window losses, metrics, and window indices.
 ## Raises
 
 `ValueError`  
-If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `num_samples` is too small (see `num_samples`), if `guide` is an autoguide that is already set up (see `guide`), or if `metrics` is not empty and the model's `"forecast"` site does not have the shape of `data` over the test window. Also, before the fit, if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype for one window: the message names the metric and gives the shape and dtype it returned for one window. With `log_density=True`, before the fit, if the model cannot be scored (see `forecast_log_density()`), and after the fit if the posterior fails a check of that function.
+If `data` or `covariates` has fewer than two axes (time must be at axis `-2`), if their durations differ, if `num_samples` is too small (see `num_samples`), if `guide` is an autoguide that is already set up (see `guide`), or if `metrics` is not empty and the model's `"forecast"` site does not have the shape of `data` over the test window. Also, before the fit, if a metric returns a value that is not 0-d or does not have a bool, integer or floating dtype for one window: the message names the metric and gives the shape and dtype it returned for one window. With `log_density=True`, before the fit, if the model cannot be scored (see [forecast_log_density()](../reference/predictive.forecast_log_density.md)), and after the fit if the posterior fails a check of that function.
 
 `BacktestWindowError`  
 If `train_window`, `test_window`, or `stride` is `< 1`, or there is no room for a single window.

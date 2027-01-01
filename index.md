@@ -146,7 +146,7 @@ A backtest fits the model on a training window, forecasts the block after it, sc
 - `backtest(rng_key, model_fn, data, covariates, forecast_fn=...)` loops over rolling or expanding windows. You write `forecast_fn`, which fits the model and draws the forecast, so any inference method works.
 - [backtest_vectorized](./reference/evaluate.backtest_vectorized.md) fits all rolling windows in one vmapped SVI run. It is the faster option for many windows of a small model.
 
-To save refits in a [backtest](./reference/evaluate.backtest.md) with MCMC and many windows, write the fit as a separate `fit_fn` and wrap it with `make_psis_fit`. The backtest then reuses a fit for the next windows while its importance weights are reliable.
+To save refits in a [backtest](./reference/evaluate.backtest.md) with MCMC and many windows, write the fit as a separate `fit_fn` and wrap it with [make_psis_fit](./reference/evaluate.make_psis_fit.md). The backtest then reuses a fit for the next windows while its importance weights are reliable.
 
 ![Rolling-origin backtest forecasts on weekly BART ridership](https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/backtest_univariate.png)
 
@@ -171,10 +171,10 @@ For diagnostics and plots, [to_datatree](./reference/convert.to_datatree.md) exp
 
 When several models are candidates, stacking combines their forecasts into one mixture, with weights learned from backtests, so you do not have to pick one model. The functions are in `numpyro_forecast.stacking`:
 
-- `stacking_cells` collects the backtests of the models in one `xarray.Dataset`.
-- `crps_stacking_weights` (from the forecast draws) and `stacking_weights` (from the log densities that `backtest(..., log_density=True)` stores) return the weights of the mixture with the best mean score.
-- `mixture_crps` and `log_score` score any weights on windows that the weights have not seen.
-- `stack_forecasts` draws sample paths from the stacked forecast.
+- [stacking_cells](./reference/stacking.stacking_cells.md) collects the backtests of the models in one `xarray.Dataset`.
+- [crps_stacking_weights](./reference/stacking.crps_stacking_weights.md) (from the forecast draws) and [stacking_weights](./reference/stacking.stacking_weights.md) (from the log densities that `backtest(..., log_density=True)` stores) return the weights of the mixture with the best mean score.
+- [mixture_crps](./reference/stacking.mixture_crps.md) and [log_score](./reference/stacking.log_score.md) score any weights on windows that the weights have not seen.
+- [stack_forecasts](./reference/stacking.stack_forecasts.md) draws sample paths from the stacked forecast.
 
 ![Backtest CRPS of four models, equal weights and CRPS stacking on weekly BART ridership](https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/stacking_backtest_crps.png)
 

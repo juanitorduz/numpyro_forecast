@@ -4,7 +4,7 @@ A memory pool ran out during posterior or predictive sampling.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/exceptions.py#L109-L126)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/exceptions.py#L109-L126)
 
 ``` python
 exceptions.DeviceMemoryError(message=None)

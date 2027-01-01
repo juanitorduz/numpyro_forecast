@@ -4,7 +4,7 @@ Return the log density of each cell of `value` under the family of `fn`.
 
 Usage
 
-[Source](https://github.com/juanitorduz/numpyro_forecast/blob/main/numpyro_forecast/surgery.py#L714-L783)
+[Source](https://github.com/juanitorduz/numpyro_forecast/blob/0.7.0/numpyro_forecast/surgery.py#L714-L783)
 
 ``` python
 surgery.cell_log_prob(

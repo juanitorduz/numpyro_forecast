@@ -128,7 +128,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="./theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.6.0&quot;,&quot;label&quot;:&quot;0.6.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
+<meta name="gd-version-map" content="{&quot;versions&quot;:[{&quot;tag&quot;:&quot;dev&quot;,&quot;label&quot;:&quot;dev&quot;,&quot;path_prefix&quot;:&quot;v/dev&quot;,&quot;prerelease&quot;:true},{&quot;tag&quot;:&quot;0.7.0&quot;,&quot;label&quot;:&quot;0.7.0&quot;,&quot;latest&quot;:true,&quot;path_prefix&quot;:&quot;&quot;}],&quot;pages&quot;:{}}">
 <link rel="canonical" href="https://juanitorduz.github.io/numpyro_forecast/">
 <meta property="og:url" content="https://juanitorduz.github.io/numpyro_forecast/">
 <link rel="alternate" type="text/markdown" href="index.md">
@@ -431,7 +431,7 @@ NumPyro Forecast
 <li><code>backtest(rng_key, model_fn, data, covariates, forecast_fn=...)</code> loops over rolling or expanding windows. You write <code>forecast_fn</code>, which fits the model and draws the forecast, so any inference method works.</li>
 <li><a href="./reference/evaluate.backtest_vectorized.html" class="gdls-link gdls-code">backtest_vectorized</a> fits all rolling windows in one vmapped SVI run. It is the faster option for many windows of a small model.</li>
 </ul>
-<p>To save refits in a <a href="./reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> with MCMC and many windows, write the fit as a separate <code>fit_fn</code> and wrap it with <code>make_psis_fit</code>. The backtest then reuses a fit for the next windows while its importance weights are reliable.</p>
+<p>To save refits in a <a href="./reference/evaluate.backtest.html" class="gdls-link gdls-code">backtest</a> with MCMC and many windows, write the fit as a separate <code>fit_fn</code> and wrap it with <a href="./reference/evaluate.make_psis_fit.html" class="gdls-link gdls-code">make_psis_fit</a>. The backtest then reuses a fit for the next windows while its importance weights are reliable.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="https://raw.githubusercontent.com/juanitorduz/numpyro_forecast/main/docs/images/backtest_univariate.png" class="img-fluid figure-img"></p>
@@ -456,10 +456,10 @@ NumPyro Forecast
 <h2 class="anchored" data-anchor-id="model-stacking">Model stacking</h2>
 <p>When several models are candidates, stacking combines their forecasts into one mixture, with weights learned from backtests, so you do not have to pick one model. The functions are in <code>numpyro_forecast.stacking</code>:</p>
 <ul>
-<li><code>stacking_cells</code> collects the backtests of the models in one <code>xarray.Dataset</code>.</li>
-<li><code>crps_stacking_weights</code> (from the forecast draws) and <code>stacking_weights</code> (from the log densities that <code>backtest(..., log_density=True)</code> stores) return the weights of the mixture with the best mean score.</li>
-<li><code>mixture_crps</code> and <code>log_score</code> score any weights on windows that the weights have not seen.</li>
-<li><code>stack_forecasts</code> draws sample paths from the stacked forecast.</li>
+<li><a href="./reference/stacking.stacking_cells.html" class="gdls-link gdls-code">stacking_cells</a> collects the backtests of the models in one <code>xarray.Dataset</code>.</li>
+<li><a href="./reference/stacking.crps_stacking_weights.html" class="gdls-link gdls-code">crps_stacking_weights</a> (from the forecast draws) and <a href="./reference/stacking.stacking_weights.html" class="gdls-link gdls-code">stacking_weights</a> (from the log densities that <code>backtest(..., log_density=True)</code> stores) return the weights of the mixture with the best mean score.</li>
+<li><a href="./reference/stacking.mixture_crps.html" class="gdls-link gdls-code">mixture_crps</a> and <a href="./reference/stacking.log_score.html" class="gdls-link gdls-code">log_score</a> score any weights on windows that the weights have not seen.</li>
+<li><a href="./reference/stacking.stack_forecasts.html" class="gdls-link gdls-code">stack_forecasts</a> draws sample paths from the stacked forecast.</li>
 </ul>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
